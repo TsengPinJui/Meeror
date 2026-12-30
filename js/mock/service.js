@@ -188,7 +188,7 @@ window.MockApi = (function () {
   return {
     auth: {
       async login({ email }) { await wait(); db.user = db.user && db.user.email === email ? db.user : { name: email.split('@')[0] || '旅人', email }; save(); return { user: db.user, token: 'mock' }; },
-      async signup({ name, email }) { await wait(); db = fresh(); db.user = { name: name || '旅人', email, isNew: true }; save(); return { user: db.user, token: 'mock' }; },
+      async signup({ name, email }) { await wait(); db = fresh(); db.user = { name: name || '旅人', email, isNew: true }; db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
       async oauth() { return { unavailable: true }; },        // 原型沒有串接第三方登入
       async forgot() { await wait(); return { ok: true }; },   // 不會寄信
       async logout() { db.user = null; save(); },
@@ -221,6 +221,11 @@ window.MockApi = (function () {
     },
     twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = clone(d); save(); return true; }, async log() { return clone(D.twinLog); } },
     interests: { async get() { return clone(db.interests); }, async save(d) { db.interests = clone(d); if (db.user) db.user.isNew = false; save(); return true; } },
+    onboarding: {
+      /* 舊版本機資料沒有這筆紀錄：曾跳過故事喜好的人補上提醒，其餘不提醒 */
+      async get() { return clone(db.onboarding || (db.interests && db.interests.skipped ? { persona: 'done', stories: 'skipped' } : null)); },
+      async save(d) { db.onboarding = clone(d); save(); return true; }
+    },
     home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, async continueStories() { return clone(D.continueStories); },
       async shortcuts() { return clone(db.shortcuts || null); }, async saveShortcuts(list) { db.shortcuts = clone(list); save(); return true; } },
     match: {

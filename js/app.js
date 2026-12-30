@@ -119,7 +119,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [] };
-let V = { route: 'auth', intro: 0, authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'mtab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, mtab: V.mtab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -215,7 +215,10 @@ VIEWS.auth = () => {
   </div>`;
 };
 
-/* ---------- 引導頁（第一次開啟時顯示，看過就不再自動出現） ---------- */
+/* ---------- 引導：三個畫面，每件事只出現一次 ----------
+ * 1 歡迎（intro，第一次開啟時顯示）→ 註冊或訪客 → 2 打造 Persona → 3 展開故事 → 首頁。
+ * 第 2、3 頁（onboard）同時是介紹也是設定，都能略過；略過的步驟由首頁的提醒卡片補完。
+ * V.ob.solo 為 persona｜stories 時只補做那一步，做完或返回都回到首頁。 */
 const introSeen = v => { try { if (v) localStorage.setItem('meeror.intro', '1'); return !!localStorage.getItem('meeror.intro'); } catch (e) { return true; } };
 const blob = '<path d="M52 92C120 40 330 20 350 120S372 330 300 404 120 470 74 390 6 128 52 92z" fill="url(#ib)"/>';
 const ART_PERSONA = `<svg class="iart" viewBox="0 0 396 490" aria-hidden="true"><defs>
@@ -243,20 +246,11 @@ const ART_STORY = () => `<svg class="iart" viewBox="0 0 396 490" aria-hidden="tr
   ${[['girl', 277, 146], ['boy', 127, 316]].map(([k, x, y]) => `<g transform="translate(${x} ${y}) rotate(-10)"><rect x="-87" y="-87" width="174" height="174" rx="18" fill="#fff" filter="url(#is)"/><image href="assets/intro_${k}.webp" x="-75" y="-75" width="150" height="150" clip-path="url(#ip)"/></g>`).join('')}
   <g fill="#fff" filter="url(#is)"><path d="M112 122c25 0 45 16 45 37 0 9-4 17-10 23l3 13-14-5c-7 4-15 6-24 6-25 0-45-16-45-37s20-37 45-37z"/><path d="M296 270c24 0 43 17 43 39s-19 39-43 39c-8 0-16-2-22-6l-17 6 5-17c-6-6-9-14-9-22 0-22 19-39 43-39z"/></g>
   <g fill="#5b8ff0"><circle cx="94" cy="160" r="5"/><circle cx="112" cy="159" r="5"/><circle cx="130" cy="158" r="5"/></g><path d="M296 327s-19-11-19-24a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 13-19 24-19 24z" fill="#ff8b9d"/></svg>`;
-VIEWS.intro = () => {
-  const n = V.intro;
-  const dots = `<div class="idots" role="img" aria-label="第 ${n + 1} 頁，共 3 頁">${[0, 1, 2].map(i => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</div>`;
-  if (n === 0) return `<div class="intro first"><img class="iscene" src="assets/intro_scene.webp" alt="">
-    <header><img src="${LOGO_LIGHT}" alt=""><b class="iname">鏡伴<span>Meeror</span></b><h1 tabindex="-1">認識自己・理解他人<br>遇見對的人</h1><p>透過 AI 與故事互動，<br>開啟更深度的社交相遇。</p></header>
-    <footer>${dots}<button class="ibig" data-a="introNext">開始探索${ic('next')}</button>${S.user ? '' : '<p class="ilogin">已有帳號？<button data-a="introLogin">登入</button></p>'}</footer></div>`;
-  const [art, title, text] = n === 1
-    ? [ART_PERSONA, '打造你的 <em>Persona</em>', '從性格、興趣到價值觀，<br>建立專屬的個人畫像，<br>讓系統更懂你。']
-    : [ART_STORY(), '展開你的<em>故事</em>', '透過配對、AI 分身與劇本互動，<br>在真實與想像之間，<br>遇見契合的靈魂。'];
-  return `<div class="intro">${art}<section><h1 tabindex="-1">${title}</h1><p>${text}</p></section>
-    <footer>${dots}<div class="row between"><button class="iprev" data-a="introPrev" aria-label="上一頁">${ic('back')}</button><button class="ibig" data-a="${n === 1 ? 'introNext' : 'introDone'}">${n === 1 ? '下一步' + ic('next') : '開始使用' + ic('tick')}</button></div></footer></div>`;
-};
+const obDots = n => `<div class="idots" role="img" aria-label="第 ${n} 頁，共 3 頁">${[1, 2, 3].map(i => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</div>`;
+VIEWS.intro = () => `<div class="intro first"><img class="iscene" src="assets/intro_scene.webp" alt="">
+    <header><img src="${LOGO_LIGHT}" alt=""><b class="iname">鏡伴<span>Meeror</span></b><h1>認識自己・理解他人<br>遇見對的人</h1><p>透過 AI 與故事互動，<br>開啟更深度的社交相遇。</p></header>
+    <footer>${obDots(1)}<button class="ibig" data-a="introDone">開始探索${ic('next')}</button>${S.user ? '' : '<p class="ilogin">已有帳號？<button data-a="introLogin">登入</button></p>'}</footer></div>`;
 
-/* ---------- Onboarding ---------- */
 const OB_Q = [
   ['故事類型', ['奇幻', '科幻', '懸疑推理', '愛情', '青春校園', '恐怖驚悚', '歷史古風', '日常療癒', '喜劇']],
   ['平常喜歡的作品', ['戲劇', '電影', '小說', '遊戲', '動畫', '劇本殺']],
@@ -271,51 +265,48 @@ const IMPORT_PROMPT = `請根據我們長期以來的對話，整理一份關於
 4. 價值觀與在意的事
 5. 你推測但我沒有明確說過的部分（請標註為推測）
 不要包含密碼、證件號碼、住址等敏感資訊。`;
+/* 快速建立與匯入的表單頁 */
+const obForm = ({ title, sub, body, foot }) => `<div class="ob"><header class="obtop"><button class="iprev" data-a="obBack" aria-label="上一步">${ic('back')}</button></header>
+    <h1 tabindex="-1">${title}</h1><p class="obsub">${sub}</p>${body}<footer class="obfoot">${foot}</footer></div>`;
 VIEWS.onboard = () => {
-  const o = V.ob, steps = `<div class="steps">${[0, 1, 2].map(i => `<i class="${i <= o.step ? 'on' : ''}"></i>`).join('')}</div>`;
-  if (o.step === 0) {
-    const opts = [['import', 'import', '匯入 Persona', '把你在 ChatGPT、Gemini、Claude 等工具累積的人格摘要帶過來'],
-                  ['quick', 'bolt', '快速建立', '回答幾個問題，大約 1–3 分鐘'],
-                  ['later', 'clock', '稍後再設定', '先逛逛，之後可以在 Persona 補上']];
-    return `<div class="ob">${steps}<h2>先讓鏡伴認識你</h2><p class="mute">Persona 是你的數位人格，用來呈現自己、讓 Twin 回應、以及推薦適合的人與劇本。每一項都可以分別設定誰看得到。</p>
-      <div class="stack" style="margin-top:18px">${opts.map(([k, i, t, d]) => `<button class="opt ${o.choice === k ? 'on' : ''}" data-a="obChoice" data-v="${k}" aria-pressed="${o.choice === k}"><span class="ic">${ic(i)}</span><span><b>${t}</b><span class="mute small">${d}</span></span></button>`).join('')}</div>
-      <button class="btn block" style="margin-top:22px" data-a="obNext">下一步</button></div>`;
-  }
+  const o = V.ob;
+  if (o.step === 0) return `<div class="ob obart">${o.solo || o.replay ? `<header class="obtop"><button class="iprev" data-a="obBack" aria-label="${o.solo ? '回首頁' : '上一步'}">${ic('back')}</button></header>` : ''}
+    ${ART_PERSONA}<h1 tabindex="-1">打造你的 <em>Persona</em></h1><p class="obsub">從性格、興趣到價值觀，讓系統更懂你。<br>每一項都能設定誰看得到。</p>
+    <footer>${o.solo ? '' : obDots(2)}<button class="ibig" data-a="obPickWay" data-v="quick">快速建立<small>約 1–3 分鐘</small></button>
+      <button class="iline" data-a="obPickWay" data-v="import">從 ChatGPT、Gemini、Claude 匯入</button>
+      ${o.solo ? '' : '<button class="obskip" data-a="obSkipPersona">稍後再設定</button>'}</footer></div>`;
   if (o.step === 1 && o.choice === 'import') {
     const p = o.parsed;
     const bucket = (k, t, on, hint) => `<div class="bucket"><h4>${t}</h4>${p[k].map((x, i) => `<label><input type="checkbox" data-c="obPick" data-v="${k}:${i}" ${on ? 'checked' : ''}> <span>${esc(x)}</span></label>`).join('')}${hint ? `<p class="note">${hint}</p>` : ''}</div>`;
-    return `<div class="ob">${steps}<h2>匯入 Persona</h2>
-      <p class="mute">1. 複製下面的提示詞，貼到你常用的 AI 工具。<br>2. 把它的回答貼回來，鏡伴會整理成可編輯的資料。</p>
-      <div class="row between" style="margin:14px 0 8px"><b>提示詞</b><button class="btn sm ghost" data-a="copyPrompt">${ic('copy')}複製</button></div>
-      <pre class="prompt">${esc(IMPORT_PROMPT)}</pre>
-      <label class="f" for="ob-paste" style="margin-top:16px">貼上 AI 的回答</label>
-      <textarea class="inp" id="ob-paste" placeholder="把整理好的人格摘要貼在這裡"></textarea>
-      <p class="note" style="margin-top:6px">原始文字只用來解析，不會被長期保存；只保留你確認過的資料。</p>
-      ${p ? `<h3 style="margin-top:18px">解析結果，請確認</h3>
+    return obForm({ title: '匯入 <em>Persona</em>', sub: '把提示詞交給 AI 工具，再貼回它的回答。',
+      body: `<div class="obcard"><div class="row between"><b>1. 複製提示詞</b><button class="btn sm ghost" data-a="copyPrompt">${ic('copy')}複製</button></div>
+        <pre class="prompt">${esc(IMPORT_PROMPT)}</pre></div>
+      <div class="obcard"><label for="ob-paste"><b>2. 貼上 AI 的回答</b></label>
+        <textarea class="inp" id="ob-paste" placeholder="把整理好的人格摘要貼在這裡"></textarea>
+        <p class="note">原始文字只用來解析，不會被長期保存；只保留你確認過的資料。</p></div>
+      ${p ? `<div class="obcard"><b>3. 確認解析結果</b>
         ${bucket('facts', '已知事實', true)}${bucket('confirmed', '你確認的推論', true)}${bucket('unconfirmed', '尚未確認的推論', false, '勾選才會加入 Persona')}
-        <div class="bucket"><h4>未知</h4><p class="note">${p.unknown.map(esc).join('、')}：之後可以在詳細資料補上</p></div>
-        <button class="btn block" style="margin-top:16px" data-a="obImportOk">確認加入 Persona</button>`
-      : `<button class="btn block" style="margin-top:14px" data-a="obParse" ${o.parsing ? 'disabled' : ''}>${o.parsing ? '解析中…' : '解析'}</button>`}
-      <button class="btn line block" style="margin-top:10px" data-a="obSkipPersona">跳過，稍後再匯入</button></div>`;
+        <div class="bucket"><h4>未知</h4><p class="note">${p.unknown.map(esc).join('、')}：之後可以在詳細資料補上</p></div></div>` : ''}`,
+      foot: p ? `<button class="ibig" data-a="obImportOk">確認加入 Persona${ic('tick')}</button>` : `<button class="ibig" data-a="obParse" ${o.parsing ? 'disabled' : ''}>${o.parsing ? '解析中…' : '解析'}</button>` });
   }
   if (o.step === 1) {
     const f = id => esc(field(id).value || '');
-    return `<div class="ob">${steps}<h2>快速建立</h2><p class="mute">都是自願填寫，之後可以修改，也能逐項設定公開範圍。</p>
-      <form data-s="quick" class="stack" style="margin-top:16px">
+    return obForm({ title: '快速建立', sub: '都是自願填寫，之後可以修改。',
+      body: `<form data-s="quick" id="ob-quick" class="stack obcard">
         <div><label class="f" for="q-gender">性別</label><select class="inp" id="q-gender" name="gender">${field('gender').options.map(x => `<option ${x === field('gender').value ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
         <div class="row"><div class="grow"><label class="f" for="q-age">年齡</label><input class="inp" id="q-age" name="age" inputmode="numeric" value="${f('age')}"></div>
           <div class="grow"><label class="f" for="q-city">居住地</label><input class="inp" id="q-city" name="city" value="${f('city')}"></div></div>
         <div><label class="f" for="q-int">興趣</label><input class="inp" id="q-int" name="interests" value="${f('interests')}"></div>
         <div><label class="f" for="q-mbti">MBTI（可留空）</label><input class="inp" id="q-mbti" name="mbti" value="${f('mbti')}"></div>
         <div><label class="f" for="q-extra">用一句話介紹自己</label><input class="inp" id="q-extra" name="extra" value="${f('extra')}"></div>
-        <button class="btn block" type="submit">建立 Persona</button>
-      </form></div>`;
+      </form>`, foot: `<button class="ibig" type="submit" form="ob-quick">建立 Persona${ic('tick')}</button>` });
   }
-  return `<div class="ob">${steps}<h2>你喜歡什麼樣的故事？</h2><p class="mute">用來推薦第一批劇本與一起玩的人。可複選、自訂，或直接跳過，之後都能改。</p>
-    ${OB_Q.map(([q, arr], gi) => `<div class="qgroup"><h3>${q}</h3><div class="chips">${arr.map(x => `<button class="chip ${o.picks[x] ? 'on' : ''}" data-a="obTag" data-v="${esc(x)}" aria-pressed="${!!o.picks[x]}">${esc(x)}</button>`).join('')}${gi === 0 ? o.custom.map(x => `<button class="chip on" data-a="obTag" data-v="${esc(x)}">${esc(x)}</button>`).join('') : ''}</div></div>`).join('')}
-    <div class="qgroup"><h3>自訂</h3><form data-s="obCustom" class="row"><input class="inp grow" id="ob-custom" name="t" placeholder="例如：時間旅行、密室逃脫"><button class="btn sm" type="submit">加入</button></form></div>
-    <button class="btn block" style="margin-top:22px" data-a="obDone">完成，開始探索</button>
-    <button class="btn line block" style="margin-top:10px" data-a="obSkip">跳過</button></div>`;
+  const group = ([q, arr], gi) => `<div class="qgroup"><h2>${q}</h2><div class="chips">${arr.map(x => `<button class="chip ${o.picks[x] ? 'on' : ''}" data-a="obTag" data-v="${esc(x)}" aria-pressed="${!!o.picks[x]}">${esc(x)}</button>`).join('')}${gi === 0 ? o.custom.map(x => `<button class="chip on" data-a="obTag" data-v="${esc(x)}" aria-pressed="true">${esc(x)}</button>`).join('') : ''}</div></div>`;
+  return `<div class="ob obstory">${ART_STORY()}<h1 tabindex="-1">展開你的<em>故事</em></h1><p class="obsub">選幾個喜歡的類型，推薦更合你的胃口。<br>也可以直接開始，之後再選。</p>
+    ${group(OB_Q[0], 0)}
+    ${o.more ? OB_Q.slice(1).map((q, i) => group(q, i + 1)).join('') + `<div class="qgroup"><h2><label for="ob-custom">自訂</label></h2><form data-s="obCustom" class="row"><input class="inp grow" id="ob-custom" name="t" placeholder="例如：時間旅行、密室逃脫"><button class="btn sm" type="submit">加入</button></form></div>`
+      : `<button class="obmore" data-a="obMore">更多偏好（選填）${ic('down')}</button>`}
+    <footer class="obfoot">${o.solo ? '' : obDots(3)}<div class="row between"><button class="iprev" data-a="obBack" aria-label="${o.solo ? '回首頁' : '上一步'}">${ic('back')}</button><button class="ibig" data-a="obDone">${o.solo ? '儲存' : '開始使用'}${ic('tick')}</button></div></footer></div>`;
 };
 
 /* ---------- 首頁 ---------- */
@@ -333,6 +324,13 @@ const OPEN = {
   match: () => { V.mmain = 'rec'; go('match'); }, likes: () => { go('match'); A.mmain('likes'); },
   solo: () => { V.q = ''; V.searching = false; V.stab = 'type'; V.genre = '#solo'; go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'type'; V.genre = '#fav'; go('scripts'); }
 };
+/* 註冊時跳過的步驟，可以在這裡補完或關閉提醒 */
+const todoCard = () => {
+  const o = S.onb; if (!o || o.hidden) return '';
+  const l = [['persona', 'user', '建立 Persona', '讓推薦和 Twin 更像你'], ['stories', 'clap', '選故事喜好', '讓劇本推薦更準']].filter(x => o[x[0]] !== 'done');
+  return !l.length ? '' : `<section class="todo" aria-label="還沒完成的設定"><div class="row between"><b>還有 ${l.length} 個設定可以補完</b><button class="ibtn" data-a="todoHide" aria-label="不再提醒">${ic('close')}</button></div>
+    ${l.map(([k, i, t, d]) => `<button class="todoi" data-a="obStart" data-v="${k}"><i>${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${ic('chev')}</button>`).join('')}</section>`;
+};
 VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const feat = S.scripts.find(s => s.featured) || S.scripts[0];
@@ -342,7 +340,7 @@ VIEWS.home = () => {
   <div class="hello"><h1>${hi}，${esc(S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <button class="hero" data-a="openScript" data-v="${feat.id}"><span class="in"><b>為你推薦</b><b>劇本 × 對象 × 共同體驗</b><span class="small">《${esc(feat.title)}》・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
   <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
-  <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>
+  <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>${todoCard()}
   <div class="sec"><h2>今日推薦</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
   <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">劇本推薦</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">對象推薦</button></div>
   <div class="stack" style="margin-top:12px">${V.htab === 's' ? recS.map(s => `<button class="sitem rec" data-a="openScript" data-v="${s.id}"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="small">符合你的興趣偏好</span><span class="fit">${ic('heart')}${s.match}%</span></span><span class="playc sm" aria-hidden="true">${ic('play')}</span></button>`).join('')
@@ -816,6 +814,7 @@ const SHEETS = {
   settings: () => `<h3>設定與資料</h3>
       <div class="row between" style="padding:10px 0"><span><b>依劇本行為個人化推薦</b><br><span class="small mute">用點擊、收藏、選擇等行為調整推薦</span></span><button class="sw ${S.twin.scriptPersonal !== false ? 'on' : ''}" role="switch" aria-checked="${S.twin.scriptPersonal !== false}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>
       <div class="stack" style="margin-top:8px"><button class="btn ghost block" data-a="exportData">${ic('import')}匯出我的人格資料</button>
+      <button class="btn ghost block" data-a="obStart" data-v="stories">修改故事喜好</button>
       <button class="btn ghost block" data-a="introReplay">重看引導頁</button>
       <button class="btn ghost block" data-a="sheet" data-v="safety">封鎖、檢舉與安全</button>
       <button class="btn ghost block" data-a="sheet" data-v="delMem">刪除 AI 記憶</button>
@@ -904,28 +903,16 @@ A.sheet = (k, el) => {
   V.sheet = { k }; renderSheet();
 };
 A.authmode = () => { V.auEmail = ($('#au-email') || {}).value || ''; $('#view').scrollTop = 0; V.authMode = V.authMode === 'login' ? 'signup' : 'login'; render(); };
-const introGo = n => { if (n < 0 || n > 2) return; V.intro = n; lastRoute = null; render(); const h = $('.intro h1'); if (h) h.focus({ preventScroll: true }); };
-A.introNext = () => introGo(V.intro + 1);
-A.introPrev = () => introGo(V.intro - 1);
 A.introLogin = () => { introSeen(true); V.authMode = 'login'; go('auth'); };
-A.introDone = () => { introSeen(true); if (S.user) return go('home'); V.authMode = 'signup'; go('auth'); };
-A.introReplay = () => { if (holdIdeal(() => A.introReplay())) return; V.intro = 0; go('intro'); };
-{ // 左右滑動換頁；最後一頁要按「開始使用」才離開
-  let x0 = null, y0 = 0;
-  document.addEventListener('touchstart', e => { x0 = V.route === 'intro' && e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (x0 === null || V.route !== 'intro') return;
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) introGo(V.intro + (dx < 0 ? 1 : -1));
-  }, { passive: true });
-}
+A.introDone = () => { introSeen(true); if (S.user) return startOb(0, '', true); V.authMode = 'signup'; go('auth'); };
+A.introReplay = () => { if (holdIdeal(() => A.introReplay())) return; go('intro'); };
 A.pwToggle = (v, el) => {
   const i = $('#au-pw'), show = i.type === 'password'; i.type = show ? 'text' : 'password';
   el.innerHTML = ic(show ? 'eye' : 'eyeoff'); el.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼'); el.setAttribute('aria-pressed', show);
 };
 A.oauth = async p => { const r = await API.auth.oauth(p); if (r && r.unavailable) { V.sheet = { k: 'oauth', p }; renderSheet(); } };
 A.forgot = () => { V.sheet = { k: 'forgot', email: ($('#au-email') || {}).value || '' }; renderSheet(); };
-A.guest = async () => { V.sheet = null; const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); V.ob.step = 0; go('onboard'); };
+A.guest = async () => { V.sheet = null; const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); startOb(0); };
 A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.htab = v => { V.htab = v; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
@@ -938,10 +925,29 @@ A.searchToggle = () => { V.searching = !V.searching; if (!V.searching) V.q = '';
 A.feed = v => { const [a, s] = v.split('|'); if (a === 'invite') A.startRoom(s + '|player'); else if (a === 'twinlog') A.twinLog(); else go('scripts'); };
 
 /* Onboarding */
-A.obChoice = v => { V.ob.choice = v; render(); };
-A.obNext = () => { if (V.ob.choice === 'later') { V.ob.step = 2; } else V.ob.step = 1; render(); };
-A.obSkipPersona = () => { V.ob.step = 2; render(); };
-A.copyPrompt = () => copy(IMPORT_PROMPT);
+const obGo = step => { V.ob.step = step; $('#view').scrollTop = 0; render(); const h = $('.ob h1'); if (h) h.focus({ preventScroll: true }); };
+/* 開始註冊後的步驟；solo 表示從首頁或設定只補做一步 */
+function startOb(step, solo, replay) {
+  const all = OB_Q.flatMap(q => q[1]), picks = (S.interests && S.interests.picks) || [];
+  V.ob = { step, solo: solo || '', replay: !!replay, more: !!solo, choice: 'quick', parsed: null, parsing: false, picks: Object.fromEntries(picks.map(x => [x, true])), custom: picks.filter(x => !all.includes(x)) };
+  go('onboard'); $('#view').scrollTop = 0;
+}
+async function markOb(d) {
+  if (S.onb) ['persona', 'stories'].forEach(k => { if (S.onb[k] === 'done' && d[k] === 'skipped') delete d[k]; });   // 重看引導時略過，不會變回未完成
+  S.onb = Object.assign({ persona: '', stories: '' }, S.onb, d);
+  try { await API.onboarding.save(S.onb); } catch (e) { console.error(e); }
+}
+/* 第一步結束（done 或 skipped）後往下走 */
+async function personaStep(state) {
+  if (V.ob.solo) { if (state === 'done') await markOb({ persona: 'done' }); return go('home'); }
+  await markOb({ persona: state }); obGo(2);
+}
+A.obPickWay = v => { V.ob.choice = v; obGo(1); };
+A.obMore = () => { V.ob.more = true; render(); };
+A.obBack = () => V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step === 0 ? go('intro') : obGo(0);
+A.obSkipPersona = () => personaStep('skipped');
+A.obStart = k => { if (holdIdeal(() => A.obStart(k))) return; startOb(k === 'persona' ? 0 : 2, k); };
+A.todoHide = async () => { await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從 Persona 和設定補上'); };
 A.obParse = async () => {
   const t = ($('#ob-paste') || {}).value || '';
   if (!t.trim()) return toast('先把 AI 的回答貼上來');
@@ -955,10 +961,17 @@ async function mergeImport(parsed, sel) {
   S.persona = await API.persona.save(S.persona);
   return keep.length;
 }
-A.obImportOk = async () => { const n = await mergeImport(V.ob.parsed, V.ob.sel); toast('已加入 ' + n + ' 項資料'); V.ob.step = 2; render(); };
+A.obImportOk = async () => { const n = await mergeImport(V.ob.parsed, V.ob.sel); if (V.ob.solo) toast('已加入 ' + n + ' 項資料'); await personaStep('done'); };
 A.obTag = v => { V.ob.picks[v] = !V.ob.picks[v]; if (!V.ob.picks[v]) V.ob.custom = V.ob.custom.filter(x => x !== v); render(); };
-A.obDone = async () => { await API.interests.save({ picks: Object.keys(V.ob.picks).filter(k => V.ob.picks[k]) }); toast('已依你的喜好整理推薦'); go('home'); };
-A.obSkip = async () => { await API.interests.save({ picks: [], skipped: true }); go('home'); };
+/* 沒有選任何項目就等於略過 */
+A.obDone = async () => {
+  const picks = Object.keys(V.ob.picks).filter(k => V.ob.picks[k]), had = !!(S.interests && (S.interests.picks || []).length);
+  const d = picks.length ? { picks } : { picks, skipped: true };
+  if (picks.length || had || !S.interests) { await API.interests.save(d); S.interests = d; }
+  await markOb({ stories: picks.length ? 'done' : 'skipped' });
+  if (picks.length) toast(V.ob.solo ? '故事喜好已儲存' : '已依你的喜好整理推薦');
+  go('home');
+};
 
 /* Persona */
 A.editField = id => { V.sheet = { k: 'editField', id }; renderSheet(); };
@@ -983,7 +996,7 @@ A.importParse = async () => {
   V.ob.sel = { facts: V.sheet.parsed.facts.map(() => true), confirmed: V.sheet.parsed.confirmed.map(() => true), unconfirmed: V.sheet.parsed.unconfirmed.map(() => false) };
   renderSheet();
 };
-A.importOk = async () => { const n = await mergeImport(V.sheet.parsed, V.ob.sel); V.sheet = null; render(); toast('已加入 ' + n + ' 項資料到「性格補充」'); };
+A.importOk = async () => { const n = await mergeImport(V.sheet.parsed, V.ob.sel); V.sheet = null; if (S.onb) await markOb({ persona: 'done' }); render(); toast('已加入 ' + n + ' 項資料到「性格補充」'); };
 
 /* 理想型 */
 const setCond = (id, o, el) => { Object.assign(icond(id), o); rerenderIdeal(el); };
@@ -1249,7 +1262,7 @@ F.auth = async (form) => {
     const r = su ? await API.auth.signup({ name: d.name.trim(), email: d.email, password: d.password }) : await API.auth.login({ email: d.email, password: d.password });
     S.user = r.user; await loadAll(); V.auEmail = '';
   } catch (e) { console.error(e); $('#au-err').textContent = su ? '沒有註冊成功，請再試一次' : '沒有登入成功，請確認 Email 和密碼'; btn.disabled = false; return; }
-  if (su) { V.ob.step = 0; go('onboard'); } else go('home');
+  if (su) startOb(0); else go('home');
 };
 F.forgot = async form => {
   const email = form.elements.namedItem('email').value.trim();
@@ -1261,7 +1274,7 @@ F.quick = async (form) => {
   Object.keys(d).forEach(k => { const f = field(k); if (f.id) f.value = String(d[k]).trim(); });
   S.persona = await API.persona.save(S.persona);
   const g = await API.persona.generate(); S.persona.desc = g.desc; S.persona = await API.persona.save(S.persona);
-  await refreshMatch(); toast('Persona 已建立，可以隨時修改'); V.ob.step = 2; render();
+  await refreshMatch(); if (V.ob.solo) toast('Persona 已建立，可以隨時修改'); await personaStep('done');
 };
 F.obCustom = form => { const v = form.elements.namedItem('t').value.trim(); if (!v) return; V.ob.picks[v] = true; if (!V.ob.custom.includes(v)) V.ob.custom.push(v); render(); };
 F.field = async (form) => {
@@ -1334,10 +1347,10 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.u
 
 /* ---------- 啟動 ---------- */
 async function loadAll() {
-  const [ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts] = await Promise.all([
-    API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe(), API.home.shortcuts().catch(() => null)]);
+  const [ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb] = await Promise.all([
+    API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe(), API.home.shortcuts().catch(() => null), API.onboarding.get().catch(() => null)]);
   scSaved = null; V.idraft = null;
-  Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts });
+  Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb });
 }
 async function start() {
   try {
@@ -1345,7 +1358,8 @@ async function start() {
     if (S.user) {
       await loadAll();
       const h = location.hash.slice(1);
-      V.route = S.user.isNew && !S.interests ? 'onboard' : NAV.some(n => n[0] === h) ? h : 'home';
+      if (S.user.isNew && !S.interests) return startOb(S.onb && S.onb.persona ? 2 : 0);   // 中途離開，從還沒做的那一步繼續
+      V.route = NAV.some(n => n[0] === h) ? h : 'home';
     } else V.route = introSeen() ? 'auth' : 'intro';
   } catch (e) { console.error(e); V.route = 'auth'; }
   render();
