@@ -7,7 +7,7 @@
 ```
 index.html            頁面骨架與載入順序
 css/app.css           所有樣式（色彩依規格書 3.4）
-assets/               hero_sky.svg（首頁橫幅，原創向量圖）與 logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
+assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖；以及 logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
@@ -30,6 +30,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 | 方法 | 建議路徑 | 說明 |
 | --- | --- | --- |
+| auth.oauth / forgot | GET /auth/oauth/:provider、POST /auth/password/forgot | Google、Apple 登入導向；寄送重設密碼連結。原型都沒有串接，畫面會明確說明 |
 | auth.login / signup / me | POST /auth/login、POST /auth/signup、GET /me | 回傳 `{ user, token }`，token 以 Bearer 帶入 |
 | persona.get / save | GET / PUT /persona | `fields[]` 每項含 `priv: public｜twin｜private` |
 | persona.generate | POST /persona/generate | 回傳 `{ desc, traits }` |

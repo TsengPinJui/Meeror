@@ -189,6 +189,8 @@ window.MockApi = (function () {
     auth: {
       async login({ email }) { await wait(); db.user = db.user && db.user.email === email ? db.user : { name: email.split('@')[0] || '旅人', email }; save(); return { user: db.user, token: 'mock' }; },
       async signup({ name, email }) { await wait(); db = fresh(); db.user = { name: name || '旅人', email, isNew: true }; save(); return { user: db.user, token: 'mock' }; },
+      async oauth() { return { unavailable: true }; },        // 原型沒有串接第三方登入
+      async forgot() { await wait(); return { ok: true }; },   // 不會寄信
       async logout() { db.user = null; save(); },
       async me() { return db.user; }
     },

@@ -44,6 +44,8 @@
     auth: {
       login: async b => { const r = await req('POST', '/auth/login', b); setToken(r.token); return r; },
       signup: async b => { const r = await req('POST', '/auth/signup', b); setToken(r.token); return r; },
+      oauth: async provider => { location.href = C.API_BASE_URL + '/auth/oauth/' + provider; },     // google｜apple，導向第三方登入
+      forgot: email => req('POST', '/auth/password/forgot', { email }),
       logout: async () => { setToken(null); },
       me: () => token ? req('GET', '/me') : Promise.resolve(null)
     },

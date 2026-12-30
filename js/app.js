@@ -15,6 +15,8 @@ const IC = {
   heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
   clap: '<rect x="3" y="10" width="18" height="11" rx="2.5"/><path d="M3.4 7.2 18.8 3.4l.8 3L4.2 10.2z"/><path class="cut" d="M8 6.2l2.4 2.4M13 5l2.4 2.4"/>',
   chat: '<path d="M12 4c-5 0-9 3.3-9 7.6 0 2.4 1.3 4.5 3.3 5.9L5.6 21l4-2.1c.8.2 1.6.2 2.4.2 5 0 9-3.2 9-7.5S17 4 12 4z"/><path class="cut" d="M8.3 11.6h.01M12 11.6h.01M15.7 11.6h.01" stroke-width="2.4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6.5L20 7"/>',
+  eyeoff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
   arrow: '<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>',
   sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
@@ -39,7 +41,7 @@ const IC = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  gear: '<path d="M10.2 5.2L10.4 2.4L13.6 2.4L13.8 5.2L15.6 6.0L17.6 4.1L19.9 6.4L18.0 8.4L18.8 10.2L21.6 10.4L21.6 13.6L18.8 13.8L18.0 15.6L19.9 17.6L17.6 19.9L15.6 18.0L13.8 18.8L13.6 21.6L10.4 21.6L10.2 18.8L8.4 18.0L6.4 19.9L4.1 17.6L6.0 15.6L5.2 13.8L2.4 13.6L2.4 10.4L5.2 10.2L6.0 8.4L4.1 6.4L6.4 4.1L8.4 6.0z"/><circle cx="12" cy="12" r="3"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -184,22 +186,27 @@ function go(r) {
 const VIEWS = {};
 
 /* ---------- 註冊／登入 ---------- */
+const MARK = {
+  google: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
+  apple: '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>'
+};
 VIEWS.auth = () => {
-  const su = V.authMode === 'signup';
-  return `<div class="auth">
-    <div class="logo"><img src="${LOGO_MAIN}" alt="鏡伴 Meeror 標誌"></div>
-    <h1>鏡伴<span>Meeror</span></h1>
-    <p class="tag">人格 × 互動 × 劇本<br>讓每一次相遇，都成為一段故事的開始</p>
-    <form data-s="auth" class="stack" novalidate>
-      ${su ? `<div><label class="f" for="au-name">暱稱</label><input class="inp" id="au-name" name="name" autocomplete="nickname" placeholder="大家怎麼稱呼你" required></div>` : ''}
-      <div><label class="f" for="au-email">Email</label><input class="inp" id="au-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
-      <div><label class="f" for="au-pw">密碼</label><input class="inp" id="au-pw" name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" placeholder="至少 8 個字元" required></div>
-      <p class="note" id="au-err" role="alert"></p>
-      <button class="btn block" type="submit">${su ? '建立帳號' : '登入'}</button>
+  const su = V.authMode === 'signup', t = su ? '註冊' : '登入';
+  const inp = (id, icon, label, attrs, extra = '') => `<div class="afield">${ic(icon)}<label class="sr" for="${id}">${label}</label><input id="${id}" placeholder="${label}" required ${attrs}>${extra}</div>`;
+  return `<div class="auth ${su ? 'su' : ''}">
+    <header class="ahero"><img src="${LOGO_MAIN}" alt=""><h1>鏡伴<span>Meeror</span></h1><p>讓每一次相遇，<br>都成為一段故事的開始。</p></header>
+    <form data-s="auth" novalidate>
+      ${su ? inp('au-name', 'user', '暱稱', 'name="name" autocomplete="nickname" maxlength="20"') : ''}
+      ${inp('au-email', 'mail', 'Email', `name="email" type="email" inputmode="email" autocomplete="email" value="${esc(V.auEmail || '')}"`)}
+      ${inp('au-pw', 'lock', su ? '密碼（至少 8 個字元）' : '密碼', `name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}"`, `<button type="button" data-a="pwToggle" aria-label="顯示密碼" aria-pressed="false">${ic('eyeoff')}</button>`)}
+      <div class="ahelp"><p id="au-err" role="alert"></p>${su ? '' : '<button type="button" data-a="forgot">忘記密碼？</button>'}</div>
+      <button class="abtn" type="submit">${su ? '建立帳號' : '登入'}${ic('chev')}</button>
     </form>
-    <div class="switch">${su ? '已經有帳號了？' : '還沒有帳號？'}<button data-a="authmode">${su ? '登入' : '建立帳號'}</button></div>
-    <button class="btn line block" data-a="guest">先以訪客身分逛逛</button>
-    <p class="note" style="text-align:center;margin-top:16px;color:#8d97b3">原型階段：帳號與資料只存在這台裝置的瀏覽器，不會送出</p>
+    <div class="aor">或使用以下方式${t}</div>
+    <div class="asocial">${[['google', 'Google'], ['apple', 'Apple']].map(([k, n]) => `<button data-a="oauth" data-v="${k}">${MARK[k]}使用 ${n} ${t}</button>`).join('')}</div>
+    <p class="aswitch">${su ? '已經有帳號？' : '還沒有帳號？'}<button data-a="authmode">${su ? '立即登入' : '立即註冊'}${ic('chev')}</button></p>
+    <button class="aguest" data-a="guest">先以訪客身分逛逛</button>
+    ${API.isMock ? '<p class="anote">原型階段，資料只存在這台裝置</p>' : ''}
   </div>`;
 };
 
@@ -702,6 +709,9 @@ function renderSheet() {
   el.querySelector('.panel').dataset.h = body;
 }
 const SHEETS = {
+  oauth: s => `<h3>${s.p === 'apple' ? 'Apple' : 'Google'} 登入還沒開放</h3><p class="small">目前是原型，尚未串接這項服務。可以先用 Email 登入，或以訪客身分逛逛。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="guest">以訪客身分逛逛</button><button class="btn line block" data-a="closeSheet">返回登入</button></div>`,
+  forgot: s => s.done ? `<h3>${s.mock ? '原型不會寄出信件' : '請查看信箱'}</h3><p class="small">${s.mock ? '正式版會寄送重設密碼的連結到你的 Email。原型沒有保存密碼，輸入任意 8 個字元以上就能登入。' : '如果這個 Email 已經註冊，你會收到重設密碼的連結。'}</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">返回登入</button>`
+    : `<h3>忘記密碼</h3><p class="small">輸入註冊時使用的 Email，取得重設密碼的連結。</p><form data-s="forgot" class="stack" style="margin-top:14px" novalidate><label class="f" for="fp-email">Email</label><input class="inp" id="fp-email" name="email" type="email" autocomplete="email" value="${esc(s.email)}"><p class="note" id="fp-err" role="alert"></p><button class="btn block" type="submit">送出</button></form>`,
   idealLeave: () => `<h3>還沒儲存理想型設定</h3><p class="small">離開後，這次的修改會消失。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="idealLeave" data-v="save">儲存並離開</button><button class="btn danger block" data-a="idealLeave" data-v="drop">不儲存，直接離開</button><button class="btn line block" data-a="closeSheet">繼續編輯</button></div>`,
   idealReset: () => `<h3>全部重設？</h3><p class="small">所有條件都會清空並改為無偏好。按「儲存設定」後才會生效。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="idealReset">全部重設</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   genre: () => {
@@ -791,8 +801,14 @@ A.sheet = (k, el) => {
   if (k === 'shareScript') { V.sheet = { k, script: (el && el.dataset.x) || (V.chat ? null : null) }; return renderSheet(); }
   V.sheet = { k }; renderSheet();
 };
-A.authmode = () => { V.authMode = V.authMode === 'login' ? 'signup' : 'login'; render(); };
-A.guest = async () => { const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); V.ob.step = 0; go('onboard'); };
+A.authmode = () => { V.auEmail = ($('#au-email') || {}).value || ''; $('#view').scrollTop = 0; V.authMode = V.authMode === 'login' ? 'signup' : 'login'; render(); };
+A.pwToggle = (v, el) => {
+  const i = $('#au-pw'), show = i.type === 'password'; i.type = show ? 'text' : 'password';
+  el.innerHTML = ic(show ? 'eye' : 'eyeoff'); el.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼'); el.setAttribute('aria-pressed', show);
+};
+A.oauth = async p => { const r = await API.auth.oauth(p); if (r && r.unavailable) { V.sheet = { k: 'oauth', p }; renderSheet(); } };
+A.forgot = () => { V.sheet = { k: 'forgot', email: ($('#au-email') || {}).value || '' }; renderSheet(); };
+A.guest = async () => { V.sheet = null; const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); V.ob.step = 0; go('onboard'); };
 A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.htab = v => { V.htab = v; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
@@ -1103,14 +1119,25 @@ function copy(t) {
 
 /* ---------- 表單送出 ---------- */
 const F = {};
+const isEmail = v => /^\S+@\S+\.\S+$/.test(v || '');
 F.auth = async (form) => {
-  const d = Object.fromEntries(new FormData(form)), err = $('#au-err');
-  if (!/^\S+@\S+\.\S+$/.test(d.email || '')) { err.textContent = '請輸入有效的 Email'; return; }
-  if ((d.password || '').length < 8) { err.textContent = '密碼至少需要 8 個字元'; return; }
-  if (V.authMode === 'signup' && !(d.name || '').trim()) { err.textContent = '請輸入暱稱'; return; }
-  const r = V.authMode === 'signup' ? await API.auth.signup({ name: d.name.trim(), email: d.email, password: d.password }) : await API.auth.login({ email: d.email, password: d.password });
-  S.user = r.user; await loadAll();
-  if (V.authMode === 'signup') { V.ob.step = 0; go('onboard'); } else go('home');
+  const d = Object.fromEntries(new FormData(form)), su = V.authMode === 'signup', btn = form.querySelector('[type=submit]');
+  form.querySelectorAll('[aria-invalid]').forEach(i => i.removeAttribute('aria-invalid')); $('#au-err').textContent = '';
+  const bad = (id, t) => { const i = $(id); i.setAttribute('aria-invalid', 'true'); i.focus(); $('#au-err').textContent = t; };
+  if (su && !(d.name || '').trim()) return bad('#au-name', '請輸入暱稱');
+  if (!isEmail(d.email)) return bad('#au-email', '請輸入有效的 Email');
+  if ((d.password || '').length < 8) return bad('#au-pw', '密碼至少需要 8 個字元');
+  btn.disabled = true;
+  try {
+    const r = su ? await API.auth.signup({ name: d.name.trim(), email: d.email, password: d.password }) : await API.auth.login({ email: d.email, password: d.password });
+    S.user = r.user; await loadAll(); V.auEmail = '';
+  } catch (e) { console.error(e); $('#au-err').textContent = su ? '沒有註冊成功，請再試一次' : '沒有登入成功，請確認 Email 和密碼'; btn.disabled = false; return; }
+  if (su) { V.ob.step = 0; go('onboard'); } else go('home');
+};
+F.forgot = async form => {
+  const email = form.elements.namedItem('email').value.trim();
+  if (!isEmail(email)) { $('#fp-err').textContent = '請輸入有效的 Email'; return; }
+  await API.auth.forgot(email); V.sheet = { k: 'forgot', done: true, mock: API.isMock }; renderSheet();
 };
 F.quick = async (form) => {
   const d = Object.fromEntries(new FormData(form));
