@@ -55,6 +55,7 @@ window.MockApi = (function () {
   /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
   db.swipes = db.swipes || []; db.saved = db.saved || []; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
   db.works = db.works || clone(D.works); db.links = db.links || []; db.takedowns = db.takedowns || [];
+  db.sessions = db.sessions || []; db.reviews = db.reviews || []; db.helpful = db.helpful || []; db.reviewReports = db.reviewReports || [];
   /* 補上新版欄位：相處風格、Twin 的選項式個性（舊版是 0–100 數值） */
   D.persona.fields.forEach((f, i) => { if (!db.persona.fields.some(x => x.id === f.id)) db.persona.fields.splice(i, 0, clone(f)); });
   if (!db.twin.style) {
@@ -69,7 +70,7 @@ window.MockApi = (function () {
   });
   function fresh() {
     return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: defaultIdeal(), twin: clone(D.twin),
-      works: clone(D.works), links: [], takedowns: [],
+      works: clone(D.works), links: [], takedowns: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
       interests: null, favs: ['s2'], swipes: [], saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
@@ -221,7 +222,34 @@ window.MockApi = (function () {
     const brief = x => x && { id: x.id, title: x.title, creator: creatorName(x.creator_user_id) };
     const { answers, story, ...pub } = clone(w);
     return Object.assign(pub, { fav: db.favs.includes(w.id), coverAsset: clone(D.sceneLibrary.find(a => a.scene_asset_id === w.cover)), creator: creatorName(w.creator_user_id), mine: w.creator_user_id === 'me',
-      derivation_type: w.parent_script_id ? 'derivative' : 'original', origin_creator_user_id: o ? o.creator_user_id : null, parent: brief(p) || null, origin: brief(o) || null, rights: rights(w) });
+      derivation_type: w.parent_script_id ? 'derivative' : 'original', origin_creator_user_id: o ? o.creator_user_id : null, parent: brief(p) || null, origin: brief(o) || null, rights: rights(w) }, recommend(w));
+  }
+  /* ---------- 評價與推薦（規格書 28） ---------- */
+  const ASPECTS = ['worldbuilding', 'character', 'story', 'interaction'];
+  const sampleReviews = D.reviews.map(([sid, uid, overall, a, text, helpful, day], i) => ({ review_id: 'sample' + i, script_id: sid, script_version_id: sid + '@1', user_id: uid, overall_rating: overall,
+    ratings: Object.fromEntries(ASPECTS.map((k, n) => [k, a[n]])), comment_text: text, helpful, created_at: day + 'T12:00:00Z', updated_at: day + 'T12:00:00Z' }));
+  const reviewsOf = id => db.reviews.filter(r => r.script_id === id).concat(sampleReviews.filter(r => r.script_id === id && !(db.blocked || []).includes(r.user_id)));
+  const mean = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null, r1 = n => n == null ? null : Math.round(n * 10) / 10;
+  function summary(id) {
+    const l = reviewsOf(id);
+    return { average: r1(mean(l.map(r => r.overall_rating))), count: l.length, aspects: Object.fromEntries(ASPECTS.map(k => { const v = l.map(r => r.ratings[k]).filter(Boolean); return [k, { average: r1(mean(v)), count: v.length }]; })) };
+  }
+  /* 推薦＝原本依 Persona 與興趣算的契合度，加上作品品質訊號（評價少時往平均靠攏）與個人偏好訊號（自己的評價、遊玩、收藏）。權重為暫定。
+   * 自己的低分只影響自己的推薦；關閉「依劇本行為個人化推薦」時不使用個人偏好訊號 */
+  function recommend(w) {
+    const s = summary(w.id), quality = (((s.average || 4) * s.count + 4 * 5) / (s.count + 5) - 4) * 8, reasons = [];
+    let personal = 0;
+    if (db.twin.scriptPersonal !== false) {
+      const share = id => { const o = work(id); return o && o.id !== w.id && o.genres.some(g => w.genres.includes(g)); };
+      const mine = db.reviews.filter(r => share(r.script_id)), own1 = db.reviews.find(r => r.script_id === w.id), liked = mean(mine.map(r => r.overall_rating - 3));
+      if (liked != null) personal += liked * 3;
+      if (own1) personal += (own1.overall_rating - 3) * 3;
+      if (liked > 0) reasons.push('你喜歡過同類型的劇本');
+      else if (db.sessions.some(x => x.status === 'completed' && share(x.script_id))) { personal += 2; reasons.push('你玩過同類型的劇本'); }
+      else if (db.favs.some(share)) { personal += 1; reasons.push('和你收藏的劇本類型相近'); }
+    }
+    if (!reasons.length && s.count >= 3 && s.average >= 4.5) reasons.push('玩家評價很高');
+    return { match: Math.max(30, Math.min(99, Math.round(w.match + quality + personal))), match_reasons: reasons, rating: { average: s.average, count: s.count } };
   }
   const need = (id, right) => { const w = work(id); if (!w) throw new Error('找不到作品'); if (right && !rights(w)[right]) throw new Error('目前的作品狀態或授權不允許這個操作'); return w; };
   const own = id => { const w = need(id); if (w.creator_user_id !== 'me') throw new Error('只有作者可以修改'); return w; };
@@ -251,6 +279,7 @@ window.MockApi = (function () {
 
   /* ---------- 房間 ---------- */
   const rooms = {};
+  const openSession = r => { const w = work(r.scriptId); r.session = 'ps' + Date.now().toString(36) + rnd(1000); db.sessions.push({ id: r.session, script_id: r.scriptId, script_version_id: r.scriptId + '@' + (w.version || 1), status: 'playing', started_at: new Date().toISOString() }); save(); };
   function chatPreview(c) {
     const m = c.msgs[c.msgs.length - 1] || {};
     if (m.kind === 'invite') { const s = work(m.script); return (m.from ? m.from + '：' : '') + '分享了劇本《' + (s ? s.title : '') + '》'; }
@@ -282,7 +311,7 @@ window.MockApi = (function () {
         const p = db.persona;
         return { fields: p.fields.filter(f => f.priv === 'public').map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '', traits: p.traits };
       },
-      async exportData() { return { persona: db.persona, ideal: db.ideal, twin: db.twin, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, exportedAt: new Date().toString() }; },
+      async exportData() { return { persona: db.persona, ideal: db.ideal, twin: db.twin, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, reviews: db.reviews, exportedAt: new Date().toString() }; },
       async deleteMemory() { await wait(); return { ok: true }; },
       async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); return { ok: true }; }
     },
@@ -352,7 +381,7 @@ window.MockApi = (function () {
         if (Array.isArray(d.genres) && d.genres.length && !w.parent_script_id) w.genres = d.genres.slice(0, 3);
         if (d.license_policy) w.license_policy = LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(lim.license))] || w.license_policy;
         if (d.share_permission != null) w.share_permission = !!d.share_permission && lim.share;
-        if (d.lines) { w.story = w.story || storyOf(id); Object.keys(d.lines).forEach(n => { const node = w.story.nodes[n], t = d.lines[n]; if (node) node.lines.forEach((l, i) => { if (typeof t[i] === 'string' && t[i].trim()) l.t = t[i].trim().slice(0, 400); }); }); }
+        if (d.lines) { w.version = (w.version || 1) + 1; w.story = w.story || storyOf(id); Object.keys(d.lines).forEach(n => { const node = w.story.nodes[n], t = d.lines[n]; if (node) node.lines.forEach((l, i) => { if (typeof t[i] === 'string' && t[i].trim()) l.t = t[i].trim().slice(0, 400); }); }); }
         save(); return present(w);
       },
       async publish(id) { const w = own(id); if (w.publication_status === 'violation') throw new Error('違規下架的作品不能重新發布'); if (!limits(w).publish) throw new Error('上游作品的授權不允許公開發布'); w.publication_status = 'public'; save(); return present(w); },
@@ -403,7 +432,14 @@ window.MockApi = (function () {
           every(id, 2600, () => emit('room:' + id, { type: 'comment', text: D.spectatorComments[rnd(D.spectatorComments.length)], by: '觀眾' + (rnd(90) + 10) }));
           if (r.as === 'spectator') later(id, 9000, () => emit('room:' + id, { type: 'player-left', name: '阿哲', role: '助手' }));
         }
+        if (r.as === 'player') openSession(r);
         return clone(r);
+      },
+      /* 玩家自行結束或走到結局，都算完成這次體驗，取得評價資格 */
+      async finish(roomId, ended_by) {
+        const r = rooms[roomId], x = r && db.sessions.find(x => x.id === r.session); if (!x) return null;
+        if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.completed_at = new Date().toISOString(); save(); }
+        return clone(x);
       },
       async sync(roomId, nodeId, n) {           // 進入新節點：伺服器開啟這一輪投票
         const r = rooms[roomId]; if (!r) return;
@@ -452,11 +488,41 @@ window.MockApi = (function () {
         const r = rooms[roomId]; if (r) r.players.forEach(p => { if (p.role === role) p.left = true; });
         return { status: 'queued', position: 1 };
       },
-      async becomePlayer(roomId, role) { const r = rooms[roomId]; if (r) { r.as = 'player'; r.players = r.players.filter(p => p.role !== role); } return true; },
+      async becomePlayer(roomId, role) { const r = rooms[roomId]; if (r) { r.as = 'player'; openSession(r); r.players = r.players.filter(p => p.role !== role); } return true; },
       async leave(roomId) { stop(roomId); stop(roomId + ':tally'); delete rooms[roomId]; },
       async saveMemory(roomId, summary) { db.memories.push(Object.assign({ id: 'mem' + Date.now(), at: new Date().toISOString() }, summary)); save(); return true; },
       async memories() { return db.memories.map((m, i) => { const w = work(m.script); return Object.assign({ id: 'old' + i, title: w ? w.title : '已移除的劇本' }, clone(m)); }).reverse(); },
       async removeMemory(id) { db.memories = db.memories.filter((m, i) => (m.id || 'old' + i) !== id); save(); return true; }
+    },
+    reviews: {
+      /* sort：new｜helpful。can_review 由完成紀錄決定；作者不能評自己的作品 */
+      async list(id, sort) {
+        const w = need(id), mine = db.reviews.find(r => r.script_id === id), key = sort === 'helpful' ? r => r.helpful + (db.helpful.includes(r.review_id) ? 1 : 0) : r => r.updated_at;
+        const items = reviewsOf(id).filter(r => r !== mine).sort((a, b) => key(a) < key(b) ? 1 : -1).map(r => Object.assign(clone(r), { user_name: creatorName(r.user_id), helpful: r.helpful + (db.helpful.includes(r.review_id) ? 1 : 0), marked: db.helpful.includes(r.review_id), reported: db.reviewReports.some(x => x.review_id === r.review_id) }));
+        return { script: present(w), summary: summary(id), mine: mine ? clone(mine) : null, items, can_review: w.creator_user_id !== 'me' && db.sessions.some(x => x.script_id === id && x.status === 'completed') };
+      },
+      /* 每人每部作品只有一則有效評價，再次送出是更新，舊內容留在 history */
+      async submit(id, d) {
+        const w = need(id), done = db.sessions.filter(x => x.script_id === id && x.status === 'completed').pop();
+        if (w.creator_user_id === 'me') throw new Error('不能評價自己的作品'); if (!done) throw new Error('結束一次體驗後才能評價');
+        const star = n => Number.isInteger(n) && n >= 1 && n <= 5; if (!star(d.overall_rating)) throw new Error('請先選整體評分');
+        const now = new Date().toISOString(), text = String(d.comment_text || '').trim().slice(0, 500), ratings = {}; ASPECTS.forEach(k => { if (star((d.ratings || {})[k])) ratings[k] = d.ratings[k]; });
+        let r = db.reviews.find(x => x.script_id === id); if (!r) { r = { review_id: 'rv' + Date.now().toString(36), script_id: id, user_id: 'me', helpful: 0, created_at: now, history: [] }; db.reviews.push(r); }
+        else r.history.push({ overall_rating: r.overall_rating, ratings: r.ratings, comment_text: r.comment_text, script_version_id: r.script_version_id, updated_at: r.updated_at });
+        /* 異常訊號只留給人工複核，不會自動處罰 */
+        const same = text.length > 5 && db.reviews.concat(sampleReviews).some(x => x !== r && x.comment_text === text), burst = db.reviews.filter(x => Date.parse(now) - Date.parse(x.updated_at || 0) < 6e5).length >= 5;
+        Object.assign(r, { overall_rating: d.overall_rating, ratings, comment_text: text, script_version_id: done.script_version_id, completion_session_id: done.id, updated_at: now, flags: [same && 'duplicate_text', burst && 'burst'].filter(Boolean) });
+        save(); return clone(r);
+      },
+      async remove(id) { db.reviews = db.reviews.filter(r => r.script_id !== id); save(); return { ok: true }; },
+      async helpful(reviewId, on) { db.helpful = db.helpful.filter(x => x !== reviewId); if (on) db.helpful.push(reviewId); save(); return { ok: true }; },
+      async report(reviewId, reason) { if (!db.reviewReports.some(x => x.review_id === reviewId)) db.reviewReports.push({ review_id: reviewId, reason, status: 'pending', at: new Date().toISOString() }); save(); return { status: 'pending' }; },
+      /* 作者看的評論整理。原型用關鍵字分類，每一點都附上原評論；正式版改由 AI 產生，仍須附依據與樣本數 */
+      async insight(id) {
+        own(id); const l = reviewsOf(id).filter(r => r.comment_text), MIN = 5; if (l.length < MIN) return { sample: l.length, required: MIN, enough: false, positives: [], issues: [] };
+        const group = rules => rules.map(([label, re]) => ({ label, evidence: l.map(r => { const t = r.comment_text.split(/[，。；！？,.!?\n]/).find(x => re.test(x)); return t && { review_id: r.review_id, text: t.trim() }; }).filter(Boolean) })).filter(x => x.evidence.length).sort((a, b) => b.evidence.length - a.evidence.length);
+        return { sample: l.length, required: MIN, enough: true, positives: group([['氛圍有沉浸感', /氛圍|沉浸|畫面/], ['設定吸引人', /設定有趣|喜歡.*設定|點子/], ['角色互動自然', /對話很自然|角色.*(喜歡|立體)/]]), issues: group([['結局可以更完整', /結局.*(倉促|再長|太快|短)/], ['希望有更多選項', /選項.*(少|差別不大)|多一點互動/], ['節奏需要調整', /節奏.*(慢|拖)|太長/]]) };
+      }
     },
     chat: {
       async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self')).map(c => ({ id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch' })); },

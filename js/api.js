@@ -106,9 +106,18 @@
       requestTakeover: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover', { role }),
       becomePlayer: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover/accept', { role }),
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
+      finish: (roomId, ended_by) => req('POST', '/rooms/' + roomId + '/finish', { ended_by }),   // player｜ending，回傳完成紀錄
       saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
       memories: () => req('GET', '/memories'),
       removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))
+    },
+    reviews: {
+      list: (id, sort) => req('GET', '/scripts/' + encodeURIComponent(id) + '/reviews?sort=' + (sort || 'new')),   // { script, summary, mine, items, can_review }
+      submit: (id, d) => req('PUT', '/scripts/' + encodeURIComponent(id) + '/reviews/mine', d),
+      remove: id => req('DELETE', '/scripts/' + encodeURIComponent(id) + '/reviews/mine'),
+      helpful: (reviewId, on) => req(on ? 'PUT' : 'DELETE', '/reviews/' + encodeURIComponent(reviewId) + '/helpful'),
+      report: (reviewId, reason) => req('POST', '/reviews/' + encodeURIComponent(reviewId) + '/reports', { reason }),
+      insight: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/reviews/insight')   // 只有作者能讀
     },
     chat: {
       list: () => req('GET', '/chats'),
