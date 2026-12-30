@@ -24,6 +24,13 @@ window.MOCK_DATA = {
       { id: 'edu', group: '背景資料', label: '學經歷', value: '資訊工程學系／前端工程師', priv: 'twin' },
       { id: 'zodiac', group: '背景資料', label: '星座', value: '天秤座', priv: 'public' },
       { id: 'mbti', group: '背景資料', label: 'MBTI', value: 'INTJ', priv: 'public' },
+      { id: 'extraversion', group: '相處風格', label: '外向程度', value: '', priv: 'public', type: 'select', options: ['', '外向', '內外向平衡', '內向'] },
+      { id: 'emotion', group: '相處風格', label: '情緒表達', value: '', priv: 'public', type: 'select', options: ['', '內斂', '適中', '外顯'] },
+      { id: 'maturity', group: '相處風格', label: '成熟程度', value: '', priv: 'public', type: 'select', options: ['', '成熟穩重', '活潑有趣'] },
+      { id: 'humor', group: '相處風格', label: '幽默感', value: '', priv: 'public', type: 'select', options: ['', '喜歡幽默', '偏好認真'] },
+      { id: 'attitude', group: '相處風格', label: '生活態度', value: '', priv: 'public', type: 'select', options: ['', '積極上進', '隨性自在', '兩者兼具'] },
+      { id: 'social', group: '相處風格', label: '社交需求', value: '', priv: 'public', type: 'select', options: ['', '喜歡社交', '偏好獨處', '平衡型'] },
+      { id: 'communication', group: '相處風格', label: '溝通方式', value: '', priv: 'public', type: 'select', options: ['', '直接坦率', '委婉體貼'] },
       { id: 'extra', group: '背景資料', label: '性格補充', value: '慢熟，但熟了很能聊；遇到問題習慣先想清楚再說。', priv: 'twin' }
     ],
     desc: '我是一個理性、好奇心強且目標導向的人，喜歡思考、探索新知與解決問題，也重視深度交流與長期成長。週末常去山裡走走，或和朋友開一局推理桌遊。',
@@ -38,9 +45,27 @@ window.MOCK_DATA = {
     unknown: ['理想的週末安排', '對遠距關係的看法']
   },
 
+  /* 選項的可接受範圍（規格書 25）：每個維度各自定義，不共用規則。
+   * 每個選項：core 偏好核心、ok 可接受、edge 容許邊界；沒列到的值就是範圍外。
+   * rule 是各區的符合程度，用於加分條件排序；必要條件只要落在範圍內就通過。
+   * 規格書說明映射表需經產品測試確認，以下是原型暫定值。 */
+  compat: {
+    rule: { core: 1, ok: 0.8, edge: 0.5 },
+    goal: { '交朋友': { core: ['交朋友'] }, '曖昧探索': { core: ['曖昧探索'], edge: ['認真交往'] }, '認真交往': { core: ['認真交往'], ok: ['長期關係'], edge: ['曖昧探索'] }, '長期關係': { core: ['長期關係'], ok: ['認真交往'] } },
+    space: { '喜歡常常相處': { core: ['喜歡常常相處'], ok: ['都可以'] }, '各自保有空間': { core: ['各自保有空間'], ok: ['都可以'] } },
+    extraversion: { '外向': { core: ['外向'], edge: ['內外向平衡'] }, '內向': { core: ['內向'], edge: ['內外向平衡'] } },
+    emotion: { '內斂': { core: ['內斂'], edge: ['適中'] }, '適中': { core: ['適中'], edge: ['內斂', '外顯'] }, '外顯': { core: ['外顯'], edge: ['適中'] } },
+    maturity: { '成熟穩重': { core: ['成熟穩重'], edge: ['活潑有趣'] }, '活潑有趣': { core: ['活潑有趣'], edge: ['成熟穩重'] } },
+    humor: { '喜歡幽默': { core: ['喜歡幽默'] }, '偏好認真': { core: ['偏好認真'] } },
+    attitude: { '積極上進': { core: ['積極上進'], ok: ['兩者兼具'] }, '隨性自在': { core: ['隨性自在'], ok: ['兩者兼具'] }, '兩者兼具': { core: ['兩者兼具'], edge: ['積極上進', '隨性自在'] } },
+    social: { '喜歡社交': { core: ['喜歡社交'], edge: ['平衡型'] }, '偏好獨處': { core: ['偏好獨處'], edge: ['平衡型'] }, '平衡型': { core: ['平衡型'], edge: ['喜歡社交', '偏好獨處'] } },
+    communication: { '直接坦率': { core: ['直接坦率'] }, '委婉體貼': { core: ['委婉體貼'] } }
+  },
+
   /* 理想型條件定義（畫面依 condition_type 決定輸入元件；新增條件只要在這裡加一筆）
    * range  雙端範圍（min、max、step、unit、slack＝條件彈性最寬時可放寬的數值）
-   * choice 2–4 個文字選項單選（any＝選了等於不限制；covers＝對方選這項時也算符合哪些選項）
+   * choice 2–4 個文字選項單選（any＝選了等於不限制）
+   * compat 選項的可接受範圍，見下方 compat 說明；沒有 compat 的分類條件（性別、MBTI 等）才用完全相同判斷
    * multi  多選　select 下拉單選（rank＝由低到高，選了代表「以上」）
    * tags   標籤多選，可搜尋與自訂　text 自由文字，不自動比對
    * field  對應到對方資料的欄位 */
@@ -67,11 +92,13 @@ window.MOCK_DATA = {
       { condition_id: 'emotion', category: 'personality', condition_type: 'choice', label: '情緒表達', field: 'emotion', options: ['內斂', '適中', '外顯'] },
       { condition_id: 'maturity', category: 'personality', condition_type: 'choice', label: '成熟程度', field: 'maturity', options: ['成熟穩重', '活潑有趣', '都可以'], any: '都可以' },
       { condition_id: 'humor', category: 'personality', condition_type: 'choice', label: '幽默感', field: 'humor', options: ['喜歡幽默', '偏好認真', '都可以'], any: '都可以' },
-      { condition_id: 'attitude', category: 'personality', condition_type: 'choice', label: '生活態度', field: 'attitude', options: ['積極上進', '隨性自在', '兩者兼具'], covers: { '兩者兼具': ['積極上進', '隨性自在'] } },
+      { condition_id: 'attitude', category: 'personality', condition_type: 'choice', label: '生活態度', field: 'attitude', options: ['積極上進', '隨性自在', '兩者兼具'] },
       { condition_id: 'social', category: 'personality', condition_type: 'choice', label: '社交需求', field: 'social', options: ['喜歡社交', '偏好獨處', '平衡型'] },
       { condition_id: 'communication', category: 'personality', condition_type: 'choice', label: '溝通方式', field: 'communication', options: ['直接坦率', '委婉體貼', '都可以'], any: '都可以' },
-      { condition_id: 'interests', category: 'lifestyle', condition_type: 'tags', label: '興趣', field: 'interests', prefix: '喜歡', options: ['旅行', '電影', '音樂', '閱讀', '運動', '美食', '戶外活動', '電玩', '藝術', '科技', '桌遊', '攝影'], placeholder: '搜尋或新增興趣' },
-      { condition_id: 'habits', category: 'lifestyle', condition_type: 'tags', label: '生活習慣', field: 'habits', options: ['不抽菸', '少喝酒', '早睡早起', '規律運動', '喜歡下廚', '養寵物'], placeholder: '搜尋或新增生活習慣' },
+      { condition_id: 'interests', category: 'lifestyle', condition_type: 'tags', label: '興趣', field: 'interests', prefix: '喜歡', options: ['旅行', '電影', '音樂', '閱讀', '運動', '美食', '戶外活動', '電玩', '藝術', '科技', '桌遊', '攝影'], placeholder: '搜尋或新增興趣',
+        aliases: { '旅遊': '旅行', '出國': '旅行', '看電影': '電影', '影集': '電影', '聽音樂': '音樂', '看書': '閱讀', '讀書': '閱讀', '健身': '運動', '跑步': '運動', '吃美食': '美食', '露營': '戶外活動', '爬山': '戶外活動', '打電動': '電玩', '遊戲': '電玩', '電動': '電玩', '桌上遊戲': '桌遊', '拍照': '攝影', '3c': '科技' } },
+      { condition_id: 'habits', category: 'lifestyle', condition_type: 'tags', label: '生活習慣', field: 'habits', options: ['不抽菸', '少喝酒', '早睡早起', '規律運動', '喜歡下廚', '養寵物'], placeholder: '搜尋或新增生活習慣',
+        aliases: { '不吸菸': '不抽菸', '禁菸': '不抽菸', '不喝酒': '少喝酒', '早起': '早睡早起', '早睡': '早睡早起', '常運動': '規律運動', '下廚': '喜歡下廚', '煮飯': '喜歡下廚', '養貓': '養寵物', '養狗': '養寵物' } },
       { condition_id: 'mbti', category: 'background', condition_type: 'multi', label: 'MBTI', field: 'mbti', options: ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'] },
       { condition_id: 'zodiac', category: 'background', condition_type: 'multi', label: '星座', field: 'zodiac', options: ['牡羊座', '金牛座', '雙子座', '巨蟹座', '獅子座', '處女座', '天秤座', '天蠍座', '射手座', '摩羯座', '水瓶座', '雙魚座'] },
       { condition_id: 'education', category: 'background', condition_type: 'select', label: '學歷', field: 'education', options: ['高中職', '大學', '碩士', '博士'], rank: true },
@@ -90,7 +117,8 @@ window.MOCK_DATA = {
   },
 
   twin: {
-    proactive: 40, share: 30, humor: 60, emotion: 50,
+    style: { proactive: 'mid', share: 'low', humor: 'mid', emotion: 'mid', warmth: 'mid', privacy: 'low' },
+    autoChat: true, contact: false,
     boundaries: ['感情史', '收入', '健康'],
     offline: false, dailyCount: 5, dailyMinutes: 30, paused: false, revoked: false,
     allBoundaries: ['家庭', '感情史', '收入', '健康', '工作細節', '政治與宗教', '住址與行程']
@@ -109,14 +137,14 @@ window.MOCK_DATA = {
       common: ['推理', '旅行', '心理學'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
       bio: '喜歡探索世界、看電影與有深度的對話，也期待一段可以一起成長的關係。',
       persona: { summary: '溫和、好奇，習慣先傾聽再回應；重視真誠的交流與彼此的步調。', traits: ['好奇心強', '善於傾聽', '重視成長'] },
-      wants: { gender: '男', age: [23, 32], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡推理', field: 'interests', has: '推理' }, { label: '喜歡戶外活動', field: 'interests', has: '登山' }, { label: 'MBTI 外向型（E）', field: 'mbti', has: 'E' }, { label: '作息規律' }] } },
+      wants: { gender: '男', age: [23, 32], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡推理', field: 'interests', has: '推理' }, { label: '喜歡戶外活動', field: 'interests', has: '登山' }, { label: 'MBTI 外向型（E）', field: 'mbti', has: 'E' }, { label: '情緒表達適中', field: 'emotion', want: '適中' }, { label: '作息規律' }] } },
     { id: 'u2', name: '宥安', age: 27, gender: '女', city: '台北', job: '設計師', goal: '長期關係', mbti: 'ENFJ', hue: 330, isNew: true,
       priv: {}, fit: { persona: 82, relation: 88, interest: 74 },
       traits: { height: 166, distance: 165, education: '大學', jobType: '設計創意', emotion: '外顯', extraversion: '外向', attitude: '積極上進', social: '喜歡社交', interests: ['旅行', '攝影', '閱讀'], habits: { '不抽菸': true } },
       common: ['旅行', '攝影'], genres: ['療癒', '奇幻'], style: '喜歡角色扮演與多結局',
       bio: '白天做設計，晚上看小說。相信好的關係是一起把日子過有趣。',
       persona: { summary: '溫暖、有主見，喜歡把日常過得有儀式感。', traits: ['有同理心', '有創意', '行動派'] },
-      wants: { gender: '男', age: [25, 33], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡閱讀', field: 'interests', has: '小說' }] } },
+      wants: { gender: '男', age: [25, 33], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡閱讀', field: 'interests', has: '小說' }, { label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
     { id: 'u3', name: '晴', age: 23, gender: '女', city: '台北', job: '咖啡師', goal: '交朋友', mbti: 'ESFP', hue: 40, isNew: true,
       priv: {}, fit: { persona: 62, relation: 48, interest: 60 }, traits: { height: 158, distance: 165, jobType: '服務業', humor: '喜歡幽默', attitude: '隨性自在', social: '喜歡社交', interests: ['咖啡', '運動'], habits: {} },
       common: ['咖啡'], genres: ['日常'], style: '輕鬆趣味題',
@@ -126,7 +154,7 @@ window.MOCK_DATA = {
       priv: { goal: 'private' }, fit: { persona: 78, relation: 84, interest: 66 }, traits: { height: 160, distance: 190, education: '大學', jobType: '醫療', emotion: '內斂', maturity: '成熟穩重', attitude: '積極上進', social: '偏好獨處', interests: ['登山', '戶外活動'], habits: { '不抽菸': true, '早睡早起': true } },
       common: ['登山'], genres: ['療癒', '日常'], style: '慢節奏、喜歡共同創作',
       bio: '週末喜歡往山裡跑，也喜歡安靜地待在家看劇。', persona: { summary: '細心、穩定，步調慢但很可靠。', traits: ['細心', '有耐心'] },
-      wants: { gender: '男', age: [24, 32], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡登山', field: 'interests', has: '登山' }] } },
+      wants: { gender: '男', age: [24, 32], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡登山', field: 'interests', has: '登山' }, { label: '偏好獨處', field: 'social', want: '偏好獨處' }] } },
     { id: 'u5', name: '安琪', age: 31, gender: '女', city: '台北', job: '行銷', goal: '認真交往', mbti: 'ENTJ', hue: 280, isNew: false,
       priv: {}, fit: { persona: 80, relation: 76, interest: 78 }, traits: { height: 168, distance: 165, education: '碩士', jobType: '商業行銷', attitude: '積極上進', communication: '直接坦率', interests: ['科技', '旅行'], habits: {} },
       common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
@@ -163,16 +191,33 @@ window.MOCK_DATA = {
       desc: '在浩瀚的宇宙中，你們只能帶走一段回憶。每個選擇，都會讓彼此更靠近一點。', match: 92 },
     { id: 's2', title: '霧之記憶', genres: ['懸疑', '推理'], mode: '多人', players: 4, stage: '建立默契', mins: 25, cover: 'SC002', room: 'public', featured: true,
       desc: '午夜鐘聲響了十三下。四位調查者要在天亮前，一起拼湊出真相。', match: 88, spectators: 128 },
-    { id: 's3', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005', room: 'private',
+    { id: 's3', license_policy: 'no_derive', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005', room: 'private',
       desc: '沉睡千年的神殿甦醒，兩位探險者必須分工破解機關。', match: 81 },
     { id: 's4', title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004', room: 'private',
       desc: '一封寄給十年後的信，被提早送到了你們手上。', match: 79 },
-    { id: 's5', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', room: 'private', featured: true,
+    { id: 's5', license_policy: 'derive_private', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', room: 'private', featured: true,
       desc: '輕鬆的情境題與默契猜測，適合第一次一起玩。', match: 78 },
     { id: 's6', title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007', room: 'private',
       desc: '一個人的太空漫遊，聽見自己內心的聲音。', match: 74 },
     { id: 's7', title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003', room: 'private',
       desc: '長期連載的雙人世界：每次見面，一起為森林增加一個故事。', match: 77 }
+  ],
+
+  /* 使用者作品（規格書 24）。creator 為 me 的是目前帳號的示範作品，其餘是其他使用者的衍生作品。
+   * license_policy：no_derive｜derive_private｜derive_public；publication_status：draft｜public｜delisted｜violation */
+  works: [
+    { id: 'w1', title: '雨夜書店', genres: ['懸疑', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC006', room: 'private', match: 73, sample: true,
+      desc: '打烊後的書店只剩你們兩個人，書架上出現一本寫著你們名字的書。', creator_user_id: 'me', parent_script_id: null, origin_script_id: 'w1', derivation_depth: 0,
+      license_policy: 'derive_public', publication_status: 'public', share_permission: true, answers: { idea: '一本寫著你們名字的書', ending: '開放式結局' } },
+    { id: 'w2', title: '雨夜書店：失物招領', genres: ['懸疑', '療癒'], mode: '雙人', stage: '建立默契', mins: 10, cover: 'SC006', room: 'private', match: 71,
+      desc: '這次書店裡多了一個失物箱，每件東西都屬於某個還沒說完的故事。', creator_user_id: 'u2', parent_script_id: 'w1', origin_script_id: 'w1', derivation_depth: 1,
+      license_policy: 'derive_public', publication_status: 'public', share_permission: true, answers: { idea: '裝滿故事的失物箱', ending: '圓滿結局' } },
+    { id: 'w3', title: '失物招領之後', genres: ['懸疑', '療癒'], mode: '單人', stage: '深度理解', mins: 8, cover: 'SC002', room: 'private', match: 68,
+      desc: '失物箱空了，只剩一把不屬於任何人的鑰匙。', creator_user_id: 'u7', parent_script_id: 'w2', origin_script_id: 'w1', derivation_depth: 2,
+      license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '一把不屬於任何人的鑰匙', ending: '意外反轉' } },
+    { id: 'w4', title: '星海彼端：歸途', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC007', room: 'private', match: 72,
+      desc: '彼端號決定返航。這一次，你們要選擇把哪一段回憶還給星海。', creator_user_id: 'u1', parent_script_id: 's1', origin_script_id: 's1', derivation_depth: 1,
+      license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '要還給星海的一段回憶', ending: '開放式結局' } }
   ],
 
   /* 劇情節點：scene 為「劇本 AI 輸出的結構化場景需求」，由場景檢索決定背景 */
@@ -274,6 +319,11 @@ window.MOCK_DATA = {
   ],
 
   replies: ['哈哈真的！', '好啊，我們找時間一起玩～', '我也這樣覺得', '你這樣說我更想試試了', '等等我去看一下劇本介紹'],
+  /* 第一次聊天的快速回覆 */
+  twinQuick: {
+    '有，我來說說': '好啊，先說說是哪一部，還有哪個地方讓你記到現在？', '幫我推薦一本': '可以先試《星海彼端》，大約 15 分鐘，在劇本庫就找得到。玩完再告訴我你選了哪一段回憶。', '我想先聊別的': '當然可以。你今天過得怎麼樣？',
+    '看劇或看書': '最近在看什麼？說說看，我會更懂你的喜好。', '出去走走': '你比較喜歡熱鬧的街區，還是安靜一點的地方？', '和朋友聊天': '聽起來你很重視身邊的人。你們通常都聊些什麼？'
+  },
   twinSelfReplies: ['好的，我記下了。這會用在我替你篩選劇本和配對時。', '了解！這個資訊目前設為「僅 Twin 可用」，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。'],
 
   twinLog: [

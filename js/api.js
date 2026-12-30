@@ -77,7 +77,20 @@
       act: (id, action) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action)
     },
     scripts: {
-      list: () => req('GET', '/scripts'),
+      list: () => req('GET', '/scripts'),                                          // 公開劇本庫，每筆帶 rights（read、play、derive、share）
+      mine: () => req('GET', '/me/scripts'),
+      get: id => req('GET', '/scripts/' + encodeURIComponent(id)),
+      lineage: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/lineage'),   // { script, ancestors, derivatives }
+      interview: from => req('GET', '/scripts/interview' + (from ? '?parent=' + encodeURIComponent(from) : '')),
+      generate: (from, answers) => req('POST', '/scripts', { parent_script_id: from || null, answers }),   // AI 產生草稿
+      update: (id, d) => req('PATCH', '/scripts/' + encodeURIComponent(id), d),
+      publish: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/publish'),
+      delist: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/delist'),
+      removeDraft: id => req('DELETE', '/scripts/' + encodeURIComponent(id)),
+      shareLink: (id, type) => req('POST', '/scripts/' + encodeURIComponent(id) + '/links', { type }),      // type：read｜play
+      revokeLink: token => req('DELETE', '/share-links/' + encodeURIComponent(token)),
+      openLink: token => req('GET', '/share-links/' + encodeURIComponent(token)),
+      requestTakedown: (id, target, scope, reason) => req('POST', '/scripts/' + encodeURIComponent(id) + '/takedown-requests', { target_script_id: target, scope, reason }),   // 送平台審核
       story: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/story'),
       fav: (id, on) => req(on ? 'PUT' : 'DELETE', '/scripts/' + encodeURIComponent(id) + '/favorite')
     },
@@ -93,7 +106,9 @@
       requestTakeover: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover', { role }),
       becomePlayer: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover/accept', { role }),
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
-      saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary })
+      saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
+      memories: () => req('GET', '/memories'),
+      removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))
     },
     chat: {
       list: () => req('GET', '/chats'),
@@ -101,6 +116,7 @@
       send: (id, msg) => req('POST', '/chats/' + id + '/messages', msg),
       read: id => req('POST', '/chats/' + id + '/read'),
       twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused
+      twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
     },
     safety: {
