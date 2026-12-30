@@ -132,6 +132,11 @@ const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ 
 
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+/* 年齡、身高、體重只收整數（到個位），也可以留空；不自動改掉使用者打的內容，送出時才提示 */
+const WHOLE = { age: 26, height: 170, weight: 60 };
+const wholeOf = v => String(v).normalize('NFKC').trim();
+const wholeErr = (id, v) => WHOLE[id] && v && !/^[1-9]\d{0,2}$/.test(v) ? `${field(id).label}請填整數，例如 ${WHOLE[id]}` : '';
+function showWhole(input, p, msg) { p.textContent = msg; if (msg) { input.setAttribute('aria-invalid', 'true'); input.focus(); } else input.removeAttribute('aria-invalid'); return !!msg; }
 const field = id => (S.persona.fields.find(f => f.id === id) || {});
 const scriptById = id => S.scripts.find(s => s.id === id) || S.works.find(s => s.id === id) || S.other[id] || {};
 /* 不在公開劇本庫的作品（已下架、草稿、別人分享的）另外載入 */
@@ -306,8 +311,8 @@ VIEWS.onboard = () => {
     return obForm({ title: '快速建立', sub: '都是自願填寫，之後可以修改。',
       body: `<form data-s="quick" id="ob-quick" class="stack obcard">
         <div><label class="f" for="q-gender">性別</label><select class="inp" id="q-gender" name="gender">${field('gender').options.map(x => `<option ${x === field('gender').value ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-        <div class="row"><div class="grow"><label class="f" for="q-age">年齡</label><input class="inp" id="q-age" name="age" inputmode="numeric" value="${f('age')}"></div>
-          <div class="grow"><label class="f" for="q-city">居住地</label><input class="inp" id="q-city" name="city" value="${f('city')}"></div></div>
+        <div class="row"><div class="grow"><label class="f" for="q-age">年齡</label><input class="inp" id="q-age" name="age" inputmode="numeric" aria-describedby="q-err" value="${f('age')}"></div>
+          <div class="grow"><label class="f" for="q-city">居住地</label><input class="inp" id="q-city" name="city" value="${f('city')}"></div></div><p class="ferr" id="q-err" role="alert"></p>
         <div><label class="f" for="q-int">興趣</label><input class="inp" id="q-int" name="interests" value="${f('interests')}"></div>
         <div><label class="f" for="q-mbti">MBTI（可留空）</label><input class="inp" id="q-mbti" name="mbti" value="${f('mbti')}"></div>
         <div><label class="f" for="q-extra">用一句話介紹自己</label><input class="inp" id="q-extra" name="extra" value="${f('extra')}"></div>
@@ -968,7 +973,7 @@ const SHEETS = {
   editField: s => {
     const f = field(s.id);
     return `<h3>編輯${esc(f.label)}</h3><form data-s="field" data-v="${f.id}" class="stack">
-      ${f.type === 'select' ? `<select class="inp" id="ef-val" name="value">${f.options.map(o => `<option value="${o}" ${o === f.value ? 'selected' : ''}>${o || '未填寫'}</option>`).join('')}</select>` : `<input class="inp" id="ef-val" name="value" value="${esc(f.value)}" placeholder="可以留空">`}
+      ${f.type === 'select' ? `<select class="inp" id="ef-val" name="value">${f.options.map(o => `<option value="${o}" ${o === f.value ? 'selected' : ''}>${o || '未填寫'}</option>`).join('')}</select>` : `<input class="inp" id="ef-val" name="value" value="${esc(f.value)}" placeholder="可以留空"${WHOLE[f.id] ? ' inputmode="numeric" aria-describedby="ef-err"' : ''}>${WHOLE[f.id] ? '<p class="ferr" id="ef-err" role="alert"></p>' : ''}`}
       <div><label class="f">誰可以看到</label><div class="seg" role="radiogroup">${Object.keys(PRIV).map(k => `<button type="button" class="${(s.priv || f.priv) === k ? 'on' : ''}" data-a="setPriv" data-v="${k}" role="radio" aria-checked="${(s.priv || f.priv) === k}">${PRIV[k].t}</button>`).join('')}</div></div>
       ${f.id === 'gender' ? '<p class="note">全息人體的顏色會跟著改變（男性偏藍、女性偏紫），App 主題不會變。</p>' : ''}
       <button class="btn block" type="submit">儲存</button></form>`;
@@ -1524,7 +1529,8 @@ F.forgot = async form => {
   await API.auth.forgot(email); V.sheet = { k: 'forgot', done: true, mock: API.isMock }; renderSheet();
 };
 F.quick = async (form) => {
-  const d = Object.fromEntries(new FormData(form));
+  const d = Object.fromEntries(new FormData(form)); d.age = wholeOf(d.age);
+  if (showWhole($('#q-age'), $('#q-err'), wholeErr('age', d.age))) return;
   Object.keys(d).forEach(k => { const f = field(k); if (f.id) f.value = String(d[k]).trim(); });
   S.persona = await API.persona.save(S.persona);
   const g = await API.persona.generate(); S.persona.desc = g.desc; S.persona = await API.persona.save(S.persona);
@@ -1532,7 +1538,9 @@ F.quick = async (form) => {
 };
 F.obCustom = form => { const v = form.elements.namedItem('t').value.trim(); if (!v) return; V.ob.picks[v] = true; if (!V.ob.custom.includes(v)) V.ob.custom.push(v); render(); };
 F.field = async (form) => {
-  const f = field(form.dataset.v); f.value = form.querySelector('#ef-val').value.trim(); if (V.sheet.priv) f.priv = V.sheet.priv;
+  const f = field(form.dataset.v), el = form.querySelector('#ef-val'), val = WHOLE[f.id] ? wholeOf(el.value) : el.value.trim();
+  if (WHOLE[f.id] && showWhole(el, $('#ef-err'), wholeErr(f.id, val))) return;
+  f.value = val; if (V.sheet.priv) f.priv = V.sheet.priv;
   S.persona = await API.persona.save(S.persona); await refreshMatch(); V.sheet = null; render(); toast('已儲存，權限立即生效');
 };
 F.desc = async (form) => { S.persona.desc = form.elements.namedItem('desc').value.trim(); if (V.sheet.priv) S.persona.descPriv = V.sheet.priv; S.persona = await API.persona.save(S.persona); V.sheet = null; render(); };

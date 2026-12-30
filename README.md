@@ -33,7 +33,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | --- | --- | --- |
 | auth.oauth / forgot | GET /auth/oauth/:provider、POST /auth/password/forgot | Google、Apple 登入導向；寄送重設密碼連結。原型都沒有串接，畫面會明確說明 |
 | auth.login / signup / me | POST /auth/login、POST /auth/signup、GET /me | 回傳 `{ user, token }`，token 以 Bearer 帶入 |
-| persona.get / save | GET / PUT /persona | `fields[]` 每項含 `priv: public｜twin｜private` |
+| persona.get / save | GET / PUT /persona | `fields[]` 每項含 `priv: public｜twin｜private`。年齡、身高、體重只收整數（可留空），後端也要檢查 |
 | persona.generate | POST /persona/generate | 回傳 `{ desc, traits }` |
 | persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |

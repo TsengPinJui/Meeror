@@ -799,3 +799,7 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 .tsl .mv{margin-left:auto;font-size:16px}
 .mb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;text-align:left;font-size:13px;color:var(--dmute)}
 .mb span{flex:none;color:#8fb6ff}
+
+/* 欄位錯誤提示 */
+.ferr{font-size:13px;color:#d33a4a;margin-top:6px}.ferr:empty{display:none}
+.dark .ferr,.dk .ferr{color:#ff9aa5}

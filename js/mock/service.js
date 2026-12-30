@@ -58,6 +58,7 @@ window.MockApi = (function () {
   db.progress = db.progress || sampleProgress();
   db.sessions = db.sessions || []; db.reviews = db.reviews || []; db.helpful = db.helpful || []; db.reviewReports = db.reviewReports || [];
   /* 補上新版欄位：相處風格、Twin 的選項式個性（舊版是 0–100 數值） */
+  db.persona.fields.forEach(f => { if (['age', 'height', 'weight'].includes(f.id) && /^\d+\.\d+$/.test(f.value)) f.value = String(Math.round(f.value)); });   // 舊資料的小數改成整數
   D.persona.fields.forEach((f, i) => { if (!db.persona.fields.some(x => x.id === f.id)) db.persona.fields.splice(i, 0, clone(f)); });
   if (!db.twin.style) {
     const lv = n => n == null ? 'mid' : n < 34 ? 'low' : n > 66 ? 'high' : 'mid', t = db.twin;
