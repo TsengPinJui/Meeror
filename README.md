@@ -45,6 +45,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
 | home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS` |
 | match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
+| match.saved | GET /match/saved | 收藏的對象 `[{ user, status: none｜liked｜matched }]`，只有本人看得到，不受目前篩選影響 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
 | scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }` |
 | scripts.interview / generate / update / publish / delist / removeDraft | /scripts/interview、POST /scripts、PATCH /scripts/:id、/publish、/delist、DELETE | 創作流程：訪談題目 → AI 產生草稿 → 編輯 → 授權與發布。**授權繼承必須由後端檢查** |
@@ -53,6 +54,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
 | chat.twinWelcome | POST /chats/twin/welcome | 引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
+| rooms.saveProgress | PUT /rooms/:id/progress | `{ node, picks, log }`。私人房間做過選擇後，每一幕自動保存；完成後清除。`rooms.join` 帶 `resume: true` 時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, step, total }]` |
 | rooms.finish | POST /rooms/:id/finish | `{ ended_by: player｜ending, end, picks }`，記錄完成體驗並取得評價資格 |
 | reviews.list / submit / remove | GET /scripts/:id/reviews、PUT / DELETE /scripts/:id/reviews/mine | 回傳 `{ summary, mine, items, can_review }`；**資格必須由後端以完成紀錄檢查**。每人每部作品一則有效評價，更新時保留 `history` |
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
@@ -76,6 +78,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 觀戰投票：每個選擇開始時開放、截止前可改票、玩家送出決定時截止；只顯示比例與總票數。
 - 接替：玩家離開後開放申請，依申請順序排隊，由房主同意後從下一個選擇開始生效。
 - 公開／私人房間：依劇本設定固定，房間內不能切換；私人房間不開放觀戰。
+- 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
 - 配對：推薦只有一份清單，依理想型設定篩選與排序，沒有次分類；放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（各項權重相同，未知不列入計算）＋人格、關係、興趣各 20%，不含「你符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
 - 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。

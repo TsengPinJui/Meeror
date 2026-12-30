@@ -55,6 +55,7 @@ window.MockApi = (function () {
   /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
   db.swipes = db.swipes || []; db.saved = db.saved || []; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
   db.works = db.works || clone(D.works); db.links = db.links || []; db.takedowns = db.takedowns || [];
+  db.progress = db.progress || sampleProgress();
   db.sessions = db.sessions || []; db.reviews = db.reviews || []; db.helpful = db.helpful || []; db.reviewReports = db.reviewReports || [];
   /* 補上新版欄位：相處風格、Twin 的選項式個性（舊版是 0–100 數值） */
   D.persona.fields.forEach((f, i) => { if (!db.persona.fields.some(x => x.id === f.id)) db.persona.fields.splice(i, 0, clone(f)); });
@@ -68,9 +69,16 @@ window.MockApi = (function () {
     const initial = D.chats.find(x => x.id === c.id);
     if (!c.userId && initial && initial.userId) c.userId = initial.userId;
   });
+  /* 未完成的故事：每部劇本保留一份進度 { node, picks, log, session } */
+  function sampleProgress() {
+    const { script_id, node, first } = D.storyProgress, st = D.stories[script_id], start = st.nodes[st.start], texts = start.choices.map(c => c.t), mate = st.partner + '・' + st.roles.partner;
+    const log = start.lines.map(l => l.who === 'host' ? { cls: 'host', who: '主持人', t: l.t } : { cls: '', who: mate, t: l.t }).concat({ cls: 'me', who: '你・' + st.roles.me, t: texts[first] }, { cls: '', who: mate, t: texts[first] }, { cls: 'sys', t: '你們意見一致：' + texts[first] },
+      st.nodes[node].lines.map(l => l.who === 'host' ? { cls: 'host', who: '主持人', t: l.t } : { cls: '', who: mate, t: l.t }));
+    return { [script_id]: { node, log, picks: [{ me: first, others: [{ name: st.partner, role: st.roles.partner, idx: first }], decided: first, rule: '你們意見一致', texts }], at: '2026-12-29T12:00:00Z' } };
+  }
   function fresh() {
     return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: defaultIdeal(), twin: clone(D.twin),
-      works: clone(D.works), links: [], takedowns: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
+      works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), sessions: [], reviews: [], helpful: [], reviewReports: [],
       interests: null, favs: ['s2'], swipes: [], saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
@@ -276,7 +284,17 @@ window.MockApi = (function () {
       },
       questions: ['如果是你，會怎麼處理' + idea + '？', '這次有哪個選擇，和你平常的習慣不一樣？'] };
   }
-  const storyOf = id => { const w = db.works.find(x => x.id === id); return D.stories[id] || (w && (w.story || writeStory(w))) || null; };
+  /* 沒有完整劇情的劇本用一個選擇的試玩版 */
+  function trialStory(s) {
+    const sc = D.sceneLibrary.find(a => a.scene_asset_id === s.cover);
+    const scene = { category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: s.genres };
+    return { roles: { me: '旅人', partner: '同伴' }, partner: s.mode === '單人' ? null : '思妤', start: 'g1', trial: true,
+      nodes: { g1: { scene, lines: [{ who: 'host', t: s.desc }, { who: 'host', t: '（試玩版）故事才剛開始，你們會怎麼做？' }], choices: [{ t: '大膽往前走', next: 'g2' }, { t: '先停下來觀察', next: 'g3' }] },
+               g2: { end: '勇敢的開場', scene, lines: [{ who: 'host', t: '你們選擇了前進，故事在這裡留下第一個印記。' }] },
+               g3: { end: '安靜的伏筆', scene, lines: [{ who: 'host', t: '你們發現了一個別人錯過的細節。' }] } },
+      questions: ['你平常做決定比較快還是比較慢？', '下一次想一起玩什麼類型的故事？'] };
+  }
+  const storyOf = (id, trialFor) => { const w = db.works.find(x => x.id === id); return D.stories[id] || (w && (w.story || writeStory(w))) || (trialFor ? trialStory(trialFor) : null); };
 
   /* ---------- 房間 ---------- */
   /* 聊天圖片放在 IndexedDB，避免塞滿 localStorage；無法使用時只在這次開啟期間保留 */
@@ -322,7 +340,7 @@ window.MockApi = (function () {
         const p = db.persona;
         return { fields: p.fields.filter(f => f.priv === 'public').map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '', traits: p.traits };
       },
-      async exportData() { return { persona: db.persona, ideal: db.ideal, twin: db.twin, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, reviews: db.reviews, exportedAt: new Date().toString() }; },
+      async exportData() { return { persona: db.persona, ideal: db.ideal, twin: db.twin, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
       async deleteMemory() { await wait(); return { ok: true }; },
       async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); await clearPics(); return { ok: true }; }
     },
@@ -339,11 +357,23 @@ window.MockApi = (function () {
       async get() { return clone(db.onboarding || (db.interests && db.interests.skipped ? { persona: 'done', stories: 'skipped' } : null)); },
       async save(d) { db.onboarding = clone(d); save(); return true; }
     },
-    home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, async continueStories() { return clone(D.continueStories); },
+    home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, 
+      /* 還沒玩完的私人故事，最近玩的在前面。total 是最長路線的幕數 */
+      async continueStories() {
+        return Object.entries(db.progress).sort((a, b) => a[1].at < b[1].at ? 1 : -1).map(([id, p]) => {
+          const w = work(id), st = w && rights(w).play && storyOf(id, w); if (!st || !st.nodes[p.node]) return null;
+          const c = D.candidates.find(x => x.name === st.partner); if (c && !visible(c)) return null;
+          const deep = n => 1 + Math.max(0, ...(st.nodes[n].choices || []).map(x => deep(x.next)));
+          return { script: id, with: st.partner || '', step: p.picks.length + 1, total: p.picks.length + deep(p.node) };
+        }).filter(Boolean);
+      },
       async shortcuts() { return clone(db.shortcuts || null); }, async saveShortcuts(list) { db.shortcuts = clone(list); save(); return true; } },
     match: {
       async list() { await wait(200); return computeMatches(); },
       async likedMe() { await wait(120); return likedMe(); },
+      async saved() {
+        return db.saved.slice().reverse().map(id => D.candidates.find(c => c.id === id)).filter(c => c && visible(c)).map(c => { const card = profile(c).card; return { user: card, status: db.matches.some(m => m.userId === c.id) ? 'matched' : card.action === 'like' ? 'liked' : 'none' }; });
+      },
       /* action：like｜pass｜save。回傳 { status: liked｜matched｜passed｜saved｜unsaved, match? } */
       async act(id, action) {
         await wait(80);
@@ -417,14 +447,7 @@ window.MockApi = (function () {
       },
       async story(id) {
         const w0 = need(id); if (w0.publication_status === 'violation') throw new Error('這部作品已因違規下架');
-        if (storyOf(id)) return clone(storyOf(id));
-        const s = w0, sc = D.sceneLibrary.find(a => a.scene_asset_id === s.cover);
-        const scene = { category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: s.genres };
-        return { roles: { me: '旅人', partner: '同伴' }, partner: s.mode === '單人' ? null : '思妤', start: 'g1', trial: true,
-          nodes: { g1: { scene, lines: [{ who: 'host', t: s.desc }, { who: 'host', t: '（試玩版）故事才剛開始，你們會怎麼做？' }], choices: [{ t: '大膽往前走', next: 'g2' }, { t: '先停下來觀察', next: 'g3' }] },
-                   g2: { end: '勇敢的開場', scene, lines: [{ who: 'host', t: '你們選擇了前進，故事在這裡留下第一個印記。' }] },
-                   g3: { end: '安靜的伏筆', scene, lines: [{ who: 'host', t: '你們發現了一個別人錯過的細節。' }] } },
-          questions: ['你平常做決定比較快還是比較慢？', '下一次想一起玩什麼類型的故事？'] };
+        return clone(storyOf(id, w0));
       },
       async fav(id, on) { db.favs = db.favs.filter(x => x !== id); if (on) db.favs.push(id); save(); return on; }
     },
@@ -433,7 +456,7 @@ window.MockApi = (function () {
       url: asset => asset ? window.MOCK_SCENES.toUrl(asset.asset_uri) : ''
     },
     rooms: {
-      async join(scriptId, as) {
+      async join(scriptId, as, resume) {
         await wait(300);
         const s = need(scriptId, 'play'), st = storyOf(scriptId);
         const id = 'r' + Date.now();
@@ -443,13 +466,16 @@ window.MockApi = (function () {
           every(id, 2600, () => emit('room:' + id, { type: 'comment', text: D.spectatorComments[rnd(D.spectatorComments.length)], by: '觀眾' + (rnd(90) + 10) }));
           if (r.as === 'spectator') later(id, 9000, () => emit('room:' + id, { type: 'player-left', name: '阿哲', role: '助手' }));
         }
-        if (r.as === 'player') openSession(r);
+        const p = resume && r.as === 'player' && db.progress[scriptId];
+        if (p) r.progress = p;
+        if (p && db.sessions.some(x => x.id === p.session)) r.session = p.session; else if (r.as === 'player') openSession(r);
         return clone(r);
       },
+      async saveProgress(roomId, p) { const r = rooms[roomId]; if (!r) return false; db.progress[r.scriptId] = Object.assign(clone(p), { session: r.session, at: new Date().toISOString() }); save(); return true; },
       /* 玩家自行結束或走到結局，都算完成這次體驗，取得評價資格 */
       async finish(roomId, ended_by, story) {
         const r = rooms[roomId], x = r && db.sessions.find(x => x.id === r.session); if (!x) return null;
-        if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.end = (story || {}).end || ''; x.picks = (story || {}).picks || []; x.completed_at = new Date().toISOString(); save(); }
+        if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.end = (story || {}).end || ''; x.picks = (story || {}).picks || []; x.completed_at = new Date().toISOString(); delete db.progress[r.scriptId]; save(); }
         return clone(x);
       },
       async history() { return db.sessions.filter(x => x.status === 'completed').map(x => ({ id: x.id, script_id: x.script_id, end: x.end || '', picks: clone(x.picks || []), completed_at: x.completed_at })).reverse(); },

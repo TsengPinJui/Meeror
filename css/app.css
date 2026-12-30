@@ -265,7 +265,8 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 .dark .bell i{border-color:var(--deep)}
 .ptitle{padding:4px 18px 0;font-size:26px;font-weight:900;line-height:1.3}
 .brand img{width:36px;height:36px;border-radius:11px;display:block}
-.brand b{font-size:20px;font-weight:900;flex:1}
+.brand b{font-size:20px;font-weight:900;flex:1;white-space:nowrap}
+@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand img{width:32px;height:32px}.brand b{font-size:18px;margin-left:4px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
 .hero{position:relative;margin:16px 18px 0;border-radius:20px;overflow:hidden;aspect-ratio:2.5/1;color:#fff;display:block;width:calc(100% - 36px);text-align:left;background:#26306b url(../assets/hero_sky.svg) center/cover;transition:transform .12s var(--ease)}

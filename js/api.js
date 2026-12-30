@@ -72,6 +72,7 @@
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {
       list: () => req('GET', '/match/recommendations'),
+      saved: () => req('GET', '/match/saved'),                                      // 收藏的對象：[{ user, status: none｜liked｜matched }]，只有自己看得到
       likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, at }]
       resetPasses: () => req('DELETE', '/match/passes'),
       act: (id, action) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action)
@@ -99,7 +100,8 @@
       url: asset => asset && asset.asset_uri ? (/^https?:/.test(asset.asset_uri) ? asset.asset_uri : C.ASSET_BASE_URL + asset.asset_uri) : ''
     },
     rooms: {
-      join: (scriptId, as) => req('POST', '/rooms/join', { scriptId, as }),
+      join: (scriptId, as, resume) => req('POST', '/rooms/join', { scriptId, as, resume: !!resume }),   // resume 為 true 時，回傳的房間帶 progress
+      saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一幕自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
       choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
       vote: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/vote', { nodeId, idx }),
