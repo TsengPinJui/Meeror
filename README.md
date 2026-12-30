@@ -7,7 +7,8 @@
 ```
 index.html            頁面骨架與載入順序
 css/app.css           所有樣式（色彩依規格書 3.4）
-assets/               logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
+assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖；以及 logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
+                      intro_*.webp（引導頁插畫，取自設計稿）、logo_light_400.webp（淺色背景用的 logo）
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
@@ -30,22 +31,36 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 | 方法 | 建議路徑 | 說明 |
 | --- | --- | --- |
+| auth.oauth / forgot | GET /auth/oauth/:provider、POST /auth/password/forgot | Google、Apple 登入導向；寄送重設密碼連結。原型都沒有串接，畫面會明確說明 |
 | auth.login / signup / me | POST /auth/login、POST /auth/signup、GET /me | 回傳 `{ user, token }`，token 以 Bearer 帶入 |
 | persona.get / save | GET / PUT /persona | `fields[]` 每項含 `priv: public｜twin｜private` |
 | persona.generate | POST /persona/generate | 回傳 `{ desc, traits }` |
 | persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
 | persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me | 匯出與刪除 |
-| ideal.get / save | GET / PUT /ideal | `items[]`（tier: must｜nice、w 權重、pub 公開）、`strict` 0–100 |
-| twin.get / save / log | /twin/settings、/twin/log | 個性滑桿、話題界線、離線上限、暫停、撤銷 |
+| ideal.schema / get / save / preview | GET /ideal/schema、GET / PUT /ideal、POST /ideal/preview | schema 是條件定義；get / save 為 `{ version: 2, strict, conditions[] }`；preview 用未儲存的內容試算 `{ count }` |
+| twin.get / save / log | /twin/settings、/twin/log | `style` 六項表現風格（low｜mid｜high），與行為權限 `autoChat`、`contact`、`offline` 分開；另有話題界線、離線上限、暫停、撤銷。資料權限永遠優先於表現風格 |
 | interests.get / save | /interests | Onboarding 偏好 |
+| onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 自己的 Twin 聊天室（可直接前往首頁） |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
-| match.list / act | GET /match/recommendations、POST /match/:id/:action | 回傳 `{ results:[{…, score, reasons[], hit[]}], excludedCount }`，雙向必要條件在後端篩選 |
-| scripts.list / story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
+| home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS` |
+| match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
+| match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
+| scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }` |
+| scripts.interview / generate / update / publish / delist / removeDraft | /scripts/interview、POST /scripts、PATCH /scripts/:id、/publish、/delist、DELETE | 創作流程：訪談題目 → AI 產生草稿 → 編輯 → 授權與發布。**授權繼承必須由後端檢查** |
+| scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
+| scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
+| rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
+| chat.twinWelcome | POST /chats/twin/welcome | 引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
+| scripts.story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
 | scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
 | rooms.join / sync / choose / vote / requestTakeover / becomePlayer / leave / saveMemory | /rooms/... | 房間、回合同步、分支決策、觀戰投票、接替 |
 | chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
+
+理想型每項條件的格式：`{ condition_id, category, condition_type: range｜choice｜multi｜select｜tags｜text, selected_value, min_value, max_value, preference_level: must_have｜nice_to_have｜no_preference, is_public }`。畫面依 schema 產生，新增條件只要在 schema 加一筆；新增輸入類型才需要在 `js/app.js` 的 `ICTL` 加元件。`compat` 定義每個選項的可接受範圍（核心 1、可接受 0.8、邊界 0.5），對應表在 `js/mock/data.js`，為暫定值。標籤用 `aliases` 合併同義詞。無偏好、沒有內容或選「不限／都可以」的條件不參與篩選與計分。
+
+配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
 即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`room:<id>`（tally、comment、player-left、decided、takeover）。
 
@@ -57,11 +72,14 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 接替：玩家離開後開放申請，依申請順序排隊，由房主同意後從下一個選擇開始生效。
 - 公開／私人房間：依劇本設定固定，房間內不能切換；私人房間不開放觀戰。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
-- 配對：必要條件雙向硬篩選；條件彈性調低時年齡最多放寬 4 歲、居住地不再硬篩；加分條件依 1–3 星權重影響排序。
+- 配對：必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（各項權重相同，未知不列入計算）＋人格、關係、興趣各 20%，不含「你符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
 - 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
+- 自己的 Twin：聊天頁最上方的獨立卡片，不列入其他對話的分類，不能取消置頂。
+- 劇本創作：訪談 4 至 6 題，可修改標題、簡介與每一幕文字；原型的 AI 產生內容是固定範本。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
 - 聊天：先支援文字與劇本卡片；圖片、表情、已讀狀態待後端定案。
 - 封鎖／檢舉：原型已提供聊天室入口、理由選單、封鎖清單與解除封鎖；目前記錄只存在本機，不會送交審核團隊，也不會在伺服器端阻止聯絡。正式上線需要接上表格中的後端端點、審核工作台、申訴和年齡政策。
+- 人物圖片：原型用程式繪製的插畫；後端在推薦對象回傳 `photo`（圖片網址）時，配對卡會改用照片；`online` 為 true 時顯示在線綠點，是否公開在線狀態待規格確認。
 - 帳號：原型的帳密只在本機驗證格式，不會送出；正式版需由後端處理。
 
 ## 注意
