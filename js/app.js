@@ -131,6 +131,10 @@ let V = { route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mope
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav', 'multi'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
 
+/* ---------- 動效：重新繪製後才加上，播完就移除；裝置設定減少動態效果時由 CSS 關閉 ---------- */
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function fx(sel, cls, ms = 900) { document.querySelectorAll(sel).forEach(el => { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }); }
+
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 /* 年齡、身高、體重只收整數（到個位），也可以留空；不自動改掉使用者打的內容，送出時才提示 */
@@ -154,7 +158,7 @@ const DARK = { rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1
 /* 理想型是一般社交介面（規格書 3.1），所以 Persona 只有這個分頁用藍白配色 */
 const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && V.ptab === 'ideal');
 const NAV = [['home', '首頁', 'home'], ['persona', 'Persona', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
-let lastRoute = null;
+let lastRoute = null, lastTab = null;
 function render() {
   const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
   const rows = same ? [...view.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.scrollLeft]) : [];
@@ -168,9 +172,10 @@ function render() {
   rows.forEach(([k, x]) => { const el = view.querySelector(`[data-keep="${k}"]`); if (el) el.scrollLeft = x; });
   view.scrollTop = keep; lastRoute = V.route;
   paintStage();
-  const showNav = NAV.some(n => n[0] === V.route);
+  const moved = lastTab && lastTab !== V.route, showNav = NAV.some(n => n[0] === V.route);
   const nav = $('#nav'); nav.hidden = !showNav;
   if (showNav) nav.innerHTML = NAV.map(([r, t, i]) => `<button data-a="go" data-v="${r}" class="${V.route === r ? 'on' : ''}" aria-label="${t}" ${V.route === r ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`).join('');
+  if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
   renderSheet(); afterRender();
 }
 /* 劇本房間的背景放在捲動區外，捲動時背景固定不動；只有場景改變時才換圖 */
@@ -187,6 +192,7 @@ function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight;
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
+  if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
 }
 /* 劇本大封面的頁點 */
@@ -401,7 +407,27 @@ const BODY_MESH = (() => {
   }));
   return { lines, nodes };
 })();
+/* 每一項資料對應人體的一個部位，填得越多該部位越亮。只是視覺示意 */
+const PARTS = {
+  head: [4, 62, ['mbti', 'zodiac', 'humor', 'attitude', 'extra']], chest: [58, 100, ['gender', 'interests', 'emotion', 'maturity']],
+  core: [148, 100, ['age', 'weight', 'build', 'social', 'communication', 'extraversion']], legs: [236, 190, ['height', 'city', 'edu']]
+};
+function bodyFill() {
+  const has = f => !!String(f.value || '').trim(), all = S.persona.fields, n = all.filter(has).length;
+  return { done: Object.fromEntries(all.map(f => [f.id, has(f)])), pct: Math.round(n / all.length * 100) };
+}
+/* 和上次看到概要時相比，新補完的部位亮起來，完成度從舊的數字長到新的 */
+function lightBody() {
+  const now = bodyFill(), was = V.bodySeen; V.bodySeen = now; if (!was) return;
+  const fresh = Object.keys(now.done).filter(id => now.done[id] && !was.done[id]); if (!fresh.length || calm()) return;
+  Object.entries(PARTS).forEach(([k, p]) => { if (p[2].some(id => fresh.includes(id))) fx('.hpart.' + k, 'fx-lit', 1900); });
+  fresh.forEach(id => fx(`.info[data-v="${id}"]`, 'fx-card', 1500));
+  const bar = $('.hdone i'), num = $('.hdone b'); if (!bar || now.pct <= was.pct) return;
+  bar.style.transition = 'none'; bar.style.width = was.pct + '%'; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = now.pct + '%';
+  const t0 = performance.now(), step = t => { if (!num.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / 900); num.textContent = Math.round(was.pct + (now.pct - was.pct) * k) + '%'; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
 function holoBody(g) {
+  const fill = bodyFill().done;
   const c = g === '男' ? ['#8fc4ff', '#2878F0', '#2f6bff'] : g === '女' ? ['#d6c4ff', '#8B5CF6', '#a259ff'] : ['#8fb8ff', '#8B5CF6', '#5f6bff'];
   const P = bodyPath(g === '女');
   let dots = '', s = 3;
@@ -409,6 +435,7 @@ function holoBody(g) {
   return `<svg viewBox="0 0 200 440" role="img" aria-label="全息人體示意，掃描動畫僅為視覺隱喻">
     <defs><linearGradient id="hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>
     <radialGradient id="hfill" gradientUnits="userSpaceOnUse" cx="100" cy="130" r="230"><stop offset="0" stop-color="${c[2]}" stop-opacity=".25"/><stop offset="1" stop-color="${c[2]}" stop-opacity=".6"/></radialGradient>
+    <linearGradient id="hlit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></linearGradient>
     <clipPath id="hc"><path d="${P}"/><path d="${HEAD}"/></clipPath>
     <filter id="hg" x="-40%" y="-10%" width="180%" height="120%"><feGaussianBlur stdDeviation="6"/></filter>
     <radialGradient id="hfloor"><stop offset="0" stop-color="${c[1]}" stop-opacity=".75"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient></defs>
@@ -416,7 +443,7 @@ function holoBody(g) {
     <ellipse cx="100" cy="412" rx="98" ry="20" fill="url(#hfloor)"/>
     <g fill="none" stroke="${c[0]}"><ellipse cx="100" cy="412" rx="80" ry="14" stroke-width="1.6" opacity=".9"/><ellipse cx="100" cy="412" rx="58" ry="9" stroke-width=".8" opacity=".5"/></g>
     <g filter="url(#hg)" fill="none" stroke="${c[2]}" stroke-width="9"><path d="${P}"/><path d="${HEAD}"/></g>
-    <g clip-path="url(#hc)"><rect width="200" height="440" fill="#0a1650"/><rect width="200" height="440" fill="url(#hfill)"/><path d="${BODY_MESH.lines}" stroke="${c[0]}" stroke-width=".55" opacity=".6"/><path d="${BODY_MESH.nodes}" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".75"/></g>
+    <g clip-path="url(#hc)"><rect width="200" height="440" fill="#0a1650"/><rect width="200" height="440" fill="url(#hfill)"/><path d="${BODY_MESH.lines}" stroke="${c[0]}" stroke-width=".55" opacity=".6"/><path d="${BODY_MESH.nodes}" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".75"/>${Object.entries(PARTS).map(([k, [y, h, ids]]) => `<rect class="hpart ${k}" y="${y}" width="200" height="${h}" fill="url(#hlit)" opacity="${(ids.filter(id => fill[id]).length / ids.length * .32).toFixed(2)}"/>`).join('')}</g>
     <g fill="none" stroke="url(#hb)" stroke-width="1.3"><path d="${P}"/><path d="${HEAD}"/></g>
     <g class="scan"><ellipse cx="100" cy="30" rx="84" ry="11" fill="none" stroke="${c[0]}" stroke-width="1.4" opacity=".85"/></g>
     ${dots}</svg>`;
@@ -440,6 +467,7 @@ function pOverview() {
   return `<div class="holo"><div class="side">${['age', 'height', 'weight'].map(infoCard).join('')}</div>
     <div class="body">${holoBody(field('gender').value)}</div>
     <div class="side">${['gender', 'mbti', 'zodiac'].map(infoCard).join('')}</div></div>
+    <div class="hdone"><span>資料完成度</span><span class="track"><i style="width:${bodyFill().pct}%"></i></span><b>${bodyFill().pct}%</b></div>
     <p class="note" style="text-align:center;padding:0 24px">掃描畫面是人格建構的視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
     ${g ? `<div class="gen" aria-live="polite"><b>Persona 生成中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
     <div class="pdesc card"><div class="row between"><b style="font-size:17px">Persona 描述</b><span class="row" style="gap:4px">${pv(p.descPriv || 'public')}<button class="ibtn" data-a="editDesc" aria-label="編輯人格描述" ${g ? 'disabled' : ''}>${ic('edit')}</button></span></div>
@@ -906,7 +934,7 @@ VIEWS.chatroom = () => {
      ${c.mode === 'takeover' ? '<div class="banner" style="background:#e9f2ff;color:#1f4fa3">你已接管對話，Twin 暫停回覆。對方會看到現在是你本人。</div>' : ''}
      ${c.mode === 'paused' ? '<div class="banner" style="background:#f1f3f7;color:#55627a">Twin 已暫停，這段對話不會再自動進行。</div>' : ''}` : ''}
    ${self ? '<div class="banner">' + ic('twin') + '<span>這是你和自己 AI Twin 的對話。Twin 只會使用你授權的資料，你也可以在 Persona 的 Twin 設定調整。</span></div>' : ''}
-   <div class="msgs">${C.msgs.map(bub).join('')}${C.typing ? `<span class="typing">${self ? '你的 Twin' : '對方'}正在輸入…</span>` : ''}${self && !C.typing ? quickReplies(C.msgs) : ''}</div>
+   <div class="msgs">${C.msgs.map(bub).join('')}${C.typing ? `<span class="typing ${self ? 'tw-in' : ''}" role="status" aria-label="${self ? '你的 Twin' : '對方'}正在輸入"><i></i><i></i><i></i></span>` : ''}${self && !C.typing ? quickReplies(C.msgs) : ''}</div>
    <form class="composer" data-s="send">${self ? `<label class="ibtn cpic">${ic('photo')}<input type="file" accept="image/*" data-c="chatPic" aria-label="傳送圖片"></label>` : `<button type="button" class="ibtn" data-a="sheet" data-v="attach" aria-label="傳送劇本、故事或圖片">${ic('plus')}</button>`}<input class="inp grow" id="msg-in" name="t" autocomplete="off" placeholder="${ph}" ${canType ? '' : 'disabled'} aria-label="訊息">${canSticker(c) ? `<button type="button" class="ibtn ${C.tray ? 'on' : ''}" data-a="trayToggle" aria-expanded="${!!C.tray}" aria-label="貼圖">${ic('smile')}</button>` : ''}<button class="ibtn" type="submit" style="color:var(--blue)" aria-label="送出" ${canType ? '' : 'disabled'}>${ic('send')}</button></form>${C.tray && canSticker(c) ? stickerTray() : ''}${self && C.first ? '<button class="obskip tofirst" data-a="go" data-v="home">稍後再聊，先逛首頁</button>' : ''}</div>`;
 };
 
@@ -1307,14 +1335,14 @@ A.mswipe = async act => {
   });
   document.addEventListener('pointercancel', reset);
 }
-SHEETS.mutual = s => `<div style="text-align:center"><div style="display:grid;place-items:center">${av(s.c.name, s.c.hue, 88)}</div><p style="margin-top:12px;color:var(--blue);font-weight:700">配對成功</p><h3>你和${esc(s.c.name)}互相喜歡</h3><p class="mute small">可以先聊聊，或用一本輕鬆的劇本開場，沒有壓力。</p></div>
+SHEETS.mutual = s => `<div style="text-align:center"><div class="meet" aria-hidden="true"><i class="halo"></i><i class="halo two"></i><span class="ml">${av('', 220, 88)}</span><span class="mr">${av(s.c.name, s.c.hue, 88)}</span><span class="mh">${ic('heart')}</span></div><p style="margin-top:12px;color:var(--blue);font-weight:700">配對成功</p><h3>你和${esc(s.c.name)}互相喜歡</h3><p class="mute small">可以先聊聊，或用一本輕鬆的劇本開場，沒有壓力。</p></div>
   <div class="stack" style="margin-top:16px"><button class="btn block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}|chat">${ic('chat')}前往聊天室</button><button class="btn ghost block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}">${ic('clap')}邀請一起玩劇本</button><button class="btn line block" data-a="closeSheet">繼續看推薦</button></div>`;
 A.mreset = async () => { await API.match.resetPasses(); await refreshMatch(); render(); };
 
 /* 劇本 */
 A.memDel = async id => { await API.rooms.removeMemory(id); S.memories = await API.rooms.memories(); render(); toast('已移除'); };
 A.openScript = async id => { if (!(await ensureScript(id)).id) return toast('這部作品目前無法查看'); V.sheet = { k: 'script', id }; renderSheet(); };
-A.fav = async id => { const s = scriptById(id); s.fav = !s.fav; await API.scripts.fav(id, s.fav); toast(s.fav ? '已收藏《' + s.title + '》' : '已取消收藏'); render(); };
+A.fav = async id => { const s = scriptById(id); s.fav = !s.fav; await API.scripts.fav(id, s.fav); toast(s.fav ? '已收藏《' + s.title + '》' : '已取消收藏'); render(); if (s.fav) fx(`[data-a=fav][data-v="${id}"] svg`, 'fx-heart', 700); };
 /* 傳送貼圖、圖片與故事 */
 async function sendRich(msg) { const C = V.chat; if (!C) return; const m = await API.chat.send(C.meta.id, msg); if (m && V.chat === C) C.msgs.push(m); render(); }
 A.trayToggle = () => { V.chat.tray = V.chat.tray ? '' : 'yao'; const i = $('#msg-in'); if (i) i.blur(); render(); };
@@ -1502,7 +1530,7 @@ A.reviewsBack = () => { const r = V.rv; go(r.from); if (r.from === 'scripts') A.
 A.reviewSort = async k => { await loadReviews(V.rv.script.id, k); render(); };
 A.reviewHelp = async id => { const r = V.rv.items.find(x => x.review_id === id); await API.reviews.helpful(id, !r.marked); r.helpful += r.marked ? -1 : 1; r.marked = !r.marked; render(); };
 A.reviewReport = id => { V.sheet = { k: 'reviewReport', id }; renderSheet(); };
-A.star = v => { const [k, n] = v.split('|'); if (k === 'overall') V.rate.o = +n; else V.rate.a[k] = +n; paintRate(); const el = $(`#rate [data-v="${v}"]`); if (el) el.focus({ preventScroll: true }); };
+A.star = v => { const [k, n] = v.split('|'); if (k === 'overall') V.rate.o = +n; else V.rate.a[k] = +n; paintRate(); const el = $(`#rate [data-v="${v}"]`); if (el) el.focus({ preventScroll: true }); fx(`#rate [data-v^="${k}|"].on svg`, 'fx-star', 900); };
 A.rateAgain = () => { V.rate.done = false; V.rate.had = true; paintRate(); };
 F.review = async () => {
   const r = V.rate; try { await API.reviews.submit(r.id, { overall_rating: r.o, ratings: r.a, comment_text: r.t }); r.done = true; await refreshScripts(); if (V.route === 'reviews') { await loadReviews(r.id, V.rv.sort); render(); } else paintRate(); toast(r.had ? '評價已更新' : '評價已送出'); } catch (e) { failToast(e); }
@@ -1590,7 +1618,7 @@ async function openShare() {
   S.other[l.script.id] = l.script; A.openScript(l.script.id);
 }
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
-const PC = { API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
 
 /* ---------- 啟動 ---------- */

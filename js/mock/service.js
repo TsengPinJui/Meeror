@@ -551,7 +551,8 @@ window.MockApi = (function () {
           else push({ me: false, from: c.type === 'group' ? '思妤' : undefined, t: D.replies[rnd(D.replies.length)], time: hm }, 1600);
         } else if (c.type === 'twin-self') {
           const rich = msg.kind === 'image' ? '我收到圖片了，不過現在還看不懂內容。可以跟我說說這是什麼嗎？' : '';
-          push({ me: false, t: rich ? rich : sensitive.test(msg.t || '') ? '這涉及個人承諾或私人資訊，我不會替你對外回答；需要時我會請你本人處理。' : D.twinQuick[msg.t] || D.twinSelfReplies[rnd(D.twinSelfReplies.length)], time: hm }, 1200);
+          later('chat' + id, 300, () => emit('chat:' + id, { type: 'typing' }));
+          push({ me: false, t: rich ? rich : sensitive.test(msg.t || '') ? '這涉及個人承諾或私人資訊，我不會替你對外回答；需要時我會請你本人處理。' : D.twinQuick[msg.t] || D.twinSelfReplies[rnd(D.twinSelfReplies.length)], time: hm }, 1500);
         } else if (c.type === 'twin-pair') {
           if (c.mode === 'takeover') push({ who: 'partner-human', t: '收到，你本人來了！', time: hm }, 1500);
           else if (sensitive.test(msg.t || '')) push({ who: 'system', t: 'Twin 偵測到這涉及個人承諾或私人資訊，已停止代答，請你本人接管後再回覆。', time: hm }, 900);
