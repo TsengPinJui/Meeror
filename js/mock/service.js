@@ -168,7 +168,8 @@ window.MockApi = (function () {
   const visible = c => !(db.blocked || []).includes(c.id);
   function computeMatches(ideal) {
     const all = D.candidates.filter(visible).map(c => profile(c, ideal)), ok = all.filter(x => !x.blockedByMust);   // 必要條件雙向硬篩選；未知不排除
-    return { results: ok.map(x => x.card).sort((a, b) => b.score - a.score), excludedCount: all.length - ok.length };
+    const loose = c => c.conditions.theyFitMe.must.some(x => x.relaxed) ? 1 : 0;   // 放寬條件後才出現的人排在完全符合的人後面
+    return { results: ok.map(x => x.card).sort((a, b) => loose(a) - loose(b) || b.score - a.score), excludedCount: all.length - ok.length };
   }
   function likedMe() {
     const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
@@ -558,6 +559,7 @@ window.MockApi = (function () {
       },
       async send(id, msg) {
         const c = db.chats.find(x => x.id === id); if (!c) return;
+        if (c.type === 'twin-self' && msg.kind && msg.kind !== 'image') throw new Error('和自己的 Twin 只能傳文字與圖片');
         const now = new Date(), hm = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0');
         const m = Object.assign({ me: true, time: hm }, msg);
         if (c.type === 'twin-pair') m.who = (c.mode === 'takeover') ? 'me' : 'note';
@@ -568,7 +570,7 @@ window.MockApi = (function () {
           if (msg.kind === 'sticker') push({ me: false, from: c.type === 'group' ? '思妤' : undefined, kind: 'sticker', sticker: D.stickerReplies[rnd(D.stickerReplies.length)], time: hm }, 1600);
           else push({ me: false, from: c.type === 'group' ? '思妤' : undefined, t: D.replies[rnd(D.replies.length)], time: hm }, 1600);
         } else if (c.type === 'twin-self') {
-          const rich = { sticker: '收到你的貼圖了！今天心情怎麼樣？', image: '我收到圖片了，不過現在還看不懂內容。可以跟我說說這是什麼嗎？', story: '謝謝你跟我分享這段故事。做選擇的時候，你在想什麼？', invite: '這部劇本看起來不錯，玩完再跟我說說你的選擇。' }[msg.kind];
+          const rich = msg.kind === 'image' ? '我收到圖片了，不過現在還看不懂內容。可以跟我說說這是什麼嗎？' : '';
           push({ me: false, t: rich ? rich : sensitive.test(msg.t || '') ? '這涉及個人承諾或私人資訊，我不會替你對外回答；需要時我會請你本人處理。' : D.twinQuick[msg.t] || D.twinSelfReplies[rnd(D.twinSelfReplies.length)], time: hm }, 1200);
         } else if (c.type === 'twin-pair') {
           if (c.mode === 'takeover') push({ who: 'partner-human', t: '收到，你本人來了！', time: hm }, 1500);

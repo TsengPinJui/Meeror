@@ -125,10 +125,10 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
-try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'mtab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
-const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, mtab: V.mtab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
+try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
+const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
 
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
@@ -596,12 +596,9 @@ function pTwin() {
 }
 
 /* ---------- 配對：推薦（滑卡）與喜歡我 ---------- */
-const MTABS = [['rec', '綜合推薦'], ['high', '高相容'], ['near', '附近'], ['new', '新加入']];   // 推薦分頁內的篩選
 const TRAIT_IC = { '推理': 'puzzle', '桌遊': 'puzzle', '旅行': 'plane', '深度交流': 'chat', '心理學': 'book', '攝影': 'camera', '咖啡': 'cup', '登山': 'mount', '科技': 'chip' };
-function matchList() {
-  const r = ((S.match && S.match.results) || []).filter(c => !c.action);
-  return V.mtab === 'high' ? r.filter(c => c.score >= 80) : V.mtab === 'near' ? r.filter(c => c.city === field('city').value) : V.mtab === 'new' ? r.filter(c => c.isNew) : r;
-}
+/* 推薦只有一份清單：由後端依理想型設定篩選並排序 */
+const matchList = () => ((S.match && S.match.results) || []).filter(c => !c.action);
 /* 條件符合度：yes 符合、no 不符合、unknown 未知。三種狀態同時用圖示、顏色與文字區分 */
 const COND = { yes: { t: '符合', i: '<path d="M7.5 12.4l3 3 6-6.4"/>' }, no: { t: '不符合', i: '<path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>' }, unknown: { t: '未知', i: '<path d="M9.4 9.6a2.7 2.7 0 1 1 3.9 2.5c-.9.5-1.3 1-1.3 1.9M12 16.7v.01"/>' } };
 const cicon = st => `<svg class="ci ${st}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${COND[st].t}"><circle cx="12" cy="12" r="11" stroke="none"/>${COND[st].i}</svg>`;
@@ -639,18 +636,17 @@ const picture = c => `<div class="pic">${portrait(c)}<span class="compat">${ic('
   <div class="ov"><h2>${esc(c.name)} <span>${c.age || ''}</span>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・'))}</span></div></div>`;
 function matchDeck() {
   const l = matchList(), c = l[0], ex = S.match ? S.match.excludedCount : 0;
-  return `<div class="mfilter" role="group" aria-label="推薦篩選">${MTABS.map(([k, t]) => `<button class="${V.mtab === k ? 'on' : ''}" aria-pressed="${V.mtab === k}" data-a="mtab" data-v="${k}">${t}</button>`).join('')}</div>
-    ${c ? `<div class="deck">${l[1] ? `<div class="mcard under" aria-hidden="true">${picture(l[1])}</div>` : ''}
+  return `${c ? `<div class="deck">${l[1] ? `<div class="mcard under" aria-hidden="true">${picture(l[1])}</div>` : ''}
       <article class="mcard top-card" data-id="${c.id}" aria-label="${esc(c.name)}的推薦卡片">${picture(c)}<span class="stamp like" aria-hidden="true">喜歡</span><span class="stamp pass" aria-hidden="true">略過</span>
       <div class="in"><p>${esc(c.bio)}</p>${condBlock(c)}
       <h3>共同興趣</h3><div class="chips">${c.common.map(x => `<span class="chip">${ic(TRAIT_IC[x] || 'star')}${esc(x)}</span>`).join('')}</div>
       ${personaPublic(c)}
       <h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「你符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。</p></div></article></div>
-      <p class="note" style="text-align:center;padding:14px 24px 0">這個分類還有 ${l.length} 位${ex ? `，另有 ${ex} 位因雙方必要條件不相容而未列出` : ''}</p>
+      <p class="note" style="text-align:center;padding:14px 24px 0">符合理想型設定的還有 ${l.length} 位${ex ? `，另有 ${ex} 位因雙方必要條件不相容而未列出` : ''}</p>
       ${mockLine()}
       <div class="acts3"><button class="pass" data-a="mswipe" data-v="pass" aria-label="略過${esc(c.name)}">${ic('close')}</button><button class="save ${c.saved ? 'on' : ''}" data-a="msave" data-v="${c.id}" aria-label="收藏" aria-pressed="${c.saved}">${ic('star')}</button><button class="like" data-a="mswipe" data-v="like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button></div>`
-    : `<div class="empty"><b>這個分類的推薦都看完了</b><p class="small" style="margin:6px 0 14px">可以換個分類、調整理想型條件，或重新看看略過的人。</p><div class="stack"><button class="btn ghost" data-a="mreset">重新瀏覽略過的人</button><br><button class="btn line" data-a="toIdeal">調整理想型條件</button></div></div>${mockLine()}`}`;
+    : `<div class="empty"><b>目前的推薦都看完了</b><p class="small" style="margin:6px 0 14px">可以調整理想型條件，或重新看看略過的人。</p><div class="stack"><button class="btn ghost" data-a="mreset">重新瀏覽略過的人</button><br><button class="btn line" data-a="toIdeal">調整理想型條件</button></div></div>${mockLine()}`}`;
 }
 function matchLikes() {
   const l = S.likes || [], wait = l.filter(x => x.status === 'pending'), ok = l.filter(x => x.status === 'matched');
@@ -868,12 +864,14 @@ const storyCard = m => { const s = scriptById(m.script), st = m.story; return `<
 const richMsg = m => {
   const from = !m.me && m.from ? `<span class="from">${esc(m.from)}</span>` : '', foot = `<small>${esc(m.time)}</small>`;
   if (m.kind === 'story') return `<div class="inv ${m.me ? 'me' : ''}">${storyCard(m)}</div>`;
-  const body = m.kind === 'sticker' ? stickerImg(m.sticker, 132) : m.url ? `<button class="pic" data-a="viewPic" data-v="${esc(m.url)}" aria-label="放大圖片" style="aspect-ratio:${+m.w || 4}/${+m.h || 3}"><img src="${esc(m.url)}" alt="${m.me ? '你傳的圖片' : '對方傳的圖片'}"></button>` : '<span class="nopic">圖片無法顯示</span>';
+  const body = m.kind === 'sticker' ? stickerImg(m.sticker, 132) : m.url ? `<button class="cimg" data-a="viewPic" data-v="${esc(m.url)}" aria-label="放大圖片" style="aspect-ratio:${+m.w || 4}/${+m.h || 3}"><img src="${esc(m.url)}" alt="${m.me ? '你傳的圖片' : '對方傳的圖片'}"></button>` : '<span class="nopic">圖片無法顯示</span>';
   return `<div class="rich ${m.me ? 'me' : ''}">${from}${body}${foot}</div>`;
 };
 const quickReplies = l => { const m = l[l.length - 1]; return m && !m.me && m.quick ? `<div class="chips qr" role="group" aria-label="快速回覆">${m.quick.map(t => `<button class="chip" data-a="quickSend" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''; };
 /* Twin 之間的對話只有真人接管時，才能以本人身分傳貼圖、圖片與故事 */
 const canRich = c => c.type !== 'twin-pair' || c.mode === 'takeover';
+/* 和自己的 Twin 只能傳文字與圖片，沒有劇本、故事和貼圖 */
+const canSticker = c => c.type !== 'twin-self' && canRich(c);
 VIEWS.chatroom = () => {
   const C = V.chat; if (!C) return '';
   const c = C.meta, pair = c.type === 'twin-pair', self = c.type === 'twin-self';
@@ -896,14 +894,14 @@ VIEWS.chatroom = () => {
   return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${av(c.name, c.hue, 40, avKind(c))}
     <div class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b><span class="small mute">${pair ? 'AI Twin 自主對話' : self ? '你的專屬 AI，只有你看得到' : c.type === 'group' ? c.members + ' 位成員' : '真人對話'}</span></div>
     ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="檢舉或封鎖使用者">${ic('more')}</button>` : ''}
-    <button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button></div>
+    ${self ? '' : `<button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button>`}</div>
    ${pair ? `<div class="banner">${ic('twin')}<span>以下是雙方 AI Twin 的對話，雙方都知道對象是 AI。Twin 不代表本人做任何承諾；遇到敏感或私人話題會停下來請本人處理。</span></div>
      <div class="modebar" role="tablist" aria-label="Twin 模式">${MODES.map(([k, t]) => `<button class="${c.mode === k ? 'on' : ''}" data-a="twinMode" data-v="${k}" aria-pressed="${c.mode === k}">${t}</button>`).join('')}</div>
      ${c.mode === 'takeover' ? '<div class="banner" style="background:#e9f2ff;color:#1f4fa3">你已接管對話，Twin 暫停回覆。對方會看到現在是你本人。</div>' : ''}
      ${c.mode === 'paused' ? '<div class="banner" style="background:#f1f3f7;color:#55627a">Twin 已暫停，這段對話不會再自動進行。</div>' : ''}` : ''}
    ${self ? '<div class="banner">' + ic('twin') + '<span>這是你和自己 AI Twin 的對話。Twin 只會使用你授權的資料，你也可以在 Persona 的 Twin 設定調整。</span></div>' : ''}
    <div class="msgs">${C.msgs.map(bub).join('')}${C.typing ? `<span class="typing">${self ? '你的 Twin' : '對方'}正在輸入…</span>` : ''}${self && !C.typing ? quickReplies(C.msgs) : ''}</div>
-   <form class="composer" data-s="send"><button type="button" class="ibtn" data-a="sheet" data-v="attach" aria-label="傳送劇本、故事或圖片">${ic('plus')}</button><input class="inp grow" id="msg-in" name="t" autocomplete="off" placeholder="${ph}" ${canType ? '' : 'disabled'} aria-label="訊息">${canRich(c) ? `<button type="button" class="ibtn ${C.tray ? 'on' : ''}" data-a="trayToggle" aria-expanded="${!!C.tray}" aria-label="貼圖">${ic('smile')}</button>` : ''}<button class="ibtn" type="submit" style="color:var(--blue)" aria-label="送出" ${canType ? '' : 'disabled'}>${ic('send')}</button></form>${C.tray && canRich(c) ? stickerTray() : ''}${self && C.first ? '<button class="obskip tofirst" data-a="go" data-v="home">稍後再聊，先逛首頁</button>' : ''}</div>`;
+   <form class="composer" data-s="send">${self ? `<label class="ibtn cpic">${ic('photo')}<input type="file" accept="image/*" data-c="chatPic" aria-label="傳送圖片"></label>` : `<button type="button" class="ibtn" data-a="sheet" data-v="attach" aria-label="傳送劇本、故事或圖片">${ic('plus')}</button>`}<input class="inp grow" id="msg-in" name="t" autocomplete="off" placeholder="${ph}" ${canType ? '' : 'disabled'} aria-label="訊息">${canSticker(c) ? `<button type="button" class="ibtn ${C.tray ? 'on' : ''}" data-a="trayToggle" aria-expanded="${!!C.tray}" aria-label="貼圖">${ic('smile')}</button>` : ''}<button class="ibtn" type="submit" style="color:var(--blue)" aria-label="送出" ${canType ? '' : 'disabled'}>${ic('send')}</button></form>${C.tray && canSticker(c) ? stickerTray() : ''}${self && C.first ? '<button class="obskip tofirst" data-a="go" data-v="home">稍後再聊，先逛首頁</button>' : ''}</div>`;
 };
 
 /* =====================================================================
@@ -1082,7 +1080,6 @@ A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.htab = v => { V.htab = v; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
 A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab = v; V.idraft = null; V.isaved = false; saveUi(); $('#view').scrollTop = 0; render(); };
-A.mtab = v => { V.mtab = v; V.mopen = ''; saveUi(); render(); };
 A.genre = v => { V.stab = 'type'; V.genre = v; V.sheet = null; render(); };
 A.stab = v => { V.stab = v; saveUi(); render(); };
 A.ctab = v => { V.ctab = v; saveUi(); render(); };
@@ -1528,7 +1525,7 @@ const I = {
 const CH = {
   chatPic: async el => {
     const f = el.files && el.files[0]; if (!f) return; if (!/^image\//.test(f.type) || f.size > 25e6) return toast(f.size > 25e6 ? '圖片太大，請選 25 MB 以下的檔案' : '請選擇圖片檔');
-    try { const pic = await shrink(f); if (!V.chat) return; V.sheet = { k: 'picSend', pic, url: URL.createObjectURL(pic.blob) }; renderSheet(); } catch (e) { console.warn(e); toast('這張圖片無法讀取，請換一張'); }
+    try { const pic = await shrink(f); if (!V.chat) return; V.sheet = { k: 'picSend', pic, url: URL.createObjectURL(pic.blob) }; renderSheet(); } catch (e) { console.warn(e); toast('這張圖片無法讀取，請換一張'); } finally { el.value = ''; }
   },
   /* 數字輸入在離開欄位時才整理：超出範圍取邊界，最小大於最大時把另一端一起帶過去。
    * 只更新這個條件的元件，不整頁重畫，避免打完字直接點按鈕時點不到 */
