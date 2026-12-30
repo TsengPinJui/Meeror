@@ -20,6 +20,7 @@ h1,h2,h3,p{margin:0}
 #view.enter>*{animation:fadein .28s ease-out}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #view::after{content:"";display:block;height:20px}
+#view:has(.croom)::after,#view:has(.pgen)::after{display:none}
 #stage{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
 #stage img,#stage .neutral{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #stage .neutral{background:radial-gradient(80% 60% at 50% 30%,#1c2242,#080A12)}
@@ -207,7 +208,8 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .ilogin button{min-height:44px;padding:0 6px;color:#1f66d6;font-weight:700}
 @media (max-height:620px){.intro{min-height:548px}.iscene{bottom:84px}.first .idots{margin-bottom:12px}}
 
-.obskip{min-height:44px;padding:0 12px;font-size:16px;color:#3f5580}
+/* 跳過、稍後再做：一律淺色細體小字，放在畫面最底；點擊範圍仍有 44px */
+.obskip{display:block;min-height:44px;margin:0 auto;padding:0 16px;font-size:13px;font-weight:300;color:#7f8ca6}
 .iart{display:block;margin:0 auto}
 .obart{height:100%;min-height:540px;text-align:center}
 .obart .iart{flex:1 1 0;min-height:0;width:100%}
@@ -217,6 +219,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .ibig small{font-size:14px;font-weight:500;letter-spacing:0;opacity:.9}
 .iline{min-height:50px;margin-top:10px;border-radius:25px;border:1.5px solid #b9d0f5;background:#fff;color:#1f5fd6;font-size:16px;font-weight:700}
 .obart footer .obskip{margin-top:2px}
+.obfoot .obskip{margin:6px auto -12px}
 @media (max-width:350px){.iline{font-size:14px}}
 .obstory .iart{height:clamp(130px,25vh,230px)}
 .obstory .obsub{margin-bottom:4px}
@@ -684,9 +687,8 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 /* ---------- Twin 選項、生成畫面、置頂 ---------- */
 .tseg{margin-top:6px}
 .tseg button{min-height:44px;font-size:14px}
-.pgen{min-height:100%;display:flex;flex-direction:column;padding:0 0 20px}
-.pgtop{display:flex;justify-content:flex-end;padding:8px 10px 0}
-.pgen .obskip{color:#b9c6ea}
+.pgen{min-height:100%;display:flex;flex-direction:column;padding:16px 0 8px}
+.pgen .obskip{position:sticky;bottom:0;width:100%;margin-top:auto;background:linear-gradient(180deg,rgba(8,10,18,0),var(--deep) 14px);color:#8590b0}
 .pgen .body{width:min(46vw,190px);max-height:none}
 .pgen .pdesc{min-height:104px}
 .pgen>.note{text-align:center;padding:10px 24px 0}
@@ -705,7 +707,47 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 .selfroom .chead .ibtn{color:#fff}
 .pinned{display:inline-flex;color:#a9c4ff}
 .pinned svg{width:16px;height:16px}
-.tofirst{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;font-size:15px;color:var(--blue);background:#f4f8ff;border-bottom:1px solid var(--line)}
-.tofirst svg{width:16px;height:16px}
+.selfroom .tofirst{width:100%;margin:0;background:#fff;padding-bottom:env(safe-area-inset-bottom)}
 .qr{margin-top:2px}
 .qr .chip{min-height:44px;padding:0 16px;background:#fff;border-color:#c9bdf7;color:#4a35a8;font-size:15px}
+
+/* ---------- 評價 ---------- */
+.rt{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:15px;color:#ffd166}
+.rt svg{width:16px;height:16px}
+.rt small{font-weight:400;font-size:13px;color:#cdd6ee}
+.rvlink{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-top:10px;color:#cdd6ee;border-top:1px solid var(--dline);border-bottom:1px solid var(--dline)}
+.rvlink .small{margin-left:auto}
+.rvlink>svg{width:16px;height:16px}
+.rcard{margin-top:18px;padding:16px;border-radius:18px;background:var(--dsurf);border:1px solid var(--dline)}
+.rcard .rh{font-size:18px}
+.stars{display:flex}
+.stars button{width:36px;height:44px;display:grid;place-items:center;color:#66708f}
+.stars button.on{color:#ffd166}
+.stars svg{width:22px;height:22px}
+.stars.big{margin:4px 0 0 -6px}
+.stars.big button{width:48px;height:52px}
+.stars.big svg{width:34px;height:34px}
+.asp{margin:6px 0 10px}
+.asp>div{display:flex;align-items:center;justify-content:space-between}
+.rvt{font-size:26px;font-weight:900;line-height:1.3}
+.rsum{display:flex;align-items:center;gap:22px;margin:14px 0}
+.ravg{flex:none;text-align:center;color:#ffd166}
+.ravg b{font-size:44px;line-height:1.1;color:#fff}
+.ravg .small{display:block}
+.rbars{flex:1;display:grid;gap:6px}
+.rbars>div{display:grid;grid-template-columns:46px 1fr 28px;align-items:center;gap:8px;font-size:14px}
+.rbars i{height:6px;border-radius:3px;background:#222a49;overflow:hidden}
+.rbars em{display:block;height:100%;border-radius:3px;background:var(--blue)}
+.rbars b{text-align:right}
+.rseg{width:200px}
+.rseg button{min-height:40px}
+.rvi{padding:14px 0 6px;border-bottom:1px solid var(--dline)}
+.rvi p{margin-top:4px;line-height:1.7;overflow-wrap:anywhere}
+.rvf{display:flex;align-items:center;gap:6px}
+.rvf time{margin-right:auto}
+.rvf button{min-height:44px;padding:0 10px;font-size:14px;color:#aeb9d8}
+.rvf button.on{color:#8fb6ff;font-weight:700}
+.ih{font-size:15px;margin:14px 0 8px}
+.ev{margin-bottom:8px}
+.ev summary small{margin-left:8px;font-weight:400;color:var(--dmute)}
+.ev p{padding:4px 0;color:#cdd6ee}
