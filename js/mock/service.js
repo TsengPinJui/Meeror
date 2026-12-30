@@ -15,9 +15,15 @@ window.MockApi = (function () {
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!db) db = fresh();
+  db.blocked = Array.isArray(db.blocked) ? db.blocked : [];
+  db.reports = Array.isArray(db.reports) ? db.reports : [];
+  (db.chats || []).forEach(c => {
+    const initial = D.chats.find(x => x.id === c.id);
+    if (!c.userId && initial && initial.userId) c.userId = initial.userId;
+  });
   function fresh() {
     return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: clone(D.ideal), twin: clone(D.twin),
-      interests: null, favs: ['s2'], acted: {}, chats: clone(D.chats), memories: [] };
+      interests: null, favs: ['s2'], acted: {}, chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
 
@@ -66,6 +72,8 @@ window.MockApi = (function () {
       out.push(Object.assign(clone(c), { score, reasons, hit: hit.map(h => h.label), acted: db.acted[c.id] || null }));
     });
     out.sort((a, b) => b.score - a.score);
+    const blocked = db.blocked || [];
+    for (let i = out.length - 1; i >= 0; i--) if (blocked.includes(out[i].id)) out.splice(i, 1);
     return { results: out, excludedCount: excluded.length };
   }
 
@@ -213,7 +221,7 @@ window.MockApi = (function () {
       async saveMemory(roomId, summary) { db.memories.push(summary); save(); return true; }
     },
     chat: {
-      async list() { return db.chats.map(c => ({ id: c.id, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch' })); },
+      async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).map(c => ({ id: c.id, userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch' })); },
       async messages(id) { const c = db.chats.find(x => x.id === id); return c ? clone(c.msgs) : []; },
       async read(id) { const c = db.chats.find(x => x.id === id); if (c) { c.unread = 0; save(); } },
       async openWith(name, hue) {
@@ -250,6 +258,36 @@ window.MockApi = (function () {
           }));
         }
         return mode;
+      }
+    },
+    safety: {
+      async listBlocked() {
+        await wait(100);
+        return (db.blocked || []).map(userId => {
+          const c = db.chats.find(x => x.userId === userId);
+          const candidate = D.candidates.find(x => x.id === userId);
+          return { userId, name: c ? c.name : candidate ? candidate.name : '已封鎖的使用者' };
+        });
+      },
+      async block(userId) {
+        await wait(120);
+        db.blocked = db.blocked || [];
+        if (!db.blocked.includes(userId)) db.blocked.push(userId);
+        save();
+        return { ok: true };
+      },
+      async unblock(userId) {
+        await wait(120);
+        db.blocked = (db.blocked || []).filter(id => id !== userId);
+        save();
+        return { ok: true };
+      },
+      async report(userId, reason, details) {
+        await wait(180);
+        db.reports = db.reports || [];
+        db.reports.push({ userId, reason, details: String(details || '').slice(0, 1000), createdAt: new Date().toISOString() });
+        save();
+        return { ok: true, receipt: 'MR-' + Date.now().toString(36).toUpperCase() };
       }
     },
     realtime: {

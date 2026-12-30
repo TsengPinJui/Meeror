@@ -463,6 +463,7 @@ VIEWS.chatroom = () => {
   };
   return `<div class="croom"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${av(c.name, c.hue, 40, isTwin(c))}
     <div class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b><span class="small mute">${pair ? 'AI Twin 自主對話' : self ? '只有你看得到' : c.type === 'group' ? c.members + ' 位成員' : '真人對話'}</span></div>
+    ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="檢舉或封鎖使用者">${ic('more')}</button>` : ''}
     <button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button></div>
    ${pair ? `<div class="banner">${ic('twin')}<span>以下是雙方 AI Twin 的對話，雙方都知道對象是 AI。Twin 不代表本人做任何承諾；遇到敏感或私人話題會停下來請本人處理。</span></div>
      <div class="modebar" role="tablist" aria-label="Twin 模式">${MODES.map(([k, t]) => `<button class="${c.mode === k ? 'on' : ''}" data-a="twinMode" data-v="${k}" aria-pressed="${c.mode === k}">${t}</button>`).join('')}</div>
@@ -521,7 +522,11 @@ const SHEETS = {
       <button class="btn danger block" data-a="sheet" data-v="delAll">刪除我的所有資料</button>
       <button class="btn line block" data-a="logout">登出</button></div>`,
   exportData: s => `<h3>匯出人格資料</h3><p class="note">以下是你的 Persona、理想型與 Twin 設定。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>`,
-  safety: () => `<h3>封鎖、檢舉與安全</h3><div class="stack small"><p>在任何聊天室或對方的頁面都可以封鎖或檢舉。封鎖後，對方看不到你的 Persona，也無法邀請你。</p><p>遇到騷擾、不當內容或疑似未成年人，請使用檢舉，團隊會處理。</p><p class="note">完整的審核流程、年齡政策與申訴機制尚待確認，正式上線前會補齊。</p></div>`,
+  safety: () => `<h3>封鎖、檢舉與安全</h3><div class="stack small"><p>在真人聊天室中可封鎖或檢舉對方。封鎖後，對方會從你的推薦與聊天列表中隱藏。</p><button class="btn ghost block" data-a="blockedList">${ic('lock')}管理已封鎖的使用者</button><p class="note">原型只會在本機記錄封鎖與檢舉，不會通知審核團隊，也不會阻止伺服器端聯絡。正式流程需由後端與營運審核系統接手。</p></div>`,
+  userSafety: s => `<h3>${esc(s.name)}・安全選項</h3><p class="small mute">對話中的真人使用者</p><div class="stack" style="margin-top:12px"><button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">這是前端原型操作，紀錄只存在本機。</p>`,
+  blockConfirm: s => `<h3>封鎖${esc(s.name)}？</h3><p class="small">封鎖後，對方會從你的聊天列表與配對推薦中隱藏。原型不會通知對方；正式版本需由後端執行封鎖規則。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="blockUser">確認封鎖</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
+  report: s => `<h3>檢舉${esc(s.name)}</h3><p class="small mute">請選擇最符合的原因。不要在補充欄位填入密碼或其他敏感資料。</p><form data-s="report" class="stack" style="margin-top:12px"><label class="f" for="report-reason">檢舉原因</label><select class="inp" id="report-reason" name="reason" required><option value="">請選擇</option><option>騷擾或霸凌</option><option>不當或暴力內容</option><option>疑似未成年人</option><option>冒充他人或 AI 身分不明</option><option>詐騙或索取個資</option><option>其他</option></select><label class="f" for="report-details">補充說明（選填）</label><textarea class="inp" id="report-details" name="details" maxlength="1000" placeholder="描述發生的事情，最多 1000 字"></textarea><button class="btn block" type="submit">送出檢舉</button><p class="note">原型會把紀錄保存在本機，不會送到審核團隊。</p></form>`,
+  blockedList: s => `<h3>已封鎖的使用者</h3>${s.items && s.items.length ? `<div class="stack" style="margin-top:12px">${s.items.map(x => `<div class="row between"><span>${esc(x.name)}</span><button class="mini" data-a="unblockUser" data-v="${esc(x.userId)}">解除封鎖</button></div>`).join('')}</div>` : '<p class="note" style="margin-top:12px">目前沒有封鎖任何人。</p>'}<p class="note" style="margin-top:12px">封鎖清單只存在這台裝置，不會同步到其他裝置。</p>`,
   delMem: () => `<h3>刪除 AI 記憶？</h3><p class="small">Twin 會忘記從對話中學到的內容，你在 Persona 確認過的資料會保留。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="delMem">刪除 AI 記憶</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   delAll: () => `<h3>刪除所有資料？</h3><p class="small">Persona、理想型、Twin 設定與聊天紀錄都會刪除，無法復原。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="delAll">確定刪除</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   revoke: () => S.twin.revoked ? `<h3>重新授權 Twin？</h3><p class="small">Twin 會依照目前的權限設定恢復運作。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="revoke">重新授權</button><button class="btn line block" data-a="closeSheet">取消</button></div>`
@@ -650,6 +655,31 @@ A.copyExport = () => copy(V.sheet.json);
 A.delMem = async () => { await API.persona.deleteMemory(); V.sheet = null; renderSheet(); toast('AI 記憶已刪除'); };
 A.delAll = async () => { await API.persona.deleteAll(); await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); toast('資料已刪除'); };
 A.logout = async () => { await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); };
+A.userSafety = async () => {
+  if (!V.chat || V.chat.meta.type !== 'human') return;
+  const c = V.chat.meta, userId = c.userId || c.id, blocked = (await API.safety.listBlocked()).some(x => x.userId === userId);
+  V.sheet = { k: 'userSafety', userId, name: c.name, blocked };
+  renderSheet();
+};
+A.reportUser = () => { if (!V.sheet) return; V.sheet = { k: 'report', userId: V.sheet.userId, name: V.sheet.name }; renderSheet(); };
+A.blockAsk = () => { if (!V.sheet) return; V.sheet = { k: 'blockConfirm', userId: V.sheet.userId, name: V.sheet.name }; renderSheet(); };
+A.blockUser = async () => {
+  if (!V.sheet || !V.sheet.userId) return;
+  const target = V.sheet;
+  await API.safety.block(target.userId);
+  S.chats = await API.chat.list(); S.match = await API.match.list();
+  V.sheet = null;
+  if (V.route === 'chatroom') go('chat'); else render();
+  toast(`已在本機封鎖${target.name}`);
+};
+A.blockedList = async () => { V.sheet = { k: 'blockedList', items: await API.safety.listBlocked() }; renderSheet(); };
+A.unblockUser = async id => {
+  await API.safety.unblock(id);
+  const items = await API.safety.listBlocked();
+  S.chats = await API.chat.list(); S.match = await API.match.list();
+  V.sheet = { k: 'blockedList', items }; renderSheet();
+  toast('已解除封鎖');
+};
 
 /* 配對 */
 A.mact = async v => {
@@ -803,6 +833,13 @@ F.field = async (form) => {
 };
 F.desc = async (form) => { S.persona.desc = form.elements.namedItem('desc').value.trim(); if (V.sheet.priv) S.persona.descPriv = V.sheet.priv; S.persona = await API.persona.save(S.persona); V.sheet = null; render(); };
 F.traits = async (form) => { S.persona.traits = form.elements.namedItem('t').value.split(/[、,，\s#]+/).map(x => x.trim()).filter(Boolean).slice(0, 12); S.persona = await API.persona.save(S.persona); V.sheet = null; render(); };
+F.report = async form => {
+  const reason = form.elements.namedItem('reason').value, details = form.elements.namedItem('details').value.trim();
+  if (!reason || !V.sheet || !V.sheet.userId) return;
+  const result = await API.safety.report(V.sheet.userId, reason, details);
+  V.sheet = null; renderSheet();
+  toast(API.isMock ? `檢舉已存於本機（${result.receipt}）` : '檢舉已送出');
+};
 F.idealCustom = form => { const v = form.elements.namedItem('t').value.trim(); if (v) A.idealAdd(v); };
 F.send = async (form) => {
   const t = form.elements.namedItem('t').value.trim(); if (!t || !V.chat) return;

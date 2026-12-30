@@ -92,6 +92,12 @@
       twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused
       openWith: name => req('POST', '/chats', { with: name })
     },
+    safety: {
+      listBlocked: () => req('GET', '/safety/blocks'),
+      block: userId => req('POST', '/safety/blocks', { userId }),
+      unblock: userId => req('DELETE', '/safety/blocks/' + encodeURIComponent(userId)),
+      report: (userId, reason, details) => req('POST', '/safety/reports', { userId, reason, details })
+    },
     realtime: {
       subscribe(channel, fn) {
         ensureWs(); (subs[channel] = subs[channel] || []).push(fn);

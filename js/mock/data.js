@@ -200,10 +200,10 @@ window.MOCK_DATA = {
   ],
 
   chats: [
-    { id: 'c1', type: 'human', name: '思妤', hue: 210, unread: 2, time: '剛剛',
+    { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, unread: 2, time: '剛剛',
       msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
              { me: false, t: '這次的劇本結局太震撼了…！', time: '20:40' }, { me: false, kind: 'invite', script: 's4', room: 'private', time: '20:41' }] },
-    { id: 'c2', type: 'human', name: '宥安', hue: 330, unread: 0, time: '15 分鐘前',
+    { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, unread: 0, time: '15 分鐘前',
       msgs: [{ me: false, t: '下次要一起玩新的劇本嗎？', time: '19:58' }] },
     { id: 'c3', type: 'twin-self', name: '我的 Twin', unread: 0, time: '1 小時前',
       msgs: [{ me: false, t: '根據你的興趣，我找到一個你可能會喜歡的劇本：《遺落之城》。要我先幫你看看有誰也想玩嗎？', time: '18:10' }] },

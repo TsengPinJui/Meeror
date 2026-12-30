@@ -45,6 +45,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
 | rooms.join / sync / choose / vote / requestTakeover / becomePlayer / leave / saveMemory | /rooms/... | 房間、回合同步、分支決策、觀戰投票、接替 |
 | chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused |
+| safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
 
 即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`room:<id>`（tally、comment、player-left、decided、takeover）。
 
@@ -60,10 +61,11 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 聊天：先支援文字與劇本卡片；圖片、表情、已讀狀態待後端定案。
-- 封鎖／檢舉、年齡政策、審核：先放說明入口，流程待確認。
+- 封鎖／檢舉：原型已提供聊天室入口、理由選單、封鎖清單與解除封鎖；目前記錄只存在本機，不會送交審核團隊，也不會在伺服器端阻止聯絡。正式上線需要接上表格中的後端端點、審核工作台、申訴和年齡政策。
 - 帳號：原型的帳密只在本機驗證格式，不會送出；正式版需由後端處理。
 
 ## 注意
 
 - `js/mock/scenes.js` 的場景圖是原型自製向量圖，正式上線前需換成具商用授權的素材，並在 `usage_rights` 記錄來源。
 - 所有人物、劇本、配對結果都是虛構示範資料。
+- `safety` 操作在模擬模式下會寫入 `localStorage`，清除瀏覽器資料後即消失；檢舉回條只用於原型展示，並不代表有人收到或處理案件。
