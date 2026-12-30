@@ -878,8 +878,8 @@ VIEWS.chat = () => {
    ${mockLine()}`;
 };
 const MODES = [['watch', '旁觀'], ['assist', '協作補充'], ['takeover', '真人接管'], ['paused', '暫停 Twin']];
-/* 內建貼圖：影（yao）、映（liri） 各 16 張，檔案在 assets/stickers */
-const STICKERS = { yao: ['影', ['嗨！', '哈哈～', 'OK！', '太棒了！', '嗯…', '？', '！？', '送你愛心', '累了…', '睡覺', '放鬆～', '休息一下～', '加油！', '來探索吧！', '一起玩劇本？', '晚安～']], liri: ['映', ['哈囉～', '謝謝！', 'OK！', '太棒了！', '嗯…', '！？', '好害羞…', '哈哈！', '累…', '用筆電', '休息一下～', '加油！', '想你～', '一起玩劇本？', '晚安～', '遇見你真好']] };
+/* 內建貼圖：影 Mist（檔名 yao）、映 Rose（檔名 liri） 各 16 張，檔案在 assets/stickers */
+const STICKERS = { yao: ['影 Mist', ['嗨！', '哈哈～', 'OK！', '太棒了！', '嗯…', '？', '！？', '送你愛心', '累了…', '睡覺', '放鬆～', '休息一下～', '加油！', '來探索吧！', '一起玩劇本？', '晚安～']], liri: ['映 Rose', ['哈囉～', '謝謝！', 'OK！', '太棒了！', '嗯…', '！？', '好害羞…', '哈哈！', '累…', '用筆電', '休息一下～', '加油！', '想你～', '一起玩劇本？', '晚安～', '遇見你真好']] };
 const stickerName = id => { const m = /^(yao|liri)(\d\d)$/.exec(id || ''), n = m && STICKERS[m[1]][1][m[2] - 1]; return n ? STICKERS[m[1]][0] + '：' + n : ''; };
 const stickerImg = (id, size) => stickerName(id) ? `<img class="stk" src="assets/stickers/${id}.webp" width="${size}" height="${Math.round(size * 248 / 344)}" alt="${stickerName(id)}">` : '<span class="small mute">無法顯示的貼圖</span>';
 const stickerTray = () => { const k = V.chat.tray; return `<div class="stk-tray"><div class="stk-who" role="tablist" aria-label="貼圖角色">${Object.entries(STICKERS).map(([id, [n]]) => `<button role="tab" aria-selected="${k === id}" class="who-${id}${k === id ? ' on' : ''}" data-a="tray" data-v="${id}">${n}</button>`).join('')}</div>

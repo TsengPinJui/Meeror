@@ -761,7 +761,7 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 .composer .ibtn.on{color:var(--blue);background:var(--soft)}
 .stk-tray{padding:8px 12px 0;background:#fff}
 .stk-who{display:flex;gap:12px;padding:2px 4px}
-.stk-who button{position:relative;width:44px;height:26px;border-radius:13px;border:1px solid #111;font-size:13px;line-height:1;font-weight:600}
+.stk-who button{position:relative;padding:0 10px;height:26px;border-radius:13px;border:1px solid #111;font-size:13px;line-height:1;font-weight:600}
 .stk-who button::after{content:"";position:absolute;inset:-9px -6px}
 .stk-who .who-yao{background:#111;color:#fff}.stk-who .who-liri{background:#fff;color:#111}
 .stk-who .on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue)}
