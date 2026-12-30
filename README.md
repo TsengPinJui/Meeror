@@ -1,0 +1,69 @@
+# 鏡伴 Meeror｜Phase 1 前端原型
+
+依《鏡伴 Meeror 產品規格書 V1.0》製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
+
+## 檔案結構
+
+```
+index.html            頁面骨架與載入順序
+css/app.css           所有樣式（色彩依規格書 3.4）
+assets/               logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
+js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
+js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
+js/app.js             所有畫面與互動（不直接碰模擬資料）
+js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
+  data.js             假人物、假劇本、劇情節點、場景素材清單、聊天紀錄
+  scenes.js           原型內建的向量場景圖（mock://scene/... → data URI）
+  service.js          MockApi：用 localStorage 假裝資料庫、用計時器假裝即時推播
+```
+
+## 移除模擬資料、接上你的後端
+
+1. `js/config.js`：`USE_MOCK: false`，填入 `API_BASE_URL`、`WS_URL`、`ASSET_BASE_URL`。
+2. 刪除 `js/mock/` 資料夾。
+3. 刪除 `index.html` 裡標註「模擬資料」的三行 `<script>`。
+4. 刪除 `js/app.js` 裡的 `mockLine()` 提示列（找 `mockLine` 即可，USE_MOCK 為 false 時本來就不會顯示）。
+
+畫面程式不需要改，只要後端回傳格式與 `js/mock/service.js` 相同。
+
+## 需要後端實作的介面（js/api.js 的 Http 版本）
+
+| 方法 | 建議路徑 | 說明 |
+| --- | --- | --- |
+| auth.login / signup / me | POST /auth/login、POST /auth/signup、GET /me | 回傳 `{ user, token }`，token 以 Bearer 帶入 |
+| persona.get / save | GET / PUT /persona | `fields[]` 每項含 `priv: public｜twin｜private` |
+| persona.generate | POST /persona/generate | 回傳 `{ desc, traits }` |
+| persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
+| persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
+| persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me | 匯出與刪除 |
+| ideal.get / save | GET / PUT /ideal | `items[]`（tier: must｜nice、w 權重、pub 公開）、`strict` 0–100 |
+| twin.get / save / log | /twin/settings、/twin/log | 個性滑桿、話題界線、離線上限、暫停、撤銷 |
+| interests.get / save | /interests | Onboarding 偏好 |
+| home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
+| match.list / act | GET /match/recommendations、POST /match/:id/:action | 回傳 `{ results:[{…, score, reasons[], hit[]}], excludedCount }`，雙向必要條件在後端篩選 |
+| scripts.list / story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
+| scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
+| rooms.join / sync / choose / vote / requestTakeover / becomePlayer / leave / saveMemory | /rooms/... | 房間、回合同步、分支決策、觀戰投票、接替 |
+| chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused |
+
+即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`room:<id>`（tally、comment、player-left、decided、takeover）。
+
+## 規格書「待確認」項目，原型先採用的預設
+
+- 房主／邀請流程：雙人劇本預設和配對對象一起開房；邀請以聊天室的劇本卡片送出。
+- 分支決策：雙人房意見一致就採用，不一致時輪流擁有決定權；多人房玩家多數決，平票時依觀戰投票較高者決定。
+- 觀戰投票：每個選擇開始時開放、截止前可改票、玩家送出決定時截止；只顯示比例與總票數。
+- 接替：玩家離開後開放申請，依申請順序排隊，由房主同意後從下一個選擇開始生效。
+- 公開／私人房間：依劇本設定固定，房間內不能切換；私人房間不開放觀戰。
+- 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
+- 配對：必要條件雙向硬篩選；條件彈性調低時年齡最多放寬 4 歲、居住地不再硬篩；加分條件依 1–3 星權重影響排序。
+- 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。
+- Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
+- 聊天：先支援文字與劇本卡片；圖片、表情、已讀狀態待後端定案。
+- 封鎖／檢舉、年齡政策、審核：先放說明入口，流程待確認。
+- 帳號：原型的帳密只在本機驗證格式，不會送出；正式版需由後端處理。
+
+## 注意
+
+- `js/mock/scenes.js` 的場景圖是原型自製向量圖，正式上線前需換成具商用授權的素材，並在 `usage_rights` 記錄來源。
+- 所有人物、劇本、配對結果都是虛構示範資料。

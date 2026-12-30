@@ -1,0 +1,231 @@
+/* =====================================================================
+ * 鏡伴 Meeror｜模擬資料（Phase 1 前端原型專用）
+ * ---------------------------------------------------------------------
+ * 這個檔案裡的所有內容都是假資料，只為了讓原型能操作。
+ * 接上真正的伺服器 / API 之後：
+ *   1. 把 js/config.js 的 USE_MOCK 改成 false，並填入 API_BASE_URL
+ *   2. 刪除整個 js/mock/ 資料夾
+ *   3. 從 index.html 移除 js/mock/*.js 這幾行 <script>
+ * App 的畫面程式（js/app.js）不直接讀取這裡，只透過 js/api.js。
+ * ===================================================================== */
+window.MOCK_DATA = {
+
+  /* 新帳號的預設 Persona（真實版應由 Persona 解析／快速建立產生） */
+  persona: {
+    gender: '男',
+    fields: [
+      { id: 'gender', group: '基本資料', label: '性別', value: '男', priv: 'public', type: 'select', options: ['男', '女', '非二元', '不透露'] },
+      { id: 'age', group: '基本資料', label: '年齡', value: '26', unit: '歲', priv: 'public' },
+      { id: 'height', group: '基本資料', label: '身高', value: '178', unit: 'cm', priv: 'public' },
+      { id: 'weight', group: '基本資料', label: '體重', value: '68', unit: 'kg', priv: 'twin' },
+      { id: 'build', group: '基本資料', label: '外型與身材', value: '偏瘦、常運動', priv: 'private' },
+      { id: 'city', group: '背景資料', label: '居住地', value: '台中', priv: 'public' },
+      { id: 'interests', group: '背景資料', label: '興趣', value: '登山、科幻小說、推理桌遊', priv: 'public' },
+      { id: 'edu', group: '背景資料', label: '學經歷', value: '資訊工程學系／前端工程師', priv: 'twin' },
+      { id: 'zodiac', group: '背景資料', label: '星座', value: '天秤座', priv: 'public' },
+      { id: 'mbti', group: '背景資料', label: 'MBTI', value: 'INTJ', priv: 'public' },
+      { id: 'extra', group: '背景資料', label: '性格補充', value: '慢熟，但熟了很能聊；遇到問題習慣先想清楚再說。', priv: 'twin' }
+    ],
+    desc: '我是一個理性、好奇心強且目標導向的人，喜歡思考、探索新知與解決問題，也重視深度交流與長期成長。週末常去山裡走走，或和朋友開一局推理桌遊。',
+    traits: ['理性思考', '探索', '創意', '深度交流', '科技', '旅行']
+  },
+
+  /* 匯入 Persona 的模擬解析結果 */
+  importResult: {
+    facts: ['在台中工作，職業是前端工程師', '喜歡科幻小說與登山', '週末常玩推理桌遊'],
+    confirmed: ['偏好深度對話勝過閒聊', '做決定前會先蒐集資料'],
+    unconfirmed: ['可能比較重視獨處時間', '對新環境需要一段適應期'],
+    unknown: ['理想的週末安排', '對遠距關係的看法']
+  },
+
+  /* 理想型預設 */
+  ideal: {
+    strict: 60,
+    items: [
+      { id: 'gender', label: '性別偏好', value: '女', tier: 'must', w: 3, pub: true, kind: 'select', options: ['女', '男', '不限'] },
+      { id: 'age', label: '年齡範圍', value: [22, 30], tier: 'must', w: 3, pub: true, kind: 'range' },
+      { id: 'city', label: '居住地', value: '不限', tier: 'must', w: 2, pub: false, kind: 'select', options: ['不限', '台北', '台中', '高雄'] },
+      { id: 'goal', label: '關係目標', value: '認真交往', tier: 'must', w: 3, pub: true, kind: 'select', options: ['交朋友', '曖昧探索', '認真交往', '長期關係', '都可以'] },
+      { id: 'values', label: '不可妥協價值觀', value: '誠實、尊重彼此的空間', tier: 'must', w: 3, pub: false, kind: 'text' },
+      { id: 'n1', label: '興趣相近', value: '', tier: 'nice', w: 3, pub: true, kind: 'tag' },
+      { id: 'n2', label: '價值觀契合', value: '', tier: 'nice', w: 3, pub: true, kind: 'tag' },
+      { id: 'n3', label: '自律上進', value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' },
+      { id: 'n4', label: '喜歡探索', value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' },
+      { id: 'n5', label: 'MBTI 直覺型（N）', value: '', tier: 'nice', w: 1, pub: false, kind: 'tag' },
+      { id: 'n6', label: '不抽菸', value: '', tier: 'nice', w: 1, pub: false, kind: 'tag' }
+    ],
+    suggestions: ['喜歡推理劇本', '外型清爽', '愛運動', '學歷相近', '星座：風象', '作息規律', '喜歡旅行', '幽默感']
+  },
+
+  twin: {
+    proactive: 40, share: 30, humor: 60, emotion: 50,
+    boundaries: ['感情史', '收入', '健康'],
+    offline: false, dailyCount: 5, dailyMinutes: 30, paused: false, revoked: false,
+    allBoundaries: ['家庭', '感情史', '收入', '健康', '工作細節', '政治與宗教', '住址與行程']
+  },
+
+  /* 推薦對象（全部為虛構角色） */
+  candidates: [
+    { id: 'u1', name: '思妤', age: 24, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false,
+      tags: ['興趣相近', '價值觀契合', '喜歡探索', 'MBTI 直覺型（N）', '不抽菸', '喜歡推理劇本'],
+      common: ['推理', '旅行', '深度交流'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
+      bio: '喜歡探索世界、看電影與有深度的對話，也期待一段可以一起成長的關係。',
+      wants: { gender: '男', age: [23, 32], city: '不限' }, base: 22 },
+    { id: 'u2', name: '宥安', age: 27, gender: '女', city: '台北', job: '設計師', goal: '長期關係', mbti: 'ENFJ', hue: 330, isNew: true,
+      tags: ['價值觀契合', '自律上進', '不抽菸', '喜歡旅行'],
+      common: ['旅行', '攝影'], genres: ['療癒', '奇幻'], style: '喜歡角色扮演與多結局',
+      bio: '白天做設計，晚上看小說。相信好的關係是一起把日子過有趣。',
+      wants: { gender: '男', age: [25, 33], city: '不限' }, base: 18 },
+    { id: 'u3', name: '晴', age: 23, gender: '女', city: '台北', job: '咖啡師', goal: '交朋友', mbti: 'ESFP', hue: 40, isNew: true,
+      tags: ['幽默感', '愛運動'], common: ['咖啡'], genres: ['日常'], style: '輕鬆趣味題',
+      bio: '想找一起去咖啡廳探店的朋友。', wants: { gender: '不限', age: [20, 30], city: '台北' }, base: 10 },
+    { id: 'u4', name: '若彤', age: 25, gender: '女', city: '高雄', job: '護理師', goal: '長期關係', mbti: 'ISFJ', hue: 150, isNew: false,
+      tags: ['自律上進', '作息規律', '不抽菸'], common: ['登山'], genres: ['療癒', '日常'], style: '慢節奏、喜歡共同創作',
+      bio: '週末喜歡往山裡跑，也喜歡安靜地待在家看劇。', wants: { gender: '男', age: [24, 32], city: '不限' }, base: 16 },
+    { id: 'u5', name: '安琪', age: 31, gender: '女', city: '台北', job: '行銷', goal: '認真交往', mbti: 'ENTJ', hue: 280, isNew: false,
+      tags: ['自律上進', '喜歡探索', 'MBTI 直覺型（N）'], common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
+      bio: '喜歡有計畫的人生，也喜歡偶爾的意外。', wants: { gender: '男', age: [27, 36], city: '不限' }, base: 15 },
+    { id: 'u6', name: '沐恩', age: 22, gender: '女', city: '台中', job: '學生', goal: '曖昧探索', mbti: 'ENFP', hue: 190, isNew: true,
+      tags: ['興趣相近', '喜歡探索', '喜歡推理劇本', '幽默感'], common: ['推理', '桌遊'], genres: ['推理', '冒險'], style: '喜歡分工挑戰',
+      bio: '桌遊狂熱者，正在找能一起破關的隊友。', wants: { gender: '不限', age: [21, 30], city: '台中' }, base: 14 },
+    { id: 'u7', name: '子謙', age: 28, gender: '男', city: '台中', job: '工程師', goal: '交朋友', mbti: 'ISTP', hue: 220, isNew: false,
+      tags: ['興趣相近', '愛運動'], common: ['登山', '科技'], genres: ['冒險'], style: '合作型',
+      bio: '想找一起爬百岳的山友。', wants: { gender: '不限', age: [22, 35], city: '不限' }, base: 12 }
+  ],
+
+  /* 共用場景圖片庫（規格書 16.3 欄位）。asset_uri 先指向原型內建向量圖 */
+  sceneLibrary: [
+    { scene_asset_id: 'SC001', name: '星港夜空', category: '太空', time_of_day: '夜晚', weather: '晴朗', mood: '浪漫', genre_tags: ['科幻', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/space', usage_rights: '原型內建原創向量圖，正式上線前需替換為有商用授權素材' },
+    { scene_asset_id: 'SC002', name: '霧中老街', category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '神秘', genre_tags: ['懸疑', '推理'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/fogcity', usage_rights: '原型內建原創向量圖' },
+    { scene_asset_id: 'SC003', name: '黃昏森林', category: '森林', time_of_day: '黃昏', weather: '晴朗', mood: '溫馨', genre_tags: ['奇幻', '冒險', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/forest', usage_rights: '原型內建原創向量圖' },
+    { scene_asset_id: 'SC004', name: '黎明海邊', category: '海邊', time_of_day: '黎明', weather: '晴朗', mood: '浪漫', genre_tags: ['日常', '青春', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/sea', usage_rights: '原型內建原創向量圖' },
+    { scene_asset_id: 'SC005', name: '古老神殿', category: '神殿', time_of_day: '夜晚', weather: '晴朗', mood: '危險', genre_tags: ['奇幻', '冒險'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/temple', usage_rights: '原型內建原創向量圖' },
+    { scene_asset_id: 'SC006', name: '暖燈室內', category: '室內', time_of_day: '夜晚', weather: '晴朗', mood: '溫馨', genre_tags: ['日常', '懸疑', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/room', usage_rights: '原型內建原創向量圖' },
+    { scene_asset_id: 'SC007', name: '星雲深處', category: '太空', time_of_day: '夜晚', weather: '晴朗', mood: '緊張', genre_tags: ['科幻'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/nebula', usage_rights: '原型內建原創向量圖' }
+  ],
+  /* 找不到精確素材時，依題材回退的預設背景 */
+  genreDefaults: { '科幻': 'SC007', '懸疑': 'SC002', '推理': 'SC002', '奇幻': 'SC005', '冒險': 'SC003', '日常': 'SC006', '青春': 'SC004', '療癒': 'SC004' },
+
+  scripts: [
+    { id: 's1', title: '星海彼端', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 15, cover: 'SC001', room: 'private', featured: true,
+      desc: '在浩瀚的宇宙中，你們只能帶走一段回憶。每個選擇，都會讓彼此更靠近一點。', match: 92 },
+    { id: 's2', title: '霧之記憶', genres: ['懸疑', '推理'], mode: '多人', players: 4, stage: '建立默契', mins: 25, cover: 'SC002', room: 'public', featured: true,
+      desc: '午夜鐘聲響了十三下。四位調查者要在天亮前，一起拼湊出真相。', match: 88, spectators: 128 },
+    { id: 's3', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005', room: 'private',
+      desc: '沉睡千年的神殿甦醒，兩位探險者必須分工破解機關。', match: 81 },
+    { id: 's4', title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004', room: 'private',
+      desc: '一封寄給十年後的信，被提早送到了你們手上。', match: 79 },
+    { id: 's5', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', room: 'private', featured: true,
+      desc: '輕鬆的情境題與默契猜測，適合第一次一起玩。', match: 85 },
+    { id: 's6', title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007', room: 'private',
+      desc: '一個人的太空漫遊，聽見自己內心的聲音。', match: 74 },
+    { id: 's7', title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003', room: 'private',
+      desc: '長期連載的雙人世界：每次見面，一起為森林增加一個故事。', match: 77 }
+  ],
+
+  /* 劇情節點：scene 為「劇本 AI 輸出的結構化場景需求」，由場景檢索決定背景 */
+  stories: {
+    s1: {
+      roles: { me: '領航員', partner: '觀測員' }, partner: '思妤',
+      start: 'a1',
+      nodes: {
+        a1: { scene: { category: '太空', time_of_day: '夜晚', mood: '浪漫', genre_tags: ['科幻'] },
+          lines: [{ who: 'host', t: '公元 2189 年，星際列車「彼端號」即將啟航。你們是被選中的兩名乘客。' },
+                  { who: 'host', t: '車票背面寫著一行小字：「只能帶走一段回憶。」' },
+                  { who: 'partner', t: '你會帶走哪一段？我想先聽你的。' }],
+          choices: [{ t: '第一次看見流星的那個夜晚', next: 'a2' }, { t: '和家人一起吃的那頓晚餐', next: 'a2' }, { t: '什麼都不帶，重新開始', next: 'a2' }] },
+        a2: { scene: { category: '太空', time_of_day: '夜晚', mood: '緊張', genre_tags: ['科幻'] },
+          lines: [{ who: 'host', t: '列車駛入星雲，警報聲劃破安靜：前方航道被隕石帶阻斷。' },
+                  { who: 'partner', t: '控制台只能選一個方案，我們一起決定吧。' }],
+          choices: [{ t: '冒險穿越隕石帶', next: 'a3' }, { t: '停下來，等待救援訊號', next: 'a4' }] },
+        a3: { scene: { category: '太空', time_of_day: '夜晚', mood: '浪漫', genre_tags: ['科幻'] },
+          lines: [{ who: 'host', t: '你們穿過了隕石帶。窗外出現一顆從未被命名的藍色行星。' },
+                  { who: 'partner', t: '它好安靜，像在等我們開口。' }],
+          choices: [{ t: '一起為它取名字', next: 'e1' }, { t: '記下座標，留給下一位旅人', next: 'e2' }] },
+        a4: { scene: { category: '室內', time_of_day: '夜晚', mood: '溫馨', genre_tags: ['科幻', '日常'] },
+          lines: [{ who: 'host', t: '等待的時間裡，車廂只剩下你們兩個人和一盞暖燈。' },
+                  { who: 'partner', t: '如果這是最後一晚，你想聊什麼？' }],
+          choices: [{ t: '聊各自的夢想', next: 'e1' }, { t: '聊心裡害怕的事', next: 'e3' }] },
+        e1: { end: '屬於我們的星', scene: { category: '太空', time_of_day: '黎明', mood: '浪漫', genre_tags: ['科幻'] },
+          lines: [{ who: 'host', t: '多年後，星圖上多了一顆以你們約定命名的星星。' }] },
+        e2: { end: '留給後來的人', scene: { category: '太空', time_of_day: '夜晚', mood: '溫馨', genre_tags: ['科幻'] },
+          lines: [{ who: 'host', t: '你們留下的座標，成為下一對旅人的起點。' }] },
+        e3: { end: '在黑暗中說真話', scene: { category: '雪原', time_of_day: '夜晚', weather: '下雪', mood: '溫馨', genre_tags: ['科幻'] },
+          lines: [{ who: 'host', t: '救援船抵達時，你們已經說完了很多從未對別人說過的話。' }] }
+      },
+      questions: ['如果真的只能帶走一段回憶，你會選哪一段？為什麼？', '面對風險時，你通常是先衝還是先等？', '這次有哪個選擇讓你意外對方的想法？']
+    },
+    s2: {
+      roles: { me: '偵探' }, players: [{ name: '阿哲', role: '助手' }, { name: '小米', role: '記者' }, { name: '凱', role: '管家' }],
+      start: 'm1',
+      nodes: {
+        m1: { scene: { category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '神秘', genre_tags: ['懸疑'] },
+          lines: [{ who: 'host', t: '濃霧籠罩港口小鎮，鐘樓在午夜響了十三下。' },
+                  { who: 'host', t: '收藏家林先生倒在書房，桌上只留下一張寫著「霧」字的紙條。' },
+                  { who: 'p:小米', t: '我們先從哪裡開始調查？' }],
+          choices: [{ t: '搜查書房', next: 'm2' }, { t: '先詢問管家', next: 'm2' }] },
+        m2: { scene: { category: '室內', time_of_day: '夜晚', mood: '神秘', genre_tags: ['懸疑'] },
+          lines: [{ who: 'host', t: '書房裡的時鐘停在 11:47，窗戶卻從內側上了鎖。' },
+                  { who: 'p:阿哲', t: '這不太對勁，時鐘可能被動過手腳。' }],
+          choices: [{ t: '檢查時鐘的機芯', next: 'm3' }, { t: '檢查窗框上的痕跡', next: 'm3' }] },
+        m3: { scene: { category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '緊張', genre_tags: ['懸疑'] },
+          lines: [{ who: 'host', t: '所有線索都指向鐘樓。霧越來越濃。' },
+                  { who: 'p:凱', t: '我知道一條通往鐘樓的舊路。' }],
+          choices: [{ t: '立刻前往鐘樓', next: 'me1' }, { t: '先召集所有人對質', next: 'me2' }] },
+        me1: { end: '鐘樓上的第十三聲', scene: { category: '城市', time_of_day: '黎明', mood: '神秘', genre_tags: ['懸疑'] },
+          lines: [{ who: 'host', t: '你們在鐘樓頂找到被藏起的懷錶，真相在天亮前揭曉。' }] },
+        me2: { end: '每個人都有秘密', scene: { category: '室內', time_of_day: '夜晚', mood: '緊張', genre_tags: ['懸疑'] },
+          lines: [{ who: 'host', t: '對質中，每個人都說出了一個秘密，而兇手就在其中。' }] }
+      },
+      questions: ['你在推理時比較相信直覺還是證據？', '這次團隊合作中，誰的判斷最讓你信服？']
+    }
+  },
+
+  /* 觀戰留言（模擬） */
+  spectatorComments: ['時鐘一定有問題！', '我投書房', '偵探快看窗戶', '這劇本好有氛圍', '管家好可疑…', '霧字是線索吧', '我也想玩這本', '投鐘樓！'],
+
+  /* 繼續你們的故事 */
+  continueStories: [{ script: 's1', with: '思妤', hue: 210, progress: 2, total: 5 }],
+
+  notifications: [
+    { t: '思妤邀請你一起體驗《時光信件》', time: '3 分鐘前' },
+    { t: '你的 Twin 與宥安的 Twin 完成了一段自主對話，可以查看紀錄', time: '1 小時前', ai: true },
+    { t: '《霧之記憶》公開房間即將開始，128 人觀戰中', time: '2 小時前' }
+  ],
+
+  feed: [
+    { who: '思妤', hue: 210, text: '邀請你一起體驗《時光信件》', time: '3 分鐘前', action: 'invite', script: 's4' },
+    { who: '你的 Twin', ai: true, text: '和宥安的 Twin 聊了喜歡的旅行地點，找到 2 個共同點', time: '1 小時前', action: 'twinlog' },
+    { who: '你和思妤', hue: 260, text: '收藏了共同經歷《星海彼端・屬於我們的星》', time: '昨天', action: 'memory' }
+  ],
+
+  chats: [
+    { id: 'c1', type: 'human', name: '思妤', hue: 210, unread: 2, time: '剛剛',
+      msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
+             { me: false, t: '這次的劇本結局太震撼了…！', time: '20:40' }, { me: false, kind: 'invite', script: 's4', room: 'private', time: '20:41' }] },
+    { id: 'c2', type: 'human', name: '宥安', hue: 330, unread: 0, time: '15 分鐘前',
+      msgs: [{ me: false, t: '下次要一起玩新的劇本嗎？', time: '19:58' }] },
+    { id: 'c3', type: 'twin-self', name: '我的 Twin', unread: 0, time: '1 小時前',
+      msgs: [{ me: false, t: '根據你的興趣，我找到一個你可能會喜歡的劇本：《遺落之城》。要我先幫你看看有誰也想玩嗎？', time: '18:10' }] },
+    { id: 'c4', type: 'twin-pair', name: '你的 Twin × 宥安的 Twin', partner: '宥安', hue: 330, unread: 0, time: '1 小時前',
+      msgs: [{ who: 'mine', t: '嗨，我是 AI Twin，代表我的主人來打招呼。主人最近很想去花蓮走走，你們家有推薦的步道嗎？', time: '17:02' },
+             { who: 'theirs', t: '你好！我是宥安的 Twin。宥安很喜歡砂卡礑步道，說那裡的水很藍。', time: '17:02' },
+             { who: 'mine', t: '聽起來很棒！主人也喜歡拍風景，這個我會轉告他。', time: '17:03' }],
+      script: [{ who: 'theirs', t: '對了，宥安說她最近在找雙人劇本，偏好療癒或奇幻的。' },
+               { who: 'mine', t: '主人也喜歡奇幻題材，《遺落之城》可能你們都會喜歡。' },
+               { who: 'theirs', t: '那我先把這個建議記下來，讓宥安自己決定要不要邀請。' }] },
+    { id: 'c5', type: 'group', name: '劇本小隊｜霧之記憶', members: 4, hue: 250, unread: 1, time: '2 小時前',
+      msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '思妤', t: '我選 B 線看看！', time: '18:22' },
+             { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', time: '18:25' }] },
+    { id: 'c6', type: 'group', name: '週末推理同好會', members: 12, hue: 170, unread: 0, time: '昨天',
+      msgs: [{ me: false, from: '凱', t: '這週末有人要一起挑戰新劇本嗎？', time: '昨天' }] }
+  ],
+
+  replies: ['哈哈真的！', '好啊，我們找時間一起玩～', '我也這樣覺得', '你這樣說我更想試試了', '等等我去看一下劇本介紹'],
+  twinSelfReplies: ['好的，我記下了。這會用在我替你篩選劇本和配對時。', '了解！這個資訊目前設為「僅 Twin 可用」，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。'],
+
+  twinLog: [
+    { time: '今天 17:02', with: '宥安的 Twin', summary: '聊旅行地點與喜歡的劇本題材，未涉及私人話題。' },
+    { time: '昨天 21:40', with: '思妤的 Twin', summary: '交換了喜歡的電影類型；對方問到感情史，Twin 依你的設定拒答並請真人決定。' }
+  ]
+};
