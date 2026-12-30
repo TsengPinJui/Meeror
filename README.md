@@ -40,12 +40,15 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | twin.get / save / log | /twin/settings、/twin/log | 個性滑桿、話題界線、離線上限、暫停、撤銷 |
 | interests.get / save | /interests | Onboarding 偏好 |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
-| match.list / act | GET /match/recommendations、POST /match/:id/:action | 回傳 `{ results:[{…, score, reasons[], hit[]}], excludedCount }`，雙向必要條件在後端篩選 |
+| match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
+| match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
 | scripts.list / story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
 | scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
 | rooms.join / sync / choose / vote / requestTakeover / becomePlayer / leave / saveMemory | /rooms/... | 房間、回合同步、分支決策、觀戰投票、接替 |
 | chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
+
+配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
 即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`room:<id>`（tally、comment、player-left、decided、takeover）。
 
@@ -57,7 +60,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 接替：玩家離開後開放申請，依申請順序排隊，由房主同意後從下一個選擇開始生效。
 - 公開／私人房間：依劇本設定固定，房間內不能切換；私人房間不開放觀戰。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
-- 配對：必要條件雙向硬篩選；條件彈性調低時年齡最多放寬 4 歲、居住地不再硬篩；加分條件依 1–3 星權重影響排序。
+- 配對：必要條件雙向硬篩選，未知不排除；條件彈性調低時年齡最多放寬 4 歲、居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（依 1–3 星權重，未知不列入計算）＋人格、關係、興趣各 20%，不含「我符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
 - 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 聊天：先支援文字與劇本卡片；圖片、表情、已讀狀態待後端定案。

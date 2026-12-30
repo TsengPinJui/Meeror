@@ -17,13 +17,15 @@ window.MockApi = (function () {
   if (!db) db = fresh();
   db.blocked = Array.isArray(db.blocked) ? db.blocked : [];
   db.reports = Array.isArray(db.reports) ? db.reports : [];
+  /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
+  db.swipes = db.swipes || []; db.saved = db.saved || []; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
   (db.chats || []).forEach(c => {
     const initial = D.chats.find(x => x.id === c.id);
     if (!c.userId && initial && initial.userId) c.userId = initial.userId;
   });
   function fresh() {
     return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: clone(D.ideal), twin: clone(D.twin),
-      interests: null, favs: ['s2'], acted: {}, chats: clone(D.chats), memories: [], blocked: [], reports: [] };
+      interests: null, favs: ['s2'], swipes: [], saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
 
@@ -42,39 +44,82 @@ window.MockApi = (function () {
     '都可以': ['交朋友', '曖昧探索', '認真交往', '長期關係', '都可以']
   };
   function pval(id) { const f = db.persona.fields.find(x => x.id === id); return f ? f.value : ''; }
-  function computeMatches() {
-    const items = db.ideal.items, must = items.filter(i => i.tier === 'must'), nice = items.filter(i => i.tier === 'nice');
-    const slack = Math.round((100 - db.ideal.strict) / 25);            // 條件彈性：放寬年齡 0–4 歲
-    const myAge = +pval('age') || 26, myGender = pval('gender'), myCity = pval('city');
-    const out = [], excluded = [];
-    D.candidates.forEach(c => {
-      const why = [];
-      must.forEach(m => {
-        if (m.id === 'gender' && m.value !== '不限' && c.gender !== m.value) why.push('性別偏好');
-        if (m.id === 'age' && (c.age < m.value[0] - slack || c.age > m.value[1] + slack)) why.push('年齡範圍');
-        if (m.id === 'city' && m.value !== '不限' && db.ideal.strict >= 40 && c.city !== m.value) why.push('居住地');
-        if (m.id === 'goal' && !(goalOk[m.value] || []).includes(c.goal)) why.push('關係目標');
-        if (m.kind === 'tag' && !c.tags.includes(m.label)) why.push(m.label);
-      });
-      // 雙向：也要符合對方的必要條件
-      const w = c.wants, back = [];
-      if (w.gender !== '不限' && w.gender !== myGender) back.push('性別');
-      if (myAge < w.age[0] || myAge > w.age[1]) back.push('年齡');
-      if (w.city !== '不限' && w.city !== myCity) back.push('居住地');
-      if (why.length || back.length) { excluded.push({ id: c.id, mine: why, theirs: back }); return; }
-      const hit = nice.filter(n => c.tags.includes(n.label));
-      const niceMax = nice.reduce((s, n) => s + n.w, 0) || 1, niceSum = hit.reduce((s, n) => s + n.w, 0);
-      const score = Math.min(97, Math.round(48 + 30 * niceSum / niceMax + c.base));
-      const reasons = ['雙方必要條件相容：你符合對方設定的條件，對方也符合你的'];
-      if (hit.length) reasons.push('符合你 ' + hit.length + ' 項加分條件：' + hit.slice(0, 3).map(h => h.label).join('、'));
-      reasons.push('劇本偏好接近：都喜歡' + c.genres.join('、') + '題材，' + c.style);
-      if (c.common.length) reasons.push('共同興趣：' + c.common.join('、'));
-      out.push(Object.assign(clone(c), { score, reasons, hit: hit.map(h => h.label), acted: db.acted[c.id] || null }));
+  /* 只讀公開欄位；未公開或沒填一律回傳 undefined，後面會變成「未知」 */
+  const theirs = (c, k) => (c.priv[k] && c.priv[k] !== 'public') || c[k] == null || c[k] === '' ? undefined : c[k];
+  const mine = id => { const f = db.persona.fields.find(x => x.id === id); return f && f.priv === 'public' && f.value ? f.value : undefined; };
+  /* 條件結果：status 是 yes｜no｜unknown；unknown 再用 why 區分 missing（未提供）與 unclear（無法判斷） */
+  const item = (id, label, ok, detail, more) => Object.assign({ id, label, status: ok === undefined ? 'unknown' : ok ? 'yes' : 'no', detail }, ok === undefined ? { why: 'missing' } : {}, more);
+
+  /* 方向 A：對方是否符合我的條件 */
+  function checkMine(i, c) {
+    const strict = db.ideal.strict;
+    if (i.id === 'gender') { const v = theirs(c, 'gender'); return item(i.id, '性別', i.value === '不限' ? true : v && v === i.value, i.value === '不限' ? '你沒有限制' : v ? `對方是${v}性` : ''); }
+    if (i.id === 'age') {
+      const v = theirs(c, 'age'), [a, b] = i.value, slack = Math.round((100 - strict) / 25), ok = v && (v >= a && v <= b);
+      return item(i.id, '年齡', ok, v ? `${v} 歲，你設定 ${a}–${b} 歲` : '', { relaxed: ok === false && v >= a - slack && v <= b + slack });
+    }
+    if (i.id === 'city') { const v = theirs(c, 'city'), ok = i.value === '不限' ? true : v && v === i.value; return item(i.id, '居住地', ok, i.value === '不限' ? `${v || '未提供'}，你沒有限制` : v ? `${v}，你設定${i.value}` : '', { relaxed: ok === false && strict < 40 }); }
+    if (i.id === 'goal') { const v = theirs(c, 'goal'); return item(i.id, '關係目標', v && (goalOk[i.value] || []).includes(v), v ? `對方是「${v}」，你設定「${i.value}」` : ''); }
+    if (i.id === 'values') {   // 自由文字：對方有公開寫到才算符合，其餘無法自動判斷，不當成不符合
+      const want = String(i.value || '').split(/[、,，]/).map(x => x.trim()).filter(Boolean), v = theirs(c, 'values') || [];
+      const ok = want.length && want.every(x => v.includes(x)) ? true : undefined;
+      return item(i.id, '價值觀', ok, ok ? i.value : '可以在聊天時了解', ok ? {} : { why: 'unclear' });
+    }
+    if (/^MBTI/.test(i.label)) { const v = theirs(c, 'mbti'), k = (i.label.match(/（(\w)）/) || [])[1]; return item(i.id, i.label, v && k ? v.includes(k) : undefined, v ? `對方是 ${v}` : ''); }
+    const known = Object.prototype.hasOwnProperty.call(c.attrs, i.label);
+    return item(i.id, i.label, known ? c.attrs[i.label] : undefined, '');
+  }
+  /* 方向 B：我是否符合對方的條件。只用我公開的資料；shown 為 false 的條件對方沒有公開，不回傳給畫面 */
+  function checkTheirs(c) {
+    const w = c.wants, age = mine('age'), g = mine('gender'), city = mine('city');
+    const must = [
+      item('gender', '性別', w.gender === '不限' ? true : g && g === w.gender, w.gender === '不限' ? '對方沒有限制' : ''),
+      item('age', '年齡', age && (+age >= w.age[0] && +age <= w.age[1]), `對方設定 ${w.age[0]}–${w.age[1]} 歲`),
+      item('city', '居住地', w.city === '不限' ? true : city && city === w.city, w.city === '不限' ? '對方沒有限制' : `對方設定${w.city}`)
+    ].map(x => Object.assign(x, { shown: w.pub.includes(x.id) }));
+    const nice = w.nice.map((n, i) => {
+      const v = n.field && mine(n.field), hit = v && String(v).includes(n.has);
+      if (v && !hit && n.field !== 'mbti') return item('w' + i, n.label, undefined, '你的公開資料沒有提到', { why: 'unclear' });
+      return item('w' + i, n.label, v ? !!hit : undefined, '');
     });
-    out.sort((a, b) => b.score - a.score);
-    const blocked = db.blocked || [];
-    for (let i = out.length - 1; i >= 0; i--) if (blocked.includes(out[i].id)) out.splice(i, 1);
-    return { results: out, excludedCount: excluded.length };
+    return { must, nice };
+  }
+  /* 回傳給畫面的人物資料：白名單組成，私人與僅 Twin 可用的欄位不會帶出去 */
+  function profile(c) {
+    const must = db.ideal.items.filter(i => i.tier === 'must').map(i => checkMine(i, c));
+    const wanted = db.ideal.items.filter(i => i.tier === 'nice'), nice = wanted.map(i => checkMine(i, c));
+    const back = checkTheirs(c);
+    // 未知的加分條件不列入分母，不會拉低分數。相容度不含「我符合對方」的結果，那個方向另外呈現
+    let got = 0, all = 0; nice.forEach((n, k) => { if (n.status !== 'unknown') { all += wanted[k].w; if (n.status === 'yes') got += wanted[k].w; } });
+    const f = c.fit, base = (f.persona + f.relation + f.interest) / 3;
+    const score = Math.min(99, Math.round(all ? base * .6 + got / all * 40 : base));
+    const swipe = db.swipes.find(x => x.to === c.id), pf = [['goal', '關係目標'], ['mbti', 'MBTI'], ['job', '職業']];
+    const strip = l => l.filter(x => x.shown !== false).map(({ shown, ...x }) => x);
+    return {
+      card: {
+        id: c.id, name: c.name, age: theirs(c, 'age'), gender: theirs(c, 'gender'), city: theirs(c, 'city'), job: theirs(c, 'job') || '', hue: c.hue, photo: c.photo, online: c.online, isNew: c.isNew,
+        bio: c.bio, common: c.common.slice(), genres: c.genres.slice(), score,
+        persona: { summary: c.persona.summary, traits: c.persona.traits.slice(), fields: pf.filter(([k]) => theirs(c, k)).map(([k, label]) => ({ label, value: c[k] })) },
+        reasons: [`人格相容性 ${f.persona}、關係相容性 ${f.relation}、興趣相容性 ${f.interest}`, `劇本偏好：喜歡${c.genres.join('、')}題材，${c.style}`],
+        conditions: { theyFitMe: { must, nice }, iFitThem: { must: strip(back.must), nice: strip(back.nice) } },
+        action: swipe ? swipe.action : null, saved: db.saved.includes(c.id)
+      },
+      blockedByMust: must.concat(back.must).some(x => x.status === 'no' && !x.relaxed)
+    };
+  }
+  const visible = c => !(db.blocked || []).includes(c.id);
+  function computeMatches() {
+    const all = D.candidates.filter(visible).map(profile), ok = all.filter(x => !x.blockedByMust);   // 必要條件雙向硬篩選；未知不排除
+    return { results: ok.map(x => x.card).sort((a, b) => b.score - a.score), excludedCount: all.length - ok.length };
+  }
+  function likedMe() {
+    const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
+    return ids.map(id => {
+      const c = D.candidates.find(x => x.id === id); if (!c || !visible(c)) return null;
+      const m = db.matches.find(x => x.userId === id), card = profile(c).card;
+      if (!m && card.action === 'pass') return null;
+      return { user: card, status: m ? 'matched' : 'pending', at: (m || db.likesIn.find(l => l.from === id)).at };
+    }).filter(Boolean);
   }
 
   /* ---------- 場景檢索（規格書 16.2） ---------- */
@@ -136,7 +181,19 @@ window.MockApi = (function () {
     home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, async continueStories() { return clone(D.continueStories); } },
     match: {
       async list() { await wait(200); return computeMatches(); },
-      async act(id, action) { db.acted[id] = action; save(); return { mutual: action === 'like' && id === 'u1' }; }
+      async likedMe() { await wait(120); return likedMe(); },
+      /* action：like｜pass｜save。回傳 { status: liked｜matched｜passed｜saved｜unsaved, match? } */
+      async act(id, action) {
+        await wait(80);
+        if (action === 'save') { const on = !db.saved.includes(id); db.saved = db.saved.filter(x => x !== id); if (on) db.saved.push(id); save(); return { status: on ? 'saved' : 'unsaved' }; }
+        const at = new Date().toISOString();
+        db.swipes = db.swipes.filter(x => x.to !== id); db.swipes.push({ to: id, action, at });
+        let match = null;
+        if (action === 'like' && db.likesIn.some(l => l.from === id)) { match = db.matches.find(m => m.userId === id); if (!match) { match = { id: 'm' + Date.now(), userId: id, at }; db.matches.push(match); } }
+        save();
+        return match ? { status: 'matched', match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed' };
+      },
+      async resetPasses() { db.swipes = db.swipes.filter(x => x.action !== 'pass'); save(); return { ok: true }; }
     },
     scripts: {
       async list() { return D.scripts.map(s => Object.assign(clone(s), { fav: db.favs.includes(s.id), coverAsset: clone(D.sceneLibrary.find(a => a.scene_asset_id === s.cover)) })); },
@@ -226,7 +283,7 @@ window.MockApi = (function () {
       async read(id) { const c = db.chats.find(x => x.id === id); if (c) { c.unread = 0; save(); } },
       async openWith(name, hue) {
         let c = db.chats.find(x => x.type === 'human' && x.name === name);
-        if (!c) { c = { id: 'c' + Date.now(), type: 'human', name, hue: hue || 200, unread: 0, time: '剛剛', msgs: [] }; db.chats.unshift(c); save(); }
+        if (!c) { c = { id: 'c' + Date.now(), type: 'human', userId: (D.candidates.find(x => x.name === name) || {}).id, name, hue: hue || 200, unread: 0, time: '剛剛', msgs: [] }; db.chats.unshift(c); save(); }
         return c.id;
       },
       async send(id, msg) {

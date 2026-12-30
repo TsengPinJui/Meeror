@@ -63,6 +63,8 @@
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue') },
     match: {
       list: () => req('GET', '/match/recommendations'),
+      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, at }]
+      resetPasses: () => req('DELETE', '/match/passes'),
       act: (id, action) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action)
     },
     scripts: {

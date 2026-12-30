@@ -64,34 +64,53 @@ window.MOCK_DATA = {
     allBoundaries: ['家庭', '感情史', '收入', '健康', '工作細節', '政治與宗教', '住址與行程']
   },
 
-  /* 推薦對象（全部為虛構角色） */
+  /* 推薦對象（全部為虛構角色）
+   * priv    ：沒有列出的欄位視為公開；'twin'／'private' 的欄位不得出現在任何回傳結果，也不拿來判斷條件
+   * attrs   ：偏好標籤，true 符合、false 不符合、沒有這個鍵＝對方未提供（未知）
+   * fit     ：人格／關係／興趣相容性（0–100，正式版由後端計算）
+   * wants   ：對方的條件；pub 是對方願意公開的必要條件，nice 只列公開的加分條件 */
   candidates: [
-    { id: 'u1', name: '思妤', age: 22, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false,
-      tags: ['興趣相近', '價值觀契合', '喜歡探索', 'MBTI 直覺型（N）', '不抽菸', '喜歡推理劇本'],
-      online: true, common: ['推理', '旅行', '心理學'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
+    { id: 'u1', name: '思妤', age: 22, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false, online: true,
+      priv: { mbti: 'twin' }, values: ['誠實', '尊重彼此的空間'], fit: { persona: 94, relation: 92, interest: 92 },
+      attrs: { '興趣相近': true, '價值觀契合': true, '自律上進': true, '喜歡探索': true, '不抽菸': false, '喜歡推理劇本': true, '喜歡旅行': true },
+      common: ['推理', '旅行', '心理學'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
       bio: '喜歡探索世界、看電影與有深度的對話，也期待一段可以一起成長的關係。',
-      wants: { gender: '男', age: [23, 32], city: '不限' }, base: 19 },
+      persona: { summary: '溫和、好奇，習慣先傾聽再回應；重視真誠的交流與彼此的步調。', traits: ['好奇心強', '善於傾聽', '重視成長'] },
+      wants: { gender: '男', age: [23, 32], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡推理', field: 'interests', has: '推理' }, { label: '喜歡戶外活動', field: 'interests', has: '登山' }, { label: 'MBTI 外向型（E）', field: 'mbti', has: 'E' }, { label: '作息規律' }] } },
     { id: 'u2', name: '宥安', age: 27, gender: '女', city: '台北', job: '設計師', goal: '長期關係', mbti: 'ENFJ', hue: 330, isNew: true,
-      tags: ['價值觀契合', '自律上進', '不抽菸', '喜歡旅行'],
+      priv: {}, fit: { persona: 82, relation: 88, interest: 74 },
+      attrs: { '價值觀契合': true, '自律上進': true, '不抽菸': true, '喜歡旅行': true, '興趣相近': false },
       common: ['旅行', '攝影'], genres: ['療癒', '奇幻'], style: '喜歡角色扮演與多結局',
       bio: '白天做設計，晚上看小說。相信好的關係是一起把日子過有趣。',
-      wants: { gender: '男', age: [25, 33], city: '不限' }, base: 18 },
+      persona: { summary: '溫暖、有主見，喜歡把日常過得有儀式感。', traits: ['有同理心', '有創意', '行動派'] },
+      wants: { gender: '男', age: [25, 33], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡閱讀', field: 'interests', has: '小說' }] } },
     { id: 'u3', name: '晴', age: 23, gender: '女', city: '台北', job: '咖啡師', goal: '交朋友', mbti: 'ESFP', hue: 40, isNew: true,
-      tags: ['幽默感', '愛運動'], common: ['咖啡'], genres: ['日常'], style: '輕鬆趣味題',
-      bio: '想找一起去咖啡廳探店的朋友。', wants: { gender: '不限', age: [20, 30], city: '台北' }, base: 10 },
+      priv: {}, fit: { persona: 62, relation: 48, interest: 60 }, attrs: { '幽默感': true, '愛運動': true, '興趣相近': false },
+      common: ['咖啡'], genres: ['日常'], style: '輕鬆趣味題',
+      bio: '想找一起去咖啡廳探店的朋友。', persona: { summary: '開朗直率，喜歡認識新朋友。', traits: ['幽默', '隨和'] },
+      wants: { gender: '不限', age: [20, 30], city: '台北', pub: ['age', 'city'], nice: [] } },
     { id: 'u4', name: '若彤', age: 25, gender: '女', city: '高雄', job: '護理師', goal: '長期關係', mbti: 'ISFJ', hue: 150, isNew: false,
-      tags: ['自律上進', '作息規律', '不抽菸'], common: ['登山'], genres: ['療癒', '日常'], style: '慢節奏、喜歡共同創作',
-      bio: '週末喜歡往山裡跑，也喜歡安靜地待在家看劇。', wants: { gender: '男', age: [24, 32], city: '不限' }, base: 16 },
+      priv: { goal: 'private' }, fit: { persona: 78, relation: 84, interest: 66 }, attrs: { '自律上進': true, '作息規律': true, '不抽菸': true, '喜歡探索': true },
+      common: ['登山'], genres: ['療癒', '日常'], style: '慢節奏、喜歡共同創作',
+      bio: '週末喜歡往山裡跑，也喜歡安靜地待在家看劇。', persona: { summary: '細心、穩定，步調慢但很可靠。', traits: ['細心', '有耐心'] },
+      wants: { gender: '男', age: [24, 32], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡登山', field: 'interests', has: '登山' }] } },
     { id: 'u5', name: '安琪', age: 31, gender: '女', city: '台北', job: '行銷', goal: '認真交往', mbti: 'ENTJ', hue: 280, isNew: false,
-      tags: ['自律上進', '喜歡探索', 'MBTI 直覺型（N）'], common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
-      bio: '喜歡有計畫的人生，也喜歡偶爾的意外。', wants: { gender: '男', age: [27, 36], city: '不限' }, base: 15 },
+      priv: {}, fit: { persona: 80, relation: 76, interest: 78 }, attrs: { '自律上進': true, '喜歡探索': true },
+      common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
+      bio: '喜歡有計畫的人生，也喜歡偶爾的意外。', persona: { summary: '目標明確，喜歡直接溝通。', traits: ['有規劃', '果斷'] },
+      wants: { gender: '男', age: [27, 36], city: '不限', pub: ['age'], nice: [] } },
     { id: 'u6', name: '沐恩', age: 22, gender: '女', city: '台中', job: '學生', goal: '曖昧探索', mbti: 'ENFP', hue: 190, isNew: true,
-      tags: ['興趣相近', '喜歡探索', '喜歡推理劇本', '幽默感'], common: ['推理', '桌遊'], genres: ['推理', '冒險'], style: '喜歡分工挑戰',
-      bio: '桌遊狂熱者，正在找能一起破關的隊友。', wants: { gender: '不限', age: [21, 30], city: '台中' }, base: 14 },
+      priv: {}, fit: { persona: 74, relation: 68, interest: 90 }, attrs: { '興趣相近': true, '喜歡探索': true, '喜歡推理劇本': true, '幽默感': true, '自律上進': false },
+      common: ['推理', '桌遊'], genres: ['推理', '冒險'], style: '喜歡分工挑戰',
+      bio: '桌遊狂熱者，正在找能一起破關的隊友。', persona: { summary: '活潑、點子多，遇到難題會越玩越起勁。', traits: ['活潑', '好勝', '樂於合作'] },
+      wants: { gender: '不限', age: [21, 30], city: '台中', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡桌遊', field: 'interests', has: '桌遊' }] } },
     { id: 'u7', name: '子謙', age: 28, gender: '男', city: '台中', job: '工程師', goal: '交朋友', mbti: 'ISTP', hue: 220, isNew: false,
-      tags: ['興趣相近', '愛運動'], common: ['登山', '科技'], genres: ['冒險'], style: '合作型',
-      bio: '想找一起爬百岳的山友。', wants: { gender: '不限', age: [22, 35], city: '不限' }, base: 12 }
+      priv: {}, fit: { persona: 70, relation: 60, interest: 72 }, attrs: { '興趣相近': true, '愛運動': true }, common: ['登山', '科技'], genres: ['冒險'], style: '合作型',
+      bio: '想找一起爬百岳的山友。', persona: { summary: '安靜務實，動手比動口快。', traits: ['務實', '獨立'] },
+      wants: { gender: '不限', age: [22, 35], city: '不限', pub: ['age'], nice: [] } }
   ],
+  /* 已經對目前使用者按下喜歡的人 */
+  likesReceived: [{ from: 'u1', at: '2026-12-30T12:10:00Z' }, { from: 'u6', at: '2026-12-30T09:30:00Z' }, { from: 'u4', at: '2026-12-29T14:00:00Z' }, { from: 'u3', at: '2026-12-28T11:20:00Z' }],
 
   /* 共用場景圖片庫（規格書 16.3 欄位）。asset_uri 先指向原型內建向量圖 */
   sceneLibrary: [
