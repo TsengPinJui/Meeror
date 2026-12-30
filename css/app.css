@@ -791,3 +791,7 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 .sth>div.on{background:rgba(40,120,240,.16)}
 .sth dt{display:flex;align-items:center;gap:8px;font-weight:700}
 .sth dd{margin:2px 0 0;font-size:15px;opacity:.85}
+.mim{margin-top:6px;border-bottom:1px solid var(--dline)}
+.tsl .mv{margin-left:auto;font-size:16px}
+.mb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;text-align:left;font-size:13px;color:var(--dmute)}
+.mb span{flex:none;color:#8fb6ff}
