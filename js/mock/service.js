@@ -278,10 +278,20 @@ window.MockApi = (function () {
   const storyOf = id => { const w = db.works.find(x => x.id === id); return D.stories[id] || (w && (w.story || writeStory(w))) || null; };
 
   /* ---------- 房間 ---------- */
+  /* 聊天圖片放在 IndexedDB，避免塞滿 localStorage；無法使用時只在這次開啟期間保留 */
+  const pics = {};
+  const idb = (mode, fn) => new Promise((ok, no) => {
+    const r = indexedDB.open('meeror.images', 1); r.onupgradeneeded = () => r.result.createObjectStore('i'); r.onerror = () => no(r.error);
+    r.onsuccess = () => { const t = r.result.transaction('i', mode), q = fn(t.objectStore('i')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); no(t.error); }; };
+  });
+  const picUrl = async id => { if (!pics[id]) { const b = await idb('readonly', o => o.get(id)).catch(() => null); if (b) pics[id] = URL.createObjectURL(b); } return pics[id] || ''; };
+  const clearPics = () => { Object.keys(pics).forEach(k => { URL.revokeObjectURL(pics[k]); delete pics[k]; }); return idb('readwrite', o => o.clear()).catch(() => {}); };
   const rooms = {};
   const openSession = r => { const w = work(r.scriptId); r.session = 'ps' + Date.now().toString(36) + rnd(1000); db.sessions.push({ id: r.session, script_id: r.scriptId, script_version_id: r.scriptId + '@' + (w.version || 1), status: 'playing', started_at: new Date().toISOString() }); save(); };
   function chatPreview(c) {
     const m = c.msgs[c.msgs.length - 1] || {};
+    if (m.kind === 'sticker' || m.kind === 'image') return (m.from ? m.from + '：' : '') + (m.kind === 'image' ? '傳送了圖片' : '傳送了貼圖');
+    if (m.kind === 'story') return (m.from ? m.from + '：' : '') + '分享了《' + m.story.title + '》的故事';
     if (m.kind === 'invite') { const s = work(m.script); return (m.from ? m.from + '：' : '') + '分享了劇本《' + (s ? s.title : '') + '》'; }
     return (m.from ? m.from + '：' : '') + (m.t || '');
   }
@@ -290,7 +300,7 @@ window.MockApi = (function () {
   return {
     auth: {
       async login({ email }) { await wait(); db.user = db.user && db.user.email === email ? db.user : { name: email.split('@')[0] || '旅人', email }; save(); return { user: db.user, token: 'mock' }; },
-      async signup({ name, email }) { await wait(); db = fresh(); db.user = { name: name || '旅人', email, isNew: true }; db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
+      async signup({ name, email }) { await wait(); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
       async oauth() { return { unavailable: true }; },        // 原型沒有串接第三方登入
       async forgot() { await wait(); return { ok: true }; },   // 不會寄信
       async logout() { db.user = null; save(); },
@@ -313,7 +323,7 @@ window.MockApi = (function () {
       },
       async exportData() { return { persona: db.persona, ideal: db.ideal, twin: db.twin, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, reviews: db.reviews, exportedAt: new Date().toString() }; },
       async deleteMemory() { await wait(); return { ok: true }; },
-      async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); return { ok: true }; }
+      async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); await clearPics(); return { ok: true }; }
     },
     ideal: {
       async schema() { return Object.assign(clone(D.idealSchema), { compat: clone(D.compat) }); },
@@ -436,11 +446,12 @@ window.MockApi = (function () {
         return clone(r);
       },
       /* 玩家自行結束或走到結局，都算完成這次體驗，取得評價資格 */
-      async finish(roomId, ended_by) {
+      async finish(roomId, ended_by, story) {
         const r = rooms[roomId], x = r && db.sessions.find(x => x.id === r.session); if (!x) return null;
-        if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.completed_at = new Date().toISOString(); save(); }
+        if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.end = (story || {}).end || ''; x.picks = (story || {}).picks || []; x.completed_at = new Date().toISOString(); save(); }
         return clone(x);
       },
+      async history() { return db.sessions.filter(x => x.status === 'completed').map(x => ({ id: x.id, script_id: x.script_id, end: x.end || '', picks: clone(x.picks || []), completed_at: x.completed_at })).reverse(); },
       async sync(roomId, nodeId, n) {           // 進入新節點：伺服器開啟這一輪投票
         const r = rooms[roomId]; if (!r) return;
         r.node = nodeId; r.counts = Array.from({ length: n }, () => 5 + rnd(20)); r.open = true; r.myVote = null;
@@ -526,7 +537,8 @@ window.MockApi = (function () {
     },
     chat: {
       async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self')).map(c => ({ id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch' })); },
-      async messages(id) { const c = db.chats.find(x => x.id === id); return c ? clone(c.msgs) : []; },
+      async messages(id) { const c = db.chats.find(x => x.id === id); return c ? Promise.all(c.msgs.map(async m => m.kind === 'image' ? Object.assign(clone(m), { url: await picUrl(m.image) }) : clone(m))) : []; },
+      async uploadImage(id, blob) { const k = 'img' + Date.now().toString(36) + rnd(1000); pics[k] = URL.createObjectURL(blob); await idb('readwrite', o => o.put(blob, k)).catch(e => console.warn('圖片只保留到這次關閉為止', e)); return k; },
       async read(id) { const c = db.chats.find(x => x.id === id); if (c) { c.unread = 0; save(); } },
       /* 引導結束後，由自己的 Twin 先打招呼；重複呼叫不會再送一次 */
       async twinWelcome() {
@@ -553,15 +565,18 @@ window.MockApi = (function () {
         const push = (mm, ms) => later('chat' + id, ms, () => { c.msgs.push(mm); save(); emit('chat:' + id, { type: 'message', msg: mm }); });
         if (c.type === 'human' || c.type === 'group') {
           later('chat' + id, 500, () => emit('chat:' + id, { type: 'typing' }));
-          push({ me: false, from: c.type === 'group' ? '思妤' : undefined, t: D.replies[rnd(D.replies.length)], time: hm }, 1600);
+          if (msg.kind === 'sticker') push({ me: false, from: c.type === 'group' ? '思妤' : undefined, kind: 'sticker', sticker: D.stickerReplies[rnd(D.stickerReplies.length)], time: hm }, 1600);
+          else push({ me: false, from: c.type === 'group' ? '思妤' : undefined, t: D.replies[rnd(D.replies.length)], time: hm }, 1600);
         } else if (c.type === 'twin-self') {
-          push({ me: false, t: sensitive.test(msg.t || '') ? '這涉及個人承諾或私人資訊，我不會替你對外回答；需要時我會請你本人處理。' : D.twinQuick[msg.t] || D.twinSelfReplies[rnd(D.twinSelfReplies.length)], time: hm }, 1200);
+          const rich = { sticker: '收到你的貼圖了！今天心情怎麼樣？', image: '我收到圖片了，不過現在還看不懂內容。可以跟我說說這是什麼嗎？', story: '謝謝你跟我分享這段故事。做選擇的時候，你在想什麼？', invite: '這部劇本看起來不錯，玩完再跟我說說你的選擇。' }[msg.kind];
+          push({ me: false, t: rich ? rich : sensitive.test(msg.t || '') ? '這涉及個人承諾或私人資訊，我不會替你對外回答；需要時我會請你本人處理。' : D.twinQuick[msg.t] || D.twinSelfReplies[rnd(D.twinSelfReplies.length)], time: hm }, 1200);
         } else if (c.type === 'twin-pair') {
           if (c.mode === 'takeover') push({ who: 'partner-human', t: '收到，你本人來了！', time: hm }, 1500);
           else if (sensitive.test(msg.t || '')) push({ who: 'system', t: 'Twin 偵測到這涉及個人承諾或私人資訊，已停止代答，請你本人接管後再回覆。', time: hm }, 900);
+          else if (!msg.t) push({ who: 'mine', t: '主人想和你分享這部劇本，要不要一起看看？', time: hm }, 1300);
           else push({ who: 'mine', t: '（依你的補充）' + '主人想讓你知道：' + msg.t, time: hm }, 1300);
         }
-        return m;
+        return m.kind === 'image' ? Object.assign(clone(m), { url: await picUrl(m.image) }) : m;
       },
       async twinMode(id, mode) {
         const c = db.chats.find(x => x.id === id); if (!c) return;

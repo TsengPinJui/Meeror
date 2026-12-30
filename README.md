@@ -52,13 +52,15 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
 | chat.twinWelcome | POST /chats/twin/welcome | 引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
-| rooms.finish | POST /rooms/:id/finish | `ended_by: player｜ending`，記錄完成體驗並取得評價資格 |
+| rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
+| rooms.finish | POST /rooms/:id/finish | `{ ended_by: player｜ending, end, picks }`，記錄完成體驗並取得評價資格 |
 | reviews.list / submit / remove | GET /scripts/:id/reviews、PUT / DELETE /scripts/:id/reviews/mine | 回傳 `{ summary, mine, items, can_review }`；**資格必須由後端以完成紀錄檢查**。每人每部作品一則有效評價，更新時保留 `history` |
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
 | scripts.story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
 | scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
 | rooms.join / sync / choose / vote / requestTakeover / becomePlayer / leave / saveMemory | /rooms/... | 房間、回合同步、分支決策、觀戰投票、接替 |
-| chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused |
+| chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
+| chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
 
 理想型每項條件的格式：`{ condition_id, category, condition_type: range｜choice｜multi｜select｜tags｜text, selected_value, min_value, max_value, preference_level: must_have｜nice_to_have｜no_preference, is_public }`。畫面依 schema 產生，新增條件只要在 schema 加一筆；新增輸入類型才需要在 `js/app.js` 的 `ICTL` 加元件。`compat` 定義每個選項的可接受範圍（核心 1、可接受 0.8、邊界 0.5），對應表在 `js/mock/data.js`，為暫定值。標籤用 `aliases` 合併同義詞。無偏好、沒有內容或選「不限／都可以」的條件不參與篩選與計分。
@@ -80,9 +82,9 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 自己的 Twin：聊天頁最上方的獨立卡片，不列入其他對話的分類，不能取消置頂。
 - 劇本創作：訪談 4 至 6 題，可修改標題、簡介與每一幕文字；原型的 AI 產生內容是固定範本。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
-- 劇本評價：整體與四個面向都用五星；只有整體必填。作者不能評自己的作品。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。
+- 劇本評價：整體與四個面向都用五星（已確認）；只有整體必填。作者不能評自己的作品（已確認）。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。
 - 劇本推薦：原本的契合度，加上評價品質（則數少時往 4 星靠攏）與個人偏好（自己的評價、遊玩、收藏），權重為暫定；關閉「依劇本行為個人化推薦」時不使用個人偏好。
-- 聊天：先支援文字與劇本卡片；圖片、表情、已讀狀態待後端定案。
+- 聊天：支援文字、劇本、故事、貼圖與圖片；已讀狀態待後端定案。「故事」目前是自己玩過的劇本結局，可選擇是否附上自己的選擇，不帶出同伴。貼圖為曜、璃各 12 張（`assets/stickers`，232px 去背 WebP）。Twin 之間的對話只有真人接管時能傳貼圖、圖片與故事。原型的圖片存在瀏覽器 IndexedDB。
 - 封鎖／檢舉：原型已提供聊天室入口、理由選單、封鎖清單與解除封鎖；目前記錄只存在本機，不會送交審核團隊，也不會在伺服器端阻止聯絡。正式上線需要接上表格中的後端端點、審核工作台、申訴和年齡政策。
 - 人物圖片：原型用程式繪製的插畫；後端在推薦對象回傳 `photo`（圖片網址）時，配對卡會改用照片；`online` 為 true 時顯示在線綠點，是否公開在線狀態待規格確認。
 - 帳號：原型的帳密只在本機驗證格式，不會送出；正式版需由後端處理。

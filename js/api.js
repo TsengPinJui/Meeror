@@ -106,7 +106,8 @@
       requestTakeover: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover', { role }),
       becomePlayer: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover/accept', { role }),
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
-      finish: (roomId, ended_by) => req('POST', '/rooms/' + roomId + '/finish', { ended_by }),   // player｜ending，回傳完成紀錄
+      history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
+      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄
       saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
       memories: () => req('GET', '/memories'),
       removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))
@@ -123,6 +124,11 @@
       list: () => req('GET', '/chats'),
       messages: id => req('GET', '/chats/' + id + '/messages'),
       send: (id, msg) => req('POST', '/chats/' + id + '/messages', msg),
+      /* 直接上傳檔案內容，回傳圖片 id；訊息列表裡的圖片訊息要帶 url */
+      uploadImage: async (id, blob) => {
+        const res = await fetch(C.API_BASE_URL + '/chats/' + id + '/images', { method: 'POST', headers: Object.assign({ 'Content-Type': blob.type }, token ? { Authorization: 'Bearer ' + token } : {}), body: blob });
+        if (!res.ok) throw new Error('API ' + res.status + ' images'); return (await res.json()).id;
+      },
       read: id => req('POST', '/chats/' + id + '/read'),
       twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused
       twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 引導結束後由自己的 Twin 開場
