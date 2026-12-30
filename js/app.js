@@ -573,6 +573,15 @@ addEventListener('beforeunload', e => { if (idirty()) { e.preventDefault(); e.re
 /* 規格書 23：離散選項，不用滑桿。檔位數與文案為原型暫定 */
 const TWIN_STYLE = [['proactive', '主動程度', ['被問才回應', '適時接話', '主動找話題']], ['share', '分享程度', ['少說自己', '適度分享', '樂於分享']], ['humor', '幽默程度', ['正經', '偶爾幽默', '愛開玩笑']],
   ['emotion', '情感表達', ['含蓄', '自然', '直接']], ['warmth', '社交熱絡度', ['慢熟', '親切', '熱情']], ['privacy', '聊到私人話題', ['盡量避開', '熟了再談', '可以聊一點']]];
+/* 每一項的說明：[這一項是什麼, 低、中、高各會怎麼表現] */
+const STYLE_HELP = {
+  proactive: ['Twin 多常自己開口、延續話題。', '對方問了才回答，不會自己開新話題。', '順著對方的話接下去，偶爾反問。', '會自己開話題，也會在冷場時接話。'],
+  share: ['Twin 會說多少關於你的事。', '簡短帶過，多聽對方說。', '聊到相關話題時，說一點你的喜好或經驗。', '常常提到你的興趣與想法，讓對方更快認識你。'],
+  humor: ['Twin 說話時有多常開玩笑。', '語氣平穩，不開玩笑。', '氣氛輕鬆時，偶爾說句俏皮話。', '常用玩笑和輕鬆的語氣互動。'],
+  emotion: ['Twin 怎麼表達感受。', '用詞保留，不直接說出感受。', '自然說出開心或在意，不會太強烈。', '清楚說出喜歡、開心或不同意。'],
+  warmth: ['Twin 剛認識別人時有多熱絡。', '一開始客氣，慢慢變熟。', '友善，也保持一點距離。', '一開始就熱情招呼。'],
+  privacy: ['對方聊到感情、家庭等較私人的事時，Twin 怎麼回應。', '禮貌帶開，換個話題。', '聊了一段時間後才會多談。', '願意聊，但仍只用你授權的資料。']
+};
 function pTwin() {
   const t = S.twin;
   return `<div class="pad stack">
@@ -580,7 +589,7 @@ function pTwin() {
       <button class="sw ${!t.paused && !t.revoked ? 'on' : ''}" role="switch" aria-checked="${!t.paused && !t.revoked}" aria-label="Twin 運作" data-a="twinToggle" data-v="paused"></button></div>
       <p class="note" style="margin-top:10px">Twin 與別人互動時，一定會標示 AI 身分，不會冒充你，也不會替你做任何承諾。遇到敏感話題或超出授權時，會停下來請你本人回覆。</p></div>
     <div class="card"><b>表現風格</b><p class="note">只影響 Twin 說話的方式，不會改變它能讀取的資料或能做的事。</p>
-      ${TWIN_STYLE.map(([k, n, opts]) => `<div style="margin-top:14px"><p class="small" id="ts-${k}">${n}</p><div class="seg tseg" role="radiogroup" aria-labelledby="ts-${k}">${['low', 'mid', 'high'].map((v, i) => `<button role="radio" aria-checked="${t.style[k] === v}" class="${t.style[k] === v ? 'on' : ''}" data-a="twinStyle" data-v="${k}|${v}">${opts[i]}</button>`).join('')}</div></div>`).join('')}
+      ${TWIN_STYLE.map(([k, n, opts]) => `<div style="margin-top:6px"><div class="tsl"><span class="small" id="ts-${k}">${n}</span><button class="qm" data-a="styleHelp" data-v="${k}" aria-label="${n}的說明" aria-haspopup="dialog"><i>?</i></button></div><div class="seg tseg" role="radiogroup" aria-labelledby="ts-${k}">${['low', 'mid', 'high'].map((v, i) => `<button role="radio" aria-checked="${t.style[k] === v}" class="${t.style[k] === v ? 'on' : ''}" data-a="twinStyle" data-v="${k}|${v}">${opts[i]}</button>`).join('')}</div></div>`).join('')}
       <p class="note" style="margin-top:12px">就算選了較開放的風格，「僅 Twin 可用」和「完全私人」的資料也不會說出去。</p></div>
     <div class="card"><b>不談的話題</b><p class="note">選中的話題，Twin 一律不談，會請對方直接問你。</p>
       <div class="chips" style="margin-top:10px">${t.allBoundaries.map(x => `<button class="chip ${t.boundaries.includes(x) ? 'on' : ''}" data-a="twinB" data-v="${esc(x)}" aria-pressed="${t.boundaries.includes(x)}">${esc(x)}</button>`).join('')}</div></div>
@@ -1003,6 +1012,8 @@ const SHEETS = {
     if (!s.script) return `<h3>分享哪一本劇本？</h3><div class="stack">${S.scripts.map(sc => `<button class="sitem" style="box-shadow:none;border:1px solid rgba(128,140,170,.25);background:transparent;color:inherit" data-a="pickShare" data-v="${sc.id}"><span class="th" style="width:56px;height:56px">${img(coverUrl(sc), '')}</span><span class="grow"><b>${esc(sc.title)}</b><span class="small mute">${esc(sc.mode)}</span></span></button>`).join('')}</div>`;
     return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44, avKind(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
   },
+  styleHelp: s => { const [, n, opts] = TWIN_STYLE.find(x => x[0] === s.id), h = STYLE_HELP[s.id], cur = ['low', 'mid', 'high'].indexOf(S.twin.style[s.id]);
+    return `<h3>${n}</h3><p>${h[0]}</p><dl class="sth">${opts.map((o, i) => `<div class="${i === cur ? 'on' : ''}"><dt>${o}${i === cur ? '<span class="badge dark">目前</span>' : ''}</dt><dd>${h[i + 1]}</dd></div>`).join('')}</dl><p class="note">只影響說話的方式，不會改變 Twin 能讀取的資料。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`; },
   attach: () => { const ok = V.chat && canRich(V.chat.meta); return `<h3>傳送</h3><div class="att"><button data-a="sheet" data-v="shareScript"><i>${ic('clap')}</i>劇本<small>邀請一起玩</small></button><button data-a="storyPick" ${ok ? '' : 'disabled'}><i>${ic('book')}</i>故事<small>分享玩過的</small></button><label class="${ok ? '' : 'off'}"><i>${ic('photo')}</i>圖片<small>從相簿選擇</small><input type="file" accept="image/*" data-c="chatPic" ${ok ? '' : 'disabled'} aria-label="選擇圖片"></label></div>${ok ? '' : '<p class="note">切換到「真人接管」後，才能傳故事、圖片和貼圖。</p>'}`; },
   storyPick: s => `<h3>分享哪一段故事？</h3>${s.list.length ? `<p class="small mute">這裡是你玩過的劇本。</p><div class="stack" style="margin-top:10px">${s.list.map((x, i) => `<button class="srow" data-a="storyOne" data-v="${i}"><span class="th">${img(coverUrl(x.s), '')}</span><span class="grow"><b>${esc(x.s.title)}</b><span class="small mute">${x.end ? '結局：' + esc(x.end) : '在途中結束'}</span></span>${ic('chev')}</button>`).join('')}</div>` : '<p class="mute" style="margin:8px 0 16px">還沒有故事。玩過一部劇本後，就能在這裡分享。</p><button class="btn block" data-a="go" data-v="scripts">去劇本庫看看</button>'}`,
   storySend: s => { const x = s.one; return `<h3>分享這段故事</h3><div class="inv" style="width:100%;margin:12px 0">${storyCard({ me: true, script: x.script_id, story: { end: x.end, picks: s.picks ? x.picks : [] } }).replace(/<button.*?<\/button>/, '')}</div>
@@ -1208,6 +1219,7 @@ A.idealLeave = async v => {
 
 /* Twin */
 A.twinToggle = k => { if (k === 'paused') { if (S.twin.revoked) return A.sheet('revoke'); S.twin.paused = !S.twin.paused; } else S.twin[k] = !S.twin[k]; API.twin.save(S.twin); render(); };
+A.styleHelp = k => { V.sheet = { k: 'styleHelp', id: k }; renderSheet(); };
 A.twinStyle = v => { const [k, x] = v.split('|'); S.twin.style[k] = x; API.twin.save(S.twin); render(); };
 A.twinB = v => { const b = S.twin.boundaries; S.twin.boundaries = b.includes(v) ? b.filter(x => x !== v) : [...b, v]; API.twin.save(S.twin); render(); };
 A.twinLog = async () => { V.sheet = { k: 'twinLog', log: await API.twin.log() }; renderSheet(); };
