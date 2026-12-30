@@ -20,9 +20,11 @@ window.MOCK_SCENES = (function () {
   const rg = (id, a, b) => `<radialGradient id="${id}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>`;
 
   const art = {
-    space: () => wrap(lg('k', '#0a0f2e', '#26306b') + rg('g', '#8B5CF6', '#8B5CF6'),
-      `<rect width="1600" height="900" fill="url(#k)"/><ellipse cx="1150" cy="300" rx="520" ry="260" fill="url(#g)" opacity=".45"/>${stars(220, 7, 700)}
-       <path d="M0 760 Q400 680 800 740 T1600 720 V900 H0z" fill="#121a44"/><path d="M0 820 Q500 760 1000 810 T1600 800 V900 H0z" fill="#070b22"/>${pair(720, 820, '#05071a')}`),
+    space: () => wrap(lg('k', '#0b1440', '#8a63b8') + rg('g', '#f3a6b4', '#a678d8') + rg('m', '#b9c8ff', '#6f86ff'),
+      `<rect width="1600" height="900" fill="url(#k)"/><g transform="rotate(-38 980 260)"><ellipse cx="980" cy="260" rx="620" ry="90" fill="url(#m)" opacity=".4"/><ellipse cx="1040" cy="250" rx="380" ry="34" fill="url(#m)" opacity=".5"/></g>${stars(420, 7, 640)}
+       <ellipse cx="800" cy="640" rx="620" ry="170" fill="url(#g)" opacity=".75"/><circle cx="800" cy="612" r="9" fill="#ffe9d6"/>
+       <path d="M0 640 L220 560 380 610 560 540 760 632 900 610 1080 550 1260 615 1420 560 1600 620 V900 H0z" fill="#4a3f86" opacity=".8"/><path d="M0 710 Q400 650 800 690 T1600 680 V900 H0z" fill="#231f55"/><path d="M0 780 Q500 730 1000 770 T1600 760 V900 H0z" fill="#0b0e2b"/>
+       <g fill="#0a0b22"><circle cx="655" cy="420" r="33"/><path d="M612 640c-6-70-8-176 43-180 51 4 49 110 43 180l-8 150h-30l-5-120-5 120h-30z"/><circle cx="945" cy="408" r="33"/><path d="M902 632c-6-70-8-180 43-184 51 4 49 114 43 184l-8 158h-30l-5-126-5 126h-30z"/></g>`),
     nebula: () => wrap(lg('k', '#05030f', '#1c0f3d') + rg('a', '#2878F0', '#2878F0') + rg('b', '#c03bd8', '#c03bd8'),
       `<rect width="1600" height="900" fill="url(#k)"/><ellipse cx="500" cy="380" rx="520" ry="300" fill="url(#a)" opacity=".5"/><ellipse cx="1150" cy="520" rx="480" ry="280" fill="url(#b)" opacity=".4"/>${stars(260, 13, 900)}
        <g fill="#2a2238"><circle cx="1250" cy="200" r="46"/><circle cx="300" cy="700" r="70"/><circle cx="980" cy="760" r="30"/></g><g fill="#41365a"><circle cx="1240" cy="190" r="32"/><circle cx="290" cy="690" r="50"/></g>`),

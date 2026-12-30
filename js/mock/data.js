@@ -66,11 +66,11 @@ window.MOCK_DATA = {
 
   /* 推薦對象（全部為虛構角色） */
   candidates: [
-    { id: 'u1', name: '思妤', age: 24, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false,
+    { id: 'u1', name: '思妤', age: 22, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false,
       tags: ['興趣相近', '價值觀契合', '喜歡探索', 'MBTI 直覺型（N）', '不抽菸', '喜歡推理劇本'],
-      common: ['推理', '旅行', '深度交流'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
+      online: true, common: ['推理', '旅行', '心理學'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
       bio: '喜歡探索世界、看電影與有深度的對話，也期待一段可以一起成長的關係。',
-      wants: { gender: '男', age: [23, 32], city: '不限' }, base: 22 },
+      wants: { gender: '男', age: [23, 32], city: '不限' }, base: 19 },
     { id: 'u2', name: '宥安', age: 27, gender: '女', city: '台北', job: '設計師', goal: '長期關係', mbti: 'ENFJ', hue: 330, isNew: true,
       tags: ['價值觀契合', '自律上進', '不抽菸', '喜歡旅行'],
       common: ['旅行', '攝影'], genres: ['療癒', '奇幻'], style: '喜歡角色扮演與多結局',
@@ -116,7 +116,7 @@ window.MOCK_DATA = {
     { id: 's4', title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004', room: 'private',
       desc: '一封寄給十年後的信，被提早送到了你們手上。', match: 79 },
     { id: 's5', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', room: 'private', featured: true,
-      desc: '輕鬆的情境題與默契猜測，適合第一次一起玩。', match: 85 },
+      desc: '輕鬆的情境題與默契猜測，適合第一次一起玩。', match: 78 },
     { id: 's6', title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007', room: 'private',
       desc: '一個人的太空漫遊，聽見自己內心的聲音。', match: 74 },
     { id: 's7', title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003', room: 'private',
@@ -196,13 +196,13 @@ window.MOCK_DATA = {
   feed: [
     { who: '思妤', hue: 210, text: '邀請你一起體驗《時光信件》', time: '3 分鐘前', action: 'invite', script: 's4' },
     { who: '你的 Twin', ai: true, text: '和宥安的 Twin 聊了喜歡的旅行地點，找到 2 個共同點', time: '1 小時前', action: 'twinlog' },
-    { who: '你和思妤', hue: 260, text: '收藏了共同經歷《星海彼端・屬於我們的星》', time: '昨天', action: 'memory' }
+    { who: '你和思妤', hue: 210, text: '收藏了共同經歷《星海彼端・屬於我們的星》', time: '昨天', action: 'memory' }
   ],
 
   chats: [
     { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, unread: 2, time: '剛剛',
       msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
-             { me: false, t: '這次的劇本結局太震撼了…！', time: '20:40' }, { me: false, kind: 'invite', script: 's4', room: 'private', time: '20:41' }] },
+             { me: false, kind: 'invite', script: 's4', room: 'private', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }] },
     { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, unread: 0, time: '15 分鐘前',
       msgs: [{ me: false, t: '下次要一起玩新的劇本嗎？', time: '19:58' }] },
     { id: 'c3', type: 'twin-self', name: '我的 Twin', unread: 0, time: '1 小時前',
@@ -215,8 +215,8 @@ window.MOCK_DATA = {
                { who: 'mine', t: '主人也喜歡奇幻題材，《遺落之城》可能你們都會喜歡。' },
                { who: 'theirs', t: '那我先把這個建議記下來，讓宥安自己決定要不要邀請。' }] },
     { id: 'c5', type: 'group', name: '劇本小隊｜霧之記憶', members: 4, hue: 250, unread: 1, time: '2 小時前',
-      msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '思妤', t: '我選 B 線看看！', time: '18:22' },
-             { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', time: '18:25' }] },
+      msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', time: '18:22' },
+             { me: false, from: '思妤', t: '我選 B 線看看！', time: '18:25' }] },
     { id: 'c6', type: 'group', name: '週末推理同好會', members: 12, hue: 170, unread: 0, time: '昨天',
       msgs: [{ me: false, from: '凱', t: '這週末有人要一起挑戰新劇本嗎？', time: '昨天' }] }
   ],

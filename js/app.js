@@ -13,8 +13,29 @@ const IC = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
   heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
-  clap: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l1.6-4.6L20.4 7 20 9M8.5 5.2l2 3.6M13.6 6l2 3.4"/>',
-  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  clap: '<rect x="3" y="10" width="18" height="11" rx="2.5"/><path d="M3.4 7.2 18.8 3.4l.8 3L4.2 10.2z"/><path class="cut" d="M8 6.2l2.4 2.4M13 5l2.4 2.4"/>',
+  chat: '<path d="M12 4c-5 0-9 3.3-9 7.6 0 2.4 1.3 4.5 3.3 5.9L5.6 21l4-2.1c.8.2 1.6.2 2.4.2 5 0 9-3.2 9-7.5S17 4 12 4z"/><path class="cut" d="M8.3 11.6h.01M12 11.6h.01M15.7 11.6h.01" stroke-width="2.4"/>',
+  arrow: '<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>',
+  sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  hearts: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/><path class="cut" fill="#fff" d="M12 15.6s-3.2-2-4.1-4.1A2.2 2.2 0 0 1 12 10.1a2.2 2.2 0 0 1 4.1 1.4c-.9 2.1-4.1 4.1-4.1 4.1z"/>',
+  pin: '<path d="M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  cake: '<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M4 15c2 1.6 4 1.6 5.3 0 1.4 1.6 4 1.6 5.4 0 1.3 1.6 3.3 1.6 5.3 0M12 11V7.5M12 4.5v.01"/>',
+  flag: '<path d="M6 21V4M6 5h11l-2 3.5 2 3.5H6"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.7 2.7L16 9.5"/>',
+  puzzle: '<path d="M5 8h4a2.3 2.3 0 1 1 4.5 0H18v4.2a2.3 2.3 0 1 1 0 4.5V20H5z"/>',
+  plane: '<path d="M21 3 3 10.5l6.5 3L12.5 20z"/><path d="M21 3 9.5 13.5"/>',
+  camera: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7 10 4h4l1.5 3"/><circle cx="12" cy="13.5" r="3.5"/>',
+  mount: '<path d="M2.5 19.5 9 8l4 6.5 2.5-3.5 6 8.5z"/>',
+  cup: '<path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M9 3.5v2.5M13 3.5v2.5"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5V20"/>',
+  male: '<circle cx="10" cy="14" r="5.5"/><path d="M14 10l6-6M15 4h5v5"/>',
+  female: '<circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V21M9 18h6"/>',
+  ruler: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M7 7h4M7 11h3M7 15h4M7 19h3"/>',
+  scale: '<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 11a4 4 0 0 1 8 0zM12 11l1.5-2.5"/>',
+  layers: '<path d="M12 3.5l8.5 4.300L12 12 3.5 7.800zM3.5 12l8.5 4.300 8.5-4.300M3.5 16.200l8.5 4.300 8.5-4.300"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2.5V6M14 2.5V6M10 18v3.5M14 18v3.5M2.5 10H6M2.5 14H6M18 10h3.5M18 14h3.5"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
@@ -41,27 +62,60 @@ const ic = (n, cls) => `<svg ${cls ? `class="${cls}"` : ''} viewBox="0 0 24 24" 
 const PRIV = { public: { t: '公開', i: 'eye' }, twin: { t: '僅 Twin 可用', i: 'twin' }, private: { t: '完全私人', i: 'lock' } };
 const pv = p => `<span class="pv ${p}">${ic(PRIV[p].i)}${PRIV[p].t}</span>`;
 
-/* ---------- 頭像與人物插圖（不使用照片） ---------- */
-function av(name, hue, size = 48, ai) {
-  const h = hue || 220, ch = esc(String(name || '?').replace(/^你的 |^我的 /, '').slice(0, 1));
-  const inner = ai ? `<g transform="translate(14 14) scale(.83)" fill="none" stroke="#fff" stroke-width="1.6">${IC.twin}</g>`
-    : `<text x="24" y="31" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">${ch}</text>`;
-  return `<div class="av" style="width:${size}px;height:${size}px"><svg viewBox="0 0 48 48"><defs><linearGradient id="a${h}${ai ? 'x' : ''}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${ai ? '#2878F0' : `hsl(${h} 70% 62%)`}"/><stop offset="1" stop-color="${ai ? '#8B5CF6' : `hsl(${h + 40} 65% 45%)`}"/></linearGradient></defs><rect width="48" height="48" fill="url(#a${h}${ai ? 'x' : ''})"/>${inner}</svg></div>`;
+/* ---------- 頭像與人物插圖 ----------
+ * 原型用原創插畫代替照片。後端若回傳 c.photo（圖片網址），配對卡會改用照片。
+ * 髮型與配色由 hue 決定，同一個人在各頁看起來一致。 */
+const HAIR = ['short', 'bob', 'bun', 'long'];
+function bust(hue) {
+  const h = hue || 220, st = HAIR[Math.round(h / 9) % 4];
+  const hair = ['#2b2230', '#3b2a26', '#241f2b', '#4a3227'][Math.round(h / 20) % 4], hi = '#7a5a4c';
+  const top = [`hsl(${h} 32% 88%)`, '#f3ece2', `hsl(${h} 38% 62%)`][Math.round(h / 30) % 3];
+  const back = {
+    long: 'M200 58C118 56 98 128 102 200c3 66-22 122-34 190 44 26 220 26 264 0-12-68-37-124-34-190 4-72-16-144-98-142z',
+    bob: 'M200 60C120 58 104 126 106 190c1 44-10 70-14 92 34 16 182 16 216 0-4-22-15-48-14-92 2-64-14-132-94-130z',
+    bun: 'M200 30c-26 0-40 18-38 38-42 14-54 64-50 122 4 40 24 60 34 70h108c10-10 30-30 34-70 4-58-8-108-50-122 2-20-12-38-38-38z',
+    short: 'M200 62c-70 0-92 46-86 112l12 30h148l12-30c6-66-16-112-86-112z' }[st];
+  const fringe = {
+    long: 'M126 184c-4-62 24-104 74-104s78 42 74 104c-10-14-18-34-22-54-12 14-30 20-50 20-22 0-40-4-52-14-6 18-14 36-24 48z',
+    bob: 'M126 178c-4-60 26-98 74-98s78 38 74 98c-4-16-8-26-14-34-40 10-80 10-120 0-6 8-10 18-14 34z',
+    bun: 'M128 172c-2-56 26-90 72-90s74 34 72 90c-10-30-34-52-72-64-38 12-62 34-72 64z',
+    short: 'M124 170c-10-62 22-98 78-98 54 0 84 34 74 98-6-18-12-28-20-36-34 4-66-2-88-18-16 14-32 30-44 54z' }[st];
+  const skin = '#f6d3bf', sh = '#e6b49d';
+  return `<rect width="400" height="460" fill="url(#bg${h})"/><circle cx="330" cy="90" r="120" fill="#fff" opacity=".16"/>
+  <path d="${back}" fill="${hair}"/>
+  <path d="M170 236h60v62c0 18-60 18-60 0z" fill="${sh}"/>
+  <path d="M40 460c4-104 50-150 122-164 14 22 62 22 76 0 72 14 118 60 122 164z" fill="${top}"/>
+  <path d="M158 294c12 32 72 32 84 0l12 6c-14 44-94 44-108 0z" fill="#fff" opacity=".45"/>
+  <g stroke="#1b2433" stroke-opacity=".07" stroke-width="5" fill="none"><path d="M96 350c-10 30-14 70-14 110M304 350c10 30 14 70 14 110M150 356c-4 40-4 70-4 104M250 356c4 40 4 70 4 104M200 360v100"/></g>
+  ${st === 'long' ? '' : `<ellipse cx="129" cy="190" rx="10" ry="17" fill="${sh}"/><ellipse cx="271" cy="190" rx="10" ry="17" fill="${sh}"/>`}
+  <path d="M130 166c0-56 30-82 70-82s70 26 70 82c0 58-30 98-70 98s-70-40-70-98z" fill="${skin}"/>
+  <ellipse cx="156" cy="212" rx="16" ry="9" fill="#f29b8e" opacity=".35"/><ellipse cx="244" cy="212" rx="16" ry="9" fill="#f29b8e" opacity=".35"/>
+  <g fill="none" stroke="${hair}" stroke-linecap="round"><path d="M150 164q14-8 28-2M222 162q14-6 28 2" stroke-width="4.5"/><path d="M150 186q14-13 29 0M221 186q15-13 29 0" stroke-width="4"/></g>
+  <g fill="${hair}"><ellipse cx="165" cy="189" rx="7.5" ry="8.5"/><ellipse cx="235" cy="189" rx="7.5" ry="8.5"/></g><g fill="#fff"><circle cx="168" cy="186" r="2.6"/><circle cx="238" cy="186" r="2.6"/></g>
+  <path d="M200 194q-6 16 2 19" fill="none" stroke="${sh}" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M181 230q19 15 38 0" fill="none" stroke="#c65a5a" stroke-width="5" stroke-linecap="round"/>
+  <path d="${fringe}" fill="${hair}"/><path d="M160 104q30-20 66-10" fill="none" stroke="${hi}" stroke-width="7" stroke-linecap="round" opacity=".45"/>
+  ${st === 'long' ? `<path d="M128 170c-10 60 4 130-34 218 34-4 58-60 56-120-10-24-20-54-22-98zM272 170c10 60-4 130 34 218-34-4-58-60-56-120 10-24 20-54 22-98z" fill="${hair}"/>` : ''}`;
+}
+const bustBg = h => `<defs><linearGradient id="bg${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 34% 90%)"/><stop offset="1" stop-color="hsl(${h + 25} 30% 68%)"/></linearGradient></defs>`;
+/* kind：空值＝真人；true 或 'ai'＝AI Twin；'group'＝群組；'bell'＝系統通知 */
+function av(name, hue, size = 48, kind) {
+  const h = hue || 220, box = inner => `<div class="av" style="width:${size}px;height:${size}px">${inner}</div>`;
+  if (kind === 'group' || kind === 'bell') return box(`<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="${kind === 'group' ? '#2b3f8f' : '#2878F0'}"/><g transform="translate(11 11) scale(1.08)" fill="#fff" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${kind === 'group' ? IC.users : IC.bell}</g></svg>`);
+  if (kind) return box(`<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="#101a4f"/><circle cx="24" cy="22" r="19" fill="#2878F0" opacity=".28"/><g fill="#2878F0" fill-opacity=".35" stroke="#8fc0ff" stroke-width="1.1" stroke-linejoin="round"><path d="M7 48c1-9 7-12 13-13.5V30h8v4.5C34 36 40 39 41 48z"/><path d="M24 9c-6 0-9 4.5-9 10.5S19 32 24 32s9-6.5 9-12.5S30 9 24 9z"/></g><path d="M24 9v23M15.5 17h17M16 23h16M19 11l-3 9 8 12 8-12-3-9M20 35l4 6 4-6M10 41l14 0 14 0" fill="none" stroke="#8fc0ff" stroke-width=".5" opacity=".8"/></svg>`);
+  return box(`<svg viewBox="92 62 216 216">${bustBg(h)}${bust(h)}</svg>`);
 }
 function portrait(c) {
-  const h = c.hue;
-  return `<svg viewBox="0 0 400 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="pg${c.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 70% 78%)"/><stop offset="1" stop-color="hsl(${h + 50} 60% 50%)"/></linearGradient></defs>
-  <rect width="400" height="330" fill="url(#pg${c.id})"/><circle cx="320" cy="60" r="90" fill="#fff" opacity=".18"/><circle cx="60" cy="280" r="120" fill="#fff" opacity=".1"/>
-  <g fill="hsl(${h} 45% 28%)" opacity=".85"><circle cx="200" cy="140" r="56"/><path d="M90 330c0-70 50-112 110-112s110 42 110 112z"/></g>
-  <text x="200" y="160" text-anchor="middle" font-size="58" font-weight="900" fill="#fff" opacity=".9">${esc(c.name.slice(0, 1))}</text></svg>`;
+  if (c.photo) return `<img src="${esc(c.photo)}" alt="${esc(c.name)}的照片">`;
+  return `<svg viewBox="0 36 400 315" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(c.name)}的示意插畫">${bustBg(c.hue)}${bust(c.hue)}</svg>`;
 }
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', seen: {}, stab: 'rec', ctab: 'all', htab: 's', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', mi: 0, seen: {}, stab: 'rec', genre: '', iopen: '', ctab: 'all', htab: 's', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
-try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'mtab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); } catch (e) {}
-const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, mtab: V.mtab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
+try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'mtab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
+const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, mtab: V.mtab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
 
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
@@ -70,16 +124,21 @@ const scriptById = id => S.scripts.find(s => s.id === id) || {};
 const coverUrl = s => s && s.coverAsset ? API.scenes.url(s.coverAsset) : '';
 const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" loading="lazy">` : '';
 
+/* 首頁、配對、Persona 共用的品牌列 */
+const brandBar = right => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b><button class="ibtn bell" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>${right || ''}</div>`;
+
 /* ---------- 版面 ---------- */
 const DARK = { auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
 const NAV = [['home', '首頁', 'home'], ['persona', 'Persona', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
 let lastRoute = null;
 function render() {
-  const view = $('#view'), keep = lastRoute === V.route ? view.scrollTop : 0;
+  const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
+  const rows = same ? [...view.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.scrollLeft]) : [];
   $('#app').className = DARK[V.route] ? 'dark' : '';
   const fn = VIEWS[V.route] || VIEWS.home;
   view.innerHTML = fn();
   if (lastRoute !== V.route) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
+  rows.forEach(([k, x]) => { const el = view.querySelector(`[data-keep="${k}"]`); if (el) el.scrollLeft = x; });
   view.scrollTop = keep; lastRoute = V.route;
   paintStage();
   const showNav = NAV.some(n => n[0] === V.route);
@@ -101,6 +160,13 @@ function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight;
   if (V.route === 'persona' && V.ptab === 'ideal') paintDual();
+  const car = $('.covers'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
+}
+/* 劇本大封面的頁點 */
+function paintDots() {
+  const car = $('.covers'), dots = document.querySelectorAll('.dots i'); if (!car || !dots.length) return;
+  const max = car.scrollWidth - car.clientWidth, n = max > 0 ? Math.round(car.scrollLeft / max * (dots.length - 1)) : 0;
+  dots.forEach((d, i) => d.classList.toggle('on', i === n));
 }
 function go(r) {
   if (V.route === 'room' && r !== 'room' && r !== 'summary') leaveRoom();
@@ -201,77 +267,99 @@ VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const feat = S.scripts.find(s => s.featured) || S.scripts[0];
   const ms = (S.match && S.match.results) || [];
-  const recS = S.scripts.slice(0, 3), recP = ms.slice(0, 3);
-  const quick = [['persona', 'user', 'Persona', '你的人格'], ['ideal', 'heart', '理想型', '想認識的人'], ['match', 'users', '配對', '遇見對的人'], ['scripts', 'clap', '劇本', '一起體驗']];
-  return `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b><button class="ibtn" data-a="sheet" data-v="notes" aria-label="通知">${ic('bell')}</button></div>
-  <div class="hello"><h1>${hi}，${esc(S.user.name)}</h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
-  <button class="hero" data-a="openScript" data-v="${feat.id}">${img(coverUrl(feat), '')}<span class="in"><span class="badge dark" style="align-self:flex-start">為你推薦｜劇本 × 對象 × 共同體驗</span><h2 style="margin-top:8px">${esc(feat.title)}</h2><span class="small" style="color:#cdd6ee">${esc(feat.genres.join('・'))}・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
+  const recS = S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 1), recP = ms.slice(0, 1);
+  const quick = [['persona', 'user', 'Persona', '我的人格'], ['ideal', 'heart', '理想型', '想認識的人'], ['match', 'hearts', '配對', '遇見對的人'], ['scripts', 'clap', '劇本', '一起體驗']];
+  return `${brandBar()}
+  <div class="hello"><h1>${hi}，${esc(S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
+  <button class="hero" data-a="openScript" data-v="${feat.id}"><span class="in"><b>為你推薦</b><b>劇本 × 對象 × 共同體驗</b><span class="small">《${esc(feat.title)}》・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
   <div class="quick">${quick.map(([r, i, t, d]) => `<button data-a="${r === 'ideal' ? 'toIdeal' : 'go'}" data-v="${r}"><i class="q-${r}">${ic(i)}</i>${t}<small>${d}</small></button>`).join('')}</div>
-  <div class="sec"><h2>今日推薦</h2></div>
-  <div style="padding:0 18px"><div class="tabs" role="tablist"><button class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">劇本推薦</button><button class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">對象推薦</button></div>
-  <div class="stack" style="margin-top:12px">${V.htab === 's' ? recS.map(s => `<button class="sitem" data-a="openScript" data-v="${s.id}"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><br><span class="small" style="color:var(--blue);font-weight:700">符合你的興趣 ${s.match}%</span></span><span class="playc sm" aria-hidden="true">${ic('play')}</span></button>`).join('')
-    : recP.length ? recP.map(c => `<button class="sitem" data-a="go" data-v="match">${av(c.name, c.hue, 64)}<span class="grow"><b>${esc(c.name)}・${c.age}</b><span class="mute small">${esc(c.city)}・${esc(c.common.join('、'))}</span><br><span class="small" style="color:var(--blue)">相容度 ${c.score}%</span></span>${ic('chev')}</button>`).join('') : `<p class="empty">目前沒有符合必要條件的人，可以到理想型放寬條件。</p>`}</div></div>
+  <div class="sec"><h2>今日推薦</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
+  <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">劇本推薦</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">對象推薦</button></div>
+  <div class="stack" style="margin-top:12px">${V.htab === 's' ? recS.map(s => `<button class="sitem rec" data-a="openScript" data-v="${s.id}"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="small">符合你的興趣偏好</span><span class="fit">${ic('heart')}${s.match}%</span></span><span class="playc sm" aria-hidden="true">${ic('play')}</span></button>`).join('')
+    : recP.length ? recP.map(c => `<button class="sitem rec" data-a="go" data-v="match"><span class="th">${portrait(c)}</span><span class="grow"><b>${esc(c.name)} ${c.age}</b><span class="mute small">${esc(c.city)}・${esc(c.job)}</span><span class="small">共同興趣：${esc(c.common.join('、'))}</span><span class="fit">${ic('heart')}相容度 ${c.score}%</span></span>${ic('chev')}</button>`).join('') : `<p class="empty">目前沒有符合必要條件的人，可以到理想型放寬條件。</p>`}</div></div>
+  <div class="sec"><h2>你的動態</h2></div>
+  <div style="padding:0 18px">${S.feed.map(f => `<button class="feed" data-a="feed" data-v="${f.action}|${f.script || ''}">${av(f.who, f.hue, 44, f.ai)}<span class="grow"><b>${esc(f.who)}</b> ${f.ai ? '<span class="badge ai">AI Twin</span> ' : ''}<span>${esc(f.text)}</span><br><span class="mute small">${esc(f.time)}</span></span>${ic('chev')}</button>`).join('')}
+  <p class="note" style="margin-top:8px">動態只顯示你和對方都授權分享的內容。</p></div>
   <div class="sec"><h2>找人一起玩</h2><button data-a="go" data-v="match">更多</button></div>
   <div class="hscroll">${ms.slice(0, 5).map(c => `<div class="pcard">${av(c.name, c.hue, 64)}<b>${esc(c.name)}</b><p class="mute small">也喜歡${esc(c.genres[0])}劇本</p><button class="btn sm ghost" style="margin-top:8px;width:100%" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}">邀請一起玩</button></div>`).join('') || '<p class="mute small">完成理想型後會推薦適合的玩伴</p>'}</div>
   ${S.cont.length ? `<div class="sec"><h2>繼續你們的故事</h2></div><div style="padding:0 18px" class="stack">${S.cont.map(c => { const s = scriptById(c.script); return `<button class="sitem" data-a="startRoom" data-v="${s.id}|player"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">和${esc(c.with)}・第 ${c.progress} / ${c.total} 章</span><span class="prog"><i style="width:${c.progress / c.total * 100}%"></i></span></span>${ic('play')}</button>`; }).join('')}</div>` : ''}
-  <div class="sec"><h2>你的動態</h2></div>
-  <div style="padding:0 18px">${S.feed.map(f => `<button class="feed" data-a="feed" data-v="${f.action}|${f.script || ''}">${av(f.who, f.hue, 44, f.ai)}<span class="grow"><b>${esc(f.who)}</b> ${f.ai ? '<span class="badge ai">AI Twin</span>' : ''}<br><span class="small">${esc(f.text)}</span><br><span class="mute small">${esc(f.time)}</span></span>${ic('chev')}</button>`).join('')}
-  <p class="note" style="margin-top:8px">動態只顯示你和對方都授權分享的內容。</p></div>
   ${mockLine()}`;
 };
 const mockLine = () => API.isMock ? '<p class="mockline">目前為原型，人物、劇本、配對結果皆為示範資料</p>' : '';
 
 /* ---------- Persona ---------- */
-const BODY_R = [[108, 70], [112, 84], [140, 92], [152, 104], [158, 150], [166, 212], [172, 252], [166, 262], [158, 256], [150, 214], [142, 160], [138, 170], [134, 212], [140, 250], [138, 320], [132, 398], [136, 412], [112, 412], [110, 330], [104, 266], [100, 262]];
-const BODY_P = 'M' + [...BODY_R, ...BODY_R.slice(0, -1).reverse().map(([x, y]) => [200 - x, y])].map(p => p.join(' ')).join(' L') + 'Z';
+/* 人體輪廓的右半邊（以 x=100 為中軸），用 Catmull-Rom 平滑成曲線再左右鏡射 */
+const BODY_HALF = [[108, 62], [109, 74], [122, 81], [138, 87], [146, 101], [149, 132], [154, 165], [160, 198], [167, 220], [165, 238], [158, 246], [153, 232], [149, 204], [143, 170], [135, 134], [131, 116], [130, 142], [126, 168], [129, 192], [133, 218], [132, 256], [127, 296], [129, 324], [122, 372], [121, 392], [128, 406], [122, 411], [109, 408], [109, 376], [108, 328], [106, 288], [102, 230], [100, 224]];
+const HEAD = 'M100 14C87 14 81 24 82 37c1 14 9 28 18 28s17-14 18-28c1-13-5-23-18-23z';
+function bodyPath(female) {
+  const half = BODY_HALF.map(([x, y], i) => female ? [100 + (x - 100) * (i > 15 && i < 20 ? (y < 175 ? .86 : 1.06) : y < 250 && i < 16 ? .9 : .97), y] : [x, y]);
+  const pts = [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [200 - x, y])];
+  let d = `M${pts[0].join(' ')}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, n = v => v.toFixed(1);
+    d += `C${n(p1[0] + (p2[0] - p0[0]) / 6)} ${n(p1[1] + (p2[1] - p0[1]) / 6)} ${n(p2[0] - (p3[0] - p1[0]) / 6)} ${n(p2[1] - (p3[1] - p1[1]) / 6)} ${n(p2[0])} ${n(p2[1])}`;
+  }
+  return d + 'Z';
+}
+/* 三角網格：固定亂數種子，左右對稱 */
+const BODY_MESH = (() => {
+  let s = 7, lines = '', nodes = ''; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280 - .5;
+  const g = []; for (let y = 0; y < 32; y++) { g[y] = []; for (let x = 0; x < 7; x++) g[y][x] = [x ? 100 + x * 12 + (y % 2 ? -5 : 0) + r() * 7 : 100, 10 + y * 13 + r() * 7]; }
+  const seg = (a, b) => { lines += `M${a.map(v => v.toFixed(1)).join(' ')}L${b.map(v => v.toFixed(1)).join(' ')}M${(200 - a[0]).toFixed(1)} ${a[1].toFixed(1)}L${(200 - b[0]).toFixed(1)} ${b[1].toFixed(1)}`; };
+  g.forEach((row, y) => row.forEach((p, x) => {
+    if (row[x + 1]) seg(p, row[x + 1]);
+    if (g[y + 1]) { seg(p, g[y + 1][x]); const q = g[y + 1][x + (y % 2 ? -1 : 1)]; if (q) seg(p, q); }
+    [p[0], 200 - p[0]].forEach(cx => { nodes += `M${cx.toFixed(1)} ${p[1].toFixed(1)}h.01`; });
+  }));
+  return { lines, nodes };
+})();
 function holoBody(g) {
-  const c = g === '男' ? ['#7fb2ff', '#2878F0'] : g === '女' ? ['#c9b3ff', '#8B5CF6'] : ['#7fb2ff', '#8B5CF6'];
-  let grid = '';
-  for (let y = 22; y < 420; y += 11) grid += `<path d="M30 ${y} Q100 ${y + 5} 170 ${y}"/>`;
-  for (let x = 66; x <= 134; x += 11) grid += `<path d="M${x} 10 V420"/>`;
+  const c = g === '男' ? ['#8fc4ff', '#2878F0', '#2f6bff'] : g === '女' ? ['#d6c4ff', '#8B5CF6', '#a259ff'] : ['#8fb8ff', '#8B5CF6', '#5f6bff'];
+  const P = bodyPath(g === '女');
   let dots = '', s = 3;
-  for (let i = 0; i < 26; i++) { s = (s * 9301 + 49297) % 233280; const x = s % 200; s = (s * 9301 + 49297) % 233280; const y = s % 430; dots += `<circle class="tw" style="animation-delay:${(i % 7) * .35}s" cx="${x}" cy="${y}" r="${i % 3 ? 1.1 : 1.8}" fill="${c[0]}"/>`; }
-  return `<svg viewBox="0 0 200 430" role="img" aria-label="全息人體示意，掃描動畫僅為視覺隱喻">
+  for (let i = 0; i < 26; i++) { s = (s * 9301 + 49297) % 233280; const x = s % 200; s = (s * 9301 + 49297) % 233280; const y = s % 430; dots += `<circle class="tw" style="animation-delay:${(i % 7) * .35}s" cx="${x}" cy="${y}" r="${i % 3 ? .8 : 1.4}" fill="${c[0]}"/>`; }
+  return `<svg viewBox="0 0 200 440" role="img" aria-label="全息人體示意，掃描動畫僅為視覺隱喻">
     <defs><linearGradient id="hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>
-    <clipPath id="hc"><path d="${BODY_P}"/><ellipse cx="100" cy="42" rx="20" ry="25"/></clipPath>
-    <filter id="hg" x="-30%" y="-10%" width="160%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
-    <radialGradient id="hfloor"><stop offset="0" stop-color="${c[1]}" stop-opacity=".7"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient></defs>
-    <g fill="none" stroke="${c[1]}" opacity=".35"><ellipse cx="100" cy="215" rx="118" ry="210" stroke-width=".8" stroke-dasharray="2 6"/><ellipse cx="100" cy="230" rx="100" ry="26" stroke-width="1" transform="rotate(-12 100 230)"/></g>
-    <ellipse cx="100" cy="418" rx="90" ry="16" fill="url(#hfloor)"/>
-    <g filter="url(#hg)" opacity=".8"><path d="${BODY_P}" fill="none" stroke="${c[1]}" stroke-width="6"/><ellipse cx="100" cy="42" rx="20" ry="25" fill="none" stroke="${c[1]}" stroke-width="6"/></g>
-    <g clip-path="url(#hc)"><rect width="200" height="430" fill="url(#hb)" opacity=".18"/><g stroke="${c[0]}" stroke-width=".6" opacity=".55" fill="none">${grid}</g></g>
-    <path d="${BODY_P}" fill="none" stroke="url(#hb)" stroke-width="1.6"/><ellipse cx="100" cy="42" rx="20" ry="25" fill="none" stroke="url(#hb)" stroke-width="1.6"/>
-    <path d="M100 70 V262" stroke="${c[0]}" stroke-width=".8" opacity=".6"/>
-    <g fill="none" stroke="${c[0]}"><ellipse cx="100" cy="418" rx="70" ry="10" stroke-width="1.4" opacity=".8"/><ellipse cx="100" cy="418" rx="48" ry="6" stroke-width="1" opacity=".6"/></g>
-    <g class="scan"><ellipse cx="100" cy="40" rx="86" ry="12" fill="none" stroke="${c[0]}" stroke-width="2" opacity=".9"/><rect x="14" y="38" width="172" height="4" fill="${c[0]}" opacity=".25"/></g>
+    <radialGradient id="hfill" gradientUnits="userSpaceOnUse" cx="100" cy="130" r="230"><stop offset="0" stop-color="${c[2]}" stop-opacity=".25"/><stop offset="1" stop-color="${c[2]}" stop-opacity=".6"/></radialGradient>
+    <clipPath id="hc"><path d="${P}"/><path d="${HEAD}"/></clipPath>
+    <filter id="hg" x="-40%" y="-10%" width="180%" height="120%"><feGaussianBlur stdDeviation="6"/></filter>
+    <radialGradient id="hfloor"><stop offset="0" stop-color="${c[1]}" stop-opacity=".75"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient></defs>
+    <g fill="none" stroke="${c[0]}"><ellipse cx="100" cy="24" rx="92" ry="10" stroke-width="1.5" opacity=".8"/>${[72, 124, 176, 316, 372].map((y, i) => `<ellipse cx="100" cy="${y}" rx="${[90, 96, 96, 88, 92][i]}" ry="10" stroke-width=".7" opacity="${[.35, .25, .2, .3, .5][i]}"/>`).join('')}</g>
+    <ellipse cx="100" cy="412" rx="98" ry="20" fill="url(#hfloor)"/>
+    <g fill="none" stroke="${c[0]}"><ellipse cx="100" cy="412" rx="80" ry="14" stroke-width="1.6" opacity=".9"/><ellipse cx="100" cy="412" rx="58" ry="9" stroke-width=".8" opacity=".5"/></g>
+    <g filter="url(#hg)" fill="none" stroke="${c[2]}" stroke-width="9"><path d="${P}"/><path d="${HEAD}"/></g>
+    <g clip-path="url(#hc)"><rect width="200" height="440" fill="#0a1650"/><rect width="200" height="440" fill="url(#hfill)"/><path d="${BODY_MESH.lines}" stroke="${c[0]}" stroke-width=".55" opacity=".6"/><path d="${BODY_MESH.nodes}" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".75"/></g>
+    <g fill="none" stroke="url(#hb)" stroke-width="1.3"><path d="${P}"/><path d="${HEAD}"/></g>
+    <g class="scan"><ellipse cx="100" cy="30" rx="84" ry="11" fill="none" stroke="${c[0]}" stroke-width="1.4" opacity=".85"/></g>
     ${dots}</svg>`;
 }
 VIEWS.persona = () => {
   const tabs = [['overview', '概要'], ['detail', '詳細資料'], ['ideal', '理想型'], ['twin', 'Twin 設定']];
   const body = { overview: pOverview, detail: pDetail, ideal: pIdeal, twin: pTwin }[V.ptab]();
-  return `<div class="persona"><div class="ptop"><h1>我的 Persona</h1><button class="ibtn" data-a="publicView" aria-label="以他人視角預覽">${ic('eye')}</button><button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button></div>
+  return `<div class="persona">${brandBar(`<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`)}<h1 class="ptitle">我的 Persona</h1>
     <div class="ptabs"><div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${V.ptab === k}" class="${V.ptab === k ? 'on' : ''}" data-a="ptab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${body}<div style="height:24px"></div></div>`;
 };
 function infoCard(id) {
   const f = field(id); if (!f.id) return '';
-  return `<button class="info" data-a="editField" data-v="${f.id}"><b>${esc(f.value || '—')}${f.unit && f.value ? `<small style="font-size:12px"> ${esc(f.unit)}</small>` : ''}</b><span>${esc(f.label)} ${ic(PRIV[f.priv].i)}</span></button>`;
+  const icon = { age: 'cake', height: 'ruler', weight: 'scale', mbti: 'layers', zodiac: 'star', gender: f.value === '女' ? 'female' : f.value === '男' ? 'male' : 'user' }[f.id] || 'user';
+  return `<button class="info" data-a="editField" data-v="${f.id}" aria-label="編輯${esc(f.label)}，目前${esc(f.value || '未填寫')}，${PRIV[f.priv].t}"><span class="lb">${ic(icon)}${esc(f.label)}${ic('edit', 'pen')}</span><b>${esc(f.value || '—')}${f.unit && f.value ? `<small> ${esc(f.unit)}</small>` : ''}${f.priv === 'public' ? '' : ic(PRIV[f.priv].i, 'pi')}</b></button>`;
 }
 function pOverview() {
   const p = S.persona, g = V.gen;
   const stages = ['初始化數位輪廓', '全身掃描', '人格解析', '人格建構', '生成完成'];
   const text = g ? g.text : p.desc;
-  return `<div class="holo"><div class="side">${['age', 'height', 'city'].map(infoCard).join('')}</div>
+  return `<div class="holo"><div class="side">${['age', 'height', 'weight'].map(infoCard).join('')}</div>
     <div class="body">${holoBody(field('gender').value)}</div>
     <div class="side">${['gender', 'mbti', 'zodiac'].map(infoCard).join('')}</div></div>
     <p class="note" style="text-align:center;padding:0 24px">掃描畫面是人格建構的視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
     ${g ? `<div class="gen" aria-live="polite"><b>Persona 生成中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
-    <div class="pdesc card"><div class="row between"><b style="font-size:18px">人格描述</b><span class="row" style="gap:4px">${pv(p.descPriv || 'public')}<button class="ibtn" data-a="editDesc" aria-label="編輯人格描述" ${g ? 'disabled' : ''}>${ic('edit')}</button></span></div>
+    <div class="pdesc card"><div class="row between"><b style="font-size:17px">Persona 描述</b><span class="row" style="gap:4px">${pv(p.descPriv || 'public')}<button class="ibtn" data-a="editDesc" aria-label="編輯人格描述" ${g ? 'disabled' : ''}>${ic('edit')}</button></span></div>
       <p id="pdesc-t" class="${g && g.typing ? 'caret' : ''}" style="margin-top:6px">${esc(text)}</p>
       <button class="btn ghost sm" style="margin-top:12px" data-a="regen" ${g ? 'disabled' : ''}>${ic('twin')}依目前資料重新生成</button></div>
-    <div class="pdesc card"><div class="row between"><b style="font-size:18px">核心特質</b><button class="ibtn" data-a="editTraits" aria-label="編輯核心特質">${ic('edit')}</button></div>
-      <div class="tags" style="margin-top:8px">${p.traits.map(t => `<span>#${esc(t)}</span>`).join('')}</div></div>
-    <div class="pdesc row" style="gap:10px"><button class="btn ghost grow" data-a="sheet" data-v="import">${ic('import')}匯入 Persona</button><button class="btn ghost grow" data-a="ptab" data-v="detail">完整資料</button></div>`;
+    <div class="pdesc two"><div><button class="hd" data-a="editTraits" aria-label="編輯核心特質"><b>核心特質</b>${ic('edit')}</button><div class="tags">${p.traits.map(t => `<span>#${esc(t)}</span>`).join('')}</div></div>
+      <div><button class="hd" data-a="editField" data-v="interests" aria-label="編輯興趣領域"><b>興趣領域</b>${ic('edit')}</button><div class="tags">${String(field('interests').value || '').split(/[、,，]/).map(t => t.trim()).filter(Boolean).map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">尚未填寫</small>'}</div></div></div>
+    <div class="pdesc row" style="gap:10px"><button class="btn ghost grow" data-a="sheet" data-v="import">${ic('import')}匯入 Persona</button><button class="btn ghost grow" data-a="publicView">${ic('eye')}他人視角</button></div>`;
 }
 function pDetail() {
   const groups = ['基本資料', '背景資料'];
@@ -286,25 +374,24 @@ function pDetail() {
 }
 function pIdeal() {
   const it = S.ideal.items, must = it.filter(i => i.tier === 'must'), nice = it.filter(i => i.tier === 'nice');
-  const used = new Set(it.map(i => i.label));
   const ctl = i => {
     if (i.kind === 'select') return `<select class="inp" style="margin-top:8px" data-c="idealVal" data-v="${i.id}" aria-label="${esc(i.label)}">${i.options.map(o => `<option ${o === i.value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-    if (i.kind === 'range') return `<div class="row between small mute" style="margin-top:6px"><span>年齡</span><b id="agev" style="color:var(--blue)">${i.value[0]} – ${i.value[1]} 歲</b></div>
-      <div class="dual"><span class="track"></span><span class="fill" id="agefill"></span><input type="range" min="18" max="60" value="${i.value[0]}" data-i="age" data-v="0" aria-label="最小年齡"><input type="range" min="18" max="60" value="${i.value[1]}" data-i="age" data-v="1" aria-label="最大年齡"></div>`;
+    if (i.kind === 'range') return `<div class="dual"><span class="track"></span><span class="fill" id="agefill"></span><input type="range" min="18" max="60" value="${i.value[0]}" data-i="age" data-v="0" aria-label="最小年齡"><input type="range" min="18" max="60" value="${i.value[1]}" data-i="age" data-v="1" aria-label="最大年齡"></div>`;
     if (i.kind === 'text') return `<input class="inp" style="margin-top:8px" value="${esc(i.value)}" data-c="idealVal" data-v="${i.id}" aria-label="${esc(i.label)}">`;
     return '';
   };
-  return `<div class="ideal"><h3 style="font-size:22px">理想型設定</h3><p class="mute small">設定你想認識的對象。必要條件會直接篩選，加分條件只影響推薦順序。</p>
-    <p class="small" style="margin-top:8px;color:var(--blue);font-weight:700" id="idealCount">${S.match ? `目前有 ${S.match.results.length} 位符合你的必要條件` : ''}</p>
-    <h3>必要條件 Must-have</h3>
-    ${must.map(i => `<div class="mitem"><div class="row between"><b>${esc(i.label)}</b><button class="mini ${i.pub ? 'on' : ''}" data-a="idealPub" data-v="${i.id}" aria-pressed="${i.pub}">${i.pub ? '公開' : '不公開'}</button></div>${ctl(i)}
-      <div class="acts"><button class="mini" data-a="idealTier" data-v="${i.id}">改為加分條件</button>${i.kind === 'tag' ? `<button class="mini" data-a="idealDel" data-v="${i.id}">移除</button>` : ''}</div></div>`).join('') || '<p class="mute small">沒有必要條件，推薦範圍最廣。</p>'}
-    <h3>加分條件 Nice-to-have</h3><p class="mute small" style="margin-bottom:8px">符合越多排越前面，不會直接排除。點星號調整重要程度。</p>
-    <div class="nice">${nice.map(i => `<span class="n">${esc(i.label)}<button data-a="idealW" data-v="${i.id}" aria-label="重要程度 ${i.w}">${'★'.repeat(i.w)}</button><button data-a="idealTier" data-v="${i.id}" aria-label="改為必要條件">必要</button><button data-a="idealPub" data-v="${i.id}" aria-label="${i.pub ? '目前公開' : '目前不公開'}">${i.pub ? '公開' : '私'}</button><button data-a="idealDel" data-v="${i.id}" aria-label="移除">${'×'}</button></span>`).join('')}</div>
-    <p class="small mute" style="margin:14px 0 6px">新增條件</p>
-    <div class="chips">${S.ideal.suggestions.filter(x => !used.has(x)).map(x => `<button class="chip" data-a="idealAdd" data-v="${esc(x)}">${ic('plus')}${esc(x)}</button>`).join('')}</div>
-    <form data-s="idealCustom" class="row" style="margin-top:10px"><input class="inp grow" id="ideal-custom" name="t" placeholder="自訂條件，例如：喜歡貓"><button class="btn sm" type="submit">新增</button></form>
-    <h3>條件彈性</h3><input type="range" min="0" max="100" value="${S.ideal.strict}" data-c="strict" aria-label="條件嚴格程度"><div class="slider-l"><span>寬鬆，推薦更多人</span><span>嚴格，只看最符合的</span></div>
+  const icons = { gender: 'user', age: 'cake', city: 'pin', goal: 'flag', values: 'shield' };
+  const val = i => i.kind === 'range' ? `${i.value[0]} – ${i.value[1]} 歲` : i.kind === 'tag' ? '必須符合' : i.value || '未填寫';
+  return `<div class="ideal"><h3>理想型設定</h3><p class="mute small">設定你想認識的對象，讓配對更精準</p>
+    <p class="small" style="margin-top:6px;color:var(--blue);font-weight:700" id="idealCount">${S.match ? `目前有 ${S.match.results.length} 位符合你的必要條件` : ''}</p>
+    <h4>必要條件</h4>
+    ${must.map(i => { const open = V.iopen === i.id; return `<div class="mitem ${open ? 'open' : ''}"><button class="mrow" data-a="idealOpen" data-v="${i.id}" aria-expanded="${open}">${ic(icons[i.id] || 'check')}<span class="grow"><b>${esc(i.label)}</b><span class="val" ${i.kind === 'range' ? 'id="agev"' : ''} data-val="${i.id}">${esc(val(i))}</span></span>${ic('down', 'cv')}</button>
+      ${i.kind === 'range' || open ? ctl(i) : ''}
+      ${open ? `<div class="acts"><button class="mini ${i.pub ? 'on' : ''}" data-a="idealPub" data-v="${i.id}" aria-pressed="${i.pub}">${i.pub ? '公開' : '不公開'}</button><button class="mini" data-a="idealTier" data-v="${i.id}">改為加分條件</button>${i.kind === 'tag' ? `<button class="mini" data-a="idealDel" data-v="${i.id}">移除</button>` : ''}</div>` : ''}</div>`; }).join('') || '<p class="mute small">沒有必要條件，推薦範圍最廣。</p>'}
+    <h4>加分條件</h4><p class="mute small" style="margin:-4px 0 10px">符合越多排越前面，不會直接排除。點一下可調整。</p>
+    <div class="nice">${nice.map(i => `<button class="n" data-a="idealEdit" data-v="${i.id}" aria-label="${esc(i.label)}，重要程度 ${i.w}，點一下調整">${esc(i.label)}<small aria-hidden="true">${'★'.repeat(i.w)}</small></button>`).join('')}</div>
+    <button class="btn ghost block" style="margin-top:14px" data-a="sheet" data-v="idealAdd">${ic('plus')}新增條件</button>
+    <h4>條件彈性</h4><input type="range" min="0" max="100" value="${S.ideal.strict}" data-c="strict" aria-label="條件嚴格程度"><div class="slider-l"><span>寬鬆，推薦更多人</span><span>嚴格，只看最符合的</span></div>
     <p class="note" style="margin-top:6px">寬鬆時，年齡範圍會自動放寬幾歲、居住地不再硬性篩選，避免篩選過度。</p>
     <button class="btn block" style="margin-top:16px" data-a="go" data-v="match">查看配對結果</button></div>`;
 }
@@ -331,46 +418,49 @@ function pTwin() {
 }
 
 /* ---------- 配對 ---------- */
-const MTABS = [['rec', '為你推薦'], ['high', '高相容'], ['new', '新加入']];
+const MTABS = [['rec', '為你推薦'], ['high', '高相容'], ['near', '附近'], ['new', '新加入']];
+const TRAIT_IC = { '推理': 'puzzle', '桌遊': 'puzzle', '旅行': 'plane', '深度交流': 'chat', '心理學': 'book', '攝影': 'camera', '咖啡': 'cup', '登山': 'mount', '科技': 'chip' };
 function matchList() {
   const r = (S.match && S.match.results) || [];
-  const l = V.mtab === 'high' ? r.filter(c => c.score >= 80) : V.mtab === 'new' ? r.filter(c => c.isNew) : r;
+  const l = V.mtab === 'high' ? r.filter(c => c.score >= 80) : V.mtab === 'near' ? r.filter(c => c.city === field('city').value) : V.mtab === 'new' ? r.filter(c => c.isNew) : r;
   return l.filter(c => !V.seen[c.id]);
 }
 VIEWS.match = () => {
-  const l = matchList(), c = l[0], ex = S.match ? S.match.excludedCount : 0;
-  return `<div class="top"><h1>配對・遇見</h1><button class="btn sm ghost" data-a="toIdeal">${ic('edit')}修改條件</button></div>
-    <p class="mute" style="padding:0 18px">依人格、理想型與興趣，雙向推薦適合認識的人</p>
-    <div style="padding:12px 18px 0"><div class="tabs" role="tablist">${MTABS.map(([k, t]) => `<button class="${V.mtab === k ? 'on' : ''}" data-a="mtab" data-v="${k}">${t}</button>`).join('')}</div></div>
-    ${c ? `<article class="mcard"><div class="pic">${portrait(c)}<div class="ov"><h2>${esc(c.name)} <span style="font-weight:500;font-size:22px">${c.age}</span></h2><span>${esc(c.city)}・${esc(c.job)}・${esc(c.goal)}</span></div><div class="ring" aria-label="相容度 ${c.score}%"><span><small>相容度</small><b>${c.score}%</b></span></div></div>
-      <div class="in"><h3>為什麼推薦</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <h3>共同特質</h3><div class="chips">${[...c.common, ...c.hit.slice(0, 2)].map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>
+  const l = matchList(), c = l[V.mi % (l.length || 1)], ex = S.match ? S.match.excludedCount : 0;
+  return `${brandBar(`<button class="ibtn" data-a="toIdeal" aria-label="修改理想型條件">${ic('sliders')}</button>`)}<h1 class="ptitle">配對・遇見</h1>
+    <div style="padding:14px 18px 0"><div class="tabs" role="tablist">${MTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.mtab === k}" class="${V.mtab === k ? 'on' : ''}" data-a="mtab" data-v="${k}">${t}</button>`).join('')}</div></div>
+    ${c ? `<article class="mcard"><div class="pic">${portrait(c)}<span class="compat">${ic('twin')}相容度 ${c.score}%</span><button class="plike" data-a="mact" data-v="${c.id}|like" aria-label="想認識${esc(c.name)}">${ic('heart')}</button>
+      ${l.length > 1 ? `<button class="pnav l" data-a="mstep" data-v="-1" aria-label="上一位">${ic('back')}</button><button class="pnav r" data-a="mstep" data-v="1" aria-label="下一位">${ic('chev')}</button>` : ''}
+      <div class="ov"><h2>${esc(c.name)} <span>${c.age}</span>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2><span class="loc">${ic('pin')}${esc(c.city)}・${esc(c.job)}</span></div></div>
+      <div class="in"><div class="chips" aria-label="共同特質">${c.common.map(x => `<span class="chip">${ic(TRAIT_IC[x] || 'star')}${esc(x)}</span>`).join('')}</div>
       <p style="margin-top:12px">${esc(c.bio)}</p>
+      <h3>為什麼推薦</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}<li>關係目標：${esc(c.goal)}</li></ul>
       <p class="note" style="margin-top:10px">相容度依雙方條件與互動偏好估算，只是推薦參考，不代表心理測量或診斷結果。</p></div>
-      <div class="acts3"><button data-a="mact" data-v="${c.id}|pass" aria-label="略過">${ic('close')}</button><button data-a="mact" data-v="${c.id}|save" aria-label="收藏">${ic('star')}</button><button class="like" data-a="mact" data-v="${c.id}|like" aria-label="想認識">${ic('heart')}</button></div></article>
-      <p class="note" style="text-align:center;margin-top:6px">還有 ${l.length - 1} 位推薦</p>`
+      <p class="note" style="text-align:center;margin-top:12px">第 ${l.indexOf(c) + 1} 位，共 ${l.length} 位推薦</p></article>`
     : `<div class="empty"><b>這一頁的推薦都看完了</b><p class="small" style="margin:6px 0 14px">可以換個分類，或調整理想型條件看看更多人。</p><button class="btn ghost" data-a="mreset">重新瀏覽</button></div>`}
     ${ex ? `<p class="note" style="text-align:center;padding:8px 24px">另有 ${ex} 位因雙方必要條件不相容而未列出 <button style="color:var(--blue);min-height:44px" data-a="toIdeal">調整條件</button></p>` : ''}
-    ${mockLine()}`;
+    ${mockLine()}
+    ${c ? `<div class="acts3"><button data-a="mact" data-v="${c.id}|pass" aria-label="略過">${ic('close')}</button><button data-a="mact" data-v="${c.id}|save" aria-label="收藏">${ic('star')}</button><button class="like" data-a="mact" data-v="${c.id}|like" aria-label="想認識">${ic('heart')}</button></div>` : ''}`;
 };
 
 /* ---------- 劇本庫 ---------- */
-const STABS = [['rec', '為你推薦'], ['duo', '雙人共遊'], ['multi', '多人合作'], ['solo', '單人'], ['fav', '收藏']];
+const STABS = [['rec', '為你推薦'], ['duo', '雙人共遊'], ['multi', '多人合作']];
 const STAGES = [['初次認識', '趣味情境、默契猜測，低社交壓力'], ['建立默契', '合作解謎、共同決策、分工挑戰'], ['深度理解', '價值觀情境、人生選擇、多結局'], ['共同創造', '共同創作、長期連載、專屬雙人世界']];
 VIEWS.scripts = () => {
   const q = V.q.trim();
-  let l = S.scripts.filter(s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'multi' ? s.mode === '多人' : V.stab === 'solo' ? s.mode === '單人' : V.stab === 'fav' ? s.fav : true);
+  let l = S.scripts.filter(s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'multi' ? s.mode === '多人' : V.stab !== 'type' ? true : V.genre === '#solo' ? s.mode === '單人' : V.genre === '#fav' ? s.fav : s.genres.includes(V.genre));
+  const typeName = V.stab !== 'type' ? '類型' : { '#solo': '單人', '#fav': '收藏' }[V.genre] || V.genre;
   if (V.stab === 'rec') l = l.slice().sort((a, b) => b.match - a.match);
   if (q) l = l.filter(s => (s.title + s.genres.join('') + s.desc).includes(q));
   return `<div class="lib"><div class="top"><h1>劇本庫</h1><button class="ibtn" data-a="searchToggle" aria-label="搜尋劇本">${ic('search')}</button></div>
     ${V.searching ? `<div style="padding:4px 18px 8px"><input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本"></div>` : ''}
-    <div style="padding:6px 18px 12px"><div class="tabs" role="tablist">${STABS.map(([k, t]) => `<button class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div></div>
-    ${l.length ? `<div class="hscroll">${l.map(s => `<div class="cover">${img(coverUrl(s), '')}<button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
-      <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${esc(s.genres.join('・'))}・${esc(s.mode)}${s.players ? ' ' + s.players + ' 人' : ''}・約 ${s.mins} 分鐘</span><p class="small" style="margin:6px 0 12px;color:#dfe5f5">${esc(s.desc)}</p>
-      <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button><button class="btn sm" style="background:rgba(255,255,255,.14)" data-a="fav" data-v="${s.id}">${s.fav ? '已收藏' : '＋ 收藏'}</button></div></div></div>`).join('')}</div>`
-      : `<p class="empty" style="color:var(--dmute)">${V.stab === 'fav' ? '還沒有收藏的劇本' : '找不到符合的劇本'}</p>`}
+    <div style="padding:6px 18px 12px"><div class="tabs" role="tablist">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}<button role="tab" aria-selected="${V.stab === 'type'}" class="${V.stab === 'type' ? 'on' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog">${esc(typeName)}${ic('down')}</button></div></div>
+    ${l.length ? `<div class="hscroll covers" data-keep="covers-${V.stab}">${l.map(s => `<div class="cover">${img(coverUrl(s), '')}<button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
+      <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${esc(s.genres.join('・'))}・${esc(s.mode)}${s.players ? ' ' + s.players + ' 人' : ''}</span><p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
+      <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button><button class="btn sm glass" data-a="fav" data-v="${s.id}">${s.fav ? '已收藏' : ic('plus') + '收藏'}</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}`
+      : `<p class="empty" style="color:var(--dmute)">${V.stab === 'type' && V.genre === '#fav' ? '還沒有收藏的劇本' : '找不到符合的劇本'}</p>`}
     <div class="sec"><h2>依你的興趣推薦</h2></div>
-    <div class="hscroll">${S.scripts.slice().sort((a, b) => b.match - a.match).map(s => `<button class="mini-cover" data-a="openScript" data-v="${s.id}"><div class="im">${img(coverUrl(s), '')}</div><b>${esc(s.title)}</b><small>${esc(s.genres.join('・'))}</small></button>`).join('')}</div>
+    <div class="hscroll" data-keep="interest">${S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => `<button class="mini-cover" data-a="openScript" data-v="${s.id}"><div class="im">${img(coverUrl(s), '')}</div><span class="tx"><b>${esc(s.title)}</b><small>${esc(s.genres.join('・'))}</small></span></button>`).join('')}</div>
     <div class="sec"><h2>依關係階段</h2></div>
     ${STAGES.map(([t, d]) => `<div class="stage"><b>${t}</b><p class="small mute">${d}</p><div class="chips" style="margin-top:8px">${S.scripts.filter(s => s.stage === t).map(s => `<button class="chip" data-a="openScript" data-v="${s.id}">${esc(s.title)}</button>`).join('') || '<span class="small mute">即將推出</span>'}</div></div>`).join('')}
     ${mockLine()}</div>`;
@@ -428,6 +518,7 @@ VIEWS.summary = () => {
 
 /* ---------- 聊天 ---------- */
 const CTABS = [['all', '全部'], ['human', '真人對話'], ['twin', 'Twin'], ['group', '群組']];
+const avKind = c => isTwin(c) ? 'ai' : c.type === 'group' ? 'group' : '';
 const isTwin = c => c.type === 'twin-self' || c.type === 'twin-pair';
 function chatBadge(c) {
   if (isTwin(c)) return '<span class="badge ai">AI Twin</span>';
@@ -436,10 +527,10 @@ function chatBadge(c) {
 }
 VIEWS.chat = () => {
   const l = S.chats.filter(c => V.ctab === 'all' || (V.ctab === 'twin' ? isTwin(c) : c.type === V.ctab));
-  return `<div class="top"><h1>聊天</h1><button class="ibtn" data-a="sheet" data-v="newChat" aria-label="分享劇本邀請">${ic('plus')}</button></div>
-   <div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>
+  return `<div class="top"><h1>聊天</h1><button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
+   <div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>
    ${V.ctab === 'twin' ? '<p class="note" style="padding:0 18px 6px">這裡的對話由 AI Twin 進行，雙方都知道對象是 AI。你可以隨時旁觀、補充或接管。</p>' : ''}
-   ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${av(c.name, c.hue, 52, isTwin(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b><p>${esc(c.preview)}</p></span><span style="text-align:right;flex:none"><span class="small mute">${esc(c.time)}</span><br>${c.unread ? `<span class="dot" style="display:inline-grid;margin-top:4px">${c.unread}</span>` : ''}</span></button>`).join('') || '<p class="empty">這個分類還沒有對話</p>'}
+   ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${av(c.name, c.hue, 56, avKind(c))}<span class="grow"><span class="l1"><b>${esc(c.name)}</b>${c.type === 'group' ? '' : chatBadge(c)}<time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}<p>${esc(c.preview)}</p></span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">這個分類還沒有對話</p>'}
    ${mockLine()}`;
 };
 const MODES = [['watch', '旁觀'], ['assist', '協作補充'], ['takeover', '真人接管'], ['paused', '暫停 Twin']];
@@ -461,7 +552,7 @@ VIEWS.chatroom = () => {
     if (self && !m.me) return `<div class="bub twin"><span class="from" style="color:#6b46d6">我的 Twin <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
     return `<div class="bub ${m.me ? 'me' : ''}">${m.from && !m.me ? `<span class="from">${esc(m.from)}</span>` : ''}${esc(m.t)}<small>${esc(m.time)}</small></div>`;
   };
-  return `<div class="croom"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${av(c.name, c.hue, 40, isTwin(c))}
+  return `<div class="croom"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${av(c.name, c.hue, 40, avKind(c))}
     <div class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b><span class="small mute">${pair ? 'AI Twin 自主對話' : self ? '只有你看得到' : c.type === 'group' ? c.members + ' 位成員' : '真人對話'}</span></div>
     ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="檢舉或封鎖使用者">${ic('more')}</button>` : ''}
     <button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button></div>
@@ -489,7 +580,25 @@ function renderSheet() {
   el.querySelector('.panel').dataset.h = body;
 }
 const SHEETS = {
-  notes: () => `<h3>通知</h3>${S.notes.map(n => `<div class="feed">${av('通', 220, 40, n.ai)}<span class="grow">${esc(n.t)}<br><span class="small mute">${esc(n.time)}</span></span></div>`).join('')}<p class="note" style="margin-top:10px">鏡伴不會用倒數或連續登入催促你回覆。</p>`,
+  idealEdit: s => {
+    const i = idealItem(s.id); if (!i) return '';
+    return `<h3>${esc(i.label)}</h3><p class="small mute">加分條件只影響推薦順序，不會排除任何人。</p>
+      <label class="f" style="margin-top:14px">重要程度</label><div class="seg">${[1, 2, 3].map(n => `<button class="${i.w === n ? 'on' : ''}" data-a="idealW" data-v="${i.id}|${n}" aria-pressed="${i.w === n}">${['稍微加分', '重要', '非常重要'][n - 1]}</button>`).join('')}</div>
+      <div class="row between" style="padding:16px 0"><span>公開這項條件<br><span class="small mute">其他人看得到你在意這一點</span></span><button class="sw ${i.pub ? 'on' : ''}" role="switch" aria-checked="${i.pub}" aria-label="公開這項條件" data-a="idealPub" data-v="${i.id}"></button></div>
+      <div class="stack"><button class="btn ghost block" data-a="idealTier" data-v="${i.id}">改為必要條件</button><button class="btn danger block" data-a="idealDel" data-v="${i.id}">移除</button></div>`;
+  },
+  idealAdd: () => {
+    const used = new Set(S.ideal.items.map(i => i.label));
+    return `<h3>新增條件</h3><p class="small mute">會先加到加分條件，之後可以改為必要條件。</p>
+      <div class="chips" style="margin-top:12px">${S.ideal.suggestions.filter(x => !used.has(x)).map(x => `<button class="chip" data-a="idealAdd" data-v="${esc(x)}">${ic('plus')}${esc(x)}</button>`).join('')}</div>
+      <form data-s="idealCustom" class="row" style="margin-top:16px"><input class="inp grow" id="ideal-custom" name="t" placeholder="自訂，例如：喜歡貓" aria-label="自訂條件"><button class="btn sm" type="submit">新增</button></form>`;
+  },
+  genre: () => {
+    const all = [...new Set(S.scripts.flatMap(s => s.genres))], row = (k, t) => `<button class="chip ${V.stab === 'type' && V.genre === k ? 'on' : ''}" data-a="genre" data-v="${esc(k)}">${esc(t)}</button>`;
+    return `<h3>劇本類型</h3><div class="chips">${all.map(g => row(g, g)).join('')}</div><h3 style="margin-top:20px">其他</h3><div class="chips">${row('#solo', '單人劇本')}${row('#fav', '我的收藏')}</div>`;
+  },
+  chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,
+  notes: () => `<h3>通知</h3>${S.notes.map(n => `<div class="feed">${av('通', 220, 40, n.ai ? 'ai' : 'bell')}<span class="grow">${esc(n.t)}<br><span class="small mute">${esc(n.time)}</span></span></div>`).join('')}<p class="note" style="margin-top:10px">鏡伴不會用倒數或連續登入催促你回覆。</p>`,
   editField: s => {
     const f = field(s.id);
     return `<h3>編輯${esc(f.label)}</h3><form data-s="field" data-v="${f.id}" class="stack">
@@ -547,7 +656,7 @@ const SHEETS = {
   shareScript: s => {
     const ppl = S.chats.filter(c => c.type === 'human' || c.type === 'group');
     if (!s.script) return `<h3>分享哪一本劇本？</h3><div class="stack">${S.scripts.map(sc => `<button class="sitem" style="box-shadow:none;border:1px solid rgba(128,140,170,.25);background:transparent;color:inherit" data-a="pickShare" data-v="${sc.id}"><span class="th" style="width:56px;height:56px">${img(coverUrl(sc), '')}</span><span class="grow"><b>${esc(sc.title)}</b><span class="small mute">${esc(sc.mode)}</span></span></button>`).join('')}</div>`;
-    return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44)}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
+    return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44, avKind(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
   },
   newChat: () => SHEETS.shareScript({}),
   roomMenu: () => {
@@ -573,10 +682,13 @@ A.sheet = (k, el) => {
 };
 A.authmode = () => { V.authMode = V.authMode === 'login' ? 'signup' : 'login'; render(); };
 A.guest = async () => { const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); V.ob.step = 0; go('onboard'); };
+A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.htab = v => { V.htab = v; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; saveUi(); go('persona'); };
 A.ptab = v => { V.ptab = v; saveUi(); render(); };
-A.mtab = v => { V.mtab = v; saveUi(); render(); };
+A.mstep = v => { const n = matchList().length; V.mi = ((V.mi % n) + +v + n) % n; render(); };
+A.mtab = v => { V.mtab = v; V.mi = 0; saveUi(); render(); };
+A.genre = v => { V.stab = 'type'; V.genre = v; V.sheet = null; render(); };
 A.stab = v => { V.stab = v; saveUi(); render(); };
 A.ctab = v => { V.ctab = v; saveUi(); render(); };
 A.searchToggle = () => { V.searching = !V.searching; if (!V.searching) V.q = ''; render(); const i = $('#s-q'); if (i) i.focus(); };
@@ -638,11 +750,13 @@ async function saveIdeal(rr = true) {
   idealT = setTimeout(async () => { await API.ideal.save(S.ideal); S.match = await API.match.list(); V.seen = {}; const c = $('#idealCount'); if (c) c.textContent = `目前有 ${S.match.results.length} 位符合你的必要條件`; }, 250);
   if (rr) render();
 }
-A.idealTier = id => { const i = idealItem(id); i.tier = i.tier === 'must' ? 'nice' : 'must'; if (i.tier === 'nice' && i.kind !== 'tag') i.kind = 'tag'; saveIdeal(); toast(i.tier === 'must' ? '已改為必要條件，不符合的人不會出現在推薦' : '已改為加分條件'); };
+A.idealTier = id => { const i = idealItem(id); i.tier = i.tier === 'must' ? 'nice' : 'must'; if (i.tier === 'nice' && i.kind !== 'tag') i.kind = 'tag'; V.sheet = null; V.iopen = ''; saveIdeal(); toast(i.tier === 'must' ? '已改為必要條件，不符合的人不會出現在推薦' : '已改為加分條件'); };
+A.idealOpen = id => { V.iopen = V.iopen === id ? '' : id; render(); };
+A.idealEdit = id => { V.sheet = { k: 'idealEdit', id }; renderSheet(); };
 A.idealPub = id => { const i = idealItem(id); i.pub = !i.pub; saveIdeal(); };
-A.idealW = id => { const i = idealItem(id); i.w = i.w % 3 + 1; saveIdeal(); };
-A.idealDel = id => { S.ideal.items = S.ideal.items.filter(i => i.id !== id); saveIdeal(); };
-A.idealAdd = v => { S.ideal.items.push({ id: 'n' + Date.now(), label: v, value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' }); saveIdeal(); };
+A.idealW = v => { const [id, w] = v.split('|'); idealItem(id).w = +w; saveIdeal(); };
+A.idealDel = id => { S.ideal.items = S.ideal.items.filter(i => i.id !== id); V.sheet = null; saveIdeal(); };
+A.idealAdd = v => { S.ideal.items.push({ id: 'n' + Date.now(), label: v, value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' }); V.sheet = null; saveIdeal(); toast('已加入加分條件：' + v); };
 
 /* Twin */
 A.twinToggle = k => { if (k === 'paused') { if (S.twin.revoked) return A.sheet('revoke'); S.twin.paused = !S.twin.paused; } else S.twin[k] = !S.twin[k]; API.twin.save(S.twin); render(); };
@@ -692,7 +806,7 @@ A.mact = async v => {
     else toast('已送出。對方也想認識你時，會在聊天通知你');
   }
 };
-SHEETS.mutual = s => `<div style="text-align:center">${av(s.c.name, s.c.hue, 80)}<h3 style="margin-top:12px">你和${esc(s.c.name)}互相想認識</h3><p class="mute small">可以先聊聊，或用一本輕鬆的劇本開場，沒有壓力。</p></div>
+SHEETS.mutual = s => `<div style="text-align:center"><div style="display:grid;place-items:center">${av(s.c.name, s.c.hue, 80)}</div><h3 style="margin-top:12px">你和${esc(s.c.name)}互相想認識</h3><p class="mute small">可以先聊聊，或用一本輕鬆的劇本開場，沒有壓力。</p></div>
   <div class="stack" style="margin-top:16px"><button class="btn block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}|chat">${ic('chat')}開始聊天</button><button class="btn ghost block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}">${ic('clap')}邀請一起玩劇本</button></div>`;
 A.mreset = () => { V.seen = {}; render(); };
 
@@ -858,7 +972,7 @@ const I = {
   }
 };
 const CH = {
-  idealVal: el => { const i = idealItem(el.dataset.v); i.value = el.value; saveIdeal(false); },
+  idealVal: el => { const i = idealItem(el.dataset.v); i.value = el.value; const v = $(`[data-val="${i.id}"]`); if (v) v.textContent = i.value || '未填寫'; saveIdeal(false); },
   strict: el => { S.ideal.strict = +el.value; saveIdeal(false); },
   twinVal: el => { const k = el.dataset.v; S.twin[k] = +el.value; API.twin.save(S.twin); render(); },
   obPick: el => { const [k, i] = el.dataset.v.split(':'); V.ob.sel[k][+i] = el.checked; }
