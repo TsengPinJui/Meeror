@@ -1,0 +1,303 @@
+/* =====================================================================
+ * 鏡伴 Meeror｜模擬後端：劇本房間系統與劇本匹配系統（規格書 V1.7 第 11、12 章）
+ * ---------------------------------------------------------------------
+ * 由 service.js 呼叫，回傳 { rooms, playmatch } 兩組介面。
+ * 其他玩家、觀眾與房主的動作都用計時器模擬；正式版由伺服器執行所有權限檢查。
+ * 標「暫定」的是規格書還沒定案、先採用保守做法的地方，都集中在 RULES。
+ * ===================================================================== */
+window.MOCK_PLAY = function (x) {
+  const { D, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf, openSession, closeSession, visibleUser, chatInvite } = x;
+  const db = () => x.db();
+  const RULES = {
+    MAX_PLAYERS: 2,                       // 已確認
+    VOTE_SECONDS: [30, 60, 120, 300],     // 暫定
+    VOTE_OPTIONS: [2, 4],                 // 暫定
+    TAKEOVER_MS: 2600                     // 模擬其他房主考慮的時間
+  };
+  const SEATS = ['A', 'B'], other = s => s === 'A' ? 'B' : 'A';
+  const player = id => D.players.find(p => p.id === id) || (c => c && { id: c.id, name: c.name, hue: c.hue })(D.candidates.find(c => c.id === id));
+  const roleOf = (scriptId, seat) => { const r = (storyOf(scriptId) || {}).roles || {}; return (seat === 'A' ? r.me : r.partner) || '玩家 ' + seat; };
+  /* 體驗授權：雙方都要通過。自己看作品狀態；別人不能玩草稿，也可能沒有這部劇本的授權 */
+  function canPlay(userId, scriptId) {
+    const w = work(scriptId); if (!w || !rights(w).play) return false; if (userId === 'me') return true;
+    return w.publication_status !== 'draft' && !((player(userId) || {}).no_access || []).includes(scriptId);
+  }
+  const mustPlay = (userId, scriptId) => { if (!canPlay(userId, scriptId)) throw new Error(userId === 'me' ? '你目前沒有這部劇本的體驗授權' : (player(userId) || { name: '對方' }).name + '目前沒有這部劇本的體驗授權'); };
+  const duo = id => { const w = need(id, 'play'); if (w.mode !== '雙人') throw new Error('只有雙人劇本可以建立房間'); return w; };
+  const seatFor = (userId, scriptId, seat, ok) => { const p = userId === 'me' ? { name: (db().user || {}).name || '你', hue: 220 } : player(userId); return { user_id: userId, name: p.name, hue: p.hue, role: roleOf(scriptId, seat), ok: !!ok }; };
+  const depth = (st, n) => 1 + Math.max(0, ...(st.nodes[n].choices || []).map(c => depth(st, c.next)));
+
+  /* ---------- 房間資料 ---------- */
+  const open = clone(D.openRooms).map(r => ({ id: r.id, script_id: r.script, visibility: 'public', owner_id: r.seats[0], status: r.seats[1] ? 'playing' : 'waiting', round: r.round || 0, spectators: r.spectators || 0,
+    seats: { A: seatFor(r.seats[0], r.script, 'A', true), B: r.seats[1] ? seatFor(r.seats[1], r.script, 'B', true) : null } }));
+  const live = {};                        // 進行中的連線狀態，離開就清掉
+  const mineRooms = () => db().rooms, find = id => mineRooms().find(r => r.id === id) || open.find(r => r.id === id) || (live[id] || {}).room;
+  const get = id => { const r = find(id); if (!r) throw new Error('這個房間已經關閉'); return r; };
+  const mySeat = r => SEATS.find(s => r.seats[s] && r.seats[s].user_id === 'me') || null, count = r => SEATS.filter(s => r.seats[s]).length;
+  const keep = r => { if (!mineRooms().includes(r)) { const i = open.indexOf(r); if (i >= 0) open.splice(i, 1); mineRooms().unshift(r); } save(); };
+  const drop = r => { db().rooms = mineRooms().filter(o => o !== r); save(); };
+  function view(r) {
+    const seat = mySeat(r), n = count(r), st = storyOf(r.script_id), p = db().progress[r.script_id], cont = seat && p && p.room === r.id;
+    return { id: r.id, script: present(work(r.script_id)), visibility: r.visibility, status: r.status, round: cont ? p.picks.length + 1 : r.round, total: depth(st, st.start),
+      players: n, max: RULES.MAX_PLAYERS, spectators: r.visibility === 'public' ? r.spectators || 0 : null, owner_id: r.owner_id, is_owner: r.owner_id === 'me', my_seat: seat, resumable: !!cont,
+      seats: SEATS.map(s => r.seats[s] ? { seat: s, name: r.seats[s].name, hue: r.seats[s].hue, role: r.seats[s].role, ok: r.seats[s].ok, me: s === seat, owner: r.seats[s].user_id === r.owner_id } : { seat: s, empty: true, role: roleOf(r.script_id, s), invited: r.invited && s !== seat ? r.invited.name : '' }),
+      can: { enter: !!seat && r.status === 'playing', wait: !!seat && r.status === 'waiting', join: !seat && r.status === 'waiting' && r.visibility === 'public' && n < RULES.MAX_PLAYERS && canPlay('me', r.script_id), spectate: !seat && r.visibility === 'public' && r.status === 'playing' } };
+  }
+  const tell = (r, type, more) => emit('lobby:' + r.id, Object.assign({ type, room: view(r) }, more));
+  /* 雙方都確認後，故事才成立 */
+  function settle(r) {
+    if (r.status !== 'waiting' || count(r) < 2 || !SEATS.every(s => r.seats[s].ok && canPlay(r.seats[s].user_id, r.script_id))) return false;
+    r.status = 'playing'; r.round = 1; r.invited = null; save(); tell(r, 'start'); return true;
+  }
+  /* 以前保存的雙人進度沒有房間紀錄，補上一間私人房間 */
+  const byName = n => D.players.find(p => p.name === n) || D.candidates.find(p => p.name === n) || D.players[0];
+  function adopt() {
+    Object.entries(db().progress).forEach(([id, p]) => {
+      const w = work(id); if (!w || w.mode !== '雙人' || w.publication_status === 'draft' || (p.room && find(p.room))) return;
+      const r = newRoom(id, 'private', 'me'), mate = byName(p.with || (storyOf(id) || {}).partner); r.status = 'playing'; r.round = p.picks.length + 1; r.seats.A = seatFor('me', id, 'A', true); r.seats.B = seatFor(mate.id, id, 'B', true); p.room = r.id; mineRooms().unshift(r); save();
+    });
+  }
+  const newRoom = (scriptId, visibility, ownerId) => ({ id: Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)]).join(''), script_id: scriptId, visibility: visibility === 'public' ? 'public' : 'private', owner_id: ownerId, status: 'waiting', round: 0, spectators: 0, seats: { A: null, B: null }, created_at: new Date().toISOString() });
+  const alive = (r, fn) => () => { if (find(r.id) === r) fn(); };
+  /* 模擬受邀者加入並確認 */
+  function simJoin(r, userId, ms, done) {
+    later('lobby' + r.id, ms, alive(r, () => {
+      if (r.status !== 'waiting' || r.seats.B || !canPlay(userId, r.script_id)) return;
+      r.seats.B = seatFor(userId, r.script_id, 'B', false); r.invited = null; save(); if (done) done(); tell(r, 'joined');
+      later('lobby' + r.id, 1300, alive(r, () => { if (!r.seats.B || r.seats.B.user_id !== userId) return; r.seats.B.ok = true; save(); if (!settle(r)) tell(r, 'confirmed'); }));
+    }));
+  }
+
+  /* ---------- 故事狀態：屬於角色與世界，不屬於玩家本人 ---------- */
+  const STATE = ['values', 'abilities', 'items', 'quests', 'relations', 'world'];
+  const initState = st => Object.assign({ values: {}, abilities: [], items: [], quests: {}, relations: {}, world: {} }, clone(st.init || {}));
+  function applyFx(s, fx) {
+    if (!fx) return s;
+    Object.entries(fx.values || {}).forEach(([k, n]) => { s.values[k] = Math.max(0, Math.min(100, (s.values[k] || 0) + n)); });
+    ['abilities', 'items'].forEach(k => (fx[k] || []).forEach(v => { if (!s[k].includes(v)) s[k].push(v); }));
+    ['quests', 'relations', 'world'].forEach(k => Object.assign(s[k], fx[k] || {}));
+    return s;
+  }
+  /* 接替時交給新玩家的內容。用允許清單逐項取出，前玩家的 Persona、心理測驗、私人偏好、個人記憶與私人聊天都不在內 */
+  const handover = (l, seat) => ({ role: roleOf(l.room.script_id, seat), state: Object.fromEntries(STATE.map(k => [k, clone(l.state[k])])), node: l.node, round: l.room.round });
+
+  function start(r, as, extra) {
+    const st = storyOf(r.script_id), l = live[r.id] = Object.assign({ room: r, as, node: st.start, state: initState(st), vote: null, vacant: null, turn: 0 }, extra);
+    return l;
+  }
+  function session(l) {
+    const r = l.room, seat = mySeat(r), mate = seat && r.seats[other(seat)];
+    return { id: r.id, script_id: r.script_id, type: r.visibility, as: l.as, seat, role: seat ? r.seats[seat].role : '', is_owner: r.owner_id === 'me', solo: !!l.solo, tryout: !!l.tryout,
+      partner: mate ? { name: mate.name, hue: mate.hue, role: mate.role } : null, seats: SEATS.map(s => r.seats[s] && { seat: s, name: r.seats[s].name, role: r.seats[s].role, owner: r.seats[s].user_id === r.owner_id }),
+      spectators: r.spectators || 0, state: clone(l.state) };
+  }
+  const ch = (r, e) => emit('room:' + r.id, e);
+  /* 公開房間的模擬觀眾：兩個頻道各自有留言 */
+  function crowd(r) {
+    if (r.visibility !== 'public') return; if (!r.spectators) r.spectators = 3 + rnd(9);
+    let n = 0; every(r.id, 3400, () => { const c = n++ % 3 === 0 ? 'public' : 'spectator', l = D.spectatorComments; ch(r, { type: 'comment', channel: c, from: 'spectator', by: '觀眾' + (10 + rnd(90)), text: l[rnd(l.length)] }); });
+  }
+  const running = id => { const l = live[id]; if (!l) throw new Error('連線已中斷，請重新進入房間'); return l; };
+  const asPlayer = id => { const l = running(id); if (l.as !== 'player') throw new Error('只有玩家可以這樣做'); return l; };
+
+  /* ---------- 觀戰投票：只供玩家參考，結束後不會改變劇情 ---------- */
+  const voteView = v => ({ id: v.id, by: v.by, question: v.question, options: v.options.slice(), applies: v.applies, counts: v.counts.slice(), total: v.counts.reduce((a, b) => a + b, 0), ends_at: v.ends_at, closed: v.closed, closed_by: v.closed_by || '' });
+  function closeVote(l, by) { const v = l.vote; if (!v || v.closed) return; v.closed = true; v.closed_by = by; stop(l.room.id + ':vote'); ch(l.room, { type: 'vote', vote: voteView(v) }); }
+  function openVote(l, d, by) {
+    const q = String(d.question || '').trim().slice(0, 40), opts = [...new Set((d.options || []).map(o => String(o).trim().slice(0, 30)).filter(Boolean))], sec = +d.seconds;
+    if (!q) throw new Error('請填寫投票題目'); if (opts.length < RULES.VOTE_OPTIONS[0] || opts.length > RULES.VOTE_OPTIONS[1]) throw new Error('請填寫 2 到 4 個不同的選項'); if (!RULES.VOTE_SECONDS.includes(sec)) throw new Error('請選擇投票時間');
+    if (l.vote && !l.vote.closed) throw new Error('目前的投票結束後，才能發起下一個');
+    const v = l.vote = { id: 'v' + Date.now().toString(36), by, question: q, options: opts, applies: d.applies === 'choice' ? 'choice' : 'none', counts: opts.map(() => 0), mine: null, ends_at: Date.now() + sec * 1000, closed: false }, key = l.room.id + ':vote';
+    stop(key); let left = l.room.spectators || 5;
+    every(key, 900, () => { const add = Math.min(left, 1 + rnd(3)); if (add <= 0) return; left -= add; v.counts[rnd(opts.length)] += add; ch(l.room, { type: 'vote', vote: voteView(v) }); });
+    later(key, sec * 1000, () => closeVote(l, 'time'));
+    ch(l.room, { type: 'vote', vote: voteView(v) }); return voteView(v);
+  }
+
+  /* 玩家離開：座位空出來，等觀戰者申請、房主確認後接替 */
+  function leaveSeat(l, seat) {
+    const r = l.room, p = r.seats[seat]; if (!p) return; r.seats[seat] = null; l.vacant = seat; ch(r, { type: 'player-left', seat, name: p.name, role: p.role });
+    if (l.as === 'player' && r.owner_id === 'me' && r.visibility === 'public') {                 // 自己是房主：觀戰者的申請會送到這裡等你決定
+      l.applicants = D.players.filter(q => q.id !== p.user_id && visibleUser(q.id) && canPlay(q.id, r.script_id)).slice(0, 2);
+      l.applicants.forEach((q, i) => later(r.id, 1500 + i * 1600, () => { if (l.vacant) ch(r, { type: 'takeover-request', applicant: { id: q.id, name: q.name, hue: q.hue, bio: q.profile === false ? '' : q.bio } }); }));
+    }
+  }
+
+  const rooms = {
+    /* scope：public 公開房間｜mine 我的房間。狀態只有等待玩家與遊玩中，不會出現暫停 */
+    async list(scope, q) {
+      await wait(120); adopt(); const k = String(q || '').trim(), hit = r => !k || work(r.script_id).title.includes(k) || r.id.toLowerCase() === k.toLowerCase();
+      const all = scope === 'mine' ? mineRooms().filter(r => mySeat(r)) : mineRooms().concat(open).filter(r => r.visibility === 'public');
+      return all.filter(r => work(r.script_id) && hit(r) && SEATS.every(s => !r.seats[s] || r.seats[s].user_id === 'me' || visibleUser(r.seats[s].user_id))).map(view);
+    },
+    async get(id) { return view(get(id)); },
+    async create(scriptId, visibility) { await wait(150); duo(scriptId); const r = newRoom(scriptId, visibility, 'me'); r.seats.A = seatFor('me', scriptId, 'A', false); mineRooms().unshift(r); save(); return view(r); },
+    /* 等待畫面打開時呼叫：公開房間會有其他人自己加入 */
+    async watch(id) { const r = get(id); if (r.owner_id === 'me' && r.visibility === 'public' && r.status === 'waiting' && !r.seats.B && !r.invited) { const p = D.players.find(p => p.online && visibleUser(p.id) && canPlay(p.id, r.script_id)); if (p) simJoin(r, p.id, 9000); } return view(r); },
+    async invite(id, userId, done) {
+      const r = get(id); if (r.owner_id !== 'me') throw new Error('只有房主可以邀請'); if (r.status !== 'waiting' || r.seats.B) throw new Error('房間已滿'); mustPlay('me', r.script_id); mustPlay(userId, r.script_id);
+      stop('lobby' + id); r.invited = { user_id: userId, name: player(userId).name }; save(); simJoin(r, userId, 1800, done); return view(r);
+    },
+    /* 從聊天室邀請：先建立私人房間，再把這一間房間的邀請傳過去 */
+    async inviteByChat(scriptId, chatId, visibility) {
+      const c = chatInvite.target(chatId); duo(scriptId); if (c.userId) mustPlay(c.userId, scriptId);
+      const r = newRoom(scriptId, visibility, 'me'); r.seats.A = seatFor('me', scriptId, 'A', false); mineRooms().unshift(r); save();
+      const invite_id = 'iv' + r.id, msg = await chatInvite.send(chatId, { kind: 'invite', script: scriptId, room: r.visibility, room_id: r.id, invite_id, status: 'pending' });
+      await rooms.invite(r.id, c.userId, () => chatInvite.mark(invite_id, 'accepted'));
+      return { room: view(r), message: msg };
+    },
+    async respondInvite(inviteId, ok) {
+      await wait(200); const m = chatInvite.find(inviteId); if (!m || m.msg.status !== 'pending') throw new Error('這個邀請已經處理過了');
+      if (!ok) { chatInvite.mark(inviteId, 'declined'); return null; }
+      duo(m.msg.script); mustPlay(m.userId, m.msg.script);
+      const r = newRoom(m.msg.script, m.msg.room, m.userId); r.seats.A = seatFor(m.userId, m.msg.script, 'A', true); r.seats.B = seatFor('me', m.msg.script, 'B', false); mineRooms().unshift(r); save(); chatInvite.mark(inviteId, 'accepted', r.id); return view(r);
+    },
+    async join(id) {
+      await wait(200); const r = get(id); if (mySeat(r)) return view(r); if (r.visibility !== 'public') throw new Error('私人房間需要邀請才能加入'); if (r.status !== 'waiting' || count(r) >= RULES.MAX_PLAYERS) throw new Error('房間已滿，只能觀戰'); mustPlay('me', r.script_id);
+      const s = SEATS.find(s => !r.seats[s]); r.seats[s] = seatFor('me', r.script_id, s, false); keep(r); return view(r);
+    },
+    async confirm(id, on) { const r = get(id), s = mySeat(r); if (!s || r.status !== 'waiting') throw new Error('目前不能確認'); mustPlay('me', r.script_id); r.seats[s].ok = !!on; save(); settle(r); return view(r); },
+    async quit(id) { const r = get(id); stop('lobby' + id); drop(r); return true; },          // 開始前離開；房主離開就關閉房間（暫定）
+    /* 進入進行中的房間。觀戰只限公開房間，由這裡擋下，不只靠畫面 */
+    async enter(id, as) {
+      await wait(250); const r = get(id), w = need(r.script_id, 'play'), p = db().progress[r.script_id];
+      if (as === 'spectator') { if (r.visibility !== 'public') throw new Error('私人房間不開放觀戰'); if (mySeat(r)) throw new Error('你是這個房間的玩家'); if (r.status !== 'playing') throw new Error('故事還沒開始'); }
+      else { if (!mySeat(r)) throw new Error(count(r) >= RULES.MAX_PLAYERS ? '房間已滿，只能觀戰' : '你還沒有加入這個房間'); if (r.status !== 'playing') throw new Error('雙方確認後才能開始'); mustPlay('me', w.id); const mate = r.seats[other(mySeat(r))]; if (mate) mustPlay(mate.user_id, w.id); }
+      const cont = as === 'player' && p && p.room === id, l = start(r, as, cont ? { node: p.node, state: Object.assign(initState(storyOf(w.id)), clone(p.state || {})) } : {});
+      if (as === 'player') openSession(l, cont && p.session); crowd(r);
+      const out = session(l); if (cont) out.progress = clone(p); return out;
+    },
+    /* 不經過大廳的情況：單人劇本、作者試玩、接續以前的私人進度 */
+    async solo(scriptId, resume) {
+      await wait(250); adopt(); const w = need(scriptId, 'play'), st = storyOf(scriptId), p = resume && db().progress[scriptId], one = w.mode === '單人';
+      if (p && p.room && find(p.room)) return rooms.enter(p.room, 'player');
+      if (!one && !p && w.creator_user_id !== 'me') throw new Error('雙人劇本要先建立房間');
+      const r = newRoom(scriptId, 'private', 'me'); r.status = 'playing'; r.round = 1; r.seats.A = seatFor('me', scriptId, 'A', true);
+      if (!one) { const mate = byName((p || {}).with || st.partner); r.seats.B = seatFor(mate.id, scriptId, 'B', true); }
+      const l = start(r, 'player', { solo: one, tryout: !one && !p }); if (p) { l.node = p.node; l.state = Object.assign(l.state, clone(p.state || {})); } openSession(l, p && p.session);
+      const out = session(l); if (p) out.progress = clone(p); return out;
+    },
+    async saveProgress(id, p) {
+      const l = live[id]; if (!l || l.room.visibility !== 'private' || l.as !== 'player') return false; const r = l.room, mate = r.seats[other(mySeat(r))]; r.round = p.picks.length + 1;
+      db().rooms = mineRooms().filter(o => o === r || !(o.script_id === r.script_id && o.visibility === 'private' && o.status === 'playing'));   // 每部劇本只保留一份私人進度
+      db().progress[r.script_id] = Object.assign(clone(p), { state: clone(l.state), room: mineRooms().includes(r) ? r.id : undefined, with: mate ? mate.name : '', session: l.session, at: new Date().toISOString() }); save(); return true;
+    },
+    async finish(id, ended_by, story) { const l = live[id]; if (!l || l.as !== 'player') return null; const s = closeSession(l, ended_by, story); if (db().progress[l.room.script_id] && l.room.visibility === 'private') delete db().progress[l.room.script_id]; drop(l.room); return s; },
+    async leave(id) {
+      const l = live[id]; stop(id); stop(id + ':vote'); stop(id + ':round'); delete live[id];
+      if (l && l.as === 'player' && l.room.visibility === 'public') drop(l.room);              // 公開房間不能中途續玩（暫定）
+      return true;
+    },
+    /* 進入新的一幕。觀戰時由程式扮演兩位玩家：先發起投票，再自己做決定 */
+    async sync(id, nodeId) {
+      const l = live[id]; if (!l) return; const st = storyOf(l.room.script_id), cs = (st.nodes[nodeId] || {}).choices || []; l.node = nodeId; stop(id + ':round'); if (l.vote && !l.vote.closed && l.vote.applies === 'choice') closeVote(l, 'round');
+      if (l.as !== 'spectator' || !cs.length) return;
+      l.rounds = (l.rounds || 0) + 1;
+      if (l.room.script_id === 's2' && l.rounds === 2) {                                           // 示範：第二幕有一位玩家離開，開放接替
+        later(id + ':round', 2500, () => leaveSeat(l, 'B'));
+        later(id + ':round', 40000, () => { if (!l.vacant || l.asked) return; const seat = l.vacant, p = D.players.find(q => !SEATS.some(s => l.room.seats[s] && l.room.seats[s].user_id === q.id) && visibleUser(q.id) && canPlay(q.id, l.room.script_id)); l.vacant = null; l.room.seats[seat] = seatFor(p.id, l.room.script_id, seat, true); ch(l.room, { type: 'seat-filled', name: p.name, room: session(l) }); rooms.sync(id, nodeId); });
+        return;
+      }
+      later(id + ':round', 1500, () => { if (!l.vote || l.vote.closed) openVote(l, { question: '這一幕你會怎麼選？', options: cs.map(c => c.t), seconds: 30, applies: 'choice' }, l.room.seats.A.name); });
+      later(id + ':round', 13000, () => { if (l.vacant) return; closeVote(l, 'player'); const n = rnd(cs.length); applyFx(l.state, cs[n].fx); l.room.round++; ch(l.room, { type: 'decided', nodeId, decided: n, rule: '兩位玩家已做出決定', state: clone(l.state) }); });
+    },
+    async choose(id, nodeId, idx) {
+      const l = asPlayer(id), r = l.room, st = storyOf(r.script_id), cs = st.nodes[nodeId].choices, seat = mySeat(r), mate = r.seats[other(seat)]; if (!l.solo && !mate) throw new Error('要等新的玩家接替後才能繼續');
+      await wait(l.solo ? 300 : 1300); if (!l.solo && !r.seats[other(seat)]) throw new Error('要等新的玩家接替後才能繼續');
+      let others = [], decided = idx, rule = '單人劇本';
+      if (mate) {
+        const p = Math.random() < .6 ? idx : rnd(cs.length); others = [{ name: mate.name, role: mate.role, idx: p }];
+        if (p === idx) rule = '你們意見一致'; else { l.turn++; decided = l.turn % 2 ? p : idx; rule = `意見不同，這一幕由${l.turn % 2 ? mate.name : '你'}決定（兩人輪流）`; }   // 意見不同時輪流決定（暫定）；房主沒有額外的決策權，投票也不影響
+      }
+      applyFx(l.state, cs[decided].fx); r.round = (r.round || 1) + 1; if (mineRooms().includes(r)) save(); if (l.vote && !l.vote.closed && l.vote.applies === 'choice') closeVote(l, 'player');
+      return { others, decided, rule, state: clone(l.state) };
+    },
+    /* 投票：玩家 A、B 才能發起與提前結束，觀戰者只能投票 */
+    async startVote(id, d) { const l = asPlayer(id); if (l.room.visibility !== 'public') throw new Error('只有公開房間可以發起觀戰投票'); return openVote(l, d, '你'); },
+    async endVote(id) { closeVote(asPlayer(id), 'player'); return true; },
+    async vote(id, voteId, idx) {
+      const l = running(id), v = l.vote; if (l.as !== 'spectator') throw new Error('玩家不能參與觀戰投票'); if (!v || v.id !== voteId || v.closed || !(idx in v.counts)) throw new Error('這個投票已經結束');
+      if (v.mine !== null) v.counts[v.mine]--; v.mine = idx; v.counts[idx]++; ch(l.room, { type: 'vote', vote: voteView(v) }); return { ok: true };
+    },
+    /* 留言頻道（發言與閱讀範圍為暫定）：公開頻道玩家與觀眾都能發言；觀戰頻道只有觀眾能發言 */
+    async comment(id, channel, text) {
+      const l = running(id), t = String(text || '').trim().slice(0, 100); if (l.room.visibility !== 'public') throw new Error('私人房間沒有觀戰留言'); if (!t) return null; if (channel === 'spectator' && l.as !== 'spectator') throw new Error('觀戰頻道只有觀戰者可以發言');
+      const e = { type: 'comment', channel: channel === 'spectator' ? 'spectator' : 'public', from: l.as, by: '你', me: true, text: t }; ch(l.room, e); return clone(e);
+    },
+    /* ---------- 離開與接替 ---------- */
+    /* 原型測試用：讓同伴離開，體驗房主審核接替 */
+    async simulateLeave(id) { const l = asPlayer(id); if (l.solo) return false; leaveSeat(l, other(mySeat(l.room))); return true; },
+    async requestTakeover(id) {
+      const l = running(id), r = l.room; if (l.as !== 'spectator' || !l.vacant) throw new Error('目前沒有可以接替的角色'); mustPlay('me', r.script_id); if (l.asked) return { status: 'queued' }; l.asked = true;
+      const owner = r.seats[other(l.vacant)];
+      later(id, RULES.TAKEOVER_MS, () => {
+        if (!l.vacant) return; const seat = l.vacant, give = handover(l, seat); l.vacant = null; l.as = 'player'; r.seats[seat] = seatFor('me', r.script_id, seat, true); keep(r); openSession(l);
+        ch(r, { type: 'takeover', status: 'approved', by: owner.name, room: session(l), handover: give });
+      });
+      return { status: 'queued', owner: owner.name };
+    },
+    async decideTakeover(id, userId, ok) {
+      const l = asPlayer(id), r = l.room; if (r.owner_id !== 'me') throw new Error('只有房主可以審核接替'); if (!l.vacant || !(l.applicants || []).some(a => a.id === userId)) throw new Error('這個申請已經失效');
+      if (!ok) { l.applicants = l.applicants.filter(a => a.id !== userId); return { status: 'declined' }; }
+      mustPlay(userId, r.script_id); const seat = l.vacant, give = handover(l, seat); l.vacant = null; l.applicants = []; r.seats[seat] = seatFor(userId, r.script_id, seat, true); save();
+      return { status: 'approved', room: session(l), handover: give };
+    }
+  };
+
+  /* =====================================================================
+   * 劇本匹配：找一起玩的真人玩家。和交友配對的相容度是兩套分數，互不讀取
+   * ===================================================================== */
+  const setting = () => Object.assign({ show: true, profile: true }, db().playmatch);              // 兩項設定預設開啟（已確認）
+  const limit = id => Object.assign({ hide_candidates: false, hide_profiles: false }, (work(id) || {}).match_limits);   // 劇本作者的限制優先
+  const pub = id => { const f = db().persona.fields.find(f => f.id === id); return f && f.priv === 'public' && f.value ? f.value : null; };   // 只讀公開欄位
+  const theirs = (p, k) => (p.persona[k] || [])[1] === 'public' ? p.persona[k][0] : null;
+  const GENRE = { '懸疑推理': ['懸疑', '推理'], '青春校園': ['青春'], '日常療癒': ['日常', '療癒'], '奇幻': ['奇幻'], '科幻': ['科幻'] };
+  function taste() {
+    const g = new Set((((db().interests || {}).picks) || []).flatMap(k => GENRE[k] || [])); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) w.genres.forEach(k => g.add(k)); }); return g;
+  }
+  const playable = ids => D.scripts.concat(db().works).filter(w => w.mode === '雙人' && w.publication_status !== 'draft' && canPlay('me', w.id) && x.listed(work(w.id)) && (!ids || ids.includes(w.id))).map(w => w.id);
+  /* 五個方向各 0 到 1，沒有資料就不列入；五項同等重要（權重暫定） */
+  function fit(p, ids) {
+    const g = taste(), gs = ids.flatMap(id => work(id).genres), like = new Set(p.genres), d = {};
+    const a = gs.length ? gs.filter(k => like.has(k)).length / gs.length : null, b = g.size ? p.genres.filter(k => g.has(k)).length / p.genres.length : null; d.script = a == null ? b : b == null ? a : (a + b) / 2;
+    const keys = ['extraversion', 'emotion', 'maturity', 'humor', 'attitude', 'social'].filter(k => pub(k) && theirs(p, k)); d.persona = keys.length ? keys.filter(k => pub(k) === theirs(p, k)).length / keys.length : null;
+    const mine = (((db().interests || {}).picks) || []).filter(k => D.playStyles.includes(k)); d.style = mine.length ? Math.min(1, p.style.filter(k => mine.includes(k)).length / Math.min(mine.length, 2)) : null;
+    d.active = p.active; d.talk = pub('communication') && theirs(p, 'communication') ? (pub('communication') === theirs(p, 'communication') ? 1 : .4) : null;
+    const k = Object.values(d).filter(v => v != null);
+    return { score: Math.round((k.reduce((s, v) => s + v, 0) / k.length) * 100), parts: [['script', '共同劇本興趣'], ['persona', 'AI Persona'], ['style', '遊玩風格'], ['active', '活躍程度'], ['talk', '溝通習慣']].map(([id, label]) => ({ id, label, level: d[id] == null ? 'unknown' : d[id] >= .67 ? 'high' : d[id] >= .34 ? 'mid' : 'low' })) };
+  }
+  function card(p, ids) {
+    const ok = ids.filter(id => canPlay(p.id, id)), shared = ok.filter(id => p.favs.includes(id) || work(id).genres.some(g => p.genres.includes(g))), best = (shared.length ? shared : ok).slice().sort((a, b) => p.favs.includes(b) - p.favs.includes(a))[0], f = fit(p, best ? shared.length ? shared : [best] : ids);
+    return { id: p.id, name: p.name, hue: p.hue, online: p.online, score: f.score, parts: f.parts, eligible: ok.length > 0, shared: shared.map(id => ({ id, title: work(id).title })), script: best ? { id: best, title: work(best).title } : null, scripts: ok.map(id => ({ id, title: work(id).title })), profile_open: p.profile !== false && !(best && limit(best).hide_profiles) };
+  }
+  const order = l => l.sort((a, b) => b.eligible - a.eligible || b.shared.length - a.shared.length || b.score - a.score);   // 體驗資格、共同劇本興趣、契合度（先後順序暫定）
+  const people = c => D.players.filter(p => visibleUser(p.id) && p.listed !== false && (c.scope !== 'any' || p.online));
+  const idsOf = c => c.scope === 'any' ? playable() : playable(c.ids || []);
+  let search = 0;
+  const playmatch = {
+    async settings() { return setting(); },
+    async saveSettings(d) { db().playmatch = { show: !!d.show, profile: !!d.profile }; save(); return setting(); },
+    async scripts() { return playable().map(id => present(work(id))); },
+    /* criteria：{ scope: one｜many｜any, ids } */
+    async candidates(c) {
+      await wait(200); if (!setting().show) return { hidden: 'me', list: [] };
+      const all = idsOf(c), ids = all.filter(id => !limit(id).hide_candidates); if (all.length && !ids.length) return { hidden: 'author', list: [] };
+      return { hidden: '', restricted: all.filter(id => !ids.includes(id)).map(id => work(id).title), list: ids.length ? order(people(c).map(p => card(p, ids))) : [] };
+    },
+    async profile(userId, scriptId) {
+      const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
+      return { id: p.id, name: p.name, hue: p.hue, online: p.online, bio: p.bio, genres: p.genres.slice(), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title), persona: Object.entries(p.persona).filter(([, v]) => v[1] === 'public').map(([k, v]) => ({ label: (db().persona.fields.find(f => f.id === k) || {}).label || k, value: v[0] })) };
+    },
+    /* 即時自動配對：找在線、雙方都有體驗授權、契合度最高的人。找到後由雙方各自確認 */
+    async auto(c, skip) {
+      const me = ++search, ids = idsOf(c); if (!ids.length) throw new Error('沒有可以一起玩的劇本'); await wait(2400); if (me !== search) return { status: 'cancelled' };
+      const hit = order(people(c).filter(p => p.online && !(skip || []).includes(p.id)).map(p => card(p, ids))).find(p => p.eligible); return hit ? { status: 'found', player: hit } : { status: 'none' };
+    },
+    async cancel() { search++; return true; },
+    /* 建立私人房間並邀請對方。confirmed 表示自己已在配對結果確認；仍要等對方確認才會開始 */
+    async propose(userId, scriptId, confirmed) {
+      duo(scriptId); mustPlay('me', scriptId); mustPlay(userId, scriptId); const r = await rooms.create(scriptId, 'private'), o = find(r.id); if (confirmed) { o.seats.A.ok = true; save(); } return rooms.invite(r.id, userId);
+    }
+  };
+  return { rooms, playmatch, applyRules: RULES };
+};

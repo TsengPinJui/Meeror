@@ -188,19 +188,19 @@ window.MOCK_DATA = {
   genreDefaults: { '科幻': 'SC007', '懸疑': 'SC002', '推理': 'SC002', '奇幻': 'SC005', '冒險': 'SC003', '日常': 'SC006', '青春': 'SC004', '療癒': 'SC004' },
 
   scripts: [
-    { id: 's1', title: '星海彼端', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 15, cover: 'SC001', room: 'private', featured: true,
+    { id: 's1', title: '星海彼端', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 15, cover: 'SC001', featured: true,
       desc: '在浩瀚的宇宙中，你們只能帶走一段回憶。每個選擇，都會讓彼此更靠近一點。', match: 92 },
-    { id: 's2', title: '霧之記憶', genres: ['懸疑', '推理'], mode: '多人', players: 4, stage: '建立默契', mins: 25, cover: 'SC002', room: 'public', featured: true,
-      desc: '午夜鐘聲響了十三下。四位調查者要在天亮前，一起拼湊出真相。', match: 88, spectators: 128 },
-    { id: 's3', license_policy: 'no_derive', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005', room: 'private',
+    { id: 's2', title: '霧之記憶', genres: ['懸疑', '推理'], mode: '雙人', legacy: { mode: '多人', players: 4 }, stage: '建立默契', mins: 25, cover: 'SC002', featured: true,
+      desc: '午夜鐘聲響了十三下。兩位調查者要在天亮前，一起拼湊出真相。', match: 88 },
+    { id: 's3', match_limits: { hide_candidates: true }, license_policy: 'no_derive', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005',
       desc: '沉睡千年的神殿甦醒，兩位探險者必須分工破解機關。', match: 81 },
-    { id: 's4', title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004', room: 'private',
+    { id: 's4', title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004',
       desc: '一封寄給十年後的信，被提早送到了你們手上。', match: 79 },
-    { id: 's5', license_policy: 'derive_private', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', room: 'private', featured: true,
+    { id: 's5', license_policy: 'derive_private', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', featured: true,
       desc: '輕鬆的情境題與默契猜測，適合第一次一起玩。', match: 78 },
-    { id: 's6', title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007', room: 'private',
+    { id: 's6', title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007',
       desc: '一個人的太空漫遊，聽見自己內心的聲音。', match: 74 },
-    { id: 's7', title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003', room: 'private',
+    { id: 's7', match_limits: { hide_profiles: true }, title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003',
       desc: '長期連載的雙人世界：每次見面，一起為森林增加一個故事。', match: 77 }
   ],
 
@@ -209,7 +209,7 @@ window.MOCK_DATA = {
     ['s1', 'u2', 5, [5, 4, 5, 5], '星空的氛圍很迷人，選回憶那段真的有被觸動。', 18, '2026-12-20'],
     ['s1', 'u7', 4, [5, 4, 4, 3], '世界觀很完整，可惜中段的選項差別不大。', 9, '2026-12-12'],
     ['s1', 'u6', 5, [5, 5, 4, 5], '和朋友一起玩，結束後還聊了很久。', 6, '2026-12-05'],
-    ['s2', 'u1', 5, [4, 4, 5, 5], '推理線索藏得很好，大家輪流猜兇手超好玩。', 14, '2026-12-18'],
+    ['s2', 'u1', 5, [4, 4, 5, 5], '推理線索藏得很好，一起猜兇手超好玩。', 14, '2026-12-18'],
     ['s2', 'u3', 4, [4, 3, 5, 4], '節奏明快，但角色背景可以再多一點。', 5, '2026-12-08'],
     ['s4', 'u4', 4, [4, 4, 4, 4], '讀到信的內容時有點鼻酸。', 7, '2026-12-15'],
     ['s5', 'u6', 4, [3, 4, 3, 5], '第一次見面玩這本剛剛好，題目很自然。', 11, '2026-12-22'],
@@ -224,16 +224,16 @@ window.MOCK_DATA = {
   /* 使用者作品（規格書 24）。creator 為 me 的是目前帳號的示範作品，其餘是其他使用者的衍生作品。
    * license_policy：no_derive｜derive_private｜derive_public；publication_status：draft｜public｜delisted｜violation */
   works: [
-    { id: 'w1', title: '雨夜書店', genres: ['懸疑', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC006', room: 'private', match: 73, sample: true,
+    { id: 'w1', title: '雨夜書店', genres: ['懸疑', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC006', match: 73, sample: true,
       desc: '打烊後的書店只剩你們兩個人，書架上出現一本寫著你們名字的書。', creator_user_id: 'me', parent_script_id: null, origin_script_id: 'w1', derivation_depth: 0,
       license_policy: 'derive_public', publication_status: 'public', share_permission: true, answers: { idea: '一本寫著你們名字的書', ending: '開放式結局' } },
-    { id: 'w2', title: '雨夜書店：失物招領', genres: ['懸疑', '療癒'], mode: '雙人', stage: '建立默契', mins: 10, cover: 'SC006', room: 'private', match: 71,
+    { id: 'w2', title: '雨夜書店：失物招領', genres: ['懸疑', '療癒'], mode: '雙人', stage: '建立默契', mins: 10, cover: 'SC006', match: 71,
       desc: '這次書店裡多了一個失物箱，每件東西都屬於某個還沒說完的故事。', creator_user_id: 'u2', parent_script_id: 'w1', origin_script_id: 'w1', derivation_depth: 1,
       license_policy: 'derive_public', publication_status: 'public', share_permission: true, answers: { idea: '裝滿故事的失物箱', ending: '圓滿結局' } },
-    { id: 'w3', title: '失物招領之後', genres: ['懸疑', '療癒'], mode: '單人', stage: '深度理解', mins: 8, cover: 'SC002', room: 'private', match: 68,
+    { id: 'w3', title: '失物招領之後', genres: ['懸疑', '療癒'], mode: '單人', stage: '深度理解', mins: 8, cover: 'SC002', match: 68,
       desc: '失物箱空了，只剩一把不屬於任何人的鑰匙。', creator_user_id: 'u7', parent_script_id: 'w2', origin_script_id: 'w1', derivation_depth: 2,
       license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '一把不屬於任何人的鑰匙', ending: '意外反轉' } },
-    { id: 'w4', title: '星海彼端：歸途', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC007', room: 'private', match: 72,
+    { id: 'w4', title: '星海彼端：歸途', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC007', match: 72,
       desc: '彼端號決定返航。這一次，你們要選擇把哪一段回憶還給星海。', creator_user_id: 'u1', parent_script_id: 's1', origin_script_id: 's1', derivation_depth: 1,
       license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '要還給星海的一段回憶', ending: '開放式結局' } }
   ],
@@ -242,25 +242,26 @@ window.MOCK_DATA = {
   stories: {
     s1: {
       roles: { me: '領航員', partner: '觀測員' }, partner: '思妤',
+      init: { values: { '能源': 80 }, abilities: ['星圖判讀'], items: ['彼端號車票'], quests: { '抵達彼端': '進行中' }, relations: { '領航員與觀測員': '初識的旅伴' }, world: { '航道': '暢通' } },
       start: 'a1',
       nodes: {
         a1: { scene: { category: '太空', time_of_day: '夜晚', mood: '浪漫', genre_tags: ['科幻'] },
           lines: [{ who: 'host', t: '公元 2189 年，星際列車「彼端號」即將啟航。你們是被選中的兩名乘客。' },
                   { who: 'host', t: '車票背面寫著一行小字：「只能帶走一段回憶。」' },
                   { who: 'partner', t: '你會帶走哪一段？我想先聽你的。' }],
-          choices: [{ t: '第一次看見流星的那個夜晚', next: 'a2' }, { t: '和家人一起吃的那頓晚餐', next: 'a2' }, { t: '什麼都不帶，重新開始', next: 'a2' }] },
+          choices: [{ t: '第一次看見流星的那個夜晚', fx: { items: ['流星的回憶'], world: { '航道': '隕石帶阻斷' } }, next: 'a2' }, { t: '和家人一起吃的那頓晚餐', fx: { items: ['晚餐的回憶'], world: { '航道': '隕石帶阻斷' } }, next: 'a2' }, { t: '什麼都不帶，重新開始', fx: { world: { '航道': '隕石帶阻斷' } }, next: 'a2' }] },
         a2: { scene: { category: '太空', time_of_day: '夜晚', mood: '緊張', genre_tags: ['科幻'] },
           lines: [{ who: 'host', t: '列車駛入星雲，警報聲劃破安靜：前方航道被隕石帶阻斷。' },
                   { who: 'partner', t: '控制台只能選一個方案，我們一起決定吧。' }],
-          choices: [{ t: '冒險穿越隕石帶', next: 'a3' }, { t: '停下來，等待救援訊號', next: 'a4' }] },
+          choices: [{ t: '冒險穿越隕石帶', fx: { values: { '能源': -30 }, abilities: ['高速閃避'], world: { '航道': '已穿越' } }, next: 'a3' }, { t: '停下來，等待救援訊號', fx: { values: { '能源': -10 }, quests: { '等待救援': '進行中' } }, next: 'a4' }] },
         a3: { scene: { category: '太空', time_of_day: '夜晚', mood: '浪漫', genre_tags: ['科幻'] },
           lines: [{ who: 'host', t: '你們穿過了隕石帶。窗外出現一顆從未被命名的藍色行星。' },
                   { who: 'partner', t: '它好安靜，像在等我們開口。' }],
-          choices: [{ t: '一起為它取名字', next: 'e1' }, { t: '記下座標，留給下一位旅人', next: 'e2' }] },
+          choices: [{ t: '一起為它取名字', fx: { relations: { '領航員與觀測員': '共同命名的人' }, quests: { '抵達彼端': '完成' } }, next: 'e1' }, { t: '記下座標，留給下一位旅人', fx: { items: ['藍色行星座標'], quests: { '抵達彼端': '完成' } }, next: 'e2' }] },
         a4: { scene: { category: '室內', time_of_day: '夜晚', mood: '溫馨', genre_tags: ['科幻', '日常'] },
           lines: [{ who: 'host', t: '等待的時間裡，車廂只剩下你們兩個人和一盞暖燈。' },
                   { who: 'partner', t: '如果這是最後一晚，你想聊什麼？' }],
-          choices: [{ t: '聊各自的夢想', next: 'e1' }, { t: '聊心裡害怕的事', next: 'e3' }] },
+          choices: [{ t: '聊各自的夢想', fx: { relations: { '領航員與觀測員': '知道彼此夢想' }, quests: { '等待救援': '完成' } }, next: 'e1' }, { t: '聊心裡害怕的事', fx: { relations: { '領航員與觀測員': '說過真話的人' }, quests: { '等待救援': '完成' } }, next: 'e3' }] },
         e1: { end: '屬於我們的星', scene: { category: '太空', time_of_day: '黎明', mood: '浪漫', genre_tags: ['科幻'] },
           lines: [{ who: 'host', t: '多年後，星圖上多了一顆以你們約定命名的星星。' }] },
         e2: { end: '留給後來的人', scene: { category: '太空', time_of_day: '夜晚', mood: '溫馨', genre_tags: ['科幻'] },
@@ -271,22 +272,23 @@ window.MOCK_DATA = {
       questions: ['如果真的只能帶走一段回憶，你會選哪一段？為什麼？', '面對風險時，你通常是先衝還是先等？', '這次有哪個選擇讓你意外對方的想法？']
     },
     s2: {
-      roles: { me: '偵探' }, players: [{ name: '阿哲', role: '助手' }, { name: '小米', role: '記者' }, { name: '凱', role: '管家' }],
+      roles: { me: '偵探', partner: '助手' }, partner: '阿哲',   // 原本是四人劇本，記者與管家改成劇中角色（legacy 保留原設定）
+      init: { values: { '線索': 0 }, abilities: ['觀察現場'], items: ['寫著「霧」字的紙條'], quests: { '找出真相': '進行中' }, relations: { '偵探與助手': '搭檔' }, world: { '時間': '午夜' } },
       start: 'm1',
       nodes: {
         m1: { scene: { category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '神秘', genre_tags: ['懸疑'] },
           lines: [{ who: 'host', t: '濃霧籠罩港口小鎮，鐘樓在午夜響了十三下。' },
                   { who: 'host', t: '收藏家林先生倒在書房，桌上只留下一張寫著「霧」字的紙條。' },
-                  { who: 'p:小米', t: '我們先從哪裡開始調查？' }],
-          choices: [{ t: '搜查書房', next: 'm2' }, { t: '先詢問管家', next: 'm2' }] },
+                  { who: 'n:記者', t: '我們先從哪裡開始調查？' }],
+          choices: [{ t: '搜查書房', fx: { values: { '線索': 20 }, items: ['書房鑰匙'] }, next: 'm2' }, { t: '先詢問管家', fx: { values: { '線索': 10 }, relations: { '管家': '願意配合' } }, next: 'm2' }] },
         m2: { scene: { category: '室內', time_of_day: '夜晚', mood: '神秘', genre_tags: ['懸疑'] },
           lines: [{ who: 'host', t: '書房裡的時鐘停在 11:47，窗戶卻從內側上了鎖。' },
-                  { who: 'p:阿哲', t: '這不太對勁，時鐘可能被動過手腳。' }],
-          choices: [{ t: '檢查時鐘的機芯', next: 'm3' }, { t: '檢查窗框上的痕跡', next: 'm3' }] },
+                  { who: 'partner', t: '這不太對勁，時鐘可能被動過手腳。' }],
+          choices: [{ t: '檢查時鐘的機芯', fx: { values: { '線索': 25 }, abilities: ['拆解機關'], items: ['斷掉的齒輪'], world: { '時間': '凌晨兩點' } }, next: 'm3' }, { t: '檢查窗框上的痕跡', fx: { values: { '線索': 20 }, quests: { '追查窗外的人': '進行中' }, world: { '時間': '凌晨兩點' } }, next: 'm3' }] },
         m3: { scene: { category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '緊張', genre_tags: ['懸疑'] },
           lines: [{ who: 'host', t: '所有線索都指向鐘樓。霧越來越濃。' },
-                  { who: 'p:凱', t: '我知道一條通往鐘樓的舊路。' }],
-          choices: [{ t: '立刻前往鐘樓', next: 'me1' }, { t: '先召集所有人對質', next: 'me2' }] },
+                  { who: 'n:管家', t: '我知道一條通往鐘樓的舊路。' }],
+          choices: [{ t: '立刻前往鐘樓', fx: { quests: { '找出真相': '完成' }, world: { '時間': '黎明前' } }, next: 'me1' }, { t: '先召集所有人對質', fx: { quests: { '找出真相': '完成' }, relations: { '管家': '說出秘密' } }, next: 'me2' }] },
         me1: { end: '鐘樓上的第十三聲', scene: { category: '城市', time_of_day: '黎明', mood: '神秘', genre_tags: ['懸疑'] },
           lines: [{ who: 'host', t: '你們在鐘樓頂找到被藏起的懷錶，真相在天亮前揭曉。' }] },
         me2: { end: '每個人都有秘密', scene: { category: '室內', time_of_day: '夜晚', mood: '緊張', genre_tags: ['懸疑'] },
@@ -295,6 +297,26 @@ window.MOCK_DATA = {
       questions: ['你在推理時比較相信直覺還是證據？', '這次團隊合作中，誰的判斷最讓你信服？']
     }
   },
+
+  /* 劇本匹配的玩家（示範）。persona 每項是 [值, 權限]，只有 public 會用於計算與顯示；no_access 為沒有體驗授權的劇本；
+   * listed 為 false 表示對方關閉「顯示匹配契合者」，profile 為 false 表示不開放個人簡介 */
+  playStyles: ['單人沉浸', '雙人共遊', '競爭對抗', '解謎推理', '角色扮演'],
+  players: [
+    { id: 'p1', name: '阿哲', hue: 28, online: true, active: .9, bio: '推理迷，喜歡把每個線索都翻過一遍。', genres: ['懸疑', '推理', '科幻'], favs: ['s2', 'w1'], style: ['解謎推理', '雙人共遊'], persona: { communication: ['直接坦率', 'public'], humor: ['喜歡幽默', 'public'], attitude: ['積極上進', 'twin'] } },
+    { id: 'p2', name: '小米', hue: 340, online: true, active: .8, bio: '喜歡氛圍好的故事，會很投入角色。', genres: ['懸疑', '療癒', '青春'], favs: ['s2', 's4'], style: ['角色扮演', '雙人共遊'], persona: { communication: ['委婉體貼', 'public'], emotion: ['外顯', 'public'] } },
+    { id: 'p3', name: '凱', hue: 250, online: false, active: .5, bio: '下班後慢慢玩，不趕進度。', genres: ['日常', '推理'], favs: ['s5'], style: ['解謎推理'], persona: { communication: ['直接坦率', 'private'], social: ['偏好獨處', 'public'] }, no_access: ['s1'] },
+    { id: 'p4', name: '雨桐', hue: 190, online: true, active: .7, bio: '科幻與療癒派，想找能好好聊天的隊友。', genres: ['科幻', '療癒'], favs: ['s1', 's7'], style: ['雙人共遊', '角色扮演'], persona: { communication: ['委婉體貼', 'public'], extraversion: ['內向', 'public'] } },
+    { id: 'p5', name: '元凱', hue: 140, online: true, active: .35, bio: '剛開始玩劇本，請多指教。', genres: ['奇幻', '冒險'], favs: ['s3'], style: ['角色扮演'], persona: { humor: ['偏好認真', 'public'] }, profile: false, no_access: ['s2'] },
+    { id: 'p6', name: '若寧', hue: 300, online: false, active: .6, bio: '喜歡一起做選擇，再聊為什麼。', genres: ['青春', '療癒', '科幻'], favs: ['s1', 's4', 's5'], style: ['雙人共遊'], persona: { communication: ['委婉體貼', 'public'], maturity: ['成熟穩重', 'public'] } },
+    { id: 'p7', name: '柏宇', hue: 60, online: true, active: .6, bio: '', genres: ['冒險'], favs: ['s3'], style: ['競爭對抗'], persona: {}, listed: false }
+  ],
+  /* 公開房間（示範）：seats 是玩家 A（房主）與玩家 B */
+  openRooms: [
+    { id: 'MIST01', script: 's2', seats: ['p1', 'p2'], round: 1, spectators: 128 },
+    { id: 'STAR22', script: 's1', seats: ['p4', null] },
+    { id: 'CAFE05', script: 's5', seats: ['p3', null] },
+    { id: 'MAIL10', script: 's4', seats: ['p6', 'p5'], round: 1, spectators: 23 }
+  ],
 
   /* 觀戰留言（模擬） */
   spectatorComments: ['時鐘一定有問題！', '我投書房', '偵探快看窗戶', '這劇本好有氛圍', '管家好可疑…', '霧字是線索吧', '我也想玩這本', '投鐘樓！'],
@@ -306,7 +328,7 @@ window.MOCK_DATA = {
   notifications: [
     { t: '思妤邀請你一起體驗《時光信件》', time: '3 分鐘前' },
     { t: '你的 Twin 與宥安的 Twin 完成了一段自主對話，可以查看紀錄', time: '1 小時前', ai: true },
-    { t: '《霧之記憶》公開房間即將開始，128 人觀戰中', time: '2 小時前' }
+    { t: '《霧之記憶》公開房間正在進行，128 人觀戰中', time: '2 小時前' }
   ],
 
   feed: [
@@ -318,7 +340,7 @@ window.MOCK_DATA = {
   chats: [
     { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, unread: 2, time: '剛剛',
       msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
-             { me: false, kind: 'invite', script: 's4', room: 'private', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }] },
+             { me: false, kind: 'invite', script: 's4', room: 'private', invite_id: 'iv-c1', status: 'pending', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }] },
     { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, unread: 0, time: '15 分鐘前',
       msgs: [{ me: false, t: '下次要一起玩新的劇本嗎？', time: '19:58' }] },
     { id: 'c3', type: 'twin-self', name: '我的 Twin', unread: 0, time: '1 小時前',
@@ -331,7 +353,7 @@ window.MOCK_DATA = {
                { who: 'mine', t: '主人也喜歡奇幻題材，《遺落之城》可能你們都會喜歡。' },
                { who: 'theirs', t: '那我先把這個建議記下來，讓宥安自己決定要不要邀請。' }] },
     { id: 'c5', type: 'group', name: '劇本小隊｜霧之記憶', members: 4, hue: 250, unread: 1, time: '2 小時前',
-      msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', time: '18:22' },
+      msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', invite_id: 'iv-c5', status: 'pending', time: '18:22' },
              { me: false, from: '思妤', t: '我選 B 線看看！', time: '18:25' }] },
     { id: 'c6', type: 'group', name: '週末推理同好會', members: 12, hue: 170, unread: 0, time: '昨天',
       msgs: [{ me: false, from: '凱', t: '這週末有人要一起挑戰新劇本嗎？', time: '昨天' }] }

@@ -56,6 +56,11 @@ window.MockApi = (function () {
   db.swipes = db.swipes || []; db.saved = db.saved || []; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
   db.works = db.works || clone(D.works); db.links = db.links || []; db.takedowns = db.takedowns || [];
   db.progress = db.progress || sampleProgress();
+  db.rooms = db.rooms || [];
+  /* 玩家上限改為 2 人：舊的多人作品改成雙人，原設定留在 legacy */
+  db.works.forEach(w => { if (w.mode === '多人') { w.legacy = { mode: '多人' }; w.mode = '雙人'; if (w.story && !w.story.partner) w.story.partner = '思妤'; } });
+  if (db.interests && db.interests.picks) db.interests.picks = db.interests.picks.filter(k => k !== '多人合作');
+  (db.chats || []).forEach(c => c.msgs.forEach((m, i) => { if (m.kind === 'invite' && !m.invite_id) { m.invite_id = 'iv-' + c.id + '-' + i; m.status = m.me || c.type === 'twin-pair' ? 'expired' : 'pending'; } }));
   db.sessions = db.sessions || []; db.reviews = db.reviews || []; db.helpful = db.helpful || []; db.reviewReports = db.reviewReports || [];
   /* 補上新版欄位：相處風格、Twin 的選項式個性（舊版是 0–100 數值） */
   db.persona.fields.forEach(f => { if (['age', 'height', 'weight'].includes(f.id) && /^\d+\.\d+$/.test(f.value)) f.value = String(Math.round(f.value)); });   // 舊資料的小數改成整數
@@ -79,7 +84,7 @@ window.MockApi = (function () {
   }
   function fresh() {
     return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: defaultIdeal(), twin: clone(D.twin),
-      works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), sessions: [], reviews: [], helpful: [], reviewReports: [],
+      works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
       interests: null, favs: ['s2'], swipes: [], saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
@@ -274,7 +279,7 @@ window.MockApi = (function () {
     const say = t => duo ? [{ who: 'partner', t }] : [], host = t => ({ who: 'host', t });
     const last = { '圓滿結局': `${we}終於明白：${idea}，原來一直在等一個願意停下來的人。`, '意外反轉': `最後一頁翻開，${we}才發現，留下${idea}的人正是自己。`, '開放式結局': `關於${idea}，答案沒有寫下來。${we}相視一笑，把它留給下一次。`.replace('你相視一笑', '你笑了笑') }[a.ending] || `故事在這裡告一段落，但${idea}還會被記得。`;
     const change = (a.change || []).length ? [host(`這一次，故事走上不同的方向：${a.change.join('、')}。`)] : [];
-    return { roles: { me: '主角', partner: '同伴' }, partner: duo ? '思妤' : null, players: w.mode === '多人' ? [{ name: '阿哲', role: '夥伴' }, { name: '小米', role: '觀察者' }] : undefined, start: 'n1',
+    return { roles: { me: '主角', partner: '同伴' }, partner: duo ? '思妤' : null, start: 'n1',
       nodes: {
         n1: { scene: sc1, lines: [host(w.desc), ...change, host(`就在這時，${we}注意到了：${idea}。`), ...say('你也看到了嗎？我們該怎麼辦？')], choices: [{ t: '靠近一點看清楚', next: 'n2' }, { t: '先問問周圍的人', next: 'n3' }] },
         n2: { scene: sc2, lines: [host(`${we}往前一步，空氣忽然安靜下來。線索比想像中更接近。`), ...say('如果現在回頭，會不會後悔？')], choices: [{ t: '繼續追下去', next: 'e1' }, { t: '把它留在原地', next: 'e2' }] },
@@ -306,8 +311,24 @@ window.MockApi = (function () {
   });
   const picUrl = async id => { if (!pics[id]) { const b = await idb('readonly', o => o.get(id)).catch(() => null); if (b) pics[id] = URL.createObjectURL(b); } return pics[id] || ''; };
   const clearPics = () => { Object.keys(pics).forEach(k => { URL.revokeObjectURL(pics[k]); delete pics[k]; }); return idb('readwrite', o => o.clear()).catch(() => {}); };
-  const rooms = {};
-  const openSession = r => { const w = work(r.scriptId); r.session = 'ps' + Date.now().toString(36) + rnd(1000); db.sessions.push({ id: r.session, script_id: r.scriptId, script_version_id: r.scriptId + '@' + (w.version || 1), status: 'playing', started_at: new Date().toISOString() }); save(); };
+  /* 體驗紀錄：接續進度時沿用原本那一次 */
+  const openSession = (l, id) => { if (id && db.sessions.some(x => x.id === id)) { l.session = id; return; } const sid = l.room.script_id, w = work(sid); l.session = 'ps' + Date.now().toString(36) + rnd(1000); db.sessions.push({ id: l.session, script_id: sid, script_version_id: sid + '@' + (w.version || 1), status: 'playing', started_at: new Date().toISOString() }); save(); };
+  /* 玩家自行結束或走到結局，都算完成這次體驗，取得評價資格 */
+  const closeSession = (l, ended_by, story) => {
+    const x = db.sessions.find(x => x.id === l.session); if (!x) return null;
+    if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.end = (story || {}).end || ''; x.picks = (story || {}).picks || []; x.completed_at = new Date().toISOString(); save(); }
+    return clone(x);
+  };
+  /* 聊天室裡的房間邀請：狀態為 pending｜accepted｜declined｜expired */
+  const personId = n => (D.candidates.concat(D.players).find(p => p.name === n) || {}).id;
+  const inviteOf = id => { for (const c of db.chats) { const msg = c.msgs.find(m => m.invite_id === id); if (msg) return { chat: c, msg, userId: msg.from ? personId(msg.from) : c.userId }; } return null; };
+  const chatInvite = {
+    target: id => { const c = db.chats.find(x => x.id === id), userId = c && (c.type === 'group' ? personId('小米') : c.userId || personId(c.name)); if (!c || c.type.startsWith('twin') || !userId) throw new Error('不能邀請這個對象'); return { userId }; },
+    send: (id, msg) => api.chat.send(id, msg), find: inviteOf,
+    mark: (id, status, room_id) => { const x = inviteOf(id); if (!x) return; x.msg.status = status; if (room_id) x.msg.room_id = room_id; save(); emit('chat:' + x.chat.id, { type: 'invite', invite_id: id, status, room_id: x.msg.room_id }); }
+  };
+  const play = window.MOCK_PLAY({ D, db: () => db, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf: id => storyOf(id, work(id)), openSession, closeSession, chatInvite, listed, visibleUser: id => !(db.blocked || []).includes(id) });
+
   function chatPreview(c) {
     const m = c.msgs[c.msgs.length - 1] || {};
     if (m.kind === 'sticker' || m.kind === 'image') return (m.from ? m.from + '：' : '') + (m.kind === 'image' ? '傳送了圖片' : '傳送了貼圖');
@@ -317,7 +338,7 @@ window.MockApi = (function () {
   }
   const sensitive = /見面|地址|住哪|電話|承諾|答應|交往|在一起|錢|借/;
 
-  return {
+  const api = {
     auth: {
       async login({ email }) { await wait(); db.user = db.user && db.user.email === email ? db.user : { name: email.split('@')[0] || '旅人', email }; save(); return { user: db.user, token: 'mock' }; },
       async signup({ name, email }) { await wait(); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
@@ -363,9 +384,9 @@ window.MockApi = (function () {
       async continueStories() {
         return Object.entries(db.progress).sort((a, b) => a[1].at < b[1].at ? 1 : -1).map(([id, p]) => {
           const w = work(id), st = w && rights(w).play && storyOf(id, w); if (!st || !st.nodes[p.node]) return null;
-          const c = D.candidates.find(x => x.name === st.partner); if (c && !visible(c)) return null;
+          const mate = p.with || st.partner || '', c = D.candidates.concat(D.players).find(x => x.name === mate); if (c && !visible(c)) return null;
           const deep = n => 1 + Math.max(0, ...(st.nodes[n].choices || []).map(x => deep(x.next)));
-          return { script: id, with: st.partner || '', step: p.picks.length + 1, total: p.picks.length + deep(p.node) };
+          return { script: id, with: mate, step: p.picks.length + 1, total: p.picks.length + deep(p.node) };
         }).filter(Boolean);
       },
       async shortcuts() { return clone(db.shortcuts || null); }, async saveShortcuts(list) { db.shortcuts = clone(list); save(); return true; } },
@@ -402,7 +423,7 @@ window.MockApi = (function () {
         await wait(200);
         const end = { id: 'ending', q: '想要什麼樣的結局？', type: 'one', options: ['圓滿結局', '意外反轉', '開放式結局'] }, mood = { id: 'mood', q: '整體的氣氛是？', type: 'one', options: ['溫馨', '神秘', '緊張', '浪漫'] };
         if (from) { const w = need(from, 'derive'); return [{ id: 'change', q: `你想改變《${w.title}》的哪些部分？`, type: 'many', options: ['劇情走向', '角色設定', '結局', '延續之後的故事'] }, { id: 'idea', q: '用一句話說說你的想法', type: 'text', placeholder: '例如：一封沒有寄出的信' }, mood, end]; }
-        return [{ id: 'genres', q: '想寫哪一類故事？最多選兩種', type: 'many', max: 2, options: ['奇幻', '科幻', '懸疑', '推理', '療癒', '青春', '日常', '冒險'] }, { id: 'mode', q: '幾個人一起玩？', type: 'one', options: ['單人', '雙人', '多人'] },
+        return [{ id: 'genres', q: '想寫哪一類故事？最多選兩種', type: 'many', max: 2, options: ['奇幻', '科幻', '懸疑', '推理', '療癒', '青春', '日常', '冒險'] }, { id: 'mode', q: '幾個人一起玩？', type: 'one', options: ['單人', '雙人'] },
           { id: 'place', q: '故事發生在哪裡？', type: 'one', options: [...new Set(D.sceneLibrary.map(x => x.category))] }, { id: 'idea', q: '故事的核心是什麼？一句話就好', type: 'text', placeholder: '例如：一封沒有寄出的信' }, mood, end];
       },
       /* 產生草稿。衍生作品繼承題材、人數與核心設定，並記錄父作品與原始作品 */
@@ -411,7 +432,7 @@ window.MockApi = (function () {
         const p = from ? need(from, 'derive') : null, a = clone(answers), id = 'w' + Date.now().toString(36), idea = String(a.idea || '').trim().slice(0, 60) || '一個還沒說完的祕密'; a.idea = idea;
         const cover = p ? p.cover : (D.sceneLibrary.find(x => x.category === a.place) || D.sceneLibrary[0]).scene_asset_id, lim = p ? rights(p).effective_license : 'derive_public';
         const w = { id, title: (p ? p.title + '：' : '') + (idea.length > 12 ? idea.slice(0, 12) : idea), genres: p ? p.genres.slice() : (a.genres && a.genres.length ? a.genres : ['日常']), mode: p ? p.mode : a.mode || '雙人', stage: p ? p.stage : '共同創造', mins: 8, cover, match: 75,
-          room: (p ? p.mode : a.mode) === '多人' ? 'public' : 'private', desc: p ? `延續《${p.title}》的世界，這一次的主角遇上了${idea}。` : `一個關於${idea}的故事。每個選擇，都會帶${(a.mode || '') === '單人' ? '你' : '你們'}走向不同的結局。`,
+          desc: p ? `延續《${p.title}》的世界，這一次的主角遇上了${idea}。` : `一個關於${idea}的故事。每個選擇，都會帶${(a.mode || '') === '單人' ? '你' : '你們'}走向不同的結局。`,
           creator_user_id: 'me', parent_script_id: p ? p.id : null, origin_script_id: p ? p.origin_script_id : id, derivation_depth: p ? p.derivation_depth + 1 : 0, license_policy: lim, publication_status: 'draft', share_permission: p ? rights(p).share : true, answers: a, created_at: new Date().toISOString() };
         w.story = writeStory(w); db.works.unshift(w); save();
         return present(w);
@@ -423,6 +444,7 @@ window.MockApi = (function () {
         if (Array.isArray(d.genres) && d.genres.length && !w.parent_script_id) w.genres = d.genres.slice(0, 3);
         if (d.license_policy) w.license_policy = LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(lim.license))] || w.license_policy;
         if (d.share_permission != null) w.share_permission = !!d.share_permission && lim.share;
+        if (d.match_limits) w.match_limits = { hide_candidates: !!d.match_limits.hide_candidates, hide_profiles: !!d.match_limits.hide_profiles };   // 作者對劇本匹配的限制
         if (d.lines) { w.version = (w.version || 1) + 1; w.story = w.story || storyOf(id); Object.keys(d.lines).forEach(n => { const node = w.story.nodes[n], t = d.lines[n]; if (node) node.lines.forEach((l, i) => { if (typeof t[i] === 'string' && t[i].trim()) l.t = t[i].trim().slice(0, 400); }); }); }
         save(); return present(w);
       },
@@ -457,82 +479,13 @@ window.MockApi = (function () {
       url: asset => asset ? window.MOCK_SCENES.toUrl(asset.asset_uri) : ''
     },
     rooms: {
-      async join(scriptId, as, resume) {
-        await wait(300);
-        const s = need(scriptId, 'play'), st = storyOf(scriptId);
-        const id = 'r' + Date.now();
-        const r = rooms[id] = { id, scriptId, type: s.room, as: as || 'player', spectators: s.spectators || 0,
-          players: s.mode === '多人' ? (st ? st.players : []) : [] };
-        if (r.type === 'public') {
-          every(id, 2600, () => emit('room:' + id, { type: 'comment', text: D.spectatorComments[rnd(D.spectatorComments.length)], by: '觀眾' + (rnd(90) + 10) }));
-          if (r.as === 'spectator') later(id, 9000, () => emit('room:' + id, { type: 'player-left', name: '阿哲', role: '助手' }));
-        }
-        const p = resume && r.as === 'player' && db.progress[scriptId];
-        if (p) r.progress = p;
-        if (p && db.sessions.some(x => x.id === p.session)) r.session = p.session; else if (r.as === 'player') openSession(r);
-        return clone(r);
-      },
-      async saveProgress(roomId, p) { const r = rooms[roomId]; if (!r) return false; db.progress[r.scriptId] = Object.assign(clone(p), { session: r.session, at: new Date().toISOString() }); save(); return true; },
-      /* 玩家自行結束或走到結局，都算完成這次體驗，取得評價資格 */
-      async finish(roomId, ended_by, story) {
-        const r = rooms[roomId], x = r && db.sessions.find(x => x.id === r.session); if (!x) return null;
-        if (x.status !== 'completed') { x.status = 'completed'; x.ended_by = ended_by; x.end = (story || {}).end || ''; x.picks = (story || {}).picks || []; x.completed_at = new Date().toISOString(); delete db.progress[r.scriptId]; save(); }
-        return clone(x);
-      },
+      ...play.rooms,
       async history() { return db.sessions.filter(x => x.status === 'completed').map(x => ({ id: x.id, script_id: x.script_id, end: x.end || '', picks: clone(x.picks || []), completed_at: x.completed_at })).reverse(); },
-      async sync(roomId, nodeId, n) {           // 進入新節點：伺服器開啟這一輪投票
-        const r = rooms[roomId]; if (!r) return;
-        r.node = nodeId; r.counts = Array.from({ length: n }, () => 5 + rnd(20)); r.open = true; r.myVote = null;
-        stop(roomId + ':tally');
-        if (r.type === 'public') every(roomId + ':tally', 900, () => {
-          if (!r.open) return;
-          r.counts[rnd(n)] += 1 + rnd(3); if (rnd(3) === 0) r.counts[0] += 1;
-          emit('room:' + roomId, { type: 'tally', nodeId, counts: r.counts.slice(), total: r.counts.reduce((a, b) => a + b, 0) });
-        });
-        if (r.as === 'spectator') later(roomId + ':tally', 11000, () => {   // 觀戰者：由伺服器推播玩家的決定
-          r.open = false; const c = r.counts, d = c.indexOf(Math.max(...c));
-          emit('room:' + roomId, { type: 'decided', nodeId, decided: d, rule: '玩家已完成本回合決定' });
-        });
-      },
-      async vote(roomId, nodeId, idx) {
-        const r = rooms[roomId]; if (!r || !r.open || r.node !== nodeId) return { ok: false };
-        if (r.myVote !== null) r.counts[r.myVote]--;                    // 截止前可改票
-        r.myVote = idx; r.counts[idx]++;
-        emit('room:' + roomId, { type: 'tally', nodeId, counts: r.counts.slice(), total: r.counts.reduce((a, b) => a + b, 0) });
-        return { ok: true };
-      },
-      async choose(roomId, nodeId, idx, n) {
-        await wait(1300);
-        const r = rooms[roomId], st = storyOf(r.scriptId) || {};
-        const pick = () => (Math.random() < .6 ? idx : rnd(n));
-        let others, decided, rule;
-        if (r.players.length) {                  // 多人：玩家多數決，平票時看觀戰投票
-          others = r.players.filter(p => !p.left).map(p => ({ name: p.name, role: p.role, idx: pick() }));
-          const tally = Array(n).fill(0); tally[idx]++; others.forEach(o => tally[o.idx]++);
-          const max = Math.max(...tally), top = tally.map((v, i) => v === max ? i : -1).filter(i => i >= 0);
-          if (top.length === 1) { decided = top[0]; rule = '玩家多數決'; }
-          else { const c = r.counts || []; decided = top.sort((a, b) => (c[b] || 0) - (c[a] || 0))[0]; rule = '玩家平票，依觀戰投票較高者決定'; }
-        } else if (work(r.scriptId).mode !== '單人') {
-          const p = pick();
-          others = [{ name: st.partner || '思妤', role: (st.roles || {}).partner || '同伴', idx: p }];
-          r.turn = (r.turn || 0) + 1;
-          decided = p === idx ? idx : (r.turn % 2 ? p : idx);
-          rule = p === idx ? '你們意見一致' : '意見不同，本回合由' + (r.turn % 2 ? '對方' : '你') + '決定（雙人房輪流擁有決定權）';
-        } else { others = []; decided = idx; rule = '單人劇本'; }
-        r.open = false; stop(roomId + ':tally');
-        return { others, decided, rule };
-      },
-      async requestTakeover(roomId, role) {
-        later(roomId, 2500, () => emit('room:' + roomId, { type: 'takeover', status: 'approved', role }));
-        const r = rooms[roomId]; if (r) r.players.forEach(p => { if (p.role === role) p.left = true; });
-        return { status: 'queued', position: 1 };
-      },
-      async becomePlayer(roomId, role) { const r = rooms[roomId]; if (r) { r.as = 'player'; openSession(r); r.players = r.players.filter(p => p.role !== role); } return true; },
-      async leave(roomId) { stop(roomId); stop(roomId + ':tally'); delete rooms[roomId]; },
       async saveMemory(roomId, summary) { db.memories.push(Object.assign({ id: 'mem' + Date.now(), at: new Date().toISOString() }, summary)); save(); return true; },
       async memories() { return db.memories.map((m, i) => { const w = work(m.script); return Object.assign({ id: 'old' + i, title: w ? w.title : '已移除的劇本' }, clone(m)); }).reverse(); },
       async removeMemory(id) { db.memories = db.memories.filter((m, i) => (m.id || 'old' + i) !== id); save(); return true; }
     },
+    playmatch: play.playmatch,
     reviews: {
       /* sort：new｜helpful。can_review 由完成紀錄決定；作者不能評自己的作品 */
       async list(id, sort) {
@@ -581,7 +534,7 @@ window.MockApi = (function () {
       },
       async openWith(name, hue) {
         let c = db.chats.find(x => x.type === 'human' && x.name === name);
-        if (!c) { c = { id: 'c' + Date.now(), type: 'human', userId: (D.candidates.find(x => x.name === name) || {}).id, name, hue: hue || 200, unread: 0, time: '剛剛', msgs: [] }; db.chats.unshift(c); save(); }
+        if (!c) { c = { id: 'c' + Date.now(), type: 'human', userId: personId(name), name, hue: hue || 200, unread: 0, time: '剛剛', msgs: [] }; db.chats.unshift(c); save(); }
         return c.id;
       },
       async send(id, msg) {
@@ -625,7 +578,7 @@ window.MockApi = (function () {
         await wait(100);
         return (db.blocked || []).map(userId => {
           const c = db.chats.find(x => x.userId === userId);
-          const candidate = D.candidates.find(x => x.id === userId);
+          const candidate = D.candidates.concat(D.players).find(x => x.id === userId);
           return { userId, name: c ? c.name : candidate ? candidate.name : '已封鎖的使用者' };
         });
       },
@@ -654,4 +607,5 @@ window.MockApi = (function () {
       subscribe(ch, fn) { (subs[ch] = subs[ch] || []).push(fn); return () => { subs[ch] = (subs[ch] || []).filter(f => f !== fn); }; }
     }
   };
+  return api;
 })();

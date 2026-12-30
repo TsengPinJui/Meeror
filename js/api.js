@@ -7,12 +7,15 @@
  *
  * 即時事件（Api.realtime.subscribe）使用的頻道：
  *   chat:<chatId>        → { type:'message', msg } / { type:'typing' }
- *   room:<roomId>        → { type:'choices', nodeId, others, decided, rule }
- *                          { type:'tally', nodeId, counts, total }
- *                          { type:'comment', text }
- *                          { type:'player-left', name, role }
- *                          { type:'decided', nodeId, decided, rule }   （觀戰者收到玩家決定）
- *                          { type:'takeover', status:'queued'|'approved', position }
+ *                          { type:'invite', invite_id, status, room_id }
+ *   lobby:<roomId>       → { type:'joined'|'confirmed'|'start', room }          （等待畫面）
+ *   room:<roomId>        → { type:'vote', vote }                                （發起、票數、結束）
+ *                          { type:'comment', channel, from, by, text }
+ *                          { type:'player-left', seat, name, role }
+ *                          { type:'takeover-request', applicant }              （只推給房主）
+ *                          { type:'takeover', status:'approved', by, room, handover }
+ *                          { type:'seat-filled', name, room }
+ *                          { type:'decided', nodeId, decided, rule, state }    （觀戰者收到玩家決定）
  * ===================================================================== */
 (function () {
   const C = window.MEEROR_CONFIG || {};
@@ -100,19 +103,43 @@
       url: asset => asset && asset.asset_uri ? (/^https?:/.test(asset.asset_uri) ? asset.asset_uri : C.ASSET_BASE_URL + asset.asset_uri) : ''
     },
     rooms: {
-      join: (scriptId, as, resume) => req('POST', '/rooms/join', { scriptId, as, resume: !!resume }),   // resume 為 true 時，回傳的房間帶 progress
+      /* 大廳：每筆是房間摘要 { id, script, visibility, status: waiting｜playing, round, total, players, max, spectators, seats, is_owner, can } */
+      list: (scope, q) => req('GET', '/rooms?scope=' + scope + '&q=' + encodeURIComponent(q || '')),         // scope：public｜mine
+      get: id => req('GET', '/rooms/' + encodeURIComponent(id)),
+      watch: id => req('GET', '/rooms/' + encodeURIComponent(id)),
+      create: (scriptId, visibility) => req('POST', '/rooms', { scriptId, visibility }),                      // visibility：public｜private
+      invite: (id, userId) => req('POST', '/rooms/' + id + '/invites', { userId }),                           // 只有房主；伺服器檢查雙方體驗授權
+      inviteByChat: (scriptId, chatId, visibility) => req('POST', '/rooms/chat-invites', { scriptId, chatId, visibility }),
+      respondInvite: (inviteId, ok) => req('POST', '/room-invites/' + encodeURIComponent(inviteId), { accept: ok }),
+      join: id => req('POST', '/rooms/' + id + '/join'),                                                      // 滿 2 人後拒絕
+      confirm: (id, on) => req('PUT', '/rooms/' + id + '/confirm', { on }),                                    // 雙方都確認才開始
+      quit: id => req('POST', '/rooms/' + id + '/quit'),
+      enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
+      solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: !!resume }),                  // 單人、作者試玩與接續私人進度，有進度時帶 progress
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一幕自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
       choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
-      vote: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/vote', { nodeId, idx }),
-      requestTakeover: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover', { role }),
-      becomePlayer: (roomId, role) => req('POST', '/rooms/' + roomId + '/takeover/accept', { role }),
+      startVote: (roomId, d) => req('POST', '/rooms/' + roomId + '/votes', d),                                 // 只有玩家：{ question, options, seconds, applies: choice｜none }
+      endVote: roomId => req('POST', '/rooms/' + roomId + '/votes/end'),
+      vote: (roomId, voteId, idx) => req('POST', '/rooms/' + roomId + '/votes/' + voteId, { idx }),            // 只有觀戰者
+      comment: (roomId, channel, text) => req('POST', '/rooms/' + roomId + '/comments', { channel, text }),    // channel：public｜spectator
+      requestTakeover: roomId => req('POST', '/rooms/' + roomId + '/takeover'),
+      decideTakeover: (roomId, userId, ok) => req('POST', '/rooms/' + roomId + '/takeover/' + encodeURIComponent(userId), { approve: ok }),   // 只有房主
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
       history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
       finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄
       saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
       memories: () => req('GET', '/memories'),
       removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))
+    },
+    /* 劇本匹配：與 match（交友配對）是不同模組，分數不共用 */
+    playmatch: {
+      settings: () => req('GET', '/playmatch/settings'), saveSettings: d => req('PUT', '/playmatch/settings', d),   // { show, profile }，預設都是 true
+      scripts: () => req('GET', '/playmatch/scripts'),
+      candidates: c => req('POST', '/playmatch/candidates', c),                                                // { scope: one｜many｜any, ids }
+      profile: (userId, scriptId) => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '?script=' + encodeURIComponent(scriptId || '')),   // 只含公開資料
+      auto: (c, skip) => req('POST', '/playmatch/auto', { ...c, skip }), cancel: () => req('DELETE', '/playmatch/auto'),
+      propose: (userId, scriptId, confirmed) => req('POST', '/playmatch/proposals', { userId, scriptId, confirmed })
     },
     reviews: {
       list: (id, sort) => req('GET', '/scripts/' + encodeURIComponent(id) + '/reviews?sort=' + (sort || 'new')),   // { script, summary, mine, items, can_review }

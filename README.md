@@ -12,9 +12,11 @@ assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clo
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
+js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
   data.js             假人物、假劇本、劇情節點、場景素材清單、聊天紀錄
   scenes.js           原型內建的向量場景圖（mock://scene/... → data URI）
+  play.js             劇本房間與劇本匹配的模擬後端，暫定規則集中在最上方的 RULES
   service.js          MockApi：用 localStorage 假裝資料庫、用計時器假裝即時推播
 ```
 
@@ -54,13 +56,18 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
 | chat.twinWelcome | POST /chats/twin/welcome | 引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
-| rooms.saveProgress | PUT /rooms/:id/progress | `{ node, picks, log }`。私人房間做過選擇後，每一幕自動保存；完成後清除。`rooms.join` 帶 `resume: true` 時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, step, total }]` |
+| rooms.saveProgress | PUT /rooms/:id/progress | `{ node, picks, log }`。私人房間做過選擇後，每一幕自動保存；完成後清除。`rooms.solo` 帶 `resume: true` 或 `rooms.enter` 進入有進度的房間時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, step, total }]` |
 | rooms.finish | POST /rooms/:id/finish | `{ ended_by: player｜ending, end, picks }`，記錄完成體驗並取得評價資格 |
 | reviews.list / submit / remove | GET /scripts/:id/reviews、PUT / DELETE /scripts/:id/reviews/mine | 回傳 `{ summary, mine, items, can_review }`；**資格必須由後端以完成紀錄檢查**。每人每部作品一則有效評價，更新時保留 `history` |
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
 | scripts.story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
 | scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
-| rooms.join / sync / choose / vote / requestTakeover / becomePlayer / leave / saveMemory | /rooms/... | 房間、回合同步、分支決策、觀戰投票、接替 |
+| rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入，雙方都確認才開始 |
+| rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
+| rooms.enter / solo / sync / choose / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步、分支決策。私人房間必須拒絕觀戰 |
+| rooms.startVote / endVote / vote / comment | /rooms/:id/votes、/rooms/:id/comments | 只有玩家能發起與提前結束投票，只有觀戰者能投票；留言分 `public` 與 `spectator` 頻道 |
+| rooms.requestTakeover / decideTakeover | /rooms/:id/takeover | 觀戰者申請、房主審核。交接內容只有角色、故事狀態與進度，不得包含前玩家的 Persona、測驗、偏好、記憶或聊天 |
+| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、候選名單、即時配對、公開簡介、邀請。分數與交友配對分開計算 |
 | chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
 | chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
@@ -69,17 +76,20 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
-即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`room:<id>`（tally、comment、player-left、decided、takeover）。
+即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
 
 ## 規格書「待確認」項目，原型先採用的預設
 
-> **注意**：產品負責人已確認劇本匹配系統與劇本房間系統的規則（產品規格書 V1.7 第 11、12 章），以下標「需要修正」的是原型仍採用的舊做法，不可視為規格。劇本匹配、房間大廳、房主權限與留言分頻道尚未開發。
+劇本匹配與劇本房間的規則以產品規格書第 11、12 章為準，原型已依已確認規則實作。以下是規格還沒定案、原型先採用的做法（暫定）：
 
-- 房主／邀請流程（需要修正，應由雙方確認後才建立故事）：雙人劇本預設和配對對象一起開房；邀請以聊天室的劇本卡片送出。
-- 分支決策（多人與平票規則需要修正，已確認玩家上限 2 人，投票不自動改變劇情）：雙人房意見一致就採用，不一致時輪流擁有決定權；多人房玩家多數決，平票時依觀戰投票較高者決定。
-- 觀戰投票（需要修正，應由玩家 A、B 發起）：每個選擇開始時開放、截止前可改票、玩家送出決定時截止；只顯示比例與總票數。
-- 接替：玩家離開後開放申請，依申請順序排隊，由房主同意後從下一個選擇開始生效。目前由程式自動同意（需要修正）。
-- 公開／私人房間（需要修正，應由大廳提供兩種房間）：依劇本設定固定，房間內不能切換；私人房間不開放觀戰。
+- 多人劇本：玩家上限改為 2 人後，《霧之記憶》與舊的多人作品改成雙人，原設定留在 `legacy`，可以還原。
+- 分支決策：意見一致就採用，不一致時兩人輪流決定。房主沒有額外的決策權，投票只供參考。
+- 留言：公開頻道玩家與觀戰者都能發言，觀戰頻道只有觀戰者能發言；玩家遮蔽時兩個頻道的觀戰留言都隱藏。
+- 投票：2 到 4 個選項，時間為 30 秒、1、2 或 5 分鐘，同時只能有一個投票，結束前可以改票。
+- 接替：只要求體驗授權與房主同意，不需要額外填寫角色資料。
+- 房主離開：等待中會關閉房間；公開房間開始後，玩家離開就不能再回來。玩家斷線與主動離開還沒有區分。
+- 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
+- 劇本匹配：先排雙方都能體驗的人，再依共同想玩的劇本數量與契合度；契合度五個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
 - 配對：推薦只有一份清單，依理想型設定篩選與排序，沒有次分類；放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（各項權重相同，未知不列入計算）＋人格、關係、興趣各 20%，不含「你符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
