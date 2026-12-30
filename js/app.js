@@ -6,7 +6,7 @@
 const API = window.Api;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LOGO_MAIN = 'assets/logo_main_512.png', LOGO_FLAT = 'assets/logo_flat_192.png';
+const LOGO_MAIN = 'assets/logo_main_512.png', LOGO_FLAT = 'assets/logo_flat_192.png', LOGO_LIGHT = 'assets/logo_light_400.webp';
 
 /* ---------- 圖示 ---------- */
 const IC = {
@@ -19,6 +19,8 @@ const IC = {
   eyeoff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
   arrow: '<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>',
   sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+  next: '<path d="M4 12h16M13.5 5.5 20 12l-6.5 6.5"/>',
+  tick: '<path d="M4.5 12.5l5 5L20 7"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   hearts: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/><path class="cut" fill="#fff" d="M12 15.6s-3.2-2-4.1-4.1A2.2 2.2 0 0 1 12 10.1a2.2 2.2 0 0 1 4.1 1.4c-.9 2.1-4.1 4.1-4.1 4.1z"/>',
   pin: '<path d="M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -114,7 +116,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [] };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
+let V = { route: 'auth', intro: 0, authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'mtab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, mtab: V.mtab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -208,6 +210,47 @@ VIEWS.auth = () => {
     <button class="aguest" data-a="guest">先以訪客身分逛逛</button>
     ${API.isMock ? '<p class="anote">原型階段，資料只存在這台裝置</p>' : ''}
   </div>`;
+};
+
+/* ---------- 引導頁（第一次開啟時顯示，看過就不再自動出現） ---------- */
+const introSeen = v => { try { if (v) localStorage.setItem('meeror.intro', '1'); return !!localStorage.getItem('meeror.intro'); } catch (e) { return true; } };
+const blob = '<path d="M52 92C120 40 330 20 350 120S372 330 300 404 120 470 74 390 6 128 52 92z" fill="url(#ib)"/>';
+const ART_PERSONA = `<svg class="iart" viewBox="0 0 396 490" aria-hidden="true"><defs>
+  <linearGradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#d6e4ff"/></linearGradient>
+  <linearGradient id="ic1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3ecff"/></linearGradient>
+  <linearGradient id="ic2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d5e2ff"/><stop offset="1" stop-color="#a9c2fb"/></linearGradient>
+  <linearGradient id="ic3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7db4fb"/><stop offset="1" stop-color="#2f7bf0"/></linearGradient>
+  <filter id="is" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#5b86d8" flood-opacity=".28"/></filter></defs>
+  ${blob}<path d="M282 104c60-10 98 14 88 52M26 372c40 70 190 90 282 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <g transform="rotate(9 190 270)"><rect x="124" y="150" width="190" height="270" rx="16" fill="url(#ic2)" transform="rotate(9 220 285)" opacity=".7"/><rect x="112" y="140" width="190" height="276" rx="16" fill="url(#ic2)" transform="rotate(4 210 280)"/>
+   <g filter="url(#is)"><rect x="98" y="132" width="192" height="284" rx="16" fill="url(#ic1)" stroke="#fff" stroke-width="2"/></g>
+   <circle cx="194" cy="190" r="37" fill="#dce8ff"/><circle cx="194" cy="180" r="15" fill="#4f86ea"/><path d="M168 216c2-17 12-24 26-24s24 7 26 24a37 37 0 0 1-52 0z" fill="#4f86ea"/>
+   <rect x="132" y="244" width="124" height="11" rx="5.5" fill="#a9c3f8"/><rect x="132" y="270" width="124" height="11" rx="5.5" fill="#a9c3f8"/>
+   <g fill="none" stroke="#86a9f0" stroke-width="1.5"><path d="M194 301l45 33-17 53h-56l-17-53z" fill="#c9dafd"/><path d="M194 319l28 20-11 33h-34l-11-33z" fill="#9dbbf7"/><path d="M194 301v46M239 334l-45 13M222 387l-28-40M166 387l28-40M149 334l45 13"/></g></g>
+  <g fill="url(#ic3)" filter="url(#is)"><circle cx="108" cy="103" r="38"/><circle cx="280" cy="46" r="25" opacity=".85"/><circle cx="54" cy="281" r="25" opacity=".8"/><circle cx="329" cy="354" r="36"/></g>
+  <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M96 124v-9c-7-5-10-11-10-18 0-12 9-20 21-20s20 8 20 19l5 9-5 2v7c0 3-2 4-5 4h-6v6"/><path d="M106 88l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z" fill="#fff" stroke="none"/>
+   <path d="M280 58s-12-7-12-15a6.5 6.5 0 0 1 12-3.5 6.5 6.5 0 0 1 12 3.5c0 8-12 15-12 15z"/><path d="M43 291v-9M54 291v-16M65 291v-23"/><path d="M313 368c-2-18 8-31 32-30 2 20-9 33-27 30M311 372c6-10 13-17 22-23"/></g></svg>`;
+const ART_STORY = () => `<svg class="iart" viewBox="0 0 396 490" aria-hidden="true"><defs>
+  <linearGradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#d6e4ff"/></linearGradient>
+  <filter id="is" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#5b86d8" flood-opacity=".28"/></filter>
+  <clipPath id="ip"><rect x="-75" y="-75" width="150" height="150" rx="10"/></clipPath></defs>
+  ${blob}<rect x="138" y="28" width="104" height="120" rx="14" fill="#e6eeff" stroke="#d3e1fd" stroke-width="2" transform="rotate(9 190 88)"/>
+  <path d="M378 250c20 70-90 196-268 176" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M44 190l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM318 18l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5z" fill="#c4d7fb"/>
+  ${[['girl', 277, 146], ['boy', 127, 316]].map(([k, x, y]) => `<g transform="translate(${x} ${y}) rotate(-10)"><rect x="-87" y="-87" width="174" height="174" rx="18" fill="#fff" filter="url(#is)"/><image href="assets/intro_${k}.webp" x="-75" y="-75" width="150" height="150" clip-path="url(#ip)"/></g>`).join('')}
+  <g fill="#fff" filter="url(#is)"><path d="M112 122c25 0 45 16 45 37 0 9-4 17-10 23l3 13-14-5c-7 4-15 6-24 6-25 0-45-16-45-37s20-37 45-37z"/><path d="M296 270c24 0 43 17 43 39s-19 39-43 39c-8 0-16-2-22-6l-17 6 5-17c-6-6-9-14-9-22 0-22 19-39 43-39z"/></g>
+  <g fill="#5b8ff0"><circle cx="94" cy="160" r="5"/><circle cx="112" cy="159" r="5"/><circle cx="130" cy="158" r="5"/></g><path d="M296 327s-19-11-19-24a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 13-19 24-19 24z" fill="#ff8b9d"/></svg>`;
+VIEWS.intro = () => {
+  const n = V.intro;
+  const dots = `<div class="idots" role="img" aria-label="第 ${n + 1} 頁，共 3 頁">${[0, 1, 2].map(i => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</div>`;
+  if (n === 0) return `<div class="intro first"><img class="iscene" src="assets/intro_scene.webp" alt="">
+    <header><img src="${LOGO_LIGHT}" alt=""><b class="iname">鏡伴<span>Meeror</span></b><h1 tabindex="-1">認識自己・理解他人<br>遇見對的人</h1><p>透過 AI 與故事互動，<br>開啟更深度的社交相遇。</p></header>
+    <footer>${dots}<button class="ibig" data-a="introNext">開始探索${ic('next')}</button>${S.user ? '' : '<p class="ilogin">已有帳號？<button data-a="introLogin">登入</button></p>'}</footer></div>`;
+  const [art, title, text] = n === 1
+    ? [ART_PERSONA, '打造你的 <em>Persona</em>', '從性格、興趣到價值觀，<br>建立專屬的個人畫像，<br>讓系統更懂你。']
+    : [ART_STORY(), '展開你的<em>故事</em>', '透過配對、AI 分身與劇本互動，<br>在真實與想像之間，<br>遇見契合的靈魂。'];
+  return `<div class="intro">${art}<section><h1 tabindex="-1">${title}</h1><p>${text}</p></section>
+    <footer>${dots}<div class="row between"><button class="iprev" data-a="introPrev" aria-label="上一頁">${ic('back')}</button><button class="ibig" data-a="${n === 1 ? 'introNext' : 'introDone'}">${n === 1 ? '下一步' + ic('next') : '開始使用' + ic('tick')}</button></div></footer></div>`;
 };
 
 /* ---------- Onboarding ---------- */
@@ -747,6 +790,7 @@ const SHEETS = {
   settings: () => `<h3>設定與資料</h3>
       <div class="row between" style="padding:10px 0"><span><b>依劇本行為個人化推薦</b><br><span class="small mute">用點擊、收藏、選擇等行為調整推薦</span></span><button class="sw ${S.twin.scriptPersonal !== false ? 'on' : ''}" role="switch" aria-checked="${S.twin.scriptPersonal !== false}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>
       <div class="stack" style="margin-top:8px"><button class="btn ghost block" data-a="exportData">${ic('import')}匯出我的人格資料</button>
+      <button class="btn ghost block" data-a="introReplay">重看引導頁</button>
       <button class="btn ghost block" data-a="sheet" data-v="safety">封鎖、檢舉與安全</button>
       <button class="btn ghost block" data-a="sheet" data-v="delMem">刪除 AI 記憶</button>
       <button class="btn danger block" data-a="sheet" data-v="delAll">刪除我的所有資料</button>
@@ -802,6 +846,21 @@ A.sheet = (k, el) => {
   V.sheet = { k }; renderSheet();
 };
 A.authmode = () => { V.auEmail = ($('#au-email') || {}).value || ''; $('#view').scrollTop = 0; V.authMode = V.authMode === 'login' ? 'signup' : 'login'; render(); };
+const introGo = n => { if (n < 0 || n > 2) return; V.intro = n; lastRoute = null; render(); const h = $('.intro h1'); if (h) h.focus({ preventScroll: true }); };
+A.introNext = () => introGo(V.intro + 1);
+A.introPrev = () => introGo(V.intro - 1);
+A.introLogin = () => { introSeen(true); V.authMode = 'login'; go('auth'); };
+A.introDone = () => { introSeen(true); if (S.user) return go('home'); V.authMode = 'signup'; go('auth'); };
+A.introReplay = () => { if (holdIdeal(() => A.introReplay())) return; V.intro = 0; go('intro'); };
+{ // 左右滑動換頁；最後一頁要按「開始使用」才離開
+  let x0 = null, y0 = 0;
+  document.addEventListener('touchstart', e => { x0 = V.route === 'intro' && e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null || V.route !== 'intro') return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) introGo(V.intro + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+}
 A.pwToggle = (v, el) => {
   const i = $('#au-pw'), show = i.type === 'password'; i.type = show ? 'text' : 'password';
   el.innerHTML = ic(show ? 'eye' : 'eyeoff'); el.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼'); el.setAttribute('aria-pressed', show);
@@ -1229,7 +1288,7 @@ async function start() {
       await loadAll();
       const h = location.hash.slice(1);
       V.route = S.user.isNew && !S.interests ? 'onboard' : NAV.some(n => n[0] === h) ? h : 'home';
-    } else V.route = 'auth';
+    } else V.route = introSeen() ? 'auth' : 'intro';
   } catch (e) { console.error(e); V.route = 'auth'; }
   render();
 }
