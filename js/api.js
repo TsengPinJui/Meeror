@@ -67,7 +67,8 @@
     },
     twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
-    home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue') },
+    home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue'),
+      shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {
       list: () => req('GET', '/match/recommendations'),
       likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, at }]

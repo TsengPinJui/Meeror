@@ -42,6 +42,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | twin.get / save / log | /twin/settings、/twin/log | 個性滑桿、話題界線、離線上限、暫停、撤銷 |
 | interests.get / save | /interests | Onboarding 偏好 |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
+| home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS` |
 | match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
 | scripts.list / story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |

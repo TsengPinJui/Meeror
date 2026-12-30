@@ -221,7 +221,8 @@ window.MockApi = (function () {
     },
     twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = clone(d); save(); return true; }, async log() { return clone(D.twinLog); } },
     interests: { async get() { return clone(db.interests); }, async save(d) { db.interests = clone(d); if (db.user) db.user.isNew = false; save(); return true; } },
-    home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, async continueStories() { return clone(D.continueStories); } },
+    home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, async continueStories() { return clone(D.continueStories); },
+      async shortcuts() { return clone(db.shortcuts || null); }, async saveShortcuts(list) { db.shortcuts = clone(list); save(); return true; } },
     match: {
       async list() { await wait(200); return computeMatches(); },
       async likedMe() { await wait(120); return likedMe(); },

@@ -15,12 +15,15 @@ const IC = {
   heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
   clap: '<rect x="3" y="10" width="18" height="11" rx="2.5"/><path d="M3.4 7.2 18.8 3.4l.8 3L4.2 10.2z"/><path class="cut" d="M8 6.2l2.4 2.4M13 5l2.4 2.4"/>',
   chat: '<path d="M12 4c-5 0-9 3.3-9 7.6 0 2.4 1.3 4.5 3.3 5.9L5.6 21l4-2.1c.8.2 1.6.2 2.4.2 5 0 9-3.2 9-7.5S17 4 12 4z"/><path class="cut" d="M8.3 11.6h.01M12 11.6h.01M15.7 11.6h.01" stroke-width="2.4"/>',
-  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7l8 6.5L20 7"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path class="cut" d="M4 7l8 6.5L20 7"/>',
   eyeoff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
   arrow: '<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>',
   sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
   next: '<path d="M4 12h16M13.5 5.5 20 12l-6.5 6.5"/>',
   tick: '<path d="M4.5 12.5l5 5L20 7"/>',
+  minus: '<path d="M5 12h14"/>',
+  grip: '<path d="M5 8.5h14M5 15.5h14"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   hearts: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/><path class="cut" fill="#fff" d="M12 15.6s-3.2-2-4.1-4.1A2.2 2.2 0 0 1 12 10.1a2.2 2.2 0 0 1 4.1 1.4c-.9 2.1-4.1 4.1-4.1 4.1z"/>',
   pin: '<path d="M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -316,16 +319,30 @@ VIEWS.onboard = () => {
 };
 
 /* ---------- 首頁 ---------- */
+/* 首頁快捷入口：代號對應 [圖示, 名稱, 說明, 底色]，開啟方式在 OPEN。使用者的選擇與順序存在 home.shortcuts */
+const SHORTCUTS = {
+  persona: ['user', 'Persona', '我的人格', 'persona'], ideal: ['heart', '理想型', '想認識的人', 'ideal'], match: ['hearts', '配對', '遇見對的人', 'match'], scripts: ['clap', '劇本', '一起體驗', 'scripts'],
+  chat: ['chat', '聊天', '繼續對話', 'scripts'], likes: ['mail', '喜歡我', '誰喜歡你', 'match'], twin: ['twin', 'Twin 設定', '你的分身', 'twin'], detail: ['edit', '詳細資料', '編輯資料', 'persona'],
+  solo: ['book', '單人劇本', '自己先玩', 'scripts'], fav: ['star', '收藏劇本', '想玩的故事', 'fav'], notes: ['bell', '通知', '最新消息', 'twin']
+};
+const SC_DEFAULT = ['persona', 'ideal', 'match', 'scripts'], SC_MAX = 8;
+const myShortcuts = () => { const l = [...new Set(S.shortcuts || [])].filter(k => Object.hasOwn(SHORTCUTS, k)).slice(0, SC_MAX); return l.length ? l : SC_DEFAULT; };
+const OPEN = {
+  ideal: () => A.toIdeal(), notes: () => A.notes(),
+  persona: () => { V.ptab = 'overview'; saveUi(); go('persona'); }, detail: () => { V.ptab = 'detail'; saveUi(); go('persona'); }, twin: () => { V.ptab = 'twin'; saveUi(); go('persona'); },
+  match: () => { V.mmain = 'rec'; go('match'); }, likes: () => { go('match'); A.mmain('likes'); },
+  solo: () => { V.q = ''; V.searching = false; V.stab = 'type'; V.genre = '#solo'; go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'type'; V.genre = '#fav'; go('scripts'); }
+};
 VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const feat = S.scripts.find(s => s.featured) || S.scripts[0];
   const ms = (S.match && S.match.results) || [];
   const recS = S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 1), recP = ms.slice(0, 1);
-  const quick = [['persona', 'user', 'Persona', '我的人格'], ['ideal', 'heart', '理想型', '想認識的人'], ['match', 'hearts', '配對', '遇見對的人'], ['scripts', 'clap', '劇本', '一起體驗']];
   return `${brandBar()}
   <div class="hello"><h1>${hi}，${esc(S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <button class="hero" data-a="openScript" data-v="${feat.id}"><span class="in"><b>為你推薦</b><b>劇本 × 對象 × 共同體驗</b><span class="small">《${esc(feat.title)}》・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
-  <div class="quick">${quick.map(([r, i, t, d]) => `<button data-a="${r === 'ideal' ? 'toIdeal' : 'go'}" data-v="${r}"><i class="q-${r}">${ic(i)}</i>${t}<small>${d}</small></button>`).join('')}</div>
+  <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
+  <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>
   <div class="sec"><h2>今日推薦</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
   <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">劇本推薦</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">對象推薦</button></div>
   <div class="stack" style="margin-top:12px">${V.htab === 's' ? recS.map(s => `<button class="sitem rec" data-a="openScript" data-v="${s.id}"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="small">符合你的興趣偏好</span><span class="fit">${ic('heart')}${s.match}%</span></span><span class="playc sm" aria-hidden="true">${ic('play')}</span></button>`).join('')
@@ -752,6 +769,15 @@ function renderSheet() {
   el.querySelector('.panel').dataset.h = body;
 }
 const SHEETS = {
+  shortcuts: () => {
+    const on = myShortcuts(), off = Object.keys(SHORTCUTS).filter(k => !on.includes(k)), full = on.length >= SC_MAX;
+    const row = (k, body) => { const [i, t, d, c] = SHORTCUTS[k]; return `<li data-k="${k}"><i class="q-${c}">${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${body}</li>`; };
+    const b = (a, k, i, l, dis) => `<button class="qb" data-a="${a}" data-v="${k}" aria-label="${l}${SHORTCUTS[k.split('|')[0]][1]}" ${dis ? 'disabled' : ''}>${ic(i)}</button>`;
+    return `<div class="row between"><h3>自訂入口</h3><button class="qreset" data-a="scReset">恢復預設</button></div><p class="small mute">選擇 1 到 ${SC_MAX} 個入口，拖曳右側把手或用箭頭調整順序。變更會立即儲存。</p>
+      <h4 class="qh">顯示在首頁（${on.length}）</h4><ul class="qlist" id="sc-on">${on.map((k, n) => row(k, b('scMove', k + '|-1', 'up', '上移', !n) + b('scMove', k + '|1', 'down', '下移', n === on.length - 1) + b('scDel', k, 'minus', '移除', on.length === 1) + `<span class="qgrip" data-drag aria-hidden="true">${ic('grip')}</span>`)).join('')}</ul>
+      ${off.length ? `<h4 class="qh">可以加入</h4>${full ? `<p class="note">已經有 ${SC_MAX} 個，先移除一個才能再加入。</p>` : ''}<ul class="qlist">${off.map(k => row(k, b('scAdd', k, 'plus', '加入', full))).join('')}</ul>` : ''}
+      <button class="btn block" style="margin-top:16px" data-a="closeSheet">完成</button>`;
+  },
   oauth: s => `<h3>${s.p === 'apple' ? 'Apple' : 'Google'} 登入還沒開放</h3><p class="small">目前是原型，尚未串接這項服務。可以先用 Email 登入，或以訪客身分逛逛。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="guest">以訪客身分逛逛</button><button class="btn line block" data-a="closeSheet">返回登入</button></div>`,
   forgot: s => s.done ? `<h3>${s.mock ? '原型不會寄出信件' : '請查看信箱'}</h3><p class="small">${s.mock ? '正式版會寄送重設密碼的連結到你的 Email。原型沒有保存密碼，輸入任意 8 個字元以上就能登入。' : '如果這個 Email 已經註冊，你會收到重設密碼的連結。'}</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">返回登入</button>`
     : `<h3>忘記密碼</h3><p class="small">輸入註冊時使用的 Email，取得重設密碼的連結。</p><form data-s="forgot" class="stack" style="margin-top:14px" novalidate><label class="f" for="fp-email">Email</label><input class="inp" id="fp-email" name="email" type="email" autocomplete="email" value="${esc(s.email)}"><p class="note" id="fp-err" role="alert"></p><button class="btn block" type="submit">送出</button></form>`,
@@ -840,6 +866,38 @@ const SHEETS = {
  * ===================================================================== */
 const A = {};
 A.go = r => go(r);
+A.shortcut = k => (OPEN[k] || (() => go(k)))();
+/* 先更新畫面再儲存；連續調整時依序送出，失敗就還原成最後一次存好的內容 */
+let scSaving = Promise.resolve(), scSaved = null;
+function setShortcuts(list, focus) {
+  if (scSaved === null) scSaved = S.shortcuts || SC_DEFAULT;
+  S.shortcuts = list; render();
+  const el = focus && [].concat(focus).map(q => $('#sheet ' + q)).find(e => e && !e.disabled); if (el) el.focus({ preventScroll: true });
+  scSaving = scSaving.then(async () => {
+    try { await API.home.saveShortcuts(list); scSaved = list; }
+    catch (e) { console.error(e); if (S.shortcuts === list) { S.shortcuts = scSaved; render(); toast('入口沒有儲存成功，請再試一次'); } }
+  });
+}
+A.scAdd = k => { const l = myShortcuts(); if (l.length < SC_MAX && !l.includes(k)) setShortcuts([...l, k], `[data-a=scDel][data-v="${k}"]`); };
+A.scDel = k => { const l = myShortcuts(); if (l.length > 1) setShortcuts(l.filter(x => x !== k), `[data-a=scAdd][data-v="${k}"]`); };
+A.scMove = v => {
+  const [k, d] = v.split('|'), l = myShortcuts().slice(), i = l.indexOf(k), j = i + +d; if (i < 0 || j < 0 || j >= l.length) return;
+  l.splice(j, 0, l.splice(i, 1)[0]); setShortcuts(l, [`[data-v="${v}"]`, `[data-v="${k}|${-d}"]`]);
+};
+A.scReset = () => { setShortcuts(SC_DEFAULT.slice()); toast('已恢復預設入口'); };
+{ // 拖曳把手排序
+  let li = null;
+  const end = ok => { if (!li) return; const ul = li.parentElement; li.classList.remove('drag'); li = null; if (!ul || !ul.isConnected) return; const l = [...ul.children].map(x => x.dataset.k); if (!ok) return renderSheetFresh(); if (l.join() !== myShortcuts().join()) setShortcuts(l); };
+  const renderSheetFresh = () => { const p = $('#sheet .panel'); if (p) p.dataset.h = ''; renderSheet(); };
+  document.addEventListener('pointerdown', e => { const g = e.target.closest('[data-drag]'); if (!g || li) return; e.preventDefault(); li = g.closest('li'); li.classList.add('drag'); });
+  document.addEventListener('pointermove', e => {
+    if (!li) return;
+    const p = $('#sheet .panel'), r = p.getBoundingClientRect(); if (e.clientY > r.bottom - 40) p.scrollTop += 8; else if (e.clientY < r.top + 40) p.scrollTop -= 8;
+    const o = [...li.parentElement.children].filter(x => x !== li), next = o.find(x => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
+    if (next !== li.nextElementSibling) li.parentElement.insertBefore(li, next);
+  });
+  document.addEventListener('pointerup', () => end(true)); document.addEventListener('pointercancel', () => end(false));
+}
 A.closeSheet = () => { V.sheet = null; renderSheet(); };
 A.sheet = (k, el) => {
   if (k === 'shareScript') { V.sheet = { k, script: (el && el.dataset.x) || (V.chat ? null : null) }; return renderSheet(); }
@@ -1276,10 +1334,10 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.u
 
 /* ---------- 啟動 ---------- */
 async function loadAll() {
-  const [ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes] = await Promise.all([
-    API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe()]);
-  V.idraft = null;
-  Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes });
+  const [ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts] = await Promise.all([
+    API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe(), API.home.shortcuts().catch(() => null)]);
+  scSaved = null; V.idraft = null;
+  Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts });
 }
 async function start() {
   try {
