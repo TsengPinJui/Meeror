@@ -57,7 +57,12 @@
       deleteMemory: () => req('DELETE', '/twin/memory'),
       deleteAll: () => req('DELETE', '/me')
     },
-    ideal: { get: () => req('GET', '/ideal'), save: d => req('PUT', '/ideal', d) },
+    ideal: {
+      schema: () => req('GET', '/ideal/schema'),                                    // 條件定義：分類、輸入類型、選項、範圍
+      get: () => req('GET', '/ideal'),
+      save: d => req('PUT', '/ideal', d),
+      preview: d => req('POST', '/ideal/preview', d)                               // { count }，試算符合人數，不儲存
+    },
     twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue') },

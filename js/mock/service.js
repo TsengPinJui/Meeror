@@ -12,11 +12,46 @@ window.MockApi = (function () {
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
   const rnd = n => Math.floor(Math.random() * n);
 
+  /* ---------- 理想型：每項條件的儲存格式 ---------- */
+  const DEF = {}; D.idealSchema.conditions.forEach(d => { DEF[d.condition_id] = d; });
+  const emptyCond = d => ({ condition_id: d.condition_id, category: d.category, condition_type: d.condition_type,
+    selected_value: d.condition_type === 'multi' || d.condition_type === 'tags' ? [] : d.condition_type === 'range' ? null : '',
+    min_value: null, max_value: null, preference_level: 'no_preference', is_public: false });
+  /* 補齊定義裡有、但存檔沒有的條件，之後新增條件類型時舊資料不用改 */
+  function fillIdeal(x) { return { version: 2, strict: x.strict == null ? 100 : x.strict, conditions: D.idealSchema.conditions.map(d => Object.assign(emptyCond(d), (x.conditions || []).find(c => c.condition_id === d.condition_id))) }; }
+  function defaultIdeal() {
+    return fillIdeal({ strict: D.ideal.strict, conditions: D.ideal.preset.map(([condition_id, preference_level, v, min_value = null, max_value = null]) => ({ condition_id, preference_level, selected_value: clone(v), min_value, max_value })) });
+  }
+  /* 舊版（items[]）轉成新版；對不上的條件併入補充說明，不丟資料 */
+  function migrateIdeal(old) {
+    if (old && old.version === 2) return fillIdeal(old);
+    if (!old || !Array.isArray(old.items)) return defaultIdeal();
+    const out = {}, rest = [], lv = i => i.tier === 'must' ? 'must_have' : 'nice_to_have';
+    const put = (id, i, o) => { out[id] = Object.assign(out[id] || { condition_id: id }, { preference_level: lv(i), is_public: !!i.pub }, o); };
+    const add = (id, i, v) => put(id, i, { selected_value: ((out[id] || {}).selected_value || []).concat(v) });
+    old.items.forEach(i => {
+      if (i.id === 'age' && Array.isArray(i.value)) put('age', i, { min_value: i.value[0], max_value: i.value[1] });
+      else if (i.id === 'gender') put('gender', i, { selected_value: i.value });
+      else if (i.id === 'city') { if (i.value && i.value !== '不限') add('city', i, i.value); }
+      else if (i.id === 'goal') { if (i.value && i.value !== '都可以') add('goal', i, i.value); }
+      else if (i.label === '不抽菸') add('habits', i, '不抽菸');
+      else if (i.label === '喜歡旅行') add('interests', i, '旅行');
+      else if (i.label === '愛運動') add('interests', i, '運動');
+      else if (i.label === '自律上進') put('attitude', i, { selected_value: '積極上進' });
+      else if (i.label === '幽默感') put('humor', i, { selected_value: '喜歡幽默' });
+      else if (i.label === 'MBTI 直覺型（N）') add('mbti', i, DEF.mbti.options.filter(x => x[1] === 'N'));
+      else rest.push(i.value || i.label);
+    });
+    if (rest.length) out.note = { condition_id: 'note', preference_level: 'nice_to_have', selected_value: rest.join('、') };
+    return fillIdeal({ strict: old.strict, conditions: Object.values(out) });
+  }
+
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!db) db = fresh();
   db.blocked = Array.isArray(db.blocked) ? db.blocked : [];
   db.reports = Array.isArray(db.reports) ? db.reports : [];
+  db.ideal = migrateIdeal(db.ideal);
   /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
   db.swipes = db.swipes || []; db.saved = db.saved || []; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
   (db.chats || []).forEach(c => {
@@ -24,7 +59,7 @@ window.MockApi = (function () {
     if (!c.userId && initial && initial.userId) c.userId = initial.userId;
   });
   function fresh() {
-    return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: clone(D.ideal), twin: clone(D.twin),
+    return { user: null, persona: Object.assign(clone(D.persona), { descPriv: 'public' }), ideal: defaultIdeal(), twin: clone(D.twin),
       interests: null, favs: ['s2'], swipes: [], saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
@@ -38,36 +73,36 @@ window.MockApi = (function () {
   const stop = key => { (timers[key] || []).forEach(t => { clearTimeout(t); clearInterval(t); }); delete timers[key]; };
 
   /* ---------- 配對演算法（模擬：必要條件雙向篩選 → 加分排序 → 推薦理由） ---------- */
-  const goalOk = {
-    '交朋友': ['交朋友', '都可以'], '曖昧探索': ['曖昧探索', '認真交往', '都可以'],
-    '認真交往': ['認真交往', '長期關係', '曖昧探索', '都可以'], '長期關係': ['長期關係', '認真交往', '都可以'],
-    '都可以': ['交朋友', '曖昧探索', '認真交往', '長期關係', '都可以']
-  };
   function pval(id) { const f = db.persona.fields.find(x => x.id === id); return f ? f.value : ''; }
   /* 只讀公開欄位；未公開或沒填一律回傳 undefined，後面會變成「未知」 */
-  const theirs = (c, k) => (c.priv[k] && c.priv[k] !== 'public') || c[k] == null || c[k] === '' ? undefined : c[k];
+  const theirs = (c, k) => { const v = c[k] == null ? c.traits[k] : c[k]; return (c.priv[k] && c.priv[k] !== 'public') || v == null || v === '' ? undefined : v; };
   const mine = id => { const f = db.persona.fields.find(x => x.id === id); return f && f.priv === 'public' && f.value ? f.value : undefined; };
   /* 條件結果：status 是 yes｜no｜unknown；unknown 再用 why 區分 missing（未提供）與 unclear（無法判斷） */
   const item = (id, label, ok, detail, more) => Object.assign({ id, label, status: ok === undefined ? 'unknown' : ok ? 'yes' : 'no', detail }, ok === undefined ? { why: 'missing' } : {}, more);
 
-  /* 方向 A：對方是否符合我的條件 */
-  function checkMine(i, c) {
-    const strict = db.ideal.strict;
-    if (i.id === 'gender') { const v = theirs(c, 'gender'); return item(i.id, '性別', i.value === '不限' ? true : v && v === i.value, i.value === '不限' ? '你沒有限制' : v ? `對方是${v}性` : ''); }
-    if (i.id === 'age') {
-      const v = theirs(c, 'age'), [a, b] = i.value, slack = Math.round((100 - strict) / 25), ok = v && (v >= a && v <= b);
-      return item(i.id, '年齡', ok, v ? `${v} 歲，你設定 ${a}–${b} 歲` : '', { relaxed: ok === false && v >= a - slack && v <= b + slack });
+  /* 方向 A：對方是否符合我的條件。回傳陣列，因為標籤會拆成逐項；無偏好、沒設內容或選「不限」都回傳空陣列 */
+  function checkMine(x, c, strict) {
+    const d = DEF[x.condition_id], sel = x.selected_value, id = x.condition_id;
+    if (!d || x.preference_level === 'no_preference') return [];
+    const v = d.field && theirs(c, d.field);
+    if (d.condition_type === 'range') {
+      const a = x.min_value, b = x.max_value; if (a == null && b == null) return [];
+      const lo = a == null ? -Infinity : a, hi = b == null ? Infinity : b, slack = Math.round(d.slack * (100 - strict) / 100), ok = v === undefined ? undefined : v >= lo && v <= hi;
+      return [item(id, d.label, ok, v === undefined ? '' : `${id === 'distance' ? '相距' : '對方'} ${v} ${d.unit}，你設定 ${a}–${b} ${d.unit}`, { relaxed: ok === false && v >= lo - slack && v <= hi + slack })];
     }
-    if (i.id === 'city') { const v = theirs(c, 'city'), ok = i.value === '不限' ? true : v && v === i.value; return item(i.id, '居住地', ok, i.value === '不限' ? `${v || '未提供'}，你沒有限制` : v ? `${v}，你設定${i.value}` : '', { relaxed: ok === false && strict < 40 }); }
-    if (i.id === 'goal') { const v = theirs(c, 'goal'); return item(i.id, '關係目標', v && (goalOk[i.value] || []).includes(v), v ? `對方是「${v}」，你設定「${i.value}」` : ''); }
-    if (i.id === 'values') {   // 自由文字：對方有公開寫到才算符合，其餘無法自動判斷，不當成不符合
-      const want = String(i.value || '').split(/[、,，]/).map(x => x.trim()).filter(Boolean), v = theirs(c, 'values') || [];
-      const ok = want.length && want.every(x => v.includes(x)) ? true : undefined;
-      return item(i.id, '價值觀', ok, ok ? i.value : '可以在聊天時了解', ok ? {} : { why: 'unclear' });
+    if (d.condition_type === 'text') return String(sel || '').trim() ? [item(id, d.label, undefined, '自由文字不會自動比對，可以在聊天時了解', { why: 'unclear' })] : [];
+    if (d.condition_type === 'tags') {
+      return (sel || []).map((t, i) => {
+        const label = (d.prefix || '') + t;
+        if (Array.isArray(v)) return item(id + ':' + i, label, v.includes(t) ? true : undefined, v.includes(t) ? '' : '對方的公開資料沒有提到', v.includes(t) ? {} : { why: 'unclear' });
+        return item(id + ':' + i, label, v && Object.prototype.hasOwnProperty.call(v, t) ? v[t] : undefined, '');
+      });
     }
-    if (/^MBTI/.test(i.label)) { const v = theirs(c, 'mbti'), k = (i.label.match(/（(\w)）/) || [])[1]; return item(i.id, i.label, v && k ? v.includes(k) : undefined, v ? `對方是 ${v}` : ''); }
-    const known = Object.prototype.hasOwnProperty.call(c.attrs, i.label);
-    return item(i.id, i.label, known ? c.attrs[i.label] : undefined, '');
+    if (!sel || !sel.length || sel === d.any) return [];
+    if (d.rank) return [item(id, d.label, v === undefined ? undefined : d.options.indexOf(v) >= d.options.indexOf(sel), v === undefined ? '' : `對方是${v}，你設定${sel}以上`)];
+    const want = Array.isArray(sel) ? sel : [sel], has = v === undefined ? [] : [v].concat((d.covers || {})[v] || []);
+    const ok = v === undefined ? undefined : want.some(w => has.includes(w));
+    return [item(id, d.label, ok, v === undefined ? '' : `對方是「${v}」${ok ? '' : `，你設定${want.join('、')}`}`, { relaxed: ok === false && id === 'city' && strict < 40 })];
   }
   /* 方向 B：我是否符合對方的條件。只用我公開的資料；shown 為 false 的條件對方沒有公開，不回傳給畫面 */
   function checkTheirs(c) {
@@ -85,12 +120,13 @@ window.MockApi = (function () {
     return { must, nice };
   }
   /* 回傳給畫面的人物資料：白名單組成，私人與僅 Twin 可用的欄位不會帶出去 */
-  function profile(c) {
-    const must = db.ideal.items.filter(i => i.tier === 'must').map(i => checkMine(i, c));
-    const wanted = db.ideal.items.filter(i => i.tier === 'nice'), nice = wanted.map(i => checkMine(i, c));
+  function profile(c, ideal = db.ideal) {
+    const run = lv => ideal.conditions.filter(x => x.preference_level === lv).map(x => checkMine(x, c, ideal.strict));
+    const must = run('must_have').flat(), groups = run('nice_to_have'), nice = groups.flat();
     const back = checkTheirs(c);
     // 未知的加分條件不列入分母，不會拉低分數。相容度不含「我符合對方」的結果，那個方向另外呈現
-    let got = 0, all = 0; nice.forEach((n, k) => { if (n.status !== 'unknown') { all += wanted[k].w; if (n.status === 'yes') got += wanted[k].w; } });
+    // 每項加分條件權重相同；標籤條件以其中已知項目的符合比例計分
+    let got = 0, all = 0; groups.forEach(g => { const k = g.filter(n => n.status !== 'unknown'); if (k.length) { all++; got += k.filter(n => n.status === 'yes').length / k.length; } });
     const f = c.fit, base = (f.persona + f.relation + f.interest) / 3;
     const score = Math.min(99, Math.round(all ? base * .6 + got / all * 40 : base));
     const swipe = db.swipes.find(x => x.to === c.id), pf = [['goal', '關係目標'], ['mbti', 'MBTI'], ['job', '職業']];
@@ -108,8 +144,8 @@ window.MockApi = (function () {
     };
   }
   const visible = c => !(db.blocked || []).includes(c.id);
-  function computeMatches() {
-    const all = D.candidates.filter(visible).map(profile), ok = all.filter(x => !x.blockedByMust);   // 必要條件雙向硬篩選；未知不排除
+  function computeMatches(ideal) {
+    const all = D.candidates.filter(visible).map(c => profile(c, ideal)), ok = all.filter(x => !x.blockedByMust);   // 必要條件雙向硬篩選；未知不排除
     return { results: ok.map(x => x.card).sort((a, b) => b.score - a.score), excludedCount: all.length - ok.length };
   }
   function likedMe() {
@@ -175,7 +211,12 @@ window.MockApi = (function () {
       async deleteMemory() { await wait(); return { ok: true }; },
       async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); return { ok: true }; }
     },
-    ideal: { async get() { return clone(db.ideal); }, async save(d) { db.ideal = clone(d); save(); return computeMatches().results.length; } },
+    ideal: {
+      async schema() { return clone(D.idealSchema); },
+      async get() { return clone(db.ideal); },
+      async save(d) { await wait(150); db.ideal = fillIdeal(clone(d)); save(); return clone(db.ideal); },
+      async preview(d) { return { count: computeMatches(fillIdeal(clone(d))).results.length }; }   // 試算，不儲存
+    },
     twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = clone(d); save(); return true; }, async log() { return clone(D.twinLog); } },
     interests: { async get() { return clone(db.interests); }, async save(d) { db.interests = clone(d); if (db.user) db.user.isNew = false; save(); return true; } },
     home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, async continueStories() { return clone(D.continueStories); } },

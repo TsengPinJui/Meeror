@@ -111,8 +111,8 @@ function portrait(c) {
 }
 
 /* ---------- 狀態 ---------- */
-const S = { user: null, persona: null, ideal: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [] };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: '', ctab: 'all', htab: 's', q: '', searching: false,
+const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [] };
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', mtab: 'rec', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'mtab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (['solo', 'fav'].includes(V.stab)) V.stab = 'rec'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, mtab: V.mtab, stab: V.stab === 'type' ? 'rec' : V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -129,12 +129,14 @@ const brandBar = right => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>
 
 /* ---------- 版面 ---------- */
 const DARK = { auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
+/* 理想型是一般社交介面（規格書 3.1），所以 Persona 只有這個分頁用藍白配色 */
+const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && V.ptab === 'ideal');
 const NAV = [['home', '首頁', 'home'], ['persona', 'Persona', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
 let lastRoute = null;
 function render() {
   const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
   const rows = same ? [...view.querySelectorAll('[data-keep]')].map(x => [x.dataset.keep, x.scrollLeft]) : [];
-  $('#app').className = DARK[V.route] ? 'dark' : '';
+  $('#app').className = isDark() ? 'dark' : '';
   const fn = VIEWS[V.route] || VIEWS.home;
   view.innerHTML = fn();
   if (lastRoute !== V.route) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
@@ -159,7 +161,7 @@ function paintStage() {
 function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight;
-  if (V.route === 'persona' && V.ptab === 'ideal') paintDual();
+  if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
   const car = $('.covers'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
 }
 /* 劇本大封面的頁點 */
@@ -169,6 +171,7 @@ function paintDots() {
   dots.forEach((d, i) => d.classList.toggle('on', i === n));
 }
 function go(r) {
+  if (r !== 'persona' && holdIdeal(() => go(r))) return;
   if (V.route === 'room' && r !== 'room' && r !== 'summary') leaveRoom();
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
   V.route = r; V.sheet = null; render();
@@ -336,9 +339,9 @@ function holoBody(g) {
 VIEWS.persona = () => {
   const tabs = [['overview', '概要'], ['detail', '詳細資料'], ['ideal', '理想型'], ['twin', 'Twin 設定']];
   const body = { overview: pOverview, detail: pDetail, ideal: pIdeal, twin: pTwin }[V.ptab]();
-  return `<div class="persona">${brandBar(`<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`)}<h1 class="ptitle">我的 Persona</h1>
+  return `<div class="${isDark() ? 'persona' : 'plight'}">${brandBar(`<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`)}<h1 class="ptitle">我的 Persona</h1>
     <div class="ptabs"><div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${V.ptab === k}" class="${V.ptab === k ? 'on' : ''}" data-a="ptab" data-v="${k}">${t}</button>`).join('')}</div></div>
-    ${body}<div style="height:24px"></div></div>`;
+    ${body}${isDark() ? '<div style="height:24px"></div>' : ''}</div>`;
 };
 function infoCard(id) {
   const f = field(id); if (!f.id) return '';
@@ -372,34 +375,104 @@ function pDetail() {
     <div class="stack" style="margin-top:18px"><button class="btn ghost block" data-a="publicView">${ic('eye')}以他人視角預覽公開 Persona</button><button class="btn ghost block" data-a="sheet" data-v="import">${ic('import')}匯入 Persona</button></div>
     <p class="note" style="margin-top:12px">身高、體型等資料都是自願填寫，可以留空或設為私人。</p></div>`;
 }
+/* ---------- 理想型設定 ----------
+ * 編輯中的內容放在 V.idraft，按「儲存設定」才寫入。輸入元件由 condition_type 決定，
+ * 要支援新的條件類型，在 ICTL 與 isum 各加一個就好。 */
+const LEVELS = [['must_have', '必要條件'], ['nice_to_have', '加分條件'], ['no_preference', '無偏好']];
+const copyOf = o => JSON.parse(JSON.stringify(o));
+const idraft = () => V.idraft || (V.idraft = copyOf(S.ideal));
+const icond = id => idraft().conditions.find(c => c.condition_id === id);
+const idef = id => S.ischema.conditions.find(d => d.condition_id === id);
+const idirty = () => !!V.idraft && JSON.stringify(V.idraft) !== JSON.stringify(S.ideal);
+const isMany = d => d.condition_type === 'multi' || d.condition_type === 'tags';
+const hasValue = (d, c) => d.condition_type === 'range' ? c.min_value != null || c.max_value != null : isMany(d) ? c.selected_value.length > 0 : !!String(c.selected_value || '').trim();
+/* 條件目前內容的一行摘要 */
+function isum(d, c) {
+  if (!hasValue(d, c)) return d.condition_type === 'range' ? '不限' : '尚未設定';
+  if (d.condition_type === 'range') return `${c.min_value}–${c.max_value} ${d.unit}`;
+  if (isMany(d)) return c.selected_value.slice(0, 3).join('、') + (c.selected_value.length > 3 ? ` 等 ${c.selected_value.length} 項` : '');
+  if (d.rank) return c.selected_value + '以上';
+  return c.selected_value;
+}
+const optBtn = (d, o, on, many) => `<button class="iopt ${on ? 'on' : ''}" ${many ? `aria-pressed="${on}"` : `role="radio" aria-checked="${on}"`} data-a="${many ? 'idealToggle' : 'idealPick'}" data-v="${d.condition_id}|${esc(o)}">${esc(o)}</button>`;
+/* 標籤：已選的排前面，搜尋只過濾未選的；找不到完全相同的就可以新增 */
+function tagList(d, c) {
+  const q = (V.iq[d.condition_id] || '').trim(), all = [...new Set(d.options.concat(c.selected_value))];
+  const rest = all.filter(o => !c.selected_value.includes(o) && (!q || o.toLowerCase().includes(q.toLowerCase())));
+  return `${c.selected_value.map(o => optBtn(d, o, true, true)).join('')}${rest.map(o => optBtn(d, o, false, true)).join('')}${q && !all.some(o => o.toLowerCase() === q.toLowerCase()) ? `<button class="iopt add" data-a="idealTagAdd" data-v="${d.condition_id}">${ic('plus')}新增「${esc(q)}」</button>` : ''}`;
+}
+const ICTL = {
+  range: (d, c) => {
+    const any = !hasValue(d, c), a = any ? d.min : c.min_value, b = any ? d.max : c.max_value, id = d.condition_id;
+    const num = (k, v, t) => `<label><span>${t}</span><input class="inp" type="number" inputmode="numeric" min="${d.min}" max="${d.max}" step="${d.step}" value="${any ? '' : v}" placeholder="${k ? d.max : d.min}" data-c="idealNum" data-v="${id}|${k}" aria-label="${d.label}${t}"></label>`;
+    return `<div class="dual ${any ? 'any' : ''}" data-id="${id}"><span class="track"></span><span class="fill"></span>${[a, b].map((v, k) => `<input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}" data-i="idealRange" data-v="${id}|${k}" aria-label="${k ? '最大' : '最小'}${d.label}" aria-valuetext="${v} ${d.unit}">`).join('')}</div>
+      <div class="inum">${num(0, a, '最小')}<i>–</i>${num(1, b, '最大')}<span class="unit">${d.unit}</span><button class="iopt ${any ? 'on' : ''}" aria-pressed="${any}" data-a="idealAny" data-v="${id}">不限</button></div>`;
+  },
+  choice: (d, c) => `<div class="iopts eq" role="radiogroup" aria-label="${d.label}">${d.options.map(o => optBtn(d, o, c.selected_value === o, false)).join('')}</div>${d.any && c.selected_value === d.any ? `<p class="note">選「${d.any}」時，這項不會影響配對。</p>` : ''}`,
+  multi: (d, c) => `<div class="iopts" role="group" aria-label="${d.label}，可複選">${d.options.map(o => optBtn(d, o, c.selected_value.includes(o), true)).join('')}</div><p class="note">可複選，符合其中一項就算符合。</p>`,
+  select: (d, c) => `<select class="inp" data-c="idealSelect" data-v="${d.condition_id}" aria-label="${d.label}"><option value="">請選擇</option>${d.options.map(o => `<option value="${esc(o)}" ${o === c.selected_value ? 'selected' : ''}>${esc(o)}${d.rank ? '以上' : ''}</option>`).join('')}</select>`,
+  tags: (d, c) => `<div class="isearch">${ic('search')}<input class="inp" type="search" enterkeyhint="done" maxlength="20" value="${esc(V.iq[d.condition_id] || '')}" data-i="idealSearch" data-v="${d.condition_id}" placeholder="${esc(d.placeholder)}" aria-label="${esc(d.placeholder)}"></div><div class="iopts" id="tags-${d.condition_id}" role="group" aria-label="${d.label}，可複選">${tagList(d, c)}</div>`,
+  text: (d, c) => `<textarea class="inp" maxlength="${d.maxLength}" data-i="idealText" data-v="${d.condition_id}" placeholder="${esc(d.placeholder)}" aria-label="${d.label}">${esc(c.selected_value)}</textarea><p class="note">文字內容不會自動比對，配對卡上會顯示為「無法判斷」。</p>`
+};
+function condCard(d) {
+  const c = icond(d.condition_id), lv = c.preference_level, off = lv === 'no_preference', id = d.condition_id;
+  return `<div class="icond ${lv}" id="ic-${id}"><div class="ihead"><b>${d.label}</b>${off ? '' : `<span class="isum" data-sum="${id}">${esc(isum(d, c))}</span>`}</div>
+    <div class="ilevel" role="radiogroup" aria-label="${d.label}的分類">${LEVELS.map(([k, t]) => `<button role="radio" aria-checked="${lv === k}" class="${lv === k ? 'on ' + k : ''}" data-a="idealLevel" data-v="${id}|${k}">${t}</button>`).join('')}</div>
+    ${off ? '' : `<div class="ictl">${(ICTL[d.condition_type] || (() => '<p class="note">這個版本還不支援編輯這項條件。</p>'))(d, c)}</div>
+    <div class="ifoot"><label><input type="checkbox" data-c="idealPub" data-v="${id}" ${c.is_public ? 'checked' : ''}>讓別人看到這項條件</label><button data-a="idealClear" data-v="${id}" aria-label="清除${d.label}">清除</button></div>`}</div>`;
+}
 function pIdeal() {
-  const it = S.ideal.items, must = it.filter(i => i.tier === 'must'), nice = it.filter(i => i.tier === 'nice');
-  const ctl = i => {
-    if (i.kind === 'select') return `<select class="inp" style="margin-top:8px" data-c="idealVal" data-v="${i.id}" aria-label="${esc(i.label)}">${i.options.map(o => `<option ${o === i.value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-    if (i.kind === 'range') return `<div class="dual"><span class="track"></span><span class="fill" id="agefill"></span><input type="range" min="18" max="60" value="${i.value[0]}" data-i="age" data-v="0" aria-label="最小年齡"><input type="range" min="18" max="60" value="${i.value[1]}" data-i="age" data-v="1" aria-label="最大年齡"></div>`;
-    if (i.kind === 'text') return `<input class="inp" style="margin-top:8px" value="${esc(i.value)}" data-c="idealVal" data-v="${i.id}" aria-label="${esc(i.label)}">`;
-    return '';
-  };
-  const icons = { gender: 'user', age: 'cake', city: 'pin', goal: 'flag', values: 'shield' };
-  const val = i => i.kind === 'range' ? `${i.value[0]} – ${i.value[1]} 歲` : i.kind === 'tag' ? '必須符合' : i.value || '未填寫';
-  return `<div class="ideal"><h3>理想型設定</h3><p class="mute small">設定你想認識的對象，讓配對更精準</p>
-    <p class="small" style="margin-top:6px;color:var(--blue);font-weight:700" id="idealCount">${S.match ? `目前有 ${S.match.results.length} 位符合你的必要條件` : ''}</p>
-    <h4>必要條件</h4>
-    ${must.map(i => { const open = V.iopen === i.id; return `<div class="mitem ${open ? 'open' : ''}"><button class="mrow" data-a="idealOpen" data-v="${i.id}" aria-expanded="${open}">${ic(icons[i.id] || 'check')}<span class="grow"><b>${esc(i.label)}</b><span class="val" ${i.kind === 'range' ? 'id="agev"' : ''} data-val="${i.id}">${esc(val(i))}</span></span>${ic('down', 'cv')}</button>
-      ${i.kind === 'range' || open ? ctl(i) : ''}
-      ${open ? `<div class="acts"><button class="mini ${i.pub ? 'on' : ''}" data-a="idealPub" data-v="${i.id}" aria-pressed="${i.pub}">${i.pub ? '公開' : '不公開'}</button><button class="mini" data-a="idealTier" data-v="${i.id}">改為加分條件</button>${i.kind === 'tag' ? `<button class="mini" data-a="idealDel" data-v="${i.id}">移除</button>` : ''}</div>` : ''}</div>`; }).join('') || '<p class="mute small">沒有必要條件，推薦範圍最廣。</p>'}
-    <h4>加分條件</h4><p class="mute small" style="margin:-4px 0 10px">符合越多排越前面，不會直接排除。點一下可調整。</p>
-    <div class="nice">${nice.map(i => `<button class="n" data-a="idealEdit" data-v="${i.id}" aria-label="${esc(i.label)}，重要程度 ${i.w}，點一下調整">${esc(i.label)}<small aria-hidden="true">${'★'.repeat(i.w)}</small></button>`).join('')}</div>
-    <button class="btn ghost block" style="margin-top:14px" data-a="sheet" data-v="idealAdd">${ic('plus')}新增條件</button>
-    <h4>條件彈性</h4><input type="range" min="0" max="100" value="${S.ideal.strict}" data-c="strict" aria-label="條件嚴格程度"><div class="slider-l"><span>寬鬆，推薦更多人</span><span>嚴格，只看最符合的</span></div>
-    <p class="note" style="margin-top:6px">寬鬆時，年齡範圍會自動放寬幾歲、居住地不再硬性篩選，避免篩選過度。</p>
-    <button class="btn block" style="margin-top:16px" data-a="go" data-v="match">查看配對結果</button></div>`;
+  const I0 = idraft(), n = k => I0.conditions.filter(c => c.preference_level === k).length, f = V.ifilter;
+  const cats = S.ischema.categories.map(k => {
+    const all = S.ischema.conditions.filter(d => d.category === k.id), l = all.filter(d => f === 'all' || icond(d.condition_id).preference_level === f);
+    if (!l.length) return '';
+    const open = f !== 'all' || !!V.iopen[k.id], cnt = lv => all.filter(d => icond(d.condition_id).preference_level === lv).length, m = cnt('must_have'), ni = cnt('nice_to_have');
+    return `<section class="icat">${f === 'all' ? `<button class="icath" data-a="idealOpen" data-v="${k.id}" aria-expanded="${open}"><span class="grow"><b>${k.label}</b><small>${m || ni ? [m ? `必要 ${m}` : '', ni ? `加分 ${ni}` : ''].filter(Boolean).join('・') : k.hint}</small></span>${ic('down')}</button>` : `<h3 class="icath"><b>${k.label}</b></h3>`}${open ? l.map(condCard).join('') : ''}</section>`;
+  }).join('');
+  return `<div class="ideal"><h2>我的理想型</h2><p class="mute">設定你期待認識的對象，讓鏡伴為你找到更適合的人。</p>
+    <div class="ifilter" role="group" aria-label="條件分類">${[['must_have', '必要條件', 'Must-have'], ['nice_to_have', '加分條件', 'Nice-to-have']].map(([k, t, e]) => `<button class="${k} ${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-a="idealFilter" data-v="${k}"><span>${t}<small>${e}</small></span><b>${n(k)}</b></button>`).join('')}</div>
+    <div class="ifilter2"><button class="${f === 'all' ? 'on' : ''}" aria-pressed="${f === 'all'}" data-a="idealFilter" data-v="all">全部條件</button><button class="${f === 'no_preference' ? 'on' : ''}" aria-pressed="${f === 'no_preference'}" data-a="idealFilter" data-v="no_preference">無偏好 ${n('no_preference')}</button><button class="rst" data-a="sheet" data-v="idealReset">全部重設</button></div>
+    <p class="note">${{ all: '必要條件不符合的人不會出現在推薦；加分條件只影響排序；無偏好完全不影響。', must_have: '不符合的人不會出現在推薦。對方沒有公開的資料會標為未知，不會因此排除。', nice_to_have: '不會排除任何人，符合越多排越前面。', no_preference: '這些條件不影響推薦結果。' }[f]}</p>
+    ${cats || `<p class="empty">目前沒有${LEVELS.find(l => l[0] === f)[1]}</p>`}
+    ${f === 'all' || f === 'must_have' ? `<section class="icat"><div class="icond"><div class="ihead"><b>必要條件的彈性</b></div><p class="note">調低後，年齡、身高、體重和距離會放寬一些，居住地也可能放寬。這時不完全符合的人仍會出現，卡片會標示不符合的項目。</p><input type="range" min="0" max="100" step="5" value="${I0.strict}" data-i="idealStrict" aria-label="必要條件的嚴格程度"><div class="slider-l"><span>寬鬆</span><span>嚴格</span></div></div></section>` : ''}
+    <div class="isave">${isaveBar()}</div></div>`;
 }
-function paintDual() {
-  const i = S.ideal.items.find(x => x.id === 'age'), fill = $('#agefill'); if (!i || !fill) return;
-  const a = (i.value[0] - 18) / 42 * 100, b = (i.value[1] - 18) / 42 * 100;
-  fill.style.left = a + '%'; fill.style.width = (b - a) + '%';
+function isaveBar() {
+  const d = idirty(), n = V.icount;
+  return `<span class="grow" role="status"><b>${V.isaving ? '儲存中…' : d ? '有未儲存的修改' : V.isaved ? '已儲存' : '設定已是最新'}</b><small>${n == null ? '計算符合人數中…' : `約 ${n} 位符合你的必要條件`}</small></span><button class="btn" data-a="idealSave" ${d && !V.isaving ? '' : 'disabled'}>儲存設定</button>`;
 }
+const paintSave = () => { const b = $('.isave'); if (b) b.innerHTML = isaveBar(); };
+/* 用目前編輯中的內容試算符合人數，不會儲存 */
+let ipT, ipN = 0;
+function previewIdeal() {
+  clearTimeout(ipT); const n = ++ipN;
+  ipT = setTimeout(async () => { try { const r = await API.ideal.preview(idraft()); if (n === ipN) { V.icount = r.count; paintSave(); } } catch (e) { console.error(e); } }, 200);
+}
+/* 內容有變但不重畫整頁（拖曳、打字時用），避免中斷操作 */
+function touchIdeal(id) {
+  V.isaved = false;
+  if (id) { const el = $(`[data-sum="${id}"]`); if (el) el.textContent = isum(idef(id), icond(id)); }
+  paintSave(); previewIdeal();
+}
+/* 整頁重畫後把焦點放回原本的按鈕，鍵盤操作才不會中斷 */
+function rerenderIdeal(el) {
+  const k = el && el.dataset.a ? [el.dataset.a, el.dataset.v] : null; V.isaved = false; render();
+  if (k) { const n = [...document.querySelectorAll('.ideal [data-a]')].find(x => x.dataset.a === k[0] && x.dataset.v === k[1]); if (n) n.focus({ preventScroll: true }); }
+}
+function paintDual(el) {
+  const [lo, hi] = el.querySelectorAll('input'), f = el.querySelector('.fill'), min = +lo.min, span = +lo.max - min, a = (lo.value - min) / span, b = (hi.value - min) / span;
+  const at = p => `calc(${p * 100}% + ${(0.5 - p) * 28}px)`;   // 對齊把手中心（把手寬 28px）
+  f.style.left = at(a); f.style.right = `calc(100% - (${(b * 100)}% + ${(0.5 - b) * 28}px))`;
+  lo.style.zIndex = a > .5 ? 3 : 2; hi.style.zIndex = a > .5 ? 2 : 3;   // 兩端重疊在右側時，讓最小值仍拉得動
+}
+/* 有未儲存修改時攔下離開動作，回傳 true 代表已攔下 */
+function holdIdeal(next) {
+  if (V.route !== 'persona' || V.ptab !== 'ideal' || !idirty()) return false;
+  V.sheet = { k: 'idealLeave', next }; renderSheet();
+  if (location.hash !== '#persona') { try { history.replaceState(null, '', '#persona'); } catch (e) {} }
+  return true;
+}
+addEventListener('beforeunload', e => { if (idirty()) { e.preventDefault(); e.returnValue = ''; } });
 function pTwin() {
   const t = S.twin, sl = [['proactive', '主動程度', '只在被問時回應', '主動找話題'], ['share', '分享程度', '少說自己', '多分享（在授權內）'], ['humor', '幽默程度', '正經', '愛開玩笑'], ['emotion', '情感表達', '含蓄', '直接']];
   return `<div class="pad stack">
@@ -448,11 +521,11 @@ function condSummary(c) {
 function condFull(c) {
   const a = c.conditions.theyFitMe, b = c.conditions.iFitThem;
   const dir = (t, d, l, who) => `<section class="cdir"><h4>${t}</h4><p class="note">${d}</p><h5>必要條件 Must-have ${countLine(l.must)}</h5>${condRows(l.must, true, who)}<h5>加分條件 Nice-to-have ${countLine(l.nice)}</h5>${condRows(l.nice, false, who)}</section>`;
-  return dir(`${esc(c.name)}符合我的條件`, '依你在理想型的設定，比對對方公開的資料。', a, '對方') + dir(`我符合${esc(c.name)}的條件`, '只列出對方公開的條件，並且只用你公開的資料比對。', b, '你');
+  return dir(`${esc(c.name)}符合你的條件`, '依你在理想型的設定，比對對方公開的資料。', a, '對方') + dir(`你符合${esc(c.name)}的條件`, '只列出對方公開的條件，並且只用你公開的資料比對。', b, '你');
 }
 function condBlock(c) {
   const open = V.mopen === c.id;
-  return `<section class="cond" aria-label="條件符合度"><h3>條件符合度${open ? '' : ' <small>對方是否符合我的條件</small>'}</h3>${open ? condFull(c) : condSummary(c)}
+  return `<section class="cond" aria-label="條件符合度"><h3>條件符合度${open ? '' : ' <small>對方符合你的條件</small>'}</h3>${open ? condFull(c) : condSummary(c)}
     <button class="cmore" data-a="mopen" data-v="${c.id}" aria-expanded="${open}">${open ? '收合條件' : '查看完整條件'}${ic('down')}</button></section>`;
 }
 const personaPublic = c => `<h3>公開 Persona</h3><p>${esc(c.persona.summary)}</p><div class="ptags">${c.persona.traits.map(t => `<span>#${esc(t)}</span>`).join('')}</div>
@@ -468,7 +541,7 @@ function matchDeck() {
       <h3>共同興趣</h3><div class="chips">${c.common.map(x => `<span class="chip">${ic(TRAIT_IC[x] || 'star')}${esc(x)}</span>`).join('')}</div>
       ${personaPublic(c)}
       <h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「我符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。</p></div></article></div>
+      <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「你符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。</p></div></article></div>
       <p class="note" style="text-align:center;padding:14px 24px 0">這個分類還有 ${l.length} 位${ex ? `，另有 ${ex} 位因雙方必要條件不相容而未列出` : ''}</p>
       ${mockLine()}
       <div class="acts3"><button class="pass" data-a="mswipe" data-v="pass" aria-label="略過${esc(c.name)}">${ic('close')}</button><button class="save ${c.saved ? 'on' : ''}" data-a="msave" data-v="${c.id}" aria-label="收藏" aria-pressed="${c.saved}">${ic('star')}</button><button class="like" data-a="mswipe" data-v="like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button></div>`
@@ -477,7 +550,7 @@ function matchDeck() {
 function matchLikes() {
   const l = S.likes || [], wait = l.filter(x => x.status === 'pending'), ok = l.filter(x => x.status === 'matched');
   const row = x => { const c = x.user, done = x.status === 'matched';
-    return `<article class="lcard"><div class="lhead"><span class="lpic">${portrait(c)}</span><div class="grow"><b>${esc(c.name)} <span>${c.age || ''}</span></b><span class="loc">${ic('pin')}${esc(c.city || '未提供地區')}</span>${done ? `<span class="badge ok">配對成功</span>` : `<span class="lfit"><span><small>必要</small>${countLine(c.conditions.theyFitMe.must)}</span><span><small>加分</small>${countLine(c.conditions.theyFitMe.nice)}</span></span>`}</div></div>
+    return `<article class="lcard"><div class="lhead"><span class="lpic">${portrait(c)}</span><div class="grow"><b>${esc(c.name)} <span>${c.age || ''}</span></b><span class="loc">${ic('pin')}${esc(c.city || '未提供地區')}</span>${done ? `<span class="badge ok">配對成功</span>` : `<span class="lfit"><small>對方符合你的條件</small><span><small>必要</small>${countLine(c.conditions.theyFitMe.must)}</span><span><small>加分</small>${countLine(c.conditions.theyFitMe.nice)}</span></span>`}</div></div>
       <p class="lsum">${esc(c.persona.summary)}</p><div class="ptags">${c.persona.traits.map(t => `<span>#${esc(t)}</span>`).join('')}</div>
       ${done ? `<button class="btn block" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button>`
       : `${V.mopen === c.id ? `<div class="cond">${condFull(c)}</div>` : ''}<button class="cmore" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}">${V.mopen === c.id ? '收合條件' : '查看完整條件'}${ic('down')}</button>
@@ -620,7 +693,7 @@ VIEWS.chatroom = () => {
 function renderSheet() {
   const el = $('#sheet'), s = V.sheet;
   if (!s) { el.className = ''; el.innerHTML = ''; el.dataset.k = ''; return; }
-  const dk = (DARK[V.route] || s.k === 'script') && s.k !== 'import';
+  const dk = (isDark() || s.k === 'script') && s.k !== 'import';
   const body = (SHEETS[s.k] || (() => ''))(s);
   const p = el.querySelector('.panel');
   if (p && el.dataset.k === s.k) { if (p.dataset.h !== body) { const st = p.scrollTop; p.innerHTML = '<div class="grab"></div>' + body; p.dataset.h = body; p.className = 'panel ' + (dk ? 'dk' : ''); p.style.animation = 'none'; p.scrollTop = st; } return; }
@@ -629,19 +702,8 @@ function renderSheet() {
   el.querySelector('.panel').dataset.h = body;
 }
 const SHEETS = {
-  idealEdit: s => {
-    const i = idealItem(s.id); if (!i) return '';
-    return `<h3>${esc(i.label)}</h3><p class="small mute">加分條件只影響推薦順序，不會排除任何人。</p>
-      <label class="f" style="margin-top:14px">重要程度</label><div class="seg">${[1, 2, 3].map(n => `<button class="${i.w === n ? 'on' : ''}" data-a="idealW" data-v="${i.id}|${n}" aria-pressed="${i.w === n}">${['稍微加分', '重要', '非常重要'][n - 1]}</button>`).join('')}</div>
-      <div class="row between" style="padding:16px 0"><span>公開這項條件<br><span class="small mute">其他人看得到你在意這一點</span></span><button class="sw ${i.pub ? 'on' : ''}" role="switch" aria-checked="${i.pub}" aria-label="公開這項條件" data-a="idealPub" data-v="${i.id}"></button></div>
-      <div class="stack"><button class="btn ghost block" data-a="idealTier" data-v="${i.id}">改為必要條件</button><button class="btn danger block" data-a="idealDel" data-v="${i.id}">移除</button></div>`;
-  },
-  idealAdd: () => {
-    const used = new Set(S.ideal.items.map(i => i.label));
-    return `<h3>新增條件</h3><p class="small mute">會先加到加分條件，之後可以改為必要條件。</p>
-      <div class="chips" style="margin-top:12px">${S.ideal.suggestions.filter(x => !used.has(x)).map(x => `<button class="chip" data-a="idealAdd" data-v="${esc(x)}">${ic('plus')}${esc(x)}</button>`).join('')}</div>
-      <form data-s="idealCustom" class="row" style="margin-top:16px"><input class="inp grow" id="ideal-custom" name="t" placeholder="自訂，例如：喜歡貓" aria-label="自訂條件"><button class="btn sm" type="submit">新增</button></form>`;
-  },
+  idealLeave: () => `<h3>還沒儲存理想型設定</h3><p class="small">離開後，這次的修改會消失。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="idealLeave" data-v="save">儲存並離開</button><button class="btn danger block" data-a="idealLeave" data-v="drop">不儲存，直接離開</button><button class="btn line block" data-a="closeSheet">繼續編輯</button></div>`,
+  idealReset: () => `<h3>全部重設？</h3><p class="small">所有條件都會清空並改為無偏好。按「儲存設定」後才會生效。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="idealReset">全部重設</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   genre: () => {
     const all = [...new Set(S.scripts.flatMap(s => s.genres))], row = (k, t) => `<button class="chip ${V.stab === 'type' && V.genre === k ? 'on' : ''}" data-a="genre" data-v="${esc(k)}">${esc(t)}</button>`;
     return `<h3>劇本類型</h3><div class="chips">${all.map(g => row(g, g)).join('')}</div><h3 style="margin-top:20px">其他</h3><div class="chips">${row('#solo', '單人劇本')}${row('#fav', '我的收藏')}</div>`;
@@ -733,8 +795,8 @@ A.authmode = () => { V.authMode = V.authMode === 'login' ? 'signup' : 'login'; r
 A.guest = async () => { const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); V.ob.step = 0; go('onboard'); };
 A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.htab = v => { V.htab = v; render(); };
-A.toIdeal = () => { V.ptab = 'ideal'; saveUi(); go('persona'); };
-A.ptab = v => { V.ptab = v; saveUi(); render(); };
+A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
+A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab = v; V.idraft = null; V.isaved = false; saveUi(); $('#view').scrollTop = 0; render(); };
 A.mtab = v => { V.mtab = v; V.mopen = ''; saveUi(); render(); };
 A.genre = v => { V.stab = 'type'; V.genre = v; V.sheet = null; render(); };
 A.stab = v => { V.stab = v; saveUi(); render(); };
@@ -791,20 +853,44 @@ A.importParse = async () => {
 A.importOk = async () => { const n = await mergeImport(V.sheet.parsed, V.ob.sel); V.sheet = null; render(); toast('已加入 ' + n + ' 項資料到「性格補充」'); };
 
 /* 理想型 */
-const idealItem = id => S.ideal.items.find(i => i.id === id);
-let idealT;
-async function saveIdeal(rr = true) {
-  clearTimeout(idealT);
-  idealT = setTimeout(async () => { await API.ideal.save(S.ideal); await refreshMatch(); const c = $('#idealCount'); if (c) c.textContent = `目前有 ${S.match.results.length} 位符合你的必要條件`; }, 250);
-  if (rr) render();
-}
-A.idealTier = id => { const i = idealItem(id); i.tier = i.tier === 'must' ? 'nice' : 'must'; if (i.tier === 'nice' && i.kind !== 'tag') i.kind = 'tag'; V.sheet = null; V.iopen = ''; saveIdeal(); toast(i.tier === 'must' ? '已改為必要條件，不符合的人不會出現在推薦' : '已改為加分條件'); };
-A.idealOpen = id => { V.iopen = V.iopen === id ? '' : id; render(); };
-A.idealEdit = id => { V.sheet = { k: 'idealEdit', id }; renderSheet(); };
-A.idealPub = id => { const i = idealItem(id); i.pub = !i.pub; saveIdeal(); };
-A.idealW = v => { const [id, w] = v.split('|'); idealItem(id).w = +w; saveIdeal(); };
-A.idealDel = id => { S.ideal.items = S.ideal.items.filter(i => i.id !== id); V.sheet = null; saveIdeal(); };
-A.idealAdd = v => { S.ideal.items.push({ id: 'n' + Date.now(), label: v, value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' }); V.sheet = null; saveIdeal(); toast('已加入加分條件：' + v); };
+const setCond = (id, o, el) => { Object.assign(icond(id), o); rerenderIdeal(el); };
+const cut = v => { const i = v.indexOf('|'); return [v.slice(0, i), v.slice(i + 1)]; };
+A.idealOpen = (id, el) => { V.iopen[id] = !V.iopen[id]; const keep = V.isaved; rerenderIdeal(el); V.isaved = keep; paintSave(); };
+A.idealFilter = (v, el) => { V.ifilter = V.ifilter === v ? 'all' : v; const keep = V.isaved; rerenderIdeal(el); V.isaved = keep; paintSave(); };
+A.idealLevel = (v, el) => {
+  const [id, lv] = cut(v); if (icond(id).preference_level === lv) return;
+  setCond(id, { preference_level: lv }, el);
+  if (V.ifilter !== 'all') toast(`「${idef(id).label}」已移到${LEVELS.find(l => l[0] === lv)[1]}`);
+};
+A.idealPick = (v, el) => { const [id, o] = cut(v); setCond(id, { selected_value: o }, el); };
+A.idealToggle = (v, el) => { const [id, o] = cut(v), s = icond(id).selected_value; setCond(id, { selected_value: s.includes(o) ? s.filter(x => x !== o) : [...s, o] }, el); };
+A.idealTagAdd = id => {
+  const q = (V.iq[id] || '').trim(), s = icond(id).selected_value; if (!q) return;
+  const known = idef(id).options.find(o => o.toLowerCase() === q.toLowerCase()) || q;
+  V.iq[id] = ''; setCond(id, { selected_value: s.includes(known) ? s : [...s, known] });
+  const i = $(`[data-i=idealSearch][data-v="${id}"]`); if (i) i.focus({ preventScroll: true });
+};
+A.idealAny = (id, el) => { const d = idef(id), on = hasValue(d, icond(id)); setCond(id, on ? { min_value: null, max_value: null } : { min_value: d.min, max_value: d.max }, el); };
+A.idealClear = id => {
+  const d = idef(id); setCond(id, { selected_value: d.condition_type === 'range' ? null : isMany(d) ? [] : '', min_value: null, max_value: null, preference_level: 'no_preference', is_public: false });
+  V.iq[id] = ''; toast(`已清除「${d.label}」`);
+};
+A.idealReset = () => { V.sheet = null; S.ischema.conditions.forEach(d => Object.assign(icond(d.condition_id), { selected_value: d.condition_type === 'range' ? null : isMany(d) ? [] : '', min_value: null, max_value: null, preference_level: 'no_preference', is_public: false })); idraft().strict = 100; V.iq = {}; V.ifilter = 'all'; rerenderIdeal(); toast('已全部重設，記得儲存'); };
+A.idealSave = async () => {
+  if (V.isaving || !idirty()) return true;
+  const sent = copyOf(idraft()); V.isaving = true; paintSave();
+  try {
+    S.ideal = await API.ideal.save(sent); if (JSON.stringify(V.idraft) === JSON.stringify(sent)) V.idraft = null;   // 儲存途中又改的內容要留著
+    V.isaved = true; toast('理想型設定已儲存');
+  } catch (e) { console.error(e); toast('沒有儲存成功，修改還在，請再試一次'); return false; } finally { V.isaving = false; paintSave(); }
+  try { await refreshMatch(); } catch (e) { console.error(e); }
+  return true;
+};
+A.idealLeave = async v => {
+  const next = V.sheet && V.sheet.next;
+  if (v === 'save') { if (!await A.idealSave() || idirty()) return; } else V.idraft = null;
+  V.sheet = null; renderSheet(); if (next) next();
+};
 
 /* Twin */
 A.twinToggle = k => { if (k === 'paused') { if (S.twin.revoked) return A.sheet('revoke'); S.twin.paused = !S.twin.paused; } else S.twin[k] = !S.twin[k]; API.twin.save(S.twin); render(); };
@@ -815,8 +901,8 @@ A.scriptPersonal = () => { S.twin.scriptPersonal = S.twin.scriptPersonal === fal
 A.exportData = async () => { const d = await API.persona.exportData(); V.sheet = { k: 'exportData', json: JSON.stringify(d, null, 2) }; renderSheet(); };
 A.copyExport = () => copy(V.sheet.json);
 A.delMem = async () => { await API.persona.deleteMemory(); V.sheet = null; renderSheet(); toast('AI 記憶已刪除'); };
-A.delAll = async () => { await API.persona.deleteAll(); await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); toast('資料已刪除'); };
-A.logout = async () => { await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); };
+A.delAll = async () => { V.idraft = null; await API.persona.deleteAll(); await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); toast('資料已刪除'); };
+A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); };
 A.userSafety = async () => {
   if (!V.chat || V.chat.meta.type !== 'human') return;
   const c = V.chat.meta, userId = c.userId || c.id, blocked = (await API.safety.listBlocked()).some(x => x.userId === userId);
@@ -1047,7 +1133,6 @@ F.report = async form => {
   V.sheet = null; renderSheet();
   toast(API.isMock ? `檢舉已存於本機（${result.receipt}）` : '檢舉已送出');
 };
-F.idealCustom = form => { const v = form.elements.namedItem('t').value.trim(); if (v) A.idealAdd(v); };
 F.send = async (form) => {
   const t = form.elements.namedItem('t').value.trim(); if (!t || !V.chat) return;
   const m = await API.chat.send(V.chat.meta.id, { t });
@@ -1058,15 +1143,32 @@ F.send = async (form) => {
 /* ---------- 輸入與變更 ---------- */
 const I = {
   q: el => { V.q = el.value; const pos = el.selectionStart; render(); const n = $('#s-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } },
-  age: el => {
-    const i = idealItem('age'), k = +el.dataset.v; let v = +el.value;
-    if (k === 0) v = Math.min(v, i.value[1] - 1); else v = Math.max(v, i.value[0] + 1);
-    i.value[k] = v; el.value = v; $('#agev').textContent = `${i.value[0]} – ${i.value[1]} 歲`; paintDual(); saveIdeal(false);
-  }
+  idealRange: el => {
+    const [id, k] = cut(el.dataset.v), c = icond(id), d = idef(id), box = el.closest('.dual'), two = box.querySelectorAll('input'); let v = +el.value;
+    v = k === '0' ? Math.min(v, +two[1].value) : Math.max(v, +two[0].value); el.value = v; el.setAttribute('aria-valuetext', `${v} ${d.unit}`);
+    c.min_value = +two[0].value; c.max_value = +two[1].value; box.classList.remove('any');
+    const nums = el.closest('.ictl').querySelectorAll('.inum input'), any = el.closest('.ictl').querySelector('.inum .iopt'); nums[0].value = c.min_value; nums[1].value = c.max_value; any.classList.remove('on'); any.setAttribute('aria-pressed', 'false');
+    paintDual(box); touchIdeal(id);
+  },
+  idealSearch: el => { const id = el.dataset.v; V.iq[id] = el.value; $('#tags-' + id).innerHTML = tagList(idef(id), icond(id)); },
+  idealText: el => { icond(el.dataset.v).selected_value = el.value; touchIdeal(el.dataset.v); },
+  idealStrict: el => { idraft().strict = +el.value; touchIdeal(); }
 };
 const CH = {
-  idealVal: el => { const i = idealItem(el.dataset.v); i.value = el.value; const v = $(`[data-val="${i.id}"]`); if (v) v.textContent = i.value || '未填寫'; saveIdeal(false); },
-  strict: el => { S.ideal.strict = +el.value; saveIdeal(false); },
+  /* 數字輸入在離開欄位時才整理：超出範圍取邊界，最小大於最大時把另一端一起帶過去。
+   * 只更新這個條件的元件，不整頁重畫，避免打完字直接點按鈕時點不到 */
+  idealNum: el => {
+    const [id, k] = cut(el.dataset.v), d = idef(id), c = icond(id), wrap = el.closest('.ictl'), two = wrap.querySelectorAll('.dual input');
+    let a = +two[0].value, b = +two[1].value;
+    if (el.value !== '') { const v = Math.min(d.max, Math.max(d.min, Math.round(+el.value))); if (k === '0') { a = v; b = Math.max(b, v); } else { b = v; a = Math.min(a, v); } }
+    else if (!hasValue(d, c)) return;
+    else if (k === '0') a = d.min; else b = d.max;
+    two[0].step = two[1].step = 1; two[0].value = a; two[1].value = b; c.min_value = a; c.max_value = b;
+    const nums = wrap.querySelectorAll('.inum input'), any = wrap.querySelector('.inum .iopt'); nums[0].value = a; nums[1].value = b; any.classList.remove('on'); any.setAttribute('aria-pressed', 'false');
+    const box = wrap.querySelector('.dual'); box.classList.remove('any'); paintDual(box); touchIdeal(id);
+  },
+  idealSelect: el => { icond(el.dataset.v).selected_value = el.value; touchIdeal(el.dataset.v); },
+  idealPub: el => { icond(el.dataset.v).is_public = el.checked; touchIdeal(); },
   twinVal: el => { const k = el.dataset.v; S.twin[k] = +el.value; API.twin.save(S.twin); render(); },
   obPick: el => { const [k, i] = el.dataset.v.split(':'); V.ob.sel[k][+i] = el.checked; }
 };
@@ -1082,14 +1184,16 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('input', e => { const el = e.target.closest('[data-i]'); if (el && I[el.dataset.i]) I[el.dataset.i](el); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-c]'); if (el && CH[el.dataset.c]) CH[el.dataset.c](el); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.sheet) A.closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset && e.target.dataset.i === 'idealSearch') { e.preventDefault(); A.idealTagAdd(e.target.dataset.v); }
+  if (e.key === 'Escape' && V.sheet) A.closeSheet(); });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.user && NAV.some(n => n[0] === h) && h !== V.route) go(h); });
 
 /* ---------- 啟動 ---------- */
 async function loadAll() {
-  const [persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes] = await Promise.all([
-    API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe()]);
-  Object.assign(S, { persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes });
+  const [ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes] = await Promise.all([
+    API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe()]);
+  V.idraft = null;
+  Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes });
 }
 async function start() {
   try {

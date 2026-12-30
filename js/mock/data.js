@@ -38,23 +38,55 @@ window.MOCK_DATA = {
     unknown: ['理想的週末安排', '對遠距關係的看法']
   },
 
-  /* 理想型預設 */
-  ideal: {
-    strict: 60,
-    items: [
-      { id: 'gender', label: '性別偏好', value: '女', tier: 'must', w: 3, pub: true, kind: 'select', options: ['女', '男', '不限'] },
-      { id: 'age', label: '年齡範圍', value: [22, 30], tier: 'must', w: 3, pub: true, kind: 'range' },
-      { id: 'city', label: '居住地', value: '不限', tier: 'must', w: 2, pub: false, kind: 'select', options: ['不限', '台北', '台中', '高雄'] },
-      { id: 'goal', label: '關係目標', value: '認真交往', tier: 'must', w: 3, pub: true, kind: 'select', options: ['交朋友', '曖昧探索', '認真交往', '長期關係', '都可以'] },
-      { id: 'values', label: '不可妥協價值觀', value: '誠實、尊重彼此的空間', tier: 'must', w: 3, pub: false, kind: 'text' },
-      { id: 'n1', label: '興趣相近', value: '', tier: 'nice', w: 3, pub: true, kind: 'tag' },
-      { id: 'n2', label: '價值觀契合', value: '', tier: 'nice', w: 3, pub: true, kind: 'tag' },
-      { id: 'n3', label: '自律上進', value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' },
-      { id: 'n4', label: '喜歡探索', value: '', tier: 'nice', w: 2, pub: true, kind: 'tag' },
-      { id: 'n5', label: 'MBTI 直覺型（N）', value: '', tier: 'nice', w: 1, pub: false, kind: 'tag' },
-      { id: 'n6', label: '不抽菸', value: '', tier: 'nice', w: 1, pub: false, kind: 'tag' }
+  /* 理想型條件定義（畫面依 condition_type 決定輸入元件；新增條件只要在這裡加一筆）
+   * range  雙端範圍（min、max、step、unit、slack＝條件彈性最寬時可放寬的數值）
+   * choice 2–4 個文字選項單選（any＝選了等於不限制；covers＝對方選這項時也算符合哪些選項）
+   * multi  多選　select 下拉單選（rank＝由低到高，選了代表「以上」）
+   * tags   標籤多選，可搜尋與自訂　text 自由文字，不自動比對
+   * field  對應到對方資料的欄位 */
+  idealSchema: {
+    version: 2,
+    categories: [
+      { id: 'basic', label: '基本條件', hint: '年齡、身高、距離等' },
+      { id: 'relation', label: '關係期待', hint: '想建立什麼樣的關係' },
+      { id: 'personality', label: '性格與價值觀', hint: '相處的感覺與生活態度' },
+      { id: 'lifestyle', label: '興趣與生活習慣', hint: '可以一起做的事' },
+      { id: 'background', label: '背景', hint: 'MBTI、星座、學歷與職業' },
+      { id: 'other', label: '其他補充', hint: '用自己的話描述' }
     ],
-    suggestions: ['喜歡推理劇本', '外型清爽', '愛運動', '學歷相近', '星座：風象', '作息規律', '喜歡旅行', '幽默感']
+    conditions: [
+      { condition_id: 'gender', category: 'basic', condition_type: 'choice', label: '性別', field: 'gender', options: ['女', '男', '不限'], any: '不限' },
+      { condition_id: 'age', category: 'basic', condition_type: 'range', label: '年齡', field: 'age', min: 18, max: 80, step: 1, unit: '歲', slack: 4 },
+      { condition_id: 'height', category: 'basic', condition_type: 'range', label: '身高', field: 'height', min: 130, max: 220, step: 1, unit: 'cm', slack: 6 },
+      { condition_id: 'weight', category: 'basic', condition_type: 'range', label: '體重', field: 'weight', min: 30, max: 150, step: 1, unit: 'kg', slack: 6 },
+      { condition_id: 'distance', category: 'basic', condition_type: 'range', label: '居住距離', field: 'distance', min: 0, max: 400, step: 5, unit: '公里', slack: 40 },
+      { condition_id: 'city', category: 'basic', condition_type: 'multi', label: '居住地', field: 'city', options: ['台北', '新北', '桃園', '新竹', '台中', '台南', '高雄', '花蓮'] },
+      { condition_id: 'goal', category: 'relation', condition_type: 'multi', label: '關係目標', field: 'goal', options: ['交朋友', '曖昧探索', '認真交往', '長期關係'] },
+      { condition_id: 'space', category: 'relation', condition_type: 'choice', label: '相處距離', field: 'space', options: ['喜歡常常相處', '各自保有空間', '都可以'], any: '都可以' },
+      { condition_id: 'extraversion', category: 'personality', condition_type: 'choice', label: '外向程度', field: 'extraversion', options: ['外向', '內向', '都可以'], any: '都可以' },
+      { condition_id: 'emotion', category: 'personality', condition_type: 'choice', label: '情緒表達', field: 'emotion', options: ['內斂', '適中', '外顯'] },
+      { condition_id: 'maturity', category: 'personality', condition_type: 'choice', label: '成熟程度', field: 'maturity', options: ['成熟穩重', '活潑有趣', '都可以'], any: '都可以' },
+      { condition_id: 'humor', category: 'personality', condition_type: 'choice', label: '幽默感', field: 'humor', options: ['喜歡幽默', '偏好認真', '都可以'], any: '都可以' },
+      { condition_id: 'attitude', category: 'personality', condition_type: 'choice', label: '生活態度', field: 'attitude', options: ['積極上進', '隨性自在', '兩者兼具'], covers: { '兩者兼具': ['積極上進', '隨性自在'] } },
+      { condition_id: 'social', category: 'personality', condition_type: 'choice', label: '社交需求', field: 'social', options: ['喜歡社交', '偏好獨處', '平衡型'] },
+      { condition_id: 'communication', category: 'personality', condition_type: 'choice', label: '溝通方式', field: 'communication', options: ['直接坦率', '委婉體貼', '都可以'], any: '都可以' },
+      { condition_id: 'interests', category: 'lifestyle', condition_type: 'tags', label: '興趣', field: 'interests', prefix: '喜歡', options: ['旅行', '電影', '音樂', '閱讀', '運動', '美食', '戶外活動', '電玩', '藝術', '科技', '桌遊', '攝影'], placeholder: '搜尋或新增興趣' },
+      { condition_id: 'habits', category: 'lifestyle', condition_type: 'tags', label: '生活習慣', field: 'habits', options: ['不抽菸', '少喝酒', '早睡早起', '規律運動', '喜歡下廚', '養寵物'], placeholder: '搜尋或新增生活習慣' },
+      { condition_id: 'mbti', category: 'background', condition_type: 'multi', label: 'MBTI', field: 'mbti', options: ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'] },
+      { condition_id: 'zodiac', category: 'background', condition_type: 'multi', label: '星座', field: 'zodiac', options: ['牡羊座', '金牛座', '雙子座', '巨蟹座', '獅子座', '處女座', '天秤座', '天蠍座', '射手座', '摩羯座', '水瓶座', '雙魚座'] },
+      { condition_id: 'education', category: 'background', condition_type: 'select', label: '學歷', field: 'education', options: ['高中職', '大學', '碩士', '博士'], rank: true },
+      { condition_id: 'job', category: 'background', condition_type: 'multi', label: '職業類型', field: 'jobType', options: ['學生', '科技', '設計創意', '醫療', '教育', '商業行銷', '服務業', '公職'] },
+      { condition_id: 'note', category: 'other', condition_type: 'text', label: '補充說明', placeholder: '例如：希望對方有自己的目標，能夠理性溝通，也願意一起探索新事物。', maxLength: 300 }
+    ]
+  },
+  /* 理想型初始示範值；沒列到的條件都是「無偏好」 */
+  ideal: {
+    version: 2, strict: 100,
+    preset: [
+      ['gender', 'must_have', '女'], ['age', 'must_have', null, 20, 30], ['goal', 'must_have', ['曖昧探索', '認真交往', '長期關係']], ['attitude', 'must_have', '積極上進'],
+      ['distance', 'nice_to_have', null, 0, 50], ['height', 'nice_to_have', null, 155, 175], ['emotion', 'nice_to_have', '適中'], ['humor', 'nice_to_have', '喜歡幽默'], ['social', 'nice_to_have', '平衡型'],
+      ['interests', 'nice_to_have', ['旅行', '閱讀']], ['habits', 'nice_to_have', ['不抽菸']], ['mbti', 'nice_to_have', ['INFJ', 'INFP', 'ENFJ', 'ENFP']]
+    ]
   },
 
   twin: {
@@ -66,46 +98,47 @@ window.MOCK_DATA = {
 
   /* 推薦對象（全部為虛構角色）
    * priv    ：沒有列出的欄位視為公開；'twin'／'private' 的欄位不得出現在任何回傳結果，也不拿來判斷條件
-   * attrs   ：偏好標籤，true 符合、false 不符合、沒有這個鍵＝對方未提供（未知）
+   * traits  ：可拿來比對理想型的資料，鍵對應 idealSchema 的 field；沒有這個鍵＝對方未提供（未知）
+   * habits  ：true 符合、false 不符合、沒有這個鍵＝未知
    * fit     ：人格／關係／興趣相容性（0–100，正式版由後端計算）
    * wants   ：對方的條件；pub 是對方願意公開的必要條件，nice 只列公開的加分條件 */
   candidates: [
     { id: 'u1', name: '思妤', age: 22, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false, online: true,
-      priv: { mbti: 'twin' }, values: ['誠實', '尊重彼此的空間'], fit: { persona: 94, relation: 92, interest: 92 },
-      attrs: { '興趣相近': true, '價值觀契合': true, '自律上進': true, '喜歡探索': true, '不抽菸': false, '喜歡推理劇本': true, '喜歡旅行': true },
+      priv: { mbti: 'twin', weight: 'private' }, fit: { persona: 97, relation: 95, interest: 95 },
+      traits: { height: 162, weight: 50, distance: 8, zodiac: '雙魚座', education: '大學', jobType: '學生', emotion: '適中', humor: '喜歡幽默', attitude: '兩者兼具', social: '平衡型', communication: '委婉體貼', interests: ['推理', '旅行', '心理學', '電影'], habits: { '不抽菸': false } },
       common: ['推理', '旅行', '心理學'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
       bio: '喜歡探索世界、看電影與有深度的對話，也期待一段可以一起成長的關係。',
       persona: { summary: '溫和、好奇，習慣先傾聽再回應；重視真誠的交流與彼此的步調。', traits: ['好奇心強', '善於傾聽', '重視成長'] },
       wants: { gender: '男', age: [23, 32], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡推理', field: 'interests', has: '推理' }, { label: '喜歡戶外活動', field: 'interests', has: '登山' }, { label: 'MBTI 外向型（E）', field: 'mbti', has: 'E' }, { label: '作息規律' }] } },
     { id: 'u2', name: '宥安', age: 27, gender: '女', city: '台北', job: '設計師', goal: '長期關係', mbti: 'ENFJ', hue: 330, isNew: true,
       priv: {}, fit: { persona: 82, relation: 88, interest: 74 },
-      attrs: { '價值觀契合': true, '自律上進': true, '不抽菸': true, '喜歡旅行': true, '興趣相近': false },
+      traits: { height: 166, distance: 165, education: '大學', jobType: '設計創意', emotion: '外顯', extraversion: '外向', attitude: '積極上進', social: '喜歡社交', interests: ['旅行', '攝影', '閱讀'], habits: { '不抽菸': true } },
       common: ['旅行', '攝影'], genres: ['療癒', '奇幻'], style: '喜歡角色扮演與多結局',
       bio: '白天做設計，晚上看小說。相信好的關係是一起把日子過有趣。',
       persona: { summary: '溫暖、有主見，喜歡把日常過得有儀式感。', traits: ['有同理心', '有創意', '行動派'] },
       wants: { gender: '男', age: [25, 33], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡閱讀', field: 'interests', has: '小說' }] } },
     { id: 'u3', name: '晴', age: 23, gender: '女', city: '台北', job: '咖啡師', goal: '交朋友', mbti: 'ESFP', hue: 40, isNew: true,
-      priv: {}, fit: { persona: 62, relation: 48, interest: 60 }, attrs: { '幽默感': true, '愛運動': true, '興趣相近': false },
+      priv: {}, fit: { persona: 62, relation: 48, interest: 60 }, traits: { height: 158, distance: 165, jobType: '服務業', humor: '喜歡幽默', attitude: '隨性自在', social: '喜歡社交', interests: ['咖啡', '運動'], habits: {} },
       common: ['咖啡'], genres: ['日常'], style: '輕鬆趣味題',
       bio: '想找一起去咖啡廳探店的朋友。', persona: { summary: '開朗直率，喜歡認識新朋友。', traits: ['幽默', '隨和'] },
       wants: { gender: '不限', age: [20, 30], city: '台北', pub: ['age', 'city'], nice: [] } },
     { id: 'u4', name: '若彤', age: 25, gender: '女', city: '高雄', job: '護理師', goal: '長期關係', mbti: 'ISFJ', hue: 150, isNew: false,
-      priv: { goal: 'private' }, fit: { persona: 78, relation: 84, interest: 66 }, attrs: { '自律上進': true, '作息規律': true, '不抽菸': true, '喜歡探索': true },
+      priv: { goal: 'private' }, fit: { persona: 78, relation: 84, interest: 66 }, traits: { height: 160, distance: 190, education: '大學', jobType: '醫療', emotion: '內斂', maturity: '成熟穩重', attitude: '積極上進', social: '偏好獨處', interests: ['登山', '戶外活動'], habits: { '不抽菸': true, '早睡早起': true } },
       common: ['登山'], genres: ['療癒', '日常'], style: '慢節奏、喜歡共同創作',
       bio: '週末喜歡往山裡跑，也喜歡安靜地待在家看劇。', persona: { summary: '細心、穩定，步調慢但很可靠。', traits: ['細心', '有耐心'] },
       wants: { gender: '男', age: [24, 32], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡登山', field: 'interests', has: '登山' }] } },
     { id: 'u5', name: '安琪', age: 31, gender: '女', city: '台北', job: '行銷', goal: '認真交往', mbti: 'ENTJ', hue: 280, isNew: false,
-      priv: {}, fit: { persona: 80, relation: 76, interest: 78 }, attrs: { '自律上進': true, '喜歡探索': true },
+      priv: {}, fit: { persona: 80, relation: 76, interest: 78 }, traits: { height: 168, distance: 165, education: '碩士', jobType: '商業行銷', attitude: '積極上進', communication: '直接坦率', interests: ['科技', '旅行'], habits: {} },
       common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
       bio: '喜歡有計畫的人生，也喜歡偶爾的意外。', persona: { summary: '目標明確，喜歡直接溝通。', traits: ['有規劃', '果斷'] },
       wants: { gender: '男', age: [27, 36], city: '不限', pub: ['age'], nice: [] } },
     { id: 'u6', name: '沐恩', age: 22, gender: '女', city: '台中', job: '學生', goal: '曖昧探索', mbti: 'ENFP', hue: 190, isNew: true,
-      priv: {}, fit: { persona: 74, relation: 68, interest: 90 }, attrs: { '興趣相近': true, '喜歡探索': true, '喜歡推理劇本': true, '幽默感': true, '自律上進': false },
+      priv: {}, fit: { persona: 74, relation: 68, interest: 90 }, traits: { height: 157, distance: 12, zodiac: '射手座', education: '大學', jobType: '學生', emotion: '外顯', extraversion: '外向', humor: '喜歡幽默', maturity: '活潑有趣', interests: ['推理', '桌遊'], habits: {} },
       common: ['推理', '桌遊'], genres: ['推理', '冒險'], style: '喜歡分工挑戰',
       bio: '桌遊狂熱者，正在找能一起破關的隊友。', persona: { summary: '活潑、點子多，遇到難題會越玩越起勁。', traits: ['活潑', '好勝', '樂於合作'] },
       wants: { gender: '不限', age: [21, 30], city: '台中', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡桌遊', field: 'interests', has: '桌遊' }] } },
     { id: 'u7', name: '子謙', age: 28, gender: '男', city: '台中', job: '工程師', goal: '交朋友', mbti: 'ISTP', hue: 220, isNew: false,
-      priv: {}, fit: { persona: 70, relation: 60, interest: 72 }, attrs: { '興趣相近': true, '愛運動': true }, common: ['登山', '科技'], genres: ['冒險'], style: '合作型',
+      priv: {}, fit: { persona: 70, relation: 60, interest: 72 }, traits: { height: 176, distance: 5, education: '大學', jobType: '科技', attitude: '隨性自在', interests: ['登山', '科技', '運動'], habits: {} }, common: ['登山', '科技'], genres: ['冒險'], style: '合作型',
       bio: '想找一起爬百岳的山友。', persona: { summary: '安靜務實，動手比動口快。', traits: ['務實', '獨立'] },
       wants: { gender: '不限', age: [22, 35], city: '不限', pub: ['age'], nice: [] } }
   ],
