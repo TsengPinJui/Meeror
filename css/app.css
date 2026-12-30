@@ -762,10 +762,10 @@ pre.prompt{white-space:pre-wrap;background:#0f1428;color:#dfe8ff;padding:14px;bo
 .stk-tray{padding:8px 12px 0;background:#fff}
 .stk-tray .seg{width:160px;margin:0 auto}
 .stk-tray .seg button{font-size:15px;min-height:40px}
-.stk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;height:236px;margin-top:6px;padding-bottom:10px;overflow-y:auto}
-.stk-grid button{display:grid;place-items:center;min-height:78px;border-radius:14px}
+.stk-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:76px;gap:4px;height:156px;margin:8px 0 10px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:thin;scrollbar-color:#c3cee6 transparent}
+.stk-grid button{display:grid;place-items:center;min-width:0;border-radius:14px;scroll-snap-align:start}
 .stk-grid button:active{background:var(--soft)}
-.stk-grid .stk{width:72px;height:72px}
+.stk-grid .stk{width:100%;max-width:92px;height:auto}
 .att{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
 .att>*{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 4px;border-radius:18px;background:var(--soft);font-weight:700;font-size:16px;color:var(--ink,#1b2433);cursor:pointer}
 .att i{display:grid;place-items:center;width:48px;height:48px;margin-bottom:6px;border-radius:50%;background:#fff;color:var(--blue)}
