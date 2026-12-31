@@ -85,13 +85,12 @@
     match: {
       list: () => req('GET', '/match/recommendations'),
       saved: () => req('GET', '/match/saved'),                                      // 收藏的對象：[{ user, status: none｜liked｜matched }]，只有自己看得到
-      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, at }]
-      resetPasses: () => req('DELETE', '/match/passes'),
+      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, kind: like｜flower, at }]，flower 保留給送花
       act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從推薦頁送出，之後可以反悔
       deck: () => req('GET', '/match/deck'),                                       // 目前這一組（最多 10 位）{ cards, done: [{ user, action, status }], more, passed }
       nextDeck: () => req('POST', '/match/deck'),                                  // 換一組，多回傳 { changed, left }
-      daily: day => req('GET', '/match/daily?day=' + encodeURIComponent(day)),      // 今日精選，最多 3 位 { day, none, items: [{ user, status: none｜liked｜matched }] }，day 是當地日期
-      focus: id => req('POST', '/match/deck/focus', { id }),                       // 把這個人放到目前這一組的最前面，回傳格式同 deck
+      daily: day => req('GET', '/match/daily?day=' + encodeURIComponent(day)),      // 精選對象，首頁與配對頁共用，最多 3 位 { day, none, items: [{ user, status: none｜liked｜matched }] }，day 是當地日期
+      explore: () => req('GET', '/match/explore'),                                 // 探索：目前可以出現的人，依相容度排序 [user]
       undo: () => req('POST', '/match/deck/undo')                                  // 反悔這一組的上一位；配對成功的不能反悔
     },
     scripts: {
