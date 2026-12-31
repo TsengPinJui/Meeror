@@ -39,7 +39,8 @@
     let use = null; const get = () => use || (use = win.claude && win.claude.use ? Promise.resolve(win.claude.use('sample')).catch(() => null) : Promise.resolve(null));
     const MAP = { not_granted: 'not_granted', sampling_disabled: 'ai_unavailable', not_declared: 'ai_unavailable', capability_disabled: 'ai_unavailable', capability_removed: 'ai_unavailable', rate_limited: 'rate_limited', refused: 'refused', cancelled: 'cancelled', empty_completion: 'bad_output' };
     return {
-      async ready() { const s = await get(); return { ready: !!s, provider: s ? 'Claude（使用你的 Claude 帳號）' : '', reason: s ? '' : COPY.ai_unavailable }; },
+      /* 沒有人回應時 use() 可能要等一分鐘以上，畫面不等它；之後接上了，下一次查詢就會是可用 */
+      async ready() { const s = await Promise.race([get(), new Promise(r => setTimeout(r, 4000, null))]); return { ready: !!s, provider: s ? 'Claude（使用你的 Claude 帳號）' : '', reason: s ? '' : COPY.ai_unavailable }; },
       async complete({ system, prompt, signal }) {
         const s = await get(); if (!s) throw fail('ai_unavailable');
         try { const r = await s(system + '\n\n' + prompt, Object.assign({ cache: false }, signal ? { signal } : {})); if (r.truncated) throw fail('bad_output'); return r.text; }

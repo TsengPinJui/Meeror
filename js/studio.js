@@ -13,7 +13,7 @@ window.MEEROR_STUDIO = function (C) {
   const noAI = () => ai.ai.ready ? '' : `<p class="stnote" role="status">這裡還沒有接上 AI。你可以先填寫並儲存設定；AI 協助、訪談、生成和遊玩要接上後才能使用。</p>`;
 
   /* 進入 App 與每次離開創作時更新 */
-  async function refresh() { [S.drafts, covers, ai] = await Promise.all([X.list(), covers.length ? covers : API.scenes.list(), X.status()]); }
+  async function refresh() { X.status().then(x => { const was = ai.ai.ready + '' + ai.online; ai = x; if (was !== x.ai.ready + '' + x.online && V.route === 'studio') render(); }).catch(e => console.warn(e.message)); [S.drafts, covers] = await Promise.all([X.list(), covers.length ? covers : API.scenes.list()]); }
 
   /* =====================================================================
    * 我的創作：草稿
