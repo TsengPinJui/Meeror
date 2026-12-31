@@ -1556,14 +1556,15 @@ A.unblockUser = async id => {
 /* 配對 */
 async function refreshMatch() { await V.mq; await loadDaily(); [S.match, S.likes, S.deck, S.explore] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), API.match.explore(), PLAY.refreshMates()]); }   // 先取精選，推薦才知道要排除誰
 /* 今日精選：00:00 換日，S.daily.day 是這份名單的日期。回到首頁或切回 app 時也會更新狀態 */
-async function loadDaily() { try { S.daily = await API.match.daily(DAY.today()); } catch (e) { console.warn(e.message); } }
+const today = DAY.today;
+async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
 async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; TURN.check(); if (V.route === 'home') freshDaily(); });
 /* 換日：App 開著跨過 00:00，或隔天才切回來時，重新讀取每日更新的內容。
  * 正在看的完整卡片、聊天室、劇本和開著的面板都不動，只在背後換好資料；正在推薦看的那一位留著，下一位才是新的一組。
  * 回傳 false 表示現在不適合，DAY.watch 會稍後再試 */
 async function newDay() {
-  if (!S.user || !S.scripts) return; const busy = () => document.hidden || !!V.sheet || V.busy || V.dealing || performance.now() < (V.hold || 0) || !!$('.dayc[data-hold="1"], .tour'); if (busy()) return false;
+  if (!S.user || !S.scripts) return; const busy = () => document.hidden || !!V.sheet || V.busy || V.dealing || !!V.draw || performance.now() < (V.hold || 0) || !!$('.dayc[data-hold="1"], .tour'); if (busy()) return false;
   await V.mq; const q = V.mq, user = S.user, daily = await API.match.daily(DAY.today());   // 先取精選，推薦才知道要排除誰
   const [match, likes, deck, explore, scripts, works, feed, cont, chats] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), API.match.explore(), API.scripts.list(), API.scripts.mine(), API.home.feed(), API.home.continueStories(), API.chat.list(), PLAY.refreshMates()]);
   if (S.user !== user) return; if (V.mq !== q || busy()) return false;   // 讀取期間又做了選擇或打開面板，重新讀一次
