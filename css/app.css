@@ -465,12 +465,12 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .ideal .slider-l{color:var(--mute)}
 
 /* ---------- 配對 ---------- */
-.mtabs{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:2px;padding:4px 12px 0;background:var(--bg)}.mtabs::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}
+/* 上方只有返回鍵，往下捲也留在最上面；四個分頁在底部，取代全站導覽列 */
+.mbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;padding:2px 8px;background:var(--bg)}
 .mmain{flex:1;min-width:0;display:flex}
-.mmain button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:14px;white-space:nowrap;color:#51607a}
-.mmain svg{width:23px;height:23px}.mmain .dot{position:absolute;top:2px;left:calc(50% + 8px)}
-.mmain button.on{color:var(--blue);font-weight:700}
-.mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--blue)}
+#nav .mmain button{min-width:0;justify-content:center;white-space:nowrap;color:#51607a}#nav .mmain button.on{color:var(--blue)}
+#nav .mmain svg,#nav .mmain button.on svg{fill:none}.mmain .dot{position:absolute;top:3px;left:calc(50% + 8px)}
+.mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
 .mrec{display:flex;flex-direction:column;flex:1 0 auto}
 #view:has(.mrec){display:flex;flex-direction:column}
 #view:has(.mrec)>*{flex-shrink:0}
@@ -571,7 +571,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 @container (max-height:198px){.mrow .mr-in{gap:3px;padding:4px 14px}}
 @container (max-height:164px){.mis{display:none}}
 .mr-in b{font-size:19px;line-height:1.3}.mr-in .loc{color:#51607a}.mr-in .mfit{color:var(--blue)}.mr-in .on{display:inline-block;width:10px;height:10px;margin-left:7px;border-radius:50%;background:#1f9d5b}
-.mone .dhud{right:auto;left:calc(2.5% + 21.2px)}.mone .compat{left:62px}
 .mchat{position:sticky;bottom:14px;z-index:2;display:flex;justify-content:center;margin-top:-72px;padding-bottom:14px}
 .reasons{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .reasons li{display:flex;gap:8px;font-size:15px}

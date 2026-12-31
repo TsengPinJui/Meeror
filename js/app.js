@@ -205,8 +205,8 @@ function render() {
   view.scrollTop = keep; lastRoute = V.route;
   paintStage();
   const moved = lastTab && lastTab !== V.route, showNav = NAV.some(n => n[0] === V.route);
-  const nav = $('#nav'); nav.hidden = !showNav;
-  if (showNav) nav.innerHTML = NAV.map(([r, t, i]) => `<button data-a="go" data-v="${r}" class="${V.route === r ? 'on' : ''}" aria-label="${t}" ${V.route === r ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`).join('');
+  const nav = $('#nav'); nav.hidden = !showNav; nav.setAttribute('aria-label', V.route === 'match' ? '配對分頁' : '主要導覽');
+  if (showNav) nav.innerHTML = V.route === 'match' ? matchTabs() : NAV.map(([r, t, i]) => `<button data-a="go" data-v="${r}" class="${V.route === r ? 'on' : ''}" aria-label="${t}" ${V.route === r ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`).join('');
   if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
   renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
   const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; MUSIC.scene(play ? play.genres || [] : null); TOUR.check();
@@ -272,6 +272,7 @@ function go(r) {
   if (V.route === 'room' && r !== 'room' && r !== 'summary') PLAY.leaveRoom();
   if (V.route === 'waiting' && r !== 'waiting') PLAY.leaveWaiting();
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
+  if (r === 'match' && V.route !== 'match' && !TOUR.active()) V.mfrom = V.route;   // 配對頁左上角的返回鍵用
   V.route = r; V.fromChat = false; V.fromCard = null; V.sheet = null; V.mview = null; V.iundo = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter(); if (r === 'persona' && V.ptab === 'overview') checkDigest();
   if (['rchat', 'rtwin', 'rmem', 'rplay', 'user'].includes(r)) $('#view').scrollTop = 0;
   if (r === 'scripts' && V.played) loadPlayed().then(() => { if (V.route === 'scripts') render(); }).catch(e => console.warn(e.message));
@@ -852,14 +853,19 @@ function matchFind() {
 /* 從精選、喜歡我、探索或首頁點進來的完整卡片 */
 function matchOne() {
   const c = V.mview.c, st = V.mview.status;
-  return `<div class="mrec mone"><div class="dhud"><button class="ibtn" data-a="mback" aria-label="返回">${ic('back')}</button></div>${deckCard(c)}
+  return `<div class="mrec mone">${deckCard(c)}
     ${st === 'matched' ? `<div class="mchat"><button class="btn" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button></div>` : `<div class="acts3">${st === 'liked' ? '' : `<button class="pass" data-a="mact" data-v="${c.id}|pass" aria-label="略過${esc(c.name)}">${ic('close')}</button>`}${c.flower ? `<span class="sent" role="status">${ic('flower')}已送花給${esc(c.name)}</span>` : `<button class="flower" data-a="mact" data-v="${c.id}|flower" aria-label="送花給${esc(c.name)}">${ic('flower')}</button>`}${st === 'liked' ? '' : `<button class="like" data-a="mact" data-v="${c.id}|like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`}</div>`}</div>`;
 }
 const MTABS = [['top', '精選', 'sparkle'], ['rec', '推薦', 'cards'], ['likes', '喜歡我', 'heart'], ['find', '探索', 'search']];
+/* 配對頁的分頁放在畫面底部，取代全站的導覽列；離開配對頁用左上角的返回鍵 */
+function matchTabs() {
+  const n = (S.likes || []).filter(x => x.status === 'pending').length;
+  return `<div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>`;
+}
 VIEWS.match = () => {
-  const n = (S.likes || []).filter(x => x.status === 'pending').length, body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
+  const body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
   return `<h1 class="sr">配對</h1>
-    <div class="mtabs"><div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div></div>
+    <div class="mbar"><button class="ibtn" ${V.mview ? 'data-a="mback" aria-label="返回名單"' : 'data-a="matchBack" aria-label="返回"'}>${ic('back')}</button></div>
     ${V.mview ? matchOne() : body ? body() : `<div class="mrec">${matchDeck()}</div>`}`;
 };
 
@@ -1282,10 +1288,10 @@ function scReopen() {
   V.sheet = { k: 'shortcuts' }; renderSheet(); const p = $('#sheet .panel'); p.scrollTop = V.scTop || 0;
   const el = p.querySelector(`[data-a=scEnter][data-v="${V.scKey}"]`); if (el) el.focus({ preventScroll: true });
 }
-const scOwnBack = '.subtop [aria-label^="返回"],.chead [aria-label^="返回"]';
+const scOwnBack = '.mbar [data-a=matchBack],.subtop [aria-label^="返回"],.chead [aria-label^="返回"]';
 function scMark(view) {
   if (scNext && V.route !== 'home') { V.fromSc = V.route; scNext = false; } else if (V.fromSc && V.fromSc !== V.route) V.fromSc = '';
-  if (V.fromSc && !view.querySelector(scOwnBack)) view.insertAdjacentHTML('afterbegin', `<button class="tback scback" data-a="scBack">${ic('back')}返回自訂入口</button>`);
+  if (V.fromSc && !view.querySelector(scOwnBack + ',.mbar')) view.insertAdjacentHTML('afterbegin', `<button class="tback scback" data-a="scBack">${ic('back')}返回自訂入口</button>`);
 }
 /* 先更新畫面再儲存；連續調整時依序送出，失敗就還原成最後一次存好的內容 */
 let scSaving = Promise.resolve(), scSaved = null;
@@ -1346,10 +1352,10 @@ A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('pe
 /* 從卡片的條件明細進理想型設定：上方多一個「返回配對」，回到同一個人並重新展開明細 */
 A.mideal = id => { const from = { id, tab: V.mmain, one: !!V.mview }; A.toIdeal(); V.fromCard = from; render(); };
 A.midealBack = async () => {
-  const f = V.fromCard; if (!f || holdIdeal(A.midealBack)) return;
+  const f = V.fromCard, home = V.mfrom; if (!f || holdIdeal(A.midealBack)) return;
   if (V.isaved) { try { await refreshMatch(); } catch (e) { console.warn(e.message); } if (V.fromCard !== f) return; }   // 條件剛改過，先等新的名單
   const l = S.deck.cards, i = f.one || f.tab !== 'rec' ? -1 : l.findIndex(x => x.id === f.id); if (i > 0) l.unshift(l.splice(i, 1)[0]);
-  V.mmain = f.tab; V.mopen = ''; go('match'); $('#view').scrollTop = 0; if (i < 0) A.mview(f.id);
+  V.mmain = f.tab; V.mopen = ''; go('match'); V.mfrom = home; $('#view').scrollTop = 0; if (i < 0) A.mview(f.id);
   if (i < 0 && !V.mview) return toast('條件改變後，這個人不在目前的名單裡');
   if ($(`#view [data-a=mopen][data-v="${f.id}"]`)) A.mopen(f.id);
 };
@@ -1568,6 +1574,8 @@ A.mview = id => {
   const c = mCards().find(x => x.id === id); if (!c) return; const v = $('#view'), r = $('.mtop'), m = S.likes.concat(S.daily ? S.daily.items : []).some(x => x.user.id === id && x.status === 'matched');
   V.mopen = ''; V.mview = { c, status: m ? 'matched' : c.action === 'like' ? 'liked' : 'none', top: v.scrollTop, left: r ? r.scrollLeft : 0 }; render(); v.scrollTop = 0; M.an($('.mperson'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 240 }); $('[data-a=mback]').focus({ preventScroll: true });
 };
+/* 離開配對頁，回到進來之前的主要頁面。從聊天室進來回聊天列表，其他沒有導覽列的頁面和重新整理後回首頁 */
+A.matchBack = () => { const r = V.mfrom === 'chatroom' ? 'chat' : V.mfrom; go(r !== 'match' && NAV.some(n => n[0] === r) ? r : 'home'); };
 /* 回到剛才的位置 */
 A.mback = () => { const o = V.mview; if (!o) return; V.mview = null; V.mopen = ''; render(); $('#view').scrollTop = o.top; const r = $('.mtop'); if (r) r.scrollLeft = o.left; const b = $(`#view [data-a=mview][data-v="${o.c.id}"]`); if (b) b.focus({ preventScroll: true }); };
 A.mmain = async v => { V.mmain = v; V.mopen = ''; V.mview = null; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match' && V.mmain === v && !V.mview) render(); };
@@ -1602,7 +1610,7 @@ function swapPerson({ out, back } = {}) {
 function paintHud() {
   const h = $('#view .dhud'), a = $('#view .acts3'); if (h && S.deck.cards.length) h.innerHTML = deckHud();
   if (a && S.deck.cards.length) { const f = a.contains(document.activeElement) && document.activeElement.dataset.a + '|' + (document.activeElement.classList[0] || ''); a.innerHTML = deckActs(); if (f) { const [x, y] = f.split('|'), n = [...a.children].find(b => b.dataset.a === x && b.classList.contains(y)); if (n) n.focus({ preventScroll: true }); } }
-  const dot = $('#view .mmain .dot'), n = (S.likes || []).filter(x => x.status === 'pending').length; if (dot) { dot.hidden = !n; dot.textContent = n; dot.setAttribute('aria-label', n + ' 位'); }
+  const dot = $('#nav .mmain .dot'), n = (S.likes || []).filter(x => x.status === 'pending').length; if (dot) { dot.hidden = !n; dot.textContent = n; dot.setAttribute('aria-label', n + ' 位'); }
 }
 /* 一段時間沒有新動作，再更新「喜歡我」與首頁用的清單 */
 let softT = 0; const soft = () => { clearTimeout(softT); softT = setTimeout(async () => { await V.mq; const [m, l] = await Promise.all([API.match.list(), API.match.likedMe()]).catch(() => []); if (!m) return; S.match = m; S.likes = l; if (personEl()) paintHud(); }, 400); };
@@ -1862,7 +1870,7 @@ const CH = {
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
-  if (el.closest('#nav')) V.fromSc = '';
+  if (el.closest('#nav') && el.dataset.a === 'go') V.fromSc = '';
   const f = V.fromSc && el.matches(scOwnBack) ? A.scBack : A[el.dataset.a]; if (!f) return;
   e.preventDefault(); Promise.resolve(f(el.dataset.v, el)).catch(er => { console.error(er); toast('發生錯誤，請再試一次'); });
 });
