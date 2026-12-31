@@ -241,7 +241,7 @@ window.MockApi = (function () {
   }
   /* 平均體驗輪數：只算玩到結束、至少一輪的紀錄。示範評價的玩家沒有遊玩紀錄，以那部劇本各條路線的平均長度代替；AI 劇本的紀錄在 js/engine */
   function roundStats(w) {
-    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && (x.picks || []).length).map(x => x.picks.length), st = D.stories[w.id] || w.story;
+    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && (x.picks || []).length).map(x => x.picks.length), st = storyOf(w.id, w);
     const len = id => { const c = st.nodes[id].choices || []; return c.length ? 1 + c.reduce((a, x) => a + len(x.next), 0) / c.length : 0; };
     if (st) sampleReviews.filter(r => r.script_id === w.id).forEach(() => n.push(len(st.start)));
     return { finished: n.length, avg_rounds: r1(mean(n)) };

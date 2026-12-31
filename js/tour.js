@@ -35,7 +35,7 @@ window.MEEROR_TOUR = function (C) {
   function end(v) { close(); mark(v); const r = v === 'done' ? 'home' : from; if (V.route !== r) go(r); if (v === 'done') $('#view').scrollTop = 0; }
   async function show(n) {
     const first = n === 0 && i === 0, r = STEPS[n][0]; i = n; busy = true;
-    if (r === 'persona') V.ptab = 'overview'; if (r === 'match') V.mmain = 'match'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = false; V.searching = false; V.q = ''; } if (r === 'chat') V.ctab = 'all';
+    if (r === 'persona') V.ptab = 'overview'; if (r === 'match') V.mmain = 'rec'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = false; V.searching = false; V.q = ''; } if (r === 'chat') V.ctab = 'all';
     if (V.route !== r) go(r); if (!box) return; const card = box.querySelector('.tcard'), last = n === STEPS.length - 1;
     card.innerHTML = `<div class="row between"><span class="small mute" aria-label="第 ${n + 1} 步，共 ${STEPS.length} 步">${n + 1} / ${STEPS.length}</span><button class="tskip" data-t="skip">略過導覽</button></div><h2 id="tour-t">${esc(STEPS[n][2])}</h2><p>${esc(STEPS[n][3])}</p>${last ? '<p class="small mute">想再看一次，從設定裡的「重看新手導覽」打開。</p>' : ''}<div class="row between tbtn">${n ? `<button class="btn sm ghost" data-t="back">上一步</button>` : '<span></span>'}<button class="btn sm" data-t="next">${last ? '開始使用' : '下一步'}</button></div>`;
     const el = target(); if (el) { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
