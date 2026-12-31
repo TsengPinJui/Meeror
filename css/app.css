@@ -331,9 +331,16 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .info .lb svg{width:16px;height:16px;flex:none}
 .info .lb .pen{width:13px;height:13px;margin-left:auto;color:#8b9ac2}
 .body{position:relative;aspect-ratio:200/440;max-height:420px;margin:0 auto;width:100%}
-.body svg{width:100%;height:100%;overflow:visible}
-.scan{animation:scan 3.6s ease-in-out infinite}
-@keyframes scan{0%,100%{transform:translateY(0)}50%{transform:translateY(372px)}}
+.hbody{position:absolute;inset:0;--hc:#2f8fb8;color:#c8f3ff}
+.h-m{--hc:#2f6bff;color:#8fc4ff}.h-f{--hc:#8b45ff;color:#d6c0ff}
+.hbody svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.hcv{position:absolute;inset:0 -9%;touch-action:pan-y;cursor:grab}
+.hcv:active{cursor:grabbing}
+.hcv canvas,.hcv img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+.hcv canvas,.hcv.on img{opacity:0}.hcv.on canvas{opacity:1}
+.hcv img{object-fit:contain;pointer-events:none}
+.hscan{opacity:0}
+.hnote{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:6px 14px;border-radius:99px;background:rgba(8,12,32,.86);border:1px solid var(--hc);color:#fff;font-size:14px;white-space:nowrap}
 .tw{animation:tw 2.4s ease-in-out infinite}
 @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
 .gen{margin:14px 18px 0;padding:14px;border-radius:16px;background:rgba(18,26,60,.72);border:1px solid rgba(120,150,255,.28)}
@@ -687,7 +694,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 
 .dk .mute,.dk .note{color:var(--dmute)}.dk .inp{background:var(--dsurf2);border-color:var(--dline);color:#fff}.dk .btn.ghost{background:var(--dsurf2);color:#cfe0ff}.dk .btn.line{border-color:var(--dline);color:#fff}.dk .card{background:var(--dsurf);box-shadow:none;border:1px solid var(--dline)}.dk .seg{background:#0d1122}.dk .seg button{color:#8f99b2}.dk .seg button.on{background:#262f55;color:#fff}.dk .feed{border-color:var(--dline)}.dk .sw{background:#363d5a}.dk .sw.on{background:var(--blue)}
 @media (min-width:520px){body{padding:16px 0}#app{border-radius:28px;height:calc(100% - 32px)}}
-@media (prefers-reduced-motion:reduce){.top-card{transition:none}.scan,.tw,.caret::after,#sheet .panel,#view.enter>*,.line,.bub{animation:none}.btn,.sitem,.choice,.chip{transition:none}}
+@media (prefers-reduced-motion:reduce){.top-card{transition:none}.tw,.caret::after,#sheet .panel,#view.enter>*,.line,.bub{animation:none}.btn,.sitem,.choice,.chip{transition:none}}
 
 /* ---------- 創作與授權 ---------- */
 .mk{margin-left:auto;margin-right:4px;border-radius:999px;min-height:40px}
@@ -980,7 +987,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .fx-nav{animation:tap .24s ease-out}.fx-heart{animation:beat .42s ease-out}
 .fx-star{animation:star .28s ease-out backwards}.stars button:nth-child(2) .fx-star{animation-delay:.04s}.stars button:nth-child(3) .fx-star{animation-delay:.08s}.stars button:nth-child(4) .fx-star{animation-delay:.12s}.stars button:nth-child(5) .fx-star{animation-delay:.16s}
 .fx-seat .av,.fx-seat .okt{animation:seat .5s var(--spring)}.fx-seat2 .av,.fx-seat2 .okt{animation:seat .5s .18s var(--spring) backwards}
-.hpart.fx-lit{animation:lit 1.2s ease-out}.info.fx-card{animation:card .9s ease-out}
+.info.fx-card{animation:card .9s ease-out}
 .spark::after{content:"";position:absolute;right:-14px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#7fb0ff;opacity:0;animation:spark .9s ease-out}.spark{animation:appear .3s linear}
 .shown .ctags i{animation:popin .3s var(--spring) backwards}.shown .ctags i:not(.me){animation-delay:.28s}
 .shown .choice.won{background-size:100% 100%;background-image:linear-gradient(var(--paper),var(--paper));background-color:transparent;background-repeat:no-repeat;animation:fill .42s .7s cubic-bezier(.2,0,0,1) backwards}.shown .lost{animation:lost .3s .7s ease-out backwards}.shown .ruled{animation:appear .3s .95s linear backwards}
@@ -997,7 +1004,6 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 @keyframes beat{0%{transform:scale(.8)}45%{transform:scale(1.16)}100%{transform:none}}
 @keyframes star{from{transform:scale(.7);opacity:.3}60%{transform:scale(1.1)}}
 @keyframes seat{from{transform:scale(.88);opacity:.4}}
-@keyframes lit{0%{opacity:0}35%{opacity:.95}}
 @keyframes card{0%,100%{border-color:rgba(120,160,255,.22)}30%{border-color:#a9c8ff}}
 @keyframes spark{0%{opacity:0;transform:scale(.4)}25%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:none}}
 @keyframes fill{from{background-size:0% 100%;color:#fff}}
