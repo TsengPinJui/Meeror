@@ -97,7 +97,7 @@ ${first ? '這是第 1 輪。從故事起點開場，介紹玩家所在的情境
 本輪的寫作指示：
 ${p.directives.map(d => '- ' + d).join('\n')}
 - 這一輪記錄 ${p.events.min} 到 ${p.events.max} 件事件；角色主動行動 ${p.npc_moves.min} 到 ${p.npc_moves.max} 件。
-${s.basic.duration ? `- 故事整體是${S.show(S.field('basic', 'duration'), s.basic.duration)}，鋪陳配合這個長度，但沒有固定輪數。\n` : ''}
+- 沒有總輪數限制：不要因為輪數多就收尾，也不要提到還剩幾輪；只有劇情發展到結局條件達成時才結束。\n${s.basic.duration ? `- 故事整體是${S.show(S.field('basic', 'duration'), s.basic.duration)}，鋪陳配合這個長度。\n` : ''}
 輸出格式：
 {"rule_check":[{"rule":1,"ok":true}],
 "beats":[{"who":"narrator 或角色名稱","text":"一段內容"}],

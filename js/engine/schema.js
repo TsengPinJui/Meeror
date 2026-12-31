@@ -49,7 +49,7 @@
       relations: f('人際關係', 'long', { max: 300 })
     } },
     story: { table: 'script_story_configs', entity: 'ScriptStoryConfig', label: '故事設定', hint: '故事從哪裡開始，又可能走向哪裡。', fields: {
-      opening: f('故事起點', 'long', { max: 500, need: true, ask: '故事的第一幕，玩家在哪裡、正在做什麼？' }),
+      opening: f('故事起點', 'long', { max: 500, need: true, ask: '故事一開始，玩家在哪裡、正在做什麼？' }),
       incident: f('初始事件', 'long', { max: 300, ask: '發生了什麼事，讓故事真正開始？' }),
       player_a: f('玩家身分', 'long', { max: 200, need: true, ask: '玩家在故事裡扮演誰？' }),
       player_b: f('第二位玩家身分', 'long', { max: 200, duo: true, ask: '第二位玩家扮演誰？' }),
