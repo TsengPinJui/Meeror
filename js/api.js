@@ -170,7 +170,7 @@
       },
       read: id => req('POST', '/chats/' + id + '/read'),
       twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused
-      twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 引導結束後由自己的 Twin 開場
+      twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 新手引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
     },
     safety: {

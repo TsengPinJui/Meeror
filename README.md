@@ -1,6 +1,6 @@
 # 鏡伴 Meeror｜Phase 1 前端原型
 
-依《鏡伴 Meeror 產品規格書》（目前為 V1.9）製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
+依《鏡伴 Meeror 產品規格書》（目前為 V2.1）製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
 
 ## 檔案結構
 
@@ -10,13 +10,13 @@ css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖；以及 logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
                       scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）
                       music/（8 首背景音樂，來源與授權見 CREDITS.md）
-                      intro_*.webp（引導頁插畫，取自設計稿）、logo_light_400.webp（淺色背景用的 logo）
+                      intro_*.webp（導覽頁插畫，取自設計稿）、logo_light_400.webp（淺色背景用的 logo）
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
 js/motion.js          共用動效：時間、曲線、入口、光環、星點，減少動態效果時直接到最終狀態
 js/music.js           劇本背景音樂：依劇本類型選曲、循環、淡入淡出與開關
-js/tour.js            新手導覽：在實際畫面上指出五個主要入口
+js/tour.js            新手引導：在實際畫面上介紹各項功能，接在導覽頁後面
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
   schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
@@ -75,7 +75,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
-| chat.twinWelcome | POST /chats/twin/welcome | 引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
+| chat.twinWelcome | POST /chats/twin/welcome | 新手引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
 | rooms.played | GET /me/played | 開始玩過的劇本，包含還沒玩完的 `[{ script_id, done, at }]`，最近的在前。劇本庫的「我玩過」使用 |
 | scripts.markPlayed | POST /me/played | AI 劇本開始遊玩時記一筆，內容 `{ script_id }` |
@@ -165,7 +165,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 劇本庫篩選：分頁（為你推薦、雙人共遊、單人、收藏）、類型、我玩過三層可以同時套用，切換分頁會保留類型。「我玩過」包含還沒玩完的劇本。
 - 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
-- 新手導覽：訪客與新帳號第一次進入主要頁面時出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
+- 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 10 步。訪客與新帳號看完導覽頁會直接接新手引導，結束後到自己的 Twin。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 自己的 Twin：聊天頁最上方的獨立卡片，不列入其他對話的分類，不能取消置頂。
 - 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一輪文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
 - 劇本評價：整體與四個面向都用五星（已確認）；只有整體必填。作者不能評自己的作品（已確認）。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。

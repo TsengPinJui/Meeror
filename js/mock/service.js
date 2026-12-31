@@ -525,7 +525,7 @@ window.MockApi = (function () {
       async messages(id) { const c = db.chats.find(x => x.id === id); return c ? Promise.all(c.msgs.map(async m => m.kind === 'image' ? Object.assign(clone(m), { url: await picUrl(m.image) }) : clone(m))) : []; },
       async uploadImage(id, blob) { const k = 'img' + Date.now().toString(36) + rnd(1000); pics[k] = URL.createObjectURL(blob); await idb('readwrite', o => o.put(blob, k)).catch(e => console.warn('圖片只保留到這次關閉為止', e)); return k; },
       async read(id) { const c = db.chats.find(x => x.id === id); if (c) { c.unread = 0; save(); } },
-      /* 引導結束後，由自己的 Twin 先打招呼；重複呼叫不會再送一次 */
+      /* 新手引導結束後，由自己的 Twin 先打招呼；重複呼叫不會再送一次 */
       async twinWelcome() {
         let c = db.chats.find(x => x.type === 'twin-self'); if (!c) { c = clone(D.chats.find(x => x.type === 'twin-self')); db.chats.unshift(c); }
         if (!c.welcomed) {

@@ -256,7 +256,7 @@ VIEWS.auth = () => {
   </div>`;
 };
 
-/* ---------- 引導：三個畫面，每件事只出現一次 ----------
+/* ---------- 導覽頁：三個畫面，每件事只出現一次 ----------
  * 1 歡迎（intro，第一次開啟時顯示）→ 註冊或訪客 → 2 打造 Persona → 3 展開故事 → 首頁。
  * 第 2、3 頁（onboard）同時是介紹也是設定，都能略過；略過的步驟由首頁的提醒卡片補完。
  * V.ob.solo 為 persona｜stories 時只補做那一步，做完或返回都回到首頁。 */
@@ -653,7 +653,7 @@ function pTwin() {
     <div class="card"><div class="row between">${twinAv(52, twinState())}<span class="grow"><b style="font-size:18px">我的 AI Twin</b><br><span class="small mute">${t.revoked ? '授權已撤銷' : t.paused ? '已暫停，不會和任何人互動' : '運作中，只使用你授權的資料'}</span></span>
       <button class="sw ${!t.paused && !t.revoked ? 'on' : ''}" role="switch" aria-checked="${!t.paused && !t.revoked}" aria-label="Twin 運作" data-a="twinToggle" data-v="paused"></button></div>
       <p class="note" style="margin-top:10px">Twin 與別人互動時，一定會標示 AI 身分，不會冒充你，也不會替你做任何承諾。遇到敏感話題或超出授權時，會停下來請你本人回覆。</p></div>
-    <div class="card"><b>表現風格</b><p class="note">只影響 Twin 說話的方式，不會改變它能讀取的資料或能做的事。</p>
+    <div class="card twinstyle"><b>表現風格</b><p class="note">只影響 Twin 說話的方式，不會改變它能讀取的資料或能做的事。</p>
       <div class="row between" style="margin-top:14px"><span><b>模仿我的風格</b><br><span class="small mute">${mimicOn() ? '依你在 Persona 填的相處風格。關掉就能自己調整' : '目前由你自己調整'}</span></span><button class="sw ${mimicOn() ? 'on' : ''}" role="switch" aria-checked="${mimicOn()}" aria-label="模仿我的風格" data-a="twinMimic"></button></div>
       ${TWIN_STYLE.map(([k, n, opts]) => { const x = styleOf(k), at = ['low', 'mid', 'high'].indexOf(x.v);
         const head = `<div class="tsl"><span class="small" id="ts-${k}">${n}</span><button class="qm" data-a="styleHelp" data-v="${k}" aria-label="${n}的說明" aria-haspopup="dialog"><i>?</i></button>${x.field ? `<b class="mv">${opts[at]}</b>` : ''}</div>`;
@@ -971,6 +971,8 @@ function renderSheet() {
   el.querySelector('.panel').dataset.h = body; if (!swap) M.sheetIn(el);
 }
 let sheetDrag = 0; M.onDragClose = d => { sheetDrag = d; A.closeSheet(); };
+const setRow = (i, t, a, v, d, cls) => `<button class="setrow ${cls || ''}" data-a="${a}"${v ? ` data-v="${v}"` : ''}><i>${ic(i)}</i><span class="grow"><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span>${ic('chev')}</button>`;
+const setGroup = (t, rows) => `<section class="setgrp">${t ? `<h4>${t}</h4>` : ''}<div>${rows}</div></section>`;
 const SHEETS = {
   shortcuts: () => {
     const on = myShortcuts(), off = Object.keys(SHORTCUTS).filter(k => !on.includes(k)), full = on.length >= SC_MAX;
@@ -1018,16 +1020,14 @@ const SHEETS = {
       ${p ? ['facts', 'confirmed', 'unconfirmed'].map((k, i) => `<div class="bucket"><h4>${['已知事實', '你確認的推論', '尚未確認的推論'][i]}</h4>${p[k].map((x, j) => `<label><input type="checkbox" data-c="obPick" data-v="${k}:${j}" ${i < 2 ? 'checked' : ''}> <span>${esc(x)}</span></label>`).join('')}</div>`).join('') + `<button class="btn block" style="margin-top:12px" data-a="importOk">確認加入</button>`
         : `<button class="btn block" style="margin-top:12px" data-a="importParse" ${s.parsing ? 'disabled' : ''}>${s.parsing ? '解析中…' : '解析'}</button>`}`;
   },
-  settings: () => `<h3>設定與資料</h3>
-      <div class="row between" style="padding:10px 0"><span><b>依劇本行為個人化推薦</b><br><span class="small mute">用點擊、收藏、選擇等行為調整推薦</span></span><button class="sw ${S.twin.scriptPersonal !== false ? 'on' : ''}" role="switch" aria-checked="${S.twin.scriptPersonal !== false}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>
-      <div class="stack" style="margin-top:8px"><button class="btn ghost block" data-a="exportData">${ic('import')}匯出我的人格資料</button>
-      <button class="btn ghost block" data-a="obStart" data-v="stories">修改故事喜好</button>
-      <button class="btn ghost block" data-a="tourReplay">重看新手導覽</button>
-      <button class="btn ghost block" data-a="introReplay">重看引導頁</button>
-      <button class="btn ghost block" data-a="sheet" data-v="safety">封鎖、檢舉與安全</button>
-      <button class="btn ghost block" data-a="sheet" data-v="delMem">刪除 AI 記憶</button>
-      <button class="btn danger block" data-a="sheet" data-v="delAll">刪除我的所有資料</button>
-      <button class="btn line block" data-a="logout">登出</button></div>`,
+  /* 依用途分組的清單：常用在上，刪除與登出在最下面 */
+  settings: () => { const on = S.twin.scriptPersonal !== false;
+    return `<h3>設定與資料</h3>
+      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用點擊、收藏、選擇等行為調整推薦</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>` + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
+      ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
+      ${setGroup('隱私與安全', setRow('shield', '封鎖、檢舉與安全', 'sheet', 'safety') + setRow('import', '匯出我的人格資料', 'exportData'))}
+      ${setGroup('刪除資料', setRow('chip', '刪除 AI 記憶', 'sheet', 'delMem') + setRow('minus', '刪除我的所有資料', 'sheet', 'delAll', '', 'warn'))}
+      <button class="btn line block" style="margin-top:20px" data-a="logout">登出</button>`; },
   exportData: s => `<h3>匯出人格資料</h3><p class="note">以下是你的 Persona、理想型與 Twin 設定。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>`,
   safety: () => `<h3>封鎖、檢舉與安全</h3><div class="stack small"><p>在真人聊天室中可封鎖或檢舉對方。封鎖後，對方會從你的推薦與聊天列表中隱藏。</p><button class="btn ghost block" data-a="blockedList">${ic('lock')}管理已封鎖的使用者</button><p class="note">原型只會在本機記錄封鎖與檢舉，不會通知審核團隊，也不會阻止伺服器端聯絡。正式流程需由後端與營運審核系統接手。</p></div>`,
   userSafety: s => `<h3>${esc(s.name)}・安全選項</h3><p class="small mute">對話中的真人使用者</p><div class="stack" style="margin-top:12px"><button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">這是前端原型操作，紀錄只存在本機。</p>`,
@@ -1115,7 +1115,7 @@ A.sheet = (k, el) => {
 A.authmode = () => { V.auEmail = ($('#au-email') || {}).value || ''; $('#view').scrollTop = 0; V.authMode = V.authMode === 'login' ? 'signup' : 'login'; render(); };
 A.introLogin = () => { introSeen(true); V.authMode = 'login'; go('auth'); };
 A.introDone = () => { introSeen(true); if (S.user) return startOb(0, '', true); V.authMode = 'signup'; go('auth'); };
-/* 第一次打開：夜空裡的入口從一道光打開，標題接著浮現。全程約 1.6 秒，點一下就略過；重看引導頁時不播 */
+/* 第一次打開：夜空裡的入口從一道光打開，標題接著浮現。全程約 1.6 秒，點一下就略過；重看導覽頁時不播 */
 async function introOpen() {
   const v = $('.intro.first'); if (calm() || !v) return; v.classList.add('pre'); try { await Promise.race([v.querySelector('.iscene').decode(), sleep(900)]); } catch (e) {} v.classList.remove('pre'); if (!v.isConnected) return; const o = { skip: true }, up = (el, d, ms = 560) => el && M.an(el, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { ...o, duration: ms, delay: d });
   const s = v.querySelector('.iscene'), r = v.getBoundingClientRect(), b = s.getBoundingClientRect(), cx = r.left + r.width / 2 - b.left, right = b.width - cx, g = (w, t) => `inset(${Math.max(0, r.top + r.height * t - b.top)}px ${right - w}px 0px ${cx - w}px round ${r.width}px ${r.width}px 0px 0px)`;
@@ -1152,7 +1152,7 @@ function startOb(step, solo, replay) {
   go('onboard'); $('#view').scrollTop = 0;
 }
 async function markOb(d) {
-  if (S.onb) ['persona', 'stories'].forEach(k => { if (S.onb[k] === 'done' && d[k] === 'skipped') delete d[k]; });   // 重看引導時略過，不會變回未完成
+  if (S.onb) ['persona', 'stories'].forEach(k => { if (S.onb[k] === 'done' && d[k] === 'skipped') delete d[k]; });   // 重看導覽頁時略過，不會變回未完成
   S.onb = Object.assign({ persona: '', stories: '' }, S.onb, d);
   try { await API.onboarding.save(S.onb); } catch (e) { console.error(e); }
 }
@@ -1164,7 +1164,7 @@ async function personaStep(state) {
 A.obPickWay = v => { V.ob.choice = v; obGo(1); };
 A.obMore = () => { V.ob.more = true; render(); };
 A.obBack = () => V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step === 0 ? go('intro') : obGo(0);
-/* 不採用這一頁的選擇；重看引導時保留原本存好的喜好 */
+/* 不採用這一頁的選擇；重看導覽頁時保留原本存好的喜好 */
 A.obSkipStory = () => { if (V.ob.replay) return go('home'); V.ob.picks = {}; V.ob.custom = []; return A.obDone(); };
 A.obSkipPersona = () => personaStep('skipped');
 A.obStart = k => { if (holdIdeal(() => A.obStart(k))) return; startOb(k === 'persona' ? 0 : 2, k); };
@@ -1192,10 +1192,13 @@ A.obDone = async () => {
   if (picks.length || had || !S.interests) { await API.interests.save(d); S.interests = d; }
   await markOb({ stories: picks.length ? 'done' : 'skipped' });
   if (V.ob.solo || V.ob.replay) { if (picks.length) toast('故事喜好已儲存'); return go('home'); }
-  /* 第一次進入：直接帶到自己的 Twin，想先逛的人可以從最下方離開 */
+  if (!TOUR.first(meetTwin)) await meetTwin();
+};
+/* 第一次進入：新手引導之後帶到自己的 Twin，想先逛的人可以從最下方離開 */
+async function meetTwin() {
   try { const id = await API.chat.twinWelcome(); S.chats = await API.chat.list(); await openChat(id); V.chat.first = true; render(); }
   catch (e) { console.error(e); go('home'); }
-};
+}
 
 /* Persona */
 A.editField = id => { V.sheet = { k: 'editField', id }; renderSheet(); };
