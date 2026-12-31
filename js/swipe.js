@@ -11,7 +11,7 @@ window.MEEROR_SWIPE = function (C) {
   /* tabs：這一頁的分頁順序；on：現在在哪一個；to：切換的動作；ok：可不可以從這裡滑過去 */
   const PAGES = {
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs' }),
-    scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true }),
+    scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true }),
     match: () => !V.mview && ['likes', 'find'].includes(V.mmain) ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };
@@ -37,11 +37,13 @@ window.MEEROR_SWIPE = function (C) {
       const was = V.route + p.on, a = tab(p, p.on), b = tab(p, k); enter = { t: performance.now(), s };
       if (a && b && p.bar !== '.mtabs') { a.classList.remove('on'); b.classList.add('on'); }   // 標示已經移過去了，重畫時不用再滑一次
       Promise.resolve(p.to(k)).catch(e => console.error(e)); const n = page(), done = !n || V.route + n.on !== was;
-      if (done) return H.play('tick'); enter = null; if (a && b && p.bar !== '.mtabs') { b.classList.remove('on'); a.classList.add('on'); }   // 被攔下，例如理想型還沒儲存
+      if (done) { if (n && p.top) show(n); return H.play('tick'); } enter = null; if (a && b && p.bar !== '.mtabs') { b.classList.remove('on'); a.classList.add('on'); }   // 被攔下，例如理想型還沒儲存
       if (calm()) paint(p, 0); else glide(p, s * W, 0, 240);
     };
     if (calm()) return turn(); glide(p, d, s * W, 130, turn);
   }
+  /* 劇本庫下半部每個分頁都一樣，分頁列已經捲出畫面時回到上面，才看得到換了什麼 */
+  const show = p => { const b = view.querySelector(p.bar); if (b && b.getBoundingClientRect().top < view.getBoundingClientRect().top) view.scrollTop = 0; };
   /* 新的分頁從另一邊接著進來。中途重畫（例如讀到新資料）會從原本的進度接下去 */
   function sync() {
     const p = page(); view.classList.toggle('swipe', !!p); if (!p) { enter = null; if (g) g = null; return; }
