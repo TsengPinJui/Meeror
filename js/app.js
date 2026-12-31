@@ -520,7 +520,7 @@ function pDesc(g, text) {
 const DIG = { none: '', done: '', noai: '前幾天有新的聊天，但目前沒有接上 AI，還沒有整理。', fail: '這次沒有整理成功，下次打開會再試。', busy: '正在整理前幾天的聊天…' };
 function pLearned() {
   const p = S.persona, l = p.learned || [], d = p.digest || {}, on = S.twin.memory !== false && !S.twin.paused && !S.twin.revoked, more = V.lmore;
-  return `<div class="pdesc card plearn"><div class="phead" style="gap:10px"><b>從聊天認識的你</b><small class="mute">${d.at ? '上次整理：' + esc(RANGE.ago(d.at)) : '還沒有整理過'}</small></div>
+  return `<div class="pdesc card plearn"><div class="phead"><b>從聊天認識的你</b><small class="mute" style="margin-left:10px">${d.at ? '上次整理：' + esc(RANGE.ago(d.at)) : '還沒有整理過'}</small></div>
       <p class="use" id="dig-st" role="status">${!on ? 'AI 記憶已關閉或 Twin 已暫停，所以不會整理聊天。' : DIG[V.dig] || '有聊天的日子，隔天會自動整理一次，只看你自己說的話。這些內容只給你的 Twin 了解你，不會對外說。'}</p>
       ${(more ? l : l.slice(0, 4)).map(x => `<div class="lrow"><span class="lk ${x.kind}">${x.kind === 'said' ? '你說過' : 'AI 推測'}</span><span class="grow">${esc(x.content)}</span><button class="ibtn" data-a="learnForget" data-v="${esc(x.id)}" aria-label="刪除：${esc(x.content)}">${ic('close')}</button></div>`).join('')}
       <div class="btns">${l.length > 4 ? `<button class="btn ghost sm" data-a="learnMore" aria-expanded="${!!more}">${more ? '收起' : `全部 ${l.length} 則`}</button>` : ''}<button class="btn ghost sm" data-a="recMem">${on ? '管理 AI 記憶' : '到 AI 記憶查看'}</button></div></div>`;
