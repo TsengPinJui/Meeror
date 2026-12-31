@@ -20,3 +20,5 @@
 .mperson .in :is(.ptop li,.ptags){font-size:13px}.mperson .in .ptop li{padding:6px 11px}
 .mperson .in .cphold b{font-size:14.5px}
 .cardme.mperson .in .ced h3{font-size:16.5px}
+.cdhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:-8px}.cdhead b{font-size:14.5px}
+.cdhead button{display:inline-flex;align-items:center;gap:5px;min-height:44px;margin-right:-6px;padding:0 6px;color:var(--blue);font-size:13px;font-weight:700}.cdhead svg{width:17px;height:17px}
