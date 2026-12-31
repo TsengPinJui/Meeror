@@ -261,7 +261,7 @@ window.MEEROR_STUDIO = function (C) {
   A.stJoinAsk = () => sheet({ k: 'stJoin' });
   SHEETS.stJoin = () => `<h3>輸入邀請碼</h3><form data-s="stJoin" class="stack"><label class="f" for="st-code">邀請碼</label><input class="inp" id="st-code" name="code" maxlength="12" autocapitalize="characters" autocomplete="off"><label class="f" for="st-jn">你的名字</label><input class="inp" id="st-jn" name="name" maxlength="20" value="${esc((S.user && S.user.name) || '')}"><button class="btn block">加入故事</button></form>`;
   F.stJoin = async f => { try { enter(await X.join({ code: f.code.value, name: f.name.value }), true); } catch (e) { failToast(e); } };
-  async function begin(id, d) { try { enter(await X.startStory(id, d), true); } catch (e) { failToast(e); } }
+  async function begin(id, d) { try { const st = await X.startStory(id, d); if (API.scripts.markPlayed) API.scripts.markPlayed(id).catch(e => console.warn(e.message)); enter(st, true); } catch (e) { failToast(e); } }
   A.stResume = async id => { try { ai = await X.status(); enter(await X.story(id)); } catch (e) { failToast(e); } };
   function enter(st, run) { clearTimeout(AS && AS.poll); AS = { st, busy: false, err: '', seat: '', text: '', scene: '', from: V.route === 'aistory' ? 'studio' : V.route === 'create' ? 'studio' : V.route }; if (V.route === 'create') ST = null; open('aistory'); paintScene(); watch(); if (run && st.phase === 'settling') return advance(); }
   const live = me => V.route === 'aistory' && AS === me;
@@ -306,7 +306,7 @@ window.MEEROR_STUDIO = function (C) {
       : duoHere && st.need.length > 1 && AS.seat !== who ? `<div class="aspass"><h2>輪到${esc(nameOf(st, who))}</h2><p class="note">${st.chosen.length ? '上一位已經選好，內容會在結算後一起揭曉。' : '兩位各自選擇，另一位先不要看。'}</p><button class="btn block" data-a="asSeat" data-v="${who}">我是${esc(nameOf(st, who))}</button></div>`
       : `<h2 class="asask">${st.mode === 'duo' && duoHere ? esc(nameOf(st, who)) + '，' : ''}你要怎麼做？</h2>${st.think_seconds ? `<p class="note" id="as-time" role="timer">${left()}</p>` : ''}<div class="asopts">${r.choices.map((c, i) => `<button data-a="asPick" data-v="${i}">${esc(c)}</button>`).join('')}</div>
         <form class="stcomp" data-s="asOwn"><label class="sr" for="as-own">自訂行動</label><textarea class="inp" id="as-own" rows="2" maxlength="200" placeholder="或者，寫下你自己的行動" data-i="asText">${esc(AS.text)}</textarea><button class="btn">行動</button></form><p class="note">自訂行動會多花點數，費率還沒公布，目前不會扣點。</p>`;
-    return `<div class="lib asview"><div class="asbg" id="as-bg">${img(AS.scene, '')}</div><div class="asbody">${subTop(esc(st.title), 'data-a="asLeave"', end ? '' : `<button class="ibtn" data-a="asState" aria-label="故事狀態">${ic('book')}</button><button class="ibtn" data-a="asMenu" aria-label="更多">${ic('more')}</button>`)}
+    return `<div class="lib asview"><div class="asbg" id="as-bg">${img(AS.scene, '')}</div><div class="asbody">${subTop(esc(st.title), 'data-a="asLeave"', end ? '' : `${C.musicBtn()}<button class="ibtn" data-a="asState" aria-label="故事狀態">${ic('book')}</button><button class="ibtn" data-a="asMenu" aria-label="更多">${ic('more')}</button>`)}
       <div class="asplace"><b>${esc(st.state.place || '')}</b><span>${[st.round ? `第 ${st.round} 輪` : '', st.state.time].filter(Boolean).map(esc).join('・')}</span></div>
       ${st.rounds.length > 1 ? `<button class="stskip aslog" data-a="asLog">回顧前面的故事</button>` : ''}
       ${st.phase === 'waiting' ? `<div class="aspass"><h2>邀請對方加入</h2>${st.join_code ? `<p class="ascode">${esc(st.join_code)}</p><button class="btn block" data-a="asCopy">複製邀請碼</button>` : ''}<p class="note">對方加入後，故事就會開始。</p></div>` : ''}
@@ -327,5 +327,6 @@ window.MEEROR_STUDIO = function (C) {
 
   /* 刪除還沒公開的作品時，引擎裡的設定和試玩紀錄一起刪除 */
   const removeWork = id => X.remove(id);
-  return { refresh, removeWork, drafts, actions, read: readAI, syncLicense };
+  const playing = () => AS && AS.st.status === 'playing' ? { genres: scriptById(AS.st.script_id).genres } : null;   // 背景音樂用
+  return { refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing };
 };

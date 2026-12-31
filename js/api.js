@@ -70,9 +70,9 @@
       save: d => req('PUT', '/ideal', d),
       preview: d => req('POST', '/ideal/preview', d)                               // { count }，試算符合人數，不儲存
     },
-    twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },
+    twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },   // name?: 自訂名稱，最多 12 字，只有本人看得到
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
-    onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, hidden? }；沒有紀錄回傳 null
+    onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, tour?: done｜skipped, twin?: done｜skipped, hidden? }；沒有紀錄回傳 null
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue'),
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {
@@ -88,6 +88,7 @@
       get: id => req('GET', '/scripts/' + encodeURIComponent(id)),
       lineage: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/lineage'),   // { script, ancestors, derivatives }
       adopt: d => req('POST', '/scripts/adopt', d),                                 // AI 劇本正式生成後放進「我的創作」，內容由 studio 保存
+      markPlayed: id => req('POST', '/me/played', { script_id: id }),              // AI 劇本開始遊玩時記一筆，給「我玩過」用
       recordPlay: d => req('POST', '/me/stories', d),                              // AI 劇本玩到結束：{ script_id, end, picks }，取得評價資格
       update: (id, d) => req('PATCH', '/scripts/' + encodeURIComponent(id), d),
       publish: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/publish'),
@@ -119,7 +120,7 @@
       quit: id => req('POST', '/rooms/' + id + '/quit'),
       enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: !!resume }),                  // 單人、作者試玩與接續私人進度，有進度時帶 progress
-      saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一幕自動保存
+      saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
       choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
       extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
@@ -131,6 +132,7 @@
       requestTakeover: roomId => req('POST', '/rooms/' + roomId + '/takeover'),
       decideTakeover: (roomId, userId, ok) => req('POST', '/rooms/' + roomId + '/takeover/' + encodeURIComponent(userId), { approve: ok }),   // 只有房主
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
+      played: () => req('GET', '/me/played'),   // 開始玩過的劇本，含還沒玩完的：[{ script_id, done, at }]，最近的在前
       history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
       requestEnd: roomId => req('POST', '/rooms/' + roomId + '/end-requests'), cancelEnd: roomId => req('DELETE', '/rooms/' + roomId + '/end-requests'),   // 等對方回覆後回傳 { agreed, by }
       finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄與 mate。雙人的 player 必須先經過雙方同意
@@ -167,8 +169,9 @@
         if (!res.ok) throw new Error('API ' + res.status + ' images'); return (await res.json()).id;
       },
       read: id => req('POST', '/chats/' + id + '/read'),
-      twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused
-      twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 引導結束後由自己的 Twin 開場
+      twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused，只有個人聊天室有
+      twinAll: on => req('PUT', '/chats/twin-mode', { on }),                         // 所有個人聊天室一起改成 watch 或 takeover
+      twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 新手引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
     },
     safety: {

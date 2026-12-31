@@ -96,7 +96,7 @@ window.MEEROR_MOTION = (function () {
     await over(an(g.querySelector('.door'), seq(0), o));
     try { await enter(); } finally { over(an(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: 'linear', fill: 'both' })).then(() => g.remove()); }
   }
-  /* 新的一幕：敘事一段一段出現，最後才是選項 */
+  /* 新的一輪：敘事一段一段出現，最後才是選項 */
   function beat(root, slow) {
     const l = root.querySelectorAll('.story .line'), c = root.querySelectorAll('.finale>*,.choices>.choice'), step = slow ? 260 : 170;
     stagger(l, { duration: 520, step, max: 5, y: 8, delay: 120 }); stagger(c, { duration: 360, step: 60, delay: 200 + Math.min(l.length, 5) * step, y: 8 });

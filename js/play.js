@@ -18,7 +18,7 @@ window.MEEROR_PLAY = function (C) {
   const roomRow = r => {
     const act = r.can.enter ? r.resumable ? '接著玩' : '進入' : r.can.wait ? '回到房間' : r.can.join ? '加入' : r.can.spectate ? '觀戰' : '';
     return `<button class="rmrow" data-a="roomPick" data-v="${r.id}"><span class="th">${img(coverUrl(r.script), '')}</span><span class="grow"><b>${esc(r.script.title)}</b>
-      <span class="rmeta"><span class="rst ${r.status}">${r.status === 'waiting' ? '等待玩家' : '遊玩中'}</span><span>${r.status === 'waiting' ? '尚未開始' : `第 ${r.round} / ${r.total} 輪`}</span></span>
+      <span class="rmeta"><span class="rst ${r.status}">${r.status === 'waiting' ? '等待玩家' : '遊玩中'}</span><span>${r.status === 'waiting' ? '尚未開始' : `第 ${r.round} 輪`}</span></span>
       <span class="rmeta"><span aria-label="玩家 ${r.players} 人，上限 ${r.max} 人">${ic('user')}${r.players}/${r.max}</span>${r.spectators == null ? `<span>${ic('lock')}私人</span>` : `<span aria-label="${r.spectators} 人觀戰">${ic('eye')}${r.spectators}</span>`}${r.is_owner ? '<span>你是房主</span>' : ''}</span></span>${act ? `<span class="ract">${act}</span>` : '<span class="ract off">無法加入</span>'}</button>`;
   };
   const roomsBody = () => !RL.list ? '<div class="skel" aria-label="載入中"><i></i><i></i><i></i></div>' : RL.list.length ? RL.list.map(roomRow).join('') : `<p class="empty">${RL.q ? '找不到符合的房間' : RL.tab === 'mine' ? '你還沒有加入任何房間' : '目前沒有公開房間'}</p>`;
@@ -118,7 +118,7 @@ window.MEEROR_PLAY = function (C) {
   function votePanel(R) {
     const v = R.vote, player = R.as === 'player'; if (R.type !== 'public' || R.phase === 'end') return '';
     if (!v) return '';
-    return `<div class="vote"><div class="row between"><b>${esc(v.question)}</b><span class="small" id="v-left">${v.closed ? '已結束' : leftText(v)}</span></div><p class="small vsub">${esc(v.by)}發起・${v.applies === 'choice' ? '參考用於這一幕的選擇' : '一般意見'}・共 <span id="v-total">${v.total}</span> 票</p>${voteRows(v)}
+    return `<div class="vote"><div class="row between"><b>${esc(v.question)}</b><span class="small" id="v-left">${v.closed ? '已結束' : leftText(v)}</span></div><p class="small vsub">${esc(v.by)}發起・${v.applies === 'choice' ? '參考用於這一輪的選擇' : '一般意見'}・共 <span id="v-total">${v.total}</span> 票</p>${voteRows(v)}
       <p class="note">結果只給玩家參考，不會自動改變劇情。只顯示比例與總票數。${!player && !v.closed ? '結束前可以改票。' : ''}</p>${player && !v.closed ? '<button class="btn sm glass" data-a="voteEnd">提前結束投票</button>' : ''}</div>`;
   }
   /* 投票進行中只更新數字，避免按鈕在點擊途中被換掉 */
@@ -159,12 +159,12 @@ window.MEEROR_PLAY = function (C) {
   A.simExtend = async () => { V.sheet = null; renderSheet(); try { await API.rooms.simulateExtend(V.room.id); } catch (e) { failToast(e); } };
   A.roomTwin = async () => { const R = V.room; try { R.twin = await API.rooms.setTwin(R.id, !R.twin); renderSheet(); paintClock(); } catch (e) { failToast(e); } };
   const lineHtml = l => `<div class="line ${l.cls}">${l.who && l.cls !== 'host' ? `<span class="who">${esc(l.who.replace('・劇中角色', ''))}</span>` : ''}${esc(l.t)}</div>`;
-  /* 畫面只留這一幕的文字，之前的內容收在「前情」 */
+  /* 畫面只留這一輪的文字，之前的內容收在「前情」 */
   VIEWS.room = () => {
     const R = V.room; if (!R) return ''; const s = R.script, node = R.story.nodes[R.node] || {}, pub = R.type === 'public', spec = R.as === 'spectator', end = R.phase === 'end';
     const choosing = R.phase === 'choose' && !spec && !R.left, tool = (a, v, i, t) => `<button data-a="${a}"${v ? ` data-v="${v}"` : ''}>${ic(i)}<span>${t}</span></button>`;
     return `<div class="room ${end ? 'fin' : ''}" style="${C.tint(R.scene.asset)}"><div class="fg"><header class="rtop"><button class="ibtn" data-a="exitRoom" aria-label="離開房間">${ic('back')}</button>
-       <div class="t"><b>${esc(s.title)}</b><span>${spec ? '觀戰中' : esc(R.role)}</span></div>${pub ? `<span class="eyes" aria-label="${R.spectators} 人觀戰">${ic('eye')}${R.spectators}</span>` : ''}<button class="ibtn" data-a="sheet" data-v="roomMenu" aria-label="房間選單">${ic('more')}</button></header>
+       <div class="t"><b>${esc(s.title)}</b><span>${end ? '' : `<b class="rno">第 ${R.round} 輪</b>・`}${spec ? '觀戰中' : esc(R.role)}</span></div>${pub ? `<span class="eyes" aria-label="${R.spectators} 人觀戰">${ic('eye')}${R.spectators}</span>` : ''}${C.musicBtn()}<button class="ibtn" data-a="sheet" data-v="roomMenu" aria-label="房間選單">${ic('more')}</button></header>
      <div class="bgspace"></div>
      <div class="story" aria-live="polite">${R.log.slice(R.from).filter(l => !(end && l.cls === 'sys' && l.t.startsWith('結局：'))).map(lineHtml).join('')}</div>
      ${end ? `<div class="finale"><span>結局</span><h1>${esc(R.endTitle)}</h1><button class="btn block" data-a="${spec ? 'leaveRoom' : 'toSummary'}">${spec ? '離開房間' : '回顧這段故事'}</button></div>` : ''}
@@ -197,11 +197,11 @@ window.MEEROR_PLAY = function (C) {
 
   async function openRoom(room) {
     const sc = scriptById(room.script_id), story = await API.scripts.story(room.script_id);
-    const R = V.room = adoptRoom({ id: room.id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', fx: '' } }, room);
+    const R = V.room = adoptRoom({ id: room.id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', fx: '' } }, room);
     if (story.trial) R.log.push({ cls: 'sys', t: '這本目前是試玩版，完整劇情之後由劇本引擎提供。' });
     if (room.tryout) R.log.push({ cls: 'sys', t: '作者試玩：同伴由程式模擬，不會建立房間。' }); else if (!room.solo && R.as === 'player') R.log.push({ cls: 'sys', t: `${room.type === 'private' ? '私人房間' : '公開房間'}：你和${R.partner.name}都確認了，故事開始。` });
     R.unsub = API.realtime.subscribe('room:' + room.id, onRoomEvent); freshRoute(); V.route = 'room';
-    const p = room.progress; if (p && story.nodes[p.node]) { R.log = p.log; R.picks = p.picks; R.from = Math.max(0, R.log.length - story.nodes[p.node].lines.length); await enterNode(p.node, true); return; }
+    const p = room.progress; if (p && story.nodes[p.node]) { R.log = p.log; R.picks = p.picks; R.round = p.picks.length + 1; R.from = Math.max(0, R.log.length - story.nodes[p.node].lines.length); await enterNode(p.node, true); return; }
     await enterNode(story.start);
   }
   async function into(get, src) { if (src) return M.gate(src, () => into(get)); V.sheet = null; if (V.route === 'chatroom') closeChat(); if (V.room) leaveRoom(); const room = await get(); leaveWaiting(); await ensureScript(room.script_id); await openRoom(room); }
@@ -210,26 +210,26 @@ window.MEEROR_PLAY = function (C) {
   A.enterRoom = async (v, el) => { const [id, as] = v.split('|'); try { await into(() => API.rooms.enter(id, as), doorOf(el)); } catch (e) { failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };
   /* 單人劇本、作者試玩與接續私人進度直接進入；雙人劇本要先建立房間 */
   A.startRoom = async (v, el) => { const [id, , resume] = v.split('|'), s = await ensureScript(id); if (s.mode === '雙人' && !resume && !s.mine) return A.roomNew(id); try { await into(() => API.rooms.solo(id, !!resume), doorOf(el)); } catch (e) { failToast(e); } };
-  /* resumed：接續進度時，這一幕的台詞已經在紀錄裡 */
+  /* resumed：接續進度時，這一輪的台詞已經在紀錄裡 */
   async function enterNode(nid, resumed) {
-    const R = V.room; if (!R) return; const node = R.story.nodes[nid]; R.node = nid; R.pick = null; R.reveal = null;
+    const R = V.room; if (!R) return; const node = R.story.nodes[nid]; if (!resumed && R.node && R.node !== nid && !node.end) R.round++; R.node = nid; R.pick = null; R.reveal = null;
     const res = await API.scenes.resolve(node.scene); if (V.room !== R) return;
     R.scene = { asset: res.asset, fallback: res.fallback, source: res.source, url: API.scenes.url(res.asset), failed: false, fx: FX[node.scene.mood] || 'none' };
     if (R.vote && R.vote.closed) R.vote = null;
-    if (!resumed) { const n = R.log.length; R.from = n && R.log[n - 1].cls === 'sys' ? n - 1 : n; }   // 上一幕的決定留一行，接得上前後
+    if (!resumed) { const n = R.log.length; R.from = n && R.log[n - 1].cls === 'sys' ? n - 1 : n; }   // 上一輪的決定留一行，接得上前後
     if (!resumed) node.lines.forEach(l => { const [cls, who] = speaker(R, l.who); R.log.push({ cls, who, t: l.t }); });
     if (node.end) { R.phase = 'end'; R.endTitle = node.end; R.log.push({ cls: 'sys', t: '結局：' + node.end }); } else { R.phase = 'choose'; API.rooms.sync(R.id, nid); }
     render(); $('#view').scrollTop = 0; M.beat($('#view'), !resumed && R.from === 0);
     if (!resumed && canKeep(R)) { try { await API.rooms.saveProgress(R.id, { node: nid, picks: R.picks, log: R.log }); S.cont = await API.home.continueStories(); } catch (e) { console.error(e); } }
   }
-  /* 私人房間做過選擇後，每一幕自動保留進度；公開房間不能中途續玩 */
+  /* 私人房間做過選擇後，每一輪自動保留進度；公開房間不能中途續玩 */
   const canKeep = R => R.type === 'private' && R.as === 'player' && R.phase !== 'end' && R.picks.length > 0;
   A.choose = async v => {
     const R = V.room, i = +v, nid = R.node, cs = R.story.nodes[nid].choices; if (R.phase !== 'choose' || R.left) return; R.pick = i; R.phase = 'wait'; render();
     let res; try { res = await API.rooms.choose(R.id, nid, i); } catch (e) { if (V.room === R) { R.phase = 'choose'; R.pick = null; render(); failToast(e); } return; }
     if (V.room === R) return settleRound(R, nid, i, res);
   };
-  /* 揭曉這一幕的決定。i 為 null 表示逾時而且沒有讓 Twin 代選 */
+  /* 揭曉這一輪的決定。i 為 null 表示逾時而且沒有讓 Twin 代選 */
   async function settleRound(R, nid, i, res, twin) {
     const cs = R.story.nodes[nid].choices, me = twin ? '你的 Twin' : '你'; R.phase = 'wait'; R.pick = i; R.state = res.state; R.picks.push({ me: i, twin: !!twin, others: res.others, decided: res.decided, rule: res.rule, texts: cs.map(c => c.t) });
     if (res.others.length) { R.reveal = { decided: res.decided, rule: res.rule, who: (i == null ? [] : [{ name: me, me: true, idx: i }]).concat(res.others) }; render(); await M.wait(1900); if (V.room !== R) return; }
@@ -250,15 +250,15 @@ window.MEEROR_PLAY = function (C) {
       const cs = R.story.nodes[R.node].choices; R.state = e.state; R.reveal = { decided: e.decided, rule: e.rule }; R.picks.push({ me: e.decided, others: [], decided: e.decided, before: true, rule: '', texts: cs.map(c => c.t) });
       R.phase = 'wait'; setTimeout(() => { if (V.room !== R) return; R.log.push({ cls: 'sys', t: e.rule + '：' + cs[e.decided].t }); enterNode(cs[e.decided].next); }, 1500);
     }
-    else if (e.type === 'takeover') { adoptRoom(R, e.room); R.left = null; R.asked = false; R.phase = 'choose'; R.log.push({ cls: 'sys', t: `房主${e.by}同意了。你接替「${R.role}」，沿用原本的角色狀態與故事紀錄，從這一幕繼續。` }); toast('接替成功'); }
+    else if (e.type === 'takeover') { adoptRoom(R, e.room); R.left = null; R.asked = false; R.phase = 'choose'; R.log.push({ cls: 'sys', t: `房主${e.by}同意了。你接替「${R.role}」，沿用原本的角色狀態與故事紀錄，從這一輪繼續。` }); toast('接替成功'); }
     if (V.route === 'room') render();
   }
   /* 投票 */
   A.vote = async i => { const R = V.room, was = R.myVote; R.myVote = +i; document.querySelectorAll('#r-vote .choice').forEach((b, n) => { b.classList.toggle('on', n === +i); b.setAttribute('aria-pressed', n === +i); }); try { await API.rooms.vote(R.id, R.vote.id, +i); } catch (e) { R.myVote = was; failToast(e); } };
   A.voteNew = () => { const R = V.room; if (R.vote && !R.vote.closed) return toast('目前的投票結束後，才能發起下一個'); const cs = (R.story.nodes[R.node].choices || []).map(c => c.t).slice(0, 4); sheet({ k: 'voteNew', opts: cs, n: Math.max(2, cs.length) }); };
-  SHEETS.voteNew = s => `<h3>發起觀戰投票</h3><p class="small mute">觀戰者投票後，由你和同伴決定要不要採用。</p><form class="stack" data-s="voteNew" novalidate><label class="f" for="vq">題目</label><input class="inp" id="vq" name="q" maxlength="40" value="這一幕要怎麼選？">
+  SHEETS.voteNew = s => `<h3>發起觀戰投票</h3><p class="small mute">觀戰者投票後，由你和同伴決定要不要採用。</p><form class="stack" data-s="voteNew" novalidate><label class="f" for="vq">題目</label><input class="inp" id="vq" name="q" maxlength="40" value="這一輪要怎麼選？">
     <fieldset class="vopts"><legend class="f">選項（2 到 4 個）</legend>${[0, 1, 2, 3].map(i => `<input class="inp" name="o" maxlength="30" value="${esc(s.opts[i] || '')}" placeholder="選項 ${i + 1}${i > 1 ? '（選填）' : ''}" aria-label="選項 ${i + 1}">`).join('')}</fieldset>
-    <div class="two2"><div><label class="f" for="vs">時間</label><select class="inp" id="vs" name="s"><option value="30">30 秒</option><option value="60" selected>1 分鐘</option><option value="120">2 分鐘</option><option value="300">5 分鐘</option></select></div><div><label class="f" for="va">適用決策</label><select class="inp" id="va" name="a"><option value="choice">這一幕的選擇</option><option value="none">一般意見</option></select></div></div>
+    <div class="two2"><div><label class="f" for="vs">時間</label><select class="inp" id="vs" name="s"><option value="30">30 秒</option><option value="60" selected>1 分鐘</option><option value="120">2 分鐘</option><option value="300">5 分鐘</option></select></div><div><label class="f" for="va">適用決策</label><select class="inp" id="va" name="a"><option value="choice">這一輪的選擇</option><option value="none">一般意見</option></select></div></div>
     <p class="note ferr" id="v-err" role="alert"></p><button class="btn block" type="submit">開始投票</button></form>`;
   F.voteNew = async f => { const d = new FormData(f); try { await API.rooms.startVote(V.room.id, { question: d.get('q'), options: d.getAll('o'), seconds: +d.get('s'), applies: d.get('a') }); V.sheet = null; render(); } catch (e) { $('#v-err').textContent = e.message; } };
   A.voteEnd = () => API.rooms.endVote(V.room.id);
@@ -270,7 +270,7 @@ window.MEEROR_PLAY = function (C) {
   /* 接替 */
   A.takeover = async () => { const R = V.room; try { await API.rooms.requestTakeover(R.id); if (V.room === R && R.left) { R.asked = true; render(); } } catch (e) { failToast(e); } };
   A.simLeave = async () => { V.sheet = null; await API.rooms.simulateLeave(V.room.id); render(); };
-  A.seatYes = async id => { const R = V.room; try { const x = await API.rooms.decideTakeover(R.id, id, true); if (V.room !== R) return; adoptRoom(R, x.room); R.left = null; R.applicants = []; R.log.push({ cls: 'sys', t: `你同意由${R.partner.name}接替「${R.partner.role}」。角色狀態與故事紀錄都保留，從這一幕繼續。` }); render(); } catch (e) { failToast(e); } };
+  A.seatYes = async id => { const R = V.room; try { const x = await API.rooms.decideTakeover(R.id, id, true); if (V.room !== R) return; adoptRoom(R, x.room); R.left = null; R.applicants = []; R.log.push({ cls: 'sys', t: `你同意由${R.partner.name}接替「${R.partner.role}」。角色狀態與故事紀錄都保留，從這一輪繼續。` }); render(); } catch (e) { failToast(e); } };
   A.seatNo = async id => { const R = V.room; try { await API.rooms.decideTakeover(R.id, id, false); R.applicants = R.applicants.filter(a => a.id !== id); render(); } catch (e) { failToast(e); } };
 
   async function leaveRoom(ended) {
