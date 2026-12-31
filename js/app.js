@@ -68,6 +68,7 @@ const IC = {
   send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/>',
   pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
   play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
+  vibe: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6M2 10.5v3M22 10.5v3"/>',
   music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
   mute: '<path d="M9 18V9M9 6l10-2v9"/><circle cx="6.5" cy="18" r="2.5"/><path d="M4 3l17 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -147,7 +148,7 @@ try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', '
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
 
 /* ---------- 動效：重新繪製後才加上，播完就移除；裝置設定減少動態效果時由 CSS 關閉 ---------- */
-const M = window.MEEROR_MOTION, calm = M.calm;
+const M = window.MEEROR_MOTION, calm = M.calm, H = window.MEEROR_HAPTICS, FEEL = window.MEEROR_FEEL;
 function fx(sel, cls, ms = 900) { document.querySelectorAll(sel).forEach(el => { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }); }
 
 let toastT;
@@ -197,6 +198,7 @@ function render() {
   if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
   renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
   const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; MUSIC.scene(play ? play.genres || [] : null); TOUR.check();
+  if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow());
 }
 /* 劇本房間的背景放在捲動區外，捲動時背景固定不動；只有場景改變時才換圖 */
 function paintStage() {
@@ -547,7 +549,7 @@ const genList = n => `<div class="gen" aria-live="polite"><b>${n >= 4 ? 'Persona
 VIEWS.pgen = () => `<div class="persona pgen"><div class="body">${holoBody(field('gender').value)}</div>
   ${genList(V.pg.stage)}<div class="pdesc card"><p id="pg-t" class="caret">${esc(V.pg.text)}</p></div><p class="note">掃描只是視覺示意，不使用相機，也不讀取生物特徵</p><button class="obskip" data-a="genSkip">略過動畫</button></div>`;
 async function playGen(desc) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, g = V.pg = { stage: 0, text: '', skip: false }; go('pgen');
+  const reduce = calm(), g = V.pg = { stage: 0, text: '', skip: false }; go('pgen');
   const live = () => !g.skip && V.route === 'pgen';
   for (let i = 1; i <= 4 && live(); i++) { await sleep(reduce ? 60 : 480); if (live()) { g.stage = i; if (i === 1) playScan(false); const el = $('.pgen .gen'); if (el) el.outerHTML = genList(i); } }
   for (let i = 0; i <= desc.length && live() && !reduce; i += 4) { g.text = desc.slice(0, i); const t = $('#pg-t'); if (t) t.textContent = g.text; await sleep(22); }
@@ -857,7 +859,7 @@ function fanTo(key, to) {
   const id = (V.fanRun || (V.fanRun = {}))[key] = {}, from = V.fan[key], t0 = performance.now();
   const end = () => { const e = find(); V.fan[key] = n < 3 ? to : ((to % n) + n) % n; if (!e) return; fanPaint(e, V.fan[key]); [...e.children].forEach((b, i) => b.setAttribute('aria-label', fanAria(scriptById(b.dataset.v), fanOff(i, V.fan[key], n)))); };
   if (calm() || from === to) return end();
-  const tick = t => { if (V.fanRun[key] !== id) return; const k = Math.max(0, Math.min(1, (t - t0) / FAN.ms)), e = find(); if (!e || k === 1) return end(); fanPaint(e, from + (to - from) * (1 - Math.pow(1 - k, 3))); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  const tick = t => { if (V.fanRun[key] !== id) return; const k = Math.max(0, Math.min(1, (t - t0) / FAN.ms)), e = find(); if (!e || k === 1) { if (Math.round(from) !== to) H.play('tick'); return end(); } fanPaint(e, from + (to - from) * (1 - Math.pow(1 - k, 3))); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }
 { let g = null;
   addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.fan'); if (!e.isPrimary) return; if (g && g.on) fanTo(g.k, Math.round(V.fan[g.k])); g = null; if (!el || e.button || el.children.length < 2) return; g = { el, k: el.dataset.fan, id: e.pointerId, x: e.clientX, y: e.clientY, from: V.fan[el.dataset.fan], lx: e.clientX, t: e.timeStamp, v: 0, on: false }; });
@@ -1114,6 +1116,7 @@ function renderSheet() {
   el.className = 'open'; el.dataset.k = s.k;
   el.innerHTML = `<div class="scrim" data-a="closeSheet"></div><div class="panel ${dk ? 'dk' : ''}${tale}" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div>`;
   el.querySelector('.panel').dataset.h = body; if (!swap) M.sheetIn(el);
+  if (s.k === 'mutual') { H.play('match'); setTimeout(() => FEEL.burst($('#sheet .meet .mh'), '#ff5f86', 18), 620); }
 }
 let sheetDrag = 0; M.onDragClose = d => { sheetDrag = d; A.closeSheet(); };
 const setRow = (i, t, a, v, d, cls) => `<button class="setrow ${cls || ''}" data-a="${a}"${v ? ` data-v="${v}"` : ''}><i>${ic(i)}</i><span class="grow"><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span>${ic('chev')}</button>`;
@@ -1170,7 +1173,7 @@ const SHEETS = {
     return `<h3>設定與資料</h3>
       ${setGroup('我的資料', setRow('edit', '卡片編輯', 'pfOpen', '', '別人看到的照片、介紹與資料') + setRow('lock', '資料與隱私權限', 'privOpen', '', 'Persona 每項資料的用途') + setRow('twin', 'Twin 設定', 'twinSet', '', '授權、風格與不談的話題'))}
       ${setGroup('我的紀錄', setRow('chat', '聊天紀錄', 'recChat', '', '依對象和日期查看，保留 90 天') + setRow('clock', 'Twin 互動紀錄', 'twinLog', '', '替你回覆、接管與停止的紀錄') + setRow('chip', 'AI 記憶', 'recMem', '', '你同意 Twin 記住的內容') + setRow('clap', '劇本紀錄', 'recPlay', '', '進度、選擇、結局與回憶'))}
-      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的劇本類型。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>` + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
+      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的劇本類型。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>` + feelRows() + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
       ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
       ${setGroup('隱私與安全', setRow('shield', '封鎖、檢舉與安全', 'sheet', 'safety') + setRow('import', '匯出我的人格資料', 'exportData'))}
       ${setGroup('刪除資料', setRow('chip', '刪除 AI 記憶', 'sheet', 'delMem') + setRow('minus', '刪除我的所有資料', 'sheet', 'delAll', '', 'warn'))}
@@ -1359,7 +1362,7 @@ async function meetTwin() {
 
 /* Persona */
 A.editField = id => { V.sheet = { k: 'editField', id }; renderSheet(); };
-A.setPriv = v => { const was = V.sheet.priv; V.sheet.priv = v; renderSheet(); if (was !== v) M.ring($('#sheet .pvnow svg'), v); };
+A.setPriv = v => { const was = V.sheet.priv; V.sheet.priv = v; renderSheet(); if (was !== v) H.play('tick'), M.ring($('#sheet .pvnow svg'), v); };
 /* Persona 不能直接修改，圖示帶使用者去自己的 Twin 聊天室 */
 A.twinChat = () => { const me = S.chats.find(c => c.type === 'twin-self'); return me ? openChat(me.id) : toast('還沒有 Twin 聊天室'); };
 A.descPriv = () => { V.sheet = { k: 'descPriv' }; renderSheet(); };
@@ -1368,7 +1371,7 @@ A.privOpen = () => { if (holdIdeal(() => A.privOpen())) return; V.sheet = null; 
 A.recThis = async () => { const id = V.chat && V.chat.meta.id; await A.recChat(); if (V.route === 'rchat' && id) await A.recRoom(id); };
 A.publicView = async () => { V.sheet = { k: 'publicView' }; renderSheet(); const d = await API.persona.publicView(); if (V.sheet && V.sheet.k === 'publicView') { V.sheet.data = d; renderSheet(); } };
 A.regen = async () => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = calm();
   V.gen = { stage: 0, text: '', typing: false }; render();
   let scanned = false;
   try {
@@ -1510,12 +1513,12 @@ A.mmain = async v => { V.mmain = v; V.mopen = ''; V.mview = null; $('#view').scr
 A.mopen = id => {
   V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
   /* 明細在照片下方展開，被懸浮按鍵擋住時才往下捲，但留著照片上的展開鍵 */
-  const p = V.mopen && $('#view .copen'); if (p) { const v = $('#view'), r = v.getBoundingClientRect(), d = Math.min(p.getBoundingClientRect().bottom - r.bottom + 100, b.getBoundingClientRect().top - r.top - 150); if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+  const p = V.mopen && $('#view .copen'); if (p) { const v = $('#view'), r = v.getBoundingClientRect(), d = Math.min(p.getBoundingClientRect().bottom - r.bottom + 100, b.getBoundingClientRect().top - r.top - 150); if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: calm() ? 'auto' : 'smooth' }); }
 };
 A.mact = async v => {
   if (V.busy) return; V.busy = true;
   try {
-    const [id, act] = v.split('|'), c = mCards().find(x => x.id === id), r = await API.match.act(id, act);
+    const [id, act] = v.split('|'), c = mCards().find(x => x.id === id), r = await API.match.act(id, act); H.play(act);
     await refreshMatch(); const one = V.mview && V.mview.c.id === id && $('#view .mrec > .mperson'), leave = one && V.route === 'match' ? M.toss($('#view'), one, act === 'pass' ? -1 : 1) : null; if (V.mview && V.mview.c.id === id) A.mback(); V.mopen = '';
     if (V.route !== 'match') return;
     if (r.status === 'matched') { S.chats = await API.chat.list(); V.sheet = { k: 'mutual', c }; $('#toast').classList.remove('show'); }
@@ -1545,7 +1548,7 @@ let softT = 0; const soft = () => { clearTimeout(softT); softT = setTimeout(asyn
 const queue = f => (V.mq = (V.mq || Promise.resolve()).then(f, f));
 A.mswipe = act => {
   const d = S.deck; if (!personEl() || !d.cards.length || V.dealing || performance.now() < (V.hold || 0)) return;   // 卡片還在離開時不收下一次，免得連按誤略過下一位
-  const c = d.cards.shift(), x = { user: c, action: act === 'pass' ? 'pass' : 'like', flower: act === 'flower', status: 'pending' }; d.done.push(x); V.mopen = ''; swapPerson({ out: act === 'pass' ? -1 : 1 });
+  const c = d.cards.shift(), x = (H.play(act), { user: c, action: act === 'pass' ? 'pass' : 'like', flower: act === 'flower', status: 'pending' }); d.done.push(x); V.mopen = ''; swapPerson({ out: act === 'pass' ? -1 : 1 });
   M.an($(`#view .acts3 .${act} svg`), [{ transform: 'scale(1.35)' }, { transform: 'none' }], { ...M.SP.pop });
   queue(async () => {
     try {
@@ -1576,7 +1579,7 @@ A.mundoOk = async () => {
   V.dealing = true;
   try {
     await API.match.undo(); const d = S.deck, x = d.done.pop(); d.cards.unshift(Object.assign(x.user, { action: null, flower: false })); V.mopen = '';
-    swapPerson({ back: x.action === 'pass' ? -1 : 1 }); soft();
+    swapPerson({ back: x.action === 'pass' ? -1 : 1 }); H.play('tick'); soft();
   } catch (e) { console.error(e); toast(e.message && /反悔/.test(e.message) ? e.message : '沒有反悔成功，請再試一次'); await refreshMatch().catch(() => {}); if (V.route === 'match') render(); }
   finally { V.dealing = false; }
 };
@@ -1602,7 +1605,7 @@ A.openScript = async (id, el) => {
   const a = $('#app').getBoundingClientRect(), t = $('#app').clientHeight - p.offsetHeight; void a; src.to = { left: po.offsetLeft + 'px', top: t + po.offsetTop + 'px', width: po.offsetWidth + 'px', height: po.offsetHeight + 'px' };
   M.morph(src, po, [...p.children].slice(2));
 };
-A.fav = async (id, btn) => { const s = scriptById(id); s.fav = !s.fav; await API.scripts.fav(id, s.fav); toast(s.fav ? '已收藏《' + s.title + '》' : '已取消收藏'); render(); if (s.fav) fx(`[data-a=fav][data-v="${id}"] svg`, 'fx-heart', 700); void btn; };
+A.fav = async (id, btn) => { const s = scriptById(id); s.fav = !s.fav; await API.scripts.fav(id, s.fav); toast(s.fav ? '已收藏《' + s.title + '》' : '已取消收藏'); render(); if (s.fav) { H.play('like'); fx(`[data-a=fav][data-v="${id}"] svg`, 'fx-heart', 700); FEEL.burst([...document.querySelectorAll(`[data-a=fav][data-v="${id}"]`)].pop(), '#ff8fab', 10); } void btn; };
 /* 傳送貼圖、圖片與故事 */
 async function sendRich(msg) { const C = V.chat; if (!C) return; const m = await API.chat.send(C.meta.id, msg); if (m && V.chat === C) { C.msgs.push(m); paintMsg(m, true); } else render(); }
 A.trayToggle = () => { V.chat.tray = V.chat.tray ? '' : 'yao'; const i = $('#msg-in'); if (i) i.blur(); render(); };
@@ -1643,7 +1646,7 @@ async function openChat(id) {
     if (e.type === 'closing' || e.type === 'closed') return STORIES.onRoom(e).catch(console.error);
     if (e.type === 'typing') V.chat.typing = true;
     if (e.type === 'invite') V.chat.msgs.forEach(m => { if (m.invite_id === e.invite_id) { m.status = e.status; m.room_id = e.room_id; } });
-    if (e.type === 'message') { V.chat.typing = false; V.chat.msgs.push(e.msg); if (V.route === 'chatroom') { const t = isDuo(V.chat.meta) && $('.chead .grow'); if (t) t.innerHTML = pairHead(V.chat.meta, V.chat.msgs); paintMsg(e.msg, true); M.ring($('.chead .tav'), 'twinout'); } return; }
+    if (e.type === 'message') { V.chat.typing = false; V.chat.msgs.push(e.msg); if (V.route === 'chatroom') { H.play('tick'); const t = isDuo(V.chat.meta) && $('.chead .grow'); if (t) t.innerHTML = pairHead(V.chat.meta, V.chat.msgs); paintMsg(e.msg, true); M.ring($('.chead .tav'), 'twinout'); } return; }
     if (V.route === 'chatroom') { render(); if (e.type === 'typing') M.an($('.typing'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200 }); }
   });
   API.chat.read(id); meta.unread = 0;
@@ -1747,7 +1750,7 @@ F.send = async (form) => {
 };
 /* 先出現在畫面上並標示傳送中；伺服器收下才改成已送出，失敗會留在原地讓人重試 */
 async function sendText(t, again) {
-  const C = V.chat, m = again || { t, me: true, who: isDuo(C.meta) ? C.meta.mode === 'assist' ? 'note' : 'me' : undefined, time: '' }; m.st = 'sending'; if (!again) C.msgs.push(m); paintMsg(m, !again);
+  const C = V.chat, m = again || { t, me: true, who: isDuo(C.meta) ? C.meta.mode === 'assist' ? 'note' : 'me' : undefined, time: '' }; m.st = 'sending'; H.play('tap'); if (!again) C.msgs.push(m); paintMsg(m, !again);
   try { const r = await API.chat.send(C.meta.id, { t }); if (r) Object.assign(m, r); else { C.msgs.splice(C.msgs.indexOf(m), 1); } m.st = 'sent'; } catch (e) { m.st = 'fail'; console.warn(e); }
   if (V.chat === C && V.route === 'chatroom') { render(); if (m.st === 'fail') M.shake($('.bub .retry') && [...document.querySelectorAll('.bub .retry')].pop().closest('.bub')); }
 }
@@ -1823,7 +1826,7 @@ A.reviewSort = async k => { await loadReviews(V.rv.script.id, k); render(); };
 A.reviewHelp = async id => { const r = V.rv.items.find(x => x.review_id === id); await API.reviews.helpful(id, !r.marked); r.helpful += r.marked ? -1 : 1; r.marked = !r.marked; render(); };
 A.reviewReport = id => { V.sheet = { k: 'reviewReport', id }; renderSheet(); };
 A.mateStar = async v => { const R = V.sum, m = R.mate, old = m.stars, paint = () => { const el = $('#mrate'); if (el) { el.innerHTML = mateForm(); const b = $(`#mrate [data-v="${m.stars || v}"]`); if (b) b.focus({ preventScroll: true }); } }; m.stars = +v; paint(); fx('#mrate .on svg', 'fx-star', 900); try { await API.playmatch.ratePlayer(R.session, +v); } catch (e) { m.stars = old; if (V.sum === R) paint(); failToast(e); } };
-A.star = v => { const [k, n] = v.split('|'); if (k === 'overall') V.rate.o = +n; else V.rate.a[k] = +n; paintRate(); const el = $(`#rate [data-v="${v}"]`); if (el) el.focus({ preventScroll: true }); fx(`#rate [data-v^="${k}|"].on svg`, 'fx-star', 900); };
+A.star = v => { const [k, n] = v.split('|'); if (k === 'overall') V.rate.o = +n; else V.rate.a[k] = +n; paintRate(); const el = $(`#rate [data-v="${v}"]`); if (el) el.focus({ preventScroll: true }); fx(`#rate [data-v^="${k}|"].on svg`, 'fx-star', 900); if (k === 'overall' && +n === 5) { H.play('ok'); FEEL.burst(el, '#f3c55b', 16); } };
 A.rateAgain = () => { V.rate.done = false; V.rate.had = true; paintRate(); };
 F.review = async () => {
   const r = V.rate; try { await API.reviews.submit(r.id, { overall_rating: r.o, ratings: r.a, comment_text: r.t }); r.done = true; await refreshScripts(); if (V.route === 'reviews') { await loadReviews(r.id, V.rv.sort); render(); } else paintRate(); toast(r.had ? '評價已更新' : '評價已送出'); } catch (e) { failToast(e); }
@@ -1831,7 +1834,7 @@ F.review = async () => {
 F.reviewReport = async form => { const v = form.elements.namedItem('reason').value; if (!v) return; await API.reviews.report(V.sheet.id, v); V.sheet = null; await loadReviews(V.rv.script.id, V.rv.sort); render(); toast(API.isMock ? '檢舉已記錄（原型不會送審）' : '檢舉已送出，等待人工審核'); };
 SHEETS.reviewReport = () => `<h3>檢舉這則評論</h3><p class="small mute">會由人工審核，不會自動移除。</p><form data-s="reviewReport" class="stack" style="margin-top:12px"><label class="f" for="rr-r">檢舉原因</label><select class="inp" id="rr-r" name="reason" required><option value="">請選擇</option><option>灌水或不實評價</option><option>騷擾或攻擊</option><option>透露劇情結局</option><option>包含個人資料</option><option>其他</option></select><button class="btn block" type="submit">送出檢舉</button></form>`;
 /* 創作與授權 */
-const failToast = e => { console.warn(e.message); toast(/^API /.test(e.message) ? '沒有完成，請再試一次' : e.message); };
+const failToast = e => { console.warn(e.message); H.play('no'); toast(/^API /.test(e.message) ? '沒有完成，請再試一次' : e.message); };
 A.deriveOpen = async id => { try { V.dv = await API.scripts.lineage(id); S.other[id] = V.dv.script; [...V.dv.ancestors, ...V.dv.derivatives].forEach(x => { S.other[x.id] = x; }); lastRoute = null; go('derive'); } catch (e) { failToast(e); } };
 A.deriveBack = () => { const id = V.dv.script.id, mine = V.dv.script.mine; if (mine) return go('studio'); go('scripts'); A.openScript(id); };
 A.editWork = async id => { if (scriptById(id).engine === 'ai') return A.stRevise(id); const [w, story] = await Promise.all([API.scripts.get(id), API.scripts.story(id)]); V.ed = { w, story }; V.sheet = null; lastRoute = null; go('edit'); };
@@ -1898,13 +1901,19 @@ async function openShare() {
   if (l.type === 'read') return A.readScript(l.script.id, null, true);
   S.other[l.script.id] = l.script; A.openScript(l.script.id);
 }
+/* ---------- 震動與動態效果的開關（js/haptics.js、js/motion.js），只存在這台裝置 ---------- */
+const feelRow = (icon, t, d, on, a, off) => `<div class="setrow"><i>${ic(icon)}</i><span class="grow"><b>${t}</b><small>${d}</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${t}" data-a="${a}" ${off ? 'disabled' : ''}></button></div>`;
+const feelRows = () => feelRow('vibe', '震動回饋', H.can ? '選擇、揭曉、倒數和配對成功時輕輕震動。手機靜音時不會震動' : '這個裝置或瀏覽器不支援震動，畫面上的動效不受影響', H.on() && H.can, 'haptics', !H.can)
+  + feelRow('sparkle', '動態效果', M.sysCalm() ? '手機已開啟「減少動態效果」，這裡會跟著關閉' : '故事場景的微粒、換場與按鈕動畫', !calm(), 'motion', M.sysCalm());
+A.haptics = () => { H.set(!H.on()); renderSheet(); };
+A.motion = () => { M.setOn(calm()); if (V.route === 'room') PLAY.still(); render(); };
 /* ---------- 背景音樂開關（js/music.js） ---------- */
 const MUSIC = window.MEEROR_MUSIC;
 const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背景音樂" aria-pressed="${MUSIC.on()}">${ic(MUSIC.on() ? 'music' : 'mute')}</button>`;
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
-const PC = { copy, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { H, FEEL, feelRows, copy, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });

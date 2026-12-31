@@ -3,7 +3,7 @@
  *   入口（gate）：只用在走進故事，一個拱門從一條光打開
  *   光環（ring）：狀態與連結，例如配對、權限、誰在發言
  *   星點（spark）：人格資料有新增或更新
- * 原則：回饋要短；離開比進來快；常用操作只給最小的回饋；不用無限循環的裝飾，
+ * 原則：回饋要短；離開比進來快；常用操作只給最小的回饋；不用無限循環的裝飾（故事場景的微粒除外，見 js/feel.js），
  * 只有「正在思考、正在輸入」這種真實進行中的狀態才會持續動。
  * 任何動畫都能點一下略過，也不會擋住操作。裝置要求減少動態時直接到最後的樣子，只有個人卡片換人改用淡出。
  * ===================================================================== */
@@ -18,7 +18,10 @@ window.MEEROR_MOTION = (function () {
   const E = { out: 'cubic-bezier(.05,.7,.1,1)', std: 'cubic-bezier(.2,0,0,1)', in: 'cubic-bezier(.3,0,.8,.15)' }, SP = { soft: spring(.9, .38), pop: spring(.72, .34) };
   document.documentElement.style.setProperty('--spring', SP.soft.easing); document.documentElement.style.setProperty('--spring-t', SP.soft.duration + 'ms');
 
-  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  /* 手機要求減少動態，或使用者在設定關閉動態效果，兩者效果相同 */
+  let still = false; try { still = localStorage.getItem('meeror.motion') === '0'; } catch (e) {}
+  const mark = () => document.documentElement.classList.toggle('still', still), sysCalm = () => matchMedia('(prefers-reduced-motion:reduce)').matches; mark();
+  const calm = () => still || sysCalm(), setOn = v => { still = !v; try { localStorage.setItem('meeror.motion', v ? '1' : '0'); } catch (e) {} mark(); };
   const skips = new Set();
   /* skip：一段演出的一部分，點一下就直接跳到最後 */
   function an(el, frames, o = {}) {
@@ -141,6 +144,6 @@ window.MEEROR_MOTION = (function () {
   const shake = el => an(el, [0, -5, 4, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
   const count = (el, a, b, ms) => { if (calm()) { el.textContent = b + '%'; return; } const t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)) + '%'; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
 
-  const api = { T, E, SP, calm, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, beat, ring, handoff, bubble, shake, count, onDragClose: () => {} };
+  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, beat, ring, handoff, bubble, shake, count, onDragClose: () => {} };
   return api;
 })();

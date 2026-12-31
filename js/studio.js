@@ -4,7 +4,7 @@
  * 資料一律經過 API.studio；AI 沒有接上時直接說明，不用範本內容代替。
  * ===================================================================== */
 window.MEEROR_STUDIO = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, F, I, CH, $, esc, ic, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, startRate, freshRoute } = C;
+  const { H, FEEL, M, API, S, V, VIEWS, SHEETS, A, F, I, CH, $, esc, ic, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, startRate, freshRoute } = C;
   const D = window.MeerorEngine.schema, MOD = D.MODULES, X = API.studio;
   const sheet = s => { V.sheet = s; renderSheet(); }, open = r => { V.sheet = null; freshRoute(); go(r); }, top = () => { $('#view').scrollTop = 0; };
   const nl = t => esc(t).replace(/\n/g, '<br>'), para = t => String(t || '').split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
@@ -264,9 +264,9 @@ window.MEEROR_STUDIO = function (C) {
   F.stJoin = async f => { try { enter(await X.join({ code: f.code.value, name: f.name.value }), true); } catch (e) { failToast(e); } };
   async function begin(id, d) { try { const st = await X.startStory(id, d); if (API.scripts.markPlayed) API.scripts.markPlayed(id).catch(e => console.warn(e.message)); enter(st, true); } catch (e) { failToast(e); } }
   A.stResume = async id => { try { ai = await X.status(); enter(await X.story(id)); } catch (e) { failToast(e); } };
-  function enter(st, run) { clearTimeout(AS && AS.poll); AS = { st, busy: false, err: '', seat: '', text: '', scene: '', from: V.route === 'aistory' ? 'studio' : V.route === 'create' ? 'studio' : V.route }; if (V.route === 'create') ST = null; open('aistory'); paintScene(); watch(); if (run && st.phase === 'settling') return advance(); }
+  function enter(st, run) { FEEL.reset(); clearTimeout(AS && AS.poll); AS = { st, busy: false, err: '', seat: '', text: '', scene: '', from: V.route === 'aistory' ? 'studio' : V.route === 'create' ? 'studio' : V.route }; if (V.route === 'create') ST = null; open('aistory'); paintScene(); watch(); if (run && st.phase === 'settling') return advance(); }
   const live = me => V.route === 'aistory' && AS === me;
-  async function paintScene() { const me = AS, r = me.st.rounds[me.st.rounds.length - 1]; if (!r) return; try { const x = await API.scenes.resolve(r.scene); me.scene = x && x.asset ? API.scenes.url(x.asset) : ''; if (live(me)) { const el = $('#as-bg'); if (el) el.innerHTML = img(me.scene, ''); } } catch (e) { console.warn(e.message); } }
+  async function paintScene() { const me = AS, r = me.st.rounds[me.st.rounds.length - 1]; if (!r) return; try { const x = await API.scenes.resolve(r.scene); me.scene = x && x.asset ? API.scenes.url(x.asset) : ''; if (live(me)) { const el = $('#as-bg'); if (el) { el.innerHTML = img(me.scene, ''); FEEL.scene(el, sceneNow()); } } } catch (e) { console.warn(e.message); } }
   /* 只有連線的故事需要等對方：定時讀取，離開畫面就停 */
   function watch() {
     const me = AS; clearTimeout(me.poll); if (me.st.link !== 'online' || me.st.status !== 'playing') return;
@@ -274,9 +274,15 @@ window.MEEROR_STUDIO = function (C) {
   }
   async function took(me, st) {
     const was = me.st; me.st = st; const next = st.round !== was.round; if (next) { me.seat = ''; me.text = ''; me.since = 0; } if (st.phase === 'settling' && !me.since) me.since = Date.now();
-    if (live(me)) { render(); if (next || st.status !== was.status) top(); paintScene(); }
+    if (live(me)) { render(); if (next || st.status !== was.status) top(); paintScene(); if (next || st.status !== was.status) arrive(st, was); }
     if (was.status === 'playing' && st.status !== 'playing' && st.rounds.length) try { await API.scripts.recordPlay({ script_id: st.script_id, end: st.ending ? st.ending.name : '由玩家結束', ended_by: st.ended_by, picks: [] }); await refreshScripts(); const w = scriptById(st.script_id); if (w.id && !w.mine && w.publication_status !== 'draft') { startRate(w.id); me.rate = true; } delete INFO[st.script_id]; if (live(me)) render(); } catch (e) { console.warn(e.message); }
   }
+  /* 新的一輪：文字一段一段出現，最後才是選項；場景的氣氛改變時畫面跟著變 */
+  function arrive(st, was) {
+    const v = $('#view'), l = v.querySelectorAll('.asbeats>*'), r = st.rounds[st.rounds.length - 1]; if (st.status !== 'playing') return FEEL.ending(() => $('.asend h1'));
+    if (st.round === was.round || !r) return; M.stagger(l, { duration: 520, step: 170, max: 5, y: 8, delay: 120 }); M.stagger(v.querySelectorAll('.asact>*'), { duration: 360, step: 60, delay: 200 + Math.min(l.length, 5) * 170, y: 8 }); FEEL.turn(r.scene, $('#as-bg'), false);
+  }
+  const sceneNow = () => { const r = AS && AS.st.rounds[AS.st.rounds.length - 1]; return r ? r.scene : null; };
   async function advance() {
     const me = AS; if (me.busy) return; me.busy = true; me.err = ''; if (live(me)) { render(); const v = $('#view'); v.scrollTop = v.scrollHeight; }
     let st = null; try { st = await X.advance(me.st.id); } catch (e) { if (e.status === 409) me.since = Date.now(); else me.err = e.message; }
@@ -288,8 +294,8 @@ window.MEEROR_STUDIO = function (C) {
     try { st = await X.choose(me.st.id, { ...d, round: me.st.round, ...(me.st.mine.length > 1 ? { seat: turn(me.st) } : {}) }); } catch (e) { failToast(e); }
     me.busy = false; if (!st) return; me.text = ''; me.seat = ''; await took(me, st); if (st.phase === 'settling') return advance(); if (live(me)) render();
   }
-  A.asPick = i => choose({ index: +i }); I.asText = el => { AS.text = el.value; };
-  F.asOwn = f => { const t = f.querySelector('textarea').value.trim(); if (!t) return toast('先寫下你想做的事'); return choose({ text: t }); };
+  A.asPick = (i, el) => { if (!AS.busy) FEEL.pick(el); return choose({ index: +i }); }; I.asText = el => { AS.text = el.value; };
+  F.asOwn = f => { const t = f.querySelector('textarea').value.trim(); if (!t) return toast('先寫下你想做的事'); H.play('pick'); return choose({ text: t }); };
   A.asSeat = v => { AS.seat = v; render(); };
   const turn = st => st.need.find(x => st.mine.includes(x) && !st.chosen.includes(x)) || '', nameOf = (st, x) => (st.players.find(p => p.seat === x) || {}).name || '', shortOf = (st, x) => N.shortName(nameOf(st, x));
   const beats = l => l.map(b => b.who === 'narrator' ? para(b.text) : `<p class="say"><b>${esc(b.who)}</b>${nl(b.text)}</p>`).join('');
@@ -297,7 +303,7 @@ window.MEEROR_STUDIO = function (C) {
 
   /* 雙人故事的思考時間：從輪到自己開始倒數。時間到只提醒，不替玩家決定 */
   const left = () => { const st = AS.st, k = st.round + turn(st); if (AS.tk !== k) { AS.tk = k; AS.t0 = Date.now(); } const n = Math.ceil(st.think_seconds - (Date.now() - AS.t0) / 1000); return n > 0 ? `思考時間還有 ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : '思考時間到了，請儘快決定'; };
-  setInterval(() => { const el = AS && V.route === 'aistory' && $('#as-time'); if (el) { const t = left(); if (el.textContent !== t) el.textContent = t; } }, 500);
+  setInterval(() => { const el = AS && V.route === 'aistory' && $('#as-time'); if (el) { const t = left(); if (el.textContent !== t) el.textContent = t; FEEL.clock(Math.max(0, Math.ceil(AS.st.think_seconds - (Date.now() - AS.t0) / 1000)), el); } }, 500);
 
   VIEWS.aistory = () => {
     if (!AS) return `<div class="lib">${subTop('故事', 'data-a="go" data-v="scripts"')}<p class="empty">請從劇本頁開始</p></div>`;
@@ -315,7 +321,7 @@ window.MEEROR_STUDIO = function (C) {
       ${other && other.wants_end && !end ? `<div class="stnote"><p>${esc(N.shortName(other.name))}想結束故事。</p><button class="btn sm line" data-a="asEndGo">同意結束</button></div>` : ''}
       <div class="asact" aria-live="polite">${end ? `<div class="asend"><span class="small">${st.ending ? (D.ENDINGS.find(o => o[0] === st.ending.type) || [0, ''])[1] + '結局' : '由玩家結束'}</span><h1>${esc(st.ending ? st.ending.name : '故事停在這裡')}</h1>${st.ending ? para(st.ending.reason) : ''}<p class="note">一共走過 ${st.round} 輪。</p>${C.keepBox(st.id, 'ai')}<button class="btn block" data-a="asLog">回顧整個故事</button>${AS.rate ? `<button class="btn line block" data-a="reviewsOpen" data-v="${st.script_id}">評價這部劇本</button>` : ''}<button class="btn line block" data-a="asLeave">離開</button></div>` : st.phase === 'settling' ? `${r ? picks(st, r) : ''}${settle()}` : st.phase === 'choosing' ? ask() : ''}</div></div></div>`;
   };
-  A.asLeave = async () => { const f = AS.from; clearTimeout(AS.poll); if (f === 'studio') { try { await refresh(); } catch (e) { console.warn(e.message); } } open(['studio', 'scripts', 'home', 'derive'].includes(f) ? f : 'scripts'); };
+  A.asLeave = async () => { const f = AS.from; FEEL.reset(); clearTimeout(AS.poll); if (f === 'studio') { try { await refresh(); } catch (e) { console.warn(e.message); } } open(['studio', 'scripts', 'home', 'derive'].includes(f) ? f : 'scripts'); };
   A.asCopy = async () => { try { await navigator.clipboard.writeText(AS.st.join_code); toast('已複製邀請碼'); } catch (e) { toast('無法自動複製，請手動抄下邀請碼'); } };
   A.asLog = () => sheet({ k: 'asLog' });
   SHEETS.asLog = () => `<h3>${esc(AS.st.title)}</h3><div class="asbeats">${AS.st.rounds.map(r => `<h4 class="sth4">第 ${r.round} 輪</h4>${beats(r.beats)}${picks(AS.st, r)}`).join('')}</div>`;
@@ -329,5 +335,5 @@ window.MEEROR_STUDIO = function (C) {
   /* 刪除還沒公開的作品時，引擎裡的設定和試玩紀錄一起刪除 */
   const removeWork = id => X.remove(id);
   const playing = () => AS && AS.st.status === 'playing' ? { genres: scriptById(AS.st.script_id).genres } : null;   // 背景音樂用
-  return { refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing };
+  return { refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, sceneNow };
 };
