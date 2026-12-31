@@ -61,6 +61,7 @@ const IC = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
   send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/>',
+  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
   play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
   music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
   mute: '<path d="M9 18V9M9 6l10-2v9"/><circle cx="6.5" cy="18" r="2.5"/><path d="M4 3l17 18"/>',
@@ -133,7 +134,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', htab: '', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (!['rec', 'duo', 'solo', 'fav'].includes(V.stab)) V.stab = 'rec'; if (!['all', 'human', 'group'].includes(V.ctab)) V.ctab = 'all'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -210,6 +211,7 @@ function afterRender() {
   mountBody();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
+  autoCovers();
 }
 /* 劇本大封面的頁點 */
 function paintDots() {
@@ -217,6 +219,29 @@ function paintDots() {
   const max = car.scrollWidth - car.clientWidth, n = max > 0 ? Math.round(car.scrollLeft / max * (dots.length - 1)) : 0;
   dots.forEach((d, i) => d.classList.toggle('on', i === n));
 }
+/* 首頁今日精選與劇本頁大卡共用的自動輪播：每 5 秒換一張，播完回到第一張。碰到、滑動、滑鼠停留、用鍵盤操作、開著面板或引導時先停；
+   離開頁面、切到背景、減少動態效果或只有一本時不播。使用者也可以按暫停 */
+const pauseBtn = () => calm() ? '' : `<button class="cpause" data-a="coverPause" aria-label="${V.coverOff ? '繼續自動輪播' : '暫停自動輪播'}">${ic(V.coverOff ? 'play' : 'pause')}</button>`;
+const COVER_MS = 5000; let coverT = 0;
+function autoCovers() {
+  clearTimeout(coverT); const car = $('.covers, .dayc'); if (!car || car.children.length < 2) return;
+  if (!car.dataset.auto) {
+    car.dataset.auto = '1'; const hold = on => () => { car.dataset.hold = on ? '1' : ''; autoCovers(); };
+    [['touchstart', 1], ['touchend', 0], ['touchcancel', 0], ['mouseenter', 1], ['mouseleave', 0]].forEach(([e, on]) => car.addEventListener(e, hold(on), { passive: true }));
+    ['scroll', 'focusin', 'focusout'].forEach(e => car.addEventListener(e, autoCovers, { passive: true }));   // 剛滑過就重新計時
+  }
+  if (V.coverOff || calm() || document.hidden) return;
+  coverT = setTimeout(() => {
+    if (!car.isConnected) return;
+    const v = $('#view').getBoundingClientRect(), b = car.getBoundingClientRect();
+    if (car.dataset.hold || V.sheet || $('.tour') || car.querySelector(':focus-visible') || (document.activeElement || {}).id === 's-q' || b.bottom < v.top + b.height / 2) return autoCovers();
+    const step = car.children[1].offsetLeft - car.children[0].offsetLeft, n = Math.round(car.scrollLeft / step) + 1;
+    if (n < car.children.length && car.scrollLeft < car.scrollWidth - car.clientWidth - 2) car.scrollTo({ left: n * step, behavior: 'smooth' });
+    else { car.scrollTo({ left: 0, behavior: 'instant' }); M.an(car, [{ opacity: .2 }, { opacity: 1 }], { duration: 360, easing: 'linear' }); }
+    autoCovers();
+  }, COVER_MS);
+}
+document.addEventListener('visibilitychange', autoCovers);
 function go(r) {
   if (r !== 'persona' && holdIdeal(() => go(r))) return;
   if (V.route === 'room' && r !== 'room' && r !== 'summary') PLAY.leaveRoom();
@@ -379,17 +404,19 @@ const todoCard = () => {
   return !l.length ? '' : `<section class="todo" aria-label="還沒完成的設定"><div class="row between"><b>還有 ${l.length} 個設定可以補完</b><button class="ibtn" data-a="todoHide" aria-label="不再提醒">${ic('close')}</button></div>
     ${l.map(([k, i, t, d]) => `<button class="todoi" data-a="obStart" data-v="${k}"><i>${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${ic('chev')}</button>`).join('')}</section>`;
 };
-/* 今日精選輪播：精選對象在前，精選劇本在後。劇本沿用劇本庫推薦順序的前 3 本 */
-const daySlides = () => ((S.daily && S.daily.items) || []).map(({ user: c, status }) => `<button class="day man" style="--h:${+c.hue || 220}" data-a="dailyOpen" data-v="${c.id}"><span class="dpic">${portrait(c)}</span><span class="din"><span class="dtag">${status === 'none' ? '精選對象' : status === 'matched' ? '精選對象・已配對' : '精選對象・已喜歡'}</span><b>${esc(c.name)} ${c.age || ''}</b><span class="small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="dfit">${ic('heart')}相容度 ${c.score}%</span></span></button>`)
-  .concat(S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din"><span class="dtag">精選劇本</span><b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
+/* 今日精選：預設 6 張一起輪播，精選對象在前、精選劇本在後；選了其中一類就只輪播那一類，再點一次取消。劇本沿用劇本庫推薦順序的前 3 本 */
+const dayTag = t => t ? `<span class="dtag">${t}</span>` : '';
+const daySlides = () => (V.htab === 's' ? [] : (S.daily && S.daily.items) || []).map(({ user: c, status }) => `<button class="day man" style="--h:${+c.hue || 220}" data-a="dailyOpen" data-v="${c.id}"><span class="dpic">${portrait(c)}</span><span class="din">${dayTag([V.htab ? '' : '精選對象', { matched: '已配對', liked: '已喜歡' }[status]].filter(Boolean).join('・'))}<b>${esc(c.name)} ${c.age || ''}</b><span class="small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="dfit">${ic('heart')}相容度 ${c.score}%</span></span></button>`)
+  .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
+const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : S.daily && S.daily.none ? '目前沒有符合必要條件的新對象，可以到理想型放寬條件。' : '今天的精選對象看完了，明天會換一批。';
 VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
-  const n = daySlides().length;
+  const day = daySlides(), n = day.length;
   return `${brandBar()}
   <div class="hello"><h1>${hi}，${esc((S.profile || {}).nickname || S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
-  ${n ? `<section class="dayw" aria-label="今日精選"><h2>今日精選</h2>
-    <div class="hscroll dayc" data-keep="day-${(S.daily || {}).day}">${daySlides().join('')}</div>
-    ${n > 1 ? `<div class="dots">${Array.from({ length: n }, (x, i) => `<button data-a="dayGo" data-v="${i}" aria-label="第 ${i + 1} 則精選"><i></i></button>`).join('')}</div>` : ''}</section>` : ''}
+  <section class="dayw" aria-label="今日精選"><div class="dayh"><h2>今日精選</h2><div class="dayt" role="group" aria-label="只看其中一類">${[['p', '精選對象'], ['s', '精選劇本']].map(([k, t]) => `<button aria-pressed="${V.htab === k}" class="${V.htab === k ? 'on' : ''}" data-a="htab" data-v="${k}">${t}</button>`).join('')}</div></div>
+    ${n ? `<div class="hscroll dayc" data-keep="day-${V.htab}-${(S.daily || {}).day}">${day.join('')}</div>` : `<p class="dayno">${dayEmpty()}</p>`}
+    ${n > 1 ? `<div class="drow"><div class="dots">${day.map((x, i) => `<button data-a="dayGo" data-v="${i}" aria-label="第 ${i + 1} 則精選"><i></i></button>`).join('')}</div>${pauseBtn()}</div>` : ''}</section>
   <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
   <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>${todoCard()}
   <div class="sec"><h2>你的動態</h2></div>
@@ -765,9 +792,9 @@ VIEWS.scripts = () => {
   return `<div class="lib"><div class="top"><h1>劇本庫</h1><button class="btn sm glass mk" data-a="go" data-v="studio">${ic('edit')}創作</button><button class="ibtn" data-a="searchToggle" aria-label="搜尋劇本">${ic('search')}</button></div>
     ${V.searching ? `<div style="padding:4px 18px 8px"><input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本"></div>` : ''}
     <div style="padding:6px 18px 12px"><div class="tabs"><div class="tl" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
-    ${l.length ? `<div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
+    ${l.length ? `<div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${V.played ? (done[s.id] ? '玩完過・' : '還沒玩完・') : ''}${s.parent ? '衍生劇本・' : ''}${esc(s.genres.join('・'))}・${esc(s.mode)}</span>${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
-      <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}`
+      <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="drow"><div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>${pauseBtn()}</div>` : ''}`
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.played && base.length) ? '沒有符合的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${V.genre || V.played ? '<button class="btn sm glass" style="margin-top:14px" data-a="filterClear">清除篩選</button>' : ''}</div>`}
     <div class="pgate"><button data-a="roomsOpen">${ic('users')}<b>劇本房間</b><span>建立、加入或觀戰</span></button><button data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b><span>找真人一起玩</span></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
@@ -1358,6 +1385,8 @@ const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth(
 async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
 async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && V.route === 'home') freshDaily(); });
+A.coverPause = () => { V.coverOff = !V.coverOff; render(); };
+A.htab = v => { V.htab = V.htab === v ? '' : v; render(); };
 A.dayGo = i => { const c = $('.dayc'), e = c && c.children[+i]; if (e) c.scrollTo({ left: e.offsetLeft - c.children[0].offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); };
 A.dailyOpen = async id => {
   const x = S.daily.items.find(i => i.user.id === id); if (!x) return; if (x.status !== 'none') return A.userOpen(id);
