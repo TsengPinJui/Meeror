@@ -47,7 +47,7 @@ window.MEEROR_MOTION = (function () {
       const o = was[i], on = g.querySelector('.on'); if (!o || !on || o.n !== g.children.length) return;
       const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(), x = b.left - a.left + g.scrollLeft; if (Math.abs(x - o.x) < 2 || !b.width) return;
       const cs = getComputedStyle(on), t = { ...SP.soft, fill: 'none' }, from = `translateX(${o.x - x}px) scaleX(${o.w / b.width})`;
-      if (g.closest('.libtabs')) { on.animate([0, .5, 1].map(q => { const m = beam(x - o.x, o.w, b.width, q, b.width); return { transform: `translateX(${o.x - x + m.x}px) scaleX(${m.s})`, transformOrigin: '0 50%' }; }), { ...t, pseudoElement: '::after' }); return; }
+      if (g.closest('.libtabs')) { on.animate([0, .5, 1].map(q => { const m = beam(x - o.x, o.w, b.width, q, b.width); return { transform: `translateX(${o.x - x + m.x}px) scaleX(${m.s})`, transformOrigin: '25% 50%' }; }), { ...t, pseudoElement: '::after' }); return; }
       if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') { on.animate([{ transform: from, transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], { ...t, pseudoElement: '::after' }); return; }
       if ([...g.children].some(x => x !== on && getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)')) return;   // 每個選項各有底色時不滑動，免得穿過別人
       const m = document.createElement('i'); m.className = 'thumb'; m.setAttribute('aria-hidden', 'true');
