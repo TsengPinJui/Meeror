@@ -280,7 +280,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .dtag{padding:3px 10px;border-radius:999px;background:rgba(10,14,32,.5);border:1px solid rgba(255,255,255,.4);font-size:12.5px;font-weight:700;text-shadow:none}
 .dfit{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700}.dfit svg{width:15px;height:15px;fill:currentColor}
 /* 輪播下方一行：左邊是緊湊的進度橫條，右邊是自訂入口，置中對齊最右邊那個入口 */
-.dayb{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 18px 0 16px}
+.dayb{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 18px 0 28px}
 .dayw .dots{gap:0;margin:0}.dayw .dots button{display:grid;place-items:center;height:44px;padding:0 2px}.dayw .dots i{width:9px;height:4px;border-radius:2px;background:#c3d0e6;transition:width .2s,background .2s}.dayw .dots i.on{width:20px;background:var(--blue)}
 .playc{position:absolute;right:14px;bottom:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.88);color:var(--blue);display:grid;place-items:center}
 .playc svg{width:20px;height:20px;margin-left:2px}
