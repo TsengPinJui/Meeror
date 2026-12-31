@@ -17,3 +17,8 @@
 @keyframes tagin{from{transform:translateX(var(--from,-46px));opacity:0}}
 /* 使用者在設定關閉動態效果，效果和手機的「減少動態效果」相同 */
 html.still *,html.still *::before,html.still *::after{animation:none!important;transition-duration:.01ms!important}
+/* 左右滑動切換分頁，程式在 js/swipe.js。上下捲動與縮放仍交給瀏覽器 */
+#view.swipe{touch-action:pan-y pinch-zoom}
+.mmain button.on::after{transform:translateX(var(--sx,0))}
+.tabs button.mix{--off:transparent;background:color-mix(in srgb,var(--blue) var(--q),var(--off));color:color-mix(in srgb,#fff var(--q),var(--ofc,#1f2a40));transition:none}
+.plight .tabs button.mix{--off:#ecf2fe}.dark .tabs button.mix{--ofc:#cdd6ea;background:color-mix(in srgb,var(--blue) var(--q),transparent);color:color-mix(in srgb,#fff var(--q),var(--ofc))}
