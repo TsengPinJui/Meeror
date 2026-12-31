@@ -8,8 +8,8 @@
  * store 的介面和 js/engine/service.js 相同。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(); else { root.MeerorEngine = root.MeerorEngine || {}; root.MeerorEngine.stories = make(); }
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./day.js')); else { root.MeerorEngine = root.MeerorEngine || {}; root.MeerorEngine.stories = make(root.MeerorEngine.day); }
+})(typeof self !== 'undefined' ? self : this, function (DAY) {
   const CLOSE_HOURS = 72, HOUR = 36e5, MATE = '同伴';
   const TABLES = {
     story_records: { cols: ['owner_id', 'source', 'source_id', 'script_id', 'title', 'summary', 'cover', 'mode', 'status', 'ended_by', 'ending', 'ending_note', 'rounds', 'mates', 'content', 'played_at', 'saved_at', 'updated_at'], json: ['mates', 'content'] },   // 我的故事。source：tree 固定分支｜ai 即時推進
@@ -68,9 +68,10 @@
     return { script_id: r.script_id, title: r.title, summary: r.summary, cover: r.cover, mode: r.mode, rounds: r.rounds, status: r.status, ending: r.ending, ending_text: endText(r), ending_note: duo ? '' : r.ending_note, cut, content, picks: picks ? myPicks(r) : null };
   }
 
+  const dateText = iso => { if (!iso || isNaN(new Date(iso))) return ''; const p = DAY.parts(iso); return `${p.y}/${p.m}/${p.d}`; };
   /* 下載的文字檔：本人看到的完整故事 */
   function toText(r) {
-    const d = r.played_at ? new Date(r.played_at) : null, L = ['《' + r.title + '》', [r.mode === 'duo' && r.mates.length ? '和' + r.mates.join('、') + '一起玩' : '單人故事', `${r.rounds} 輪`, d && !isNaN(d) ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : ''].filter(Boolean).join('　')]; let n = 0;
+    const L = ['《' + r.title + '》', [r.mode === 'duo' && r.mates.length ? '和' + r.mates.join('、') + '一起玩' : '單人故事', `${r.rounds} 輪`, dateText(r.played_at)].filter(Boolean).join('　')]; let n = 0;
     if (r.summary) L.push('', r.summary);
     r.content.forEach(c => { if (c.r !== n) { n = c.r; L.push('', `── 第 ${n} 輪 ──`); } L.push(c.k === 'npc' || c.k === 'mate_say' ? `${c.who}：「${c.t}」` : c.k === 'mine' ? `【你的選擇】${c.t}` : c.k === 'mate' ? `【${String(c.who).split('・')[0]}的選擇】${c.t}` : c.k === 'rule' || c.k === 'note' ? `（${c.t}）` : c.t); });
     L.push('', '── ' + endText(r) + ' ──'); if (r.ending_note) L.push(r.ending_note); L.push('', '由鏡伴 Meeror 保存'); return L.join('\r\n');
@@ -129,5 +130,5 @@
     const system = { async roomClosed(room) { const l = await store.find('story_links', { room_id: room }); if (l.length) await store.batch(l.map(x => ({ del: 'story_links', id: x.id }))); return l.length; } };
     return { api, system, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   }
-  return { TABLES, INDEX, ROUTES, CLOSE_HOURS, closingAt, isDue, leftText, fromTree, fromAI, shareView, myPicks, endText, toText, fileName, scrub, create };
+  return { dateText, TABLES, INDEX, ROUTES, CLOSE_HOURS, closingAt, isDue, leftText, fromTree, fromAI, shareView, myPicks, endText, toText, fileName, scrub, create };
 });

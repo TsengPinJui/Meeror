@@ -8,8 +8,8 @@
  * 劇本的遊玩紀錄不在這裡，StorySession 與 StoryEvent 對應 schema.js 的 stories、story_rounds、event_log、decision_log。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js')); else root.MeerorEngine.social = make(root.MeerorEngine.schema);
-})(typeof self !== 'undefined' ? self : this, function (SCHEMA) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./day.js')); else root.MeerorEngine.social = make(root.MeerorEngine.schema, root.MeerorEngine.day);
+})(typeof self !== 'undefined' ? self : this, function (SCHEMA, DAY) {
   const bad = m => Object.assign(new Error(m), { user: true });
   const text = (v, max) => Array.from(String(v == null || typeof v === 'object' ? '' : v).replace(/\r/g, '').trim()).slice(0, max).join('');
   const line = (v, max) => text(String(v == null || typeof v === 'object' ? '' : v).replace(/\s+/g, ' '), max);
@@ -217,9 +217,9 @@
   }
   /* 畫面用的格式。伺服器與模擬後端都回傳 chat_messages 的資料列，由這裡轉換，畫面不需要知道資料從哪裡來。
      who：mine 我的 Twin、theirs 對方的 Twin、me 我本人、partner-human 對方本人、note 只給自己 Twin 的補充、system 只有自己看得到的提示 */
-  const p2 = n => String(n).padStart(2, '0'), sameDay = (a, b) => a.toDateString() === b.toDateString();
-  const clockOf = iso => { const d = new Date(iso), t = d.getHours() + ':' + p2(d.getMinutes()); return sameDay(d, new Date()) ? t : d.getMonth() + 1 + '/' + d.getDate() + ' ' + t; };
-  const ago = iso => { const d = new Date(iso), m = Math.floor((Date.now() - d) / 6e4); if (!iso || isNaN(d)) return ''; if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; if (sameDay(d, new Date())) return Math.floor(m / 60) + ' 小時前'; const y = new Date(); y.setDate(y.getDate() - 1); return sameDay(d, y) ? '昨天' : d.getFullYear() === y.getFullYear() ? d.getMonth() + 1 + '/' + d.getDate() : d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
+  const p2 = n => String(n).padStart(2, '0');
+  const clockOf = iso => { const p = DAY.parts(iso), t = p.h + ':' + p2(p.min); return DAY.dayOf(iso) === DAY.today() ? t : p.m + '/' + p.d + ' ' + t; };
+  const ago = iso => { const d = new Date(iso), m = Math.floor((Date.now() - d) / 6e4); if (!iso || isNaN(d)) return ''; if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; const day = DAY.dayOf(iso), now = DAY.today(), y = DAY.shift(now, -1), p = DAY.parts(iso); return day === now ? Math.floor(m / 60) + ' 小時前' : day === y ? '昨天' : (day.slice(0, 4) === y.slice(0, 4) ? '' : p.y + '/') + p.m + '/' + p.d; };
   function view(m, uid, kind, from) {
     const own = m.sender_id === uid, { text: t, ...rest } = m.content, o = { id: m.id, room_id: m.room_id, sender_id: m.sender_id, type: m.type, sent_at: m.sent_at, by_twin: m.by_twin, ai_label: m.ai_label, time: clockOf(m.sent_at), me: own && !m.by_twin && m.type !== 'system', ...rest };
     if (t != null) o.t = t; if (m.type !== 'text' && m.type !== 'system') o.kind = m.type; if (kind === 'group' && !own && from) o.from = from;

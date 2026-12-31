@@ -4,11 +4,11 @@
  *   rmem AI 記憶（persona_memories）、rplay 劇本紀錄（由劇本系統保存）。
  * ===================================================================== */
 window.MEEROR_RECORDS = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, CH, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat } = C, R = window.MeerorEngine.social, KEEP = R.KEEP_DAYS;
+  const { API, S, V, VIEWS, SHEETS, A, CH, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat } = C, R = window.MeerorEngine.social, DAY = window.MeerorEngine.day, KEEP = R.KEEP_DAYS;
   const T = { rchat: '聊天紀錄', rtwin: 'Twin 互動紀錄', rmem: 'AI 記憶', rplay: '劇本紀錄' }, WD = '日一二三四五六';
-  const dayKey = iso => { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const dayName = iso => { const d = new Date(iso); return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日（${WD[d.getDay()]}）`; };
-  const hm = iso => { const d = new Date(iso); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const dayKey = iso => DAY.dayOf(iso);
+  const dayName = iso => { const p = DAY.parts(iso); return `${p.y} 年 ${p.m} 月 ${p.d} 日（${WD[new Date(DAY.dayOf(iso)).getUTCDay()]}）`; };
+  const hm = iso => { const p = DAY.parts(iso); return p.h + ':' + String(p.min).padStart(2, '0'); };
   const byDay = (l, at) => { const m = new Map(); l.forEach(x => { const k = dayKey(x[at]); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return [...m.values()]; };
   const page = (r, html, back) => `<div class="psoc">${subTop(T[r], back || 'data-a="recBack"')}<div class="pad">${html}</div></div>`;
   /* 從哪裡進來就回到哪裡 */
@@ -30,7 +30,7 @@ window.MEEROR_RECORDS = function (C) {
     if (!c) return page('rchat', `<p class="note">只有你看得到。訊息保留 ${KEEP} 天，到期後會自動刪除。你自己說的話，隔天會整理成 Persona，不會存下對話原文，可以在 AI 記憶關閉。</p>${X.rooms.map(r => `<button class="recr" data-a="recRoom" data-v="${esc(r.id)}">${av(r.type === 'twin-self' ? 'T' : r.name, r.hue, 48, r.type === 'twin-self' ? 'ai' : '')}<span class="grow"><b>${esc(r.type === 'twin-self' ? S.twin.name || '我的 Twin' : r.name)}</b><small>${r.count == null ? '' : r.count + ' 則・'}最後互動 ${esc(r.time)}</small></span>${ic('chev')}</button>`).join('') || '<p class="empty">還沒有聊天紀錄</p>'}`);
     const days = byDay(X.msgs.slice().sort((a, b) => a.sent_at < b.sent_at ? -1 : 1), 'sent_at'), l = X.day ? days.filter(d => dayKey(d[0].sent_at) === X.day) : days, min = dayKey(R.cutoff());
     return page('rchat', `<div class="row between"><h2 class="pfh" style="margin:0">${esc(c.type === 'twin-self' ? S.twin.name || '我的 Twin' : c.name)}</h2><button class="btn sm ghost" data-a="recGo" data-v="${esc(c.id)}">${ic('chat')}前往聊天室</button></div>
-      <div class="row" style="margin-top:12px"><label class="grow"><span class="sr">選擇日期</span><input class="inp" type="date" min="${min}" max="${dayKey(new Date())}" value="${X.day}" data-c="recDay"></label>${X.day ? '<button class="btn sm line" data-a="recDayAll">全部日期</button>' : ''}</div>
+      <div class="row" style="margin-top:12px"><label class="grow"><span class="sr">選擇日期</span><input class="inp" type="date" min="${min}" max="${DAY.today()}" value="${X.day}" data-c="recDay"></label>${X.day ? '<button class="btn sm line" data-a="recDayAll">全部日期</button>' : ''}</div>
       ${l.map(d => `<h3 class="recd">${dayName(d[0].sent_at)}</h3>${d.map(m => `<div class="recm ${m.type === 'system' ? 'sys' : ''}"><div class="row between"><b>${esc(who(m, c))}${m.by_twin ? ' <span class="badge ai">AI</span>' : ''}</b><time>${hm(m.sent_at)}</time></div><p>${esc(what(m))}</p></div>`).join('')}`).join('') || `<p class="empty">${X.day ? '這一天沒有訊息' : `${KEEP} 天內沒有訊息`}</p>`}`, 'data-a="recRooms"');
   };
 

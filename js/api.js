@@ -92,7 +92,7 @@
       act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從推薦頁送出，之後可以反悔
       deck: () => req('GET', '/match/deck'),                                       // 目前這一組（最多 10 位）{ cards, done: [{ user, action, status }], more, passed }
       nextDeck: () => req('POST', '/match/deck'),                                  // 換一組，多回傳 { changed, left }
-      daily: day => req('GET', '/match/daily?day=' + encodeURIComponent(day)),      // 精選對象，首頁與配對頁共用，最多 3 位 { day, none, items: [{ user, status: none｜liked｜matched }] }，day 是當地日期
+      daily: day => req('GET', '/match/daily?day=' + encodeURIComponent(day)),      // 精選對象，首頁與配對頁共用，最多 3 位 { day, none, items: [{ user, status: none｜liked｜matched }] }，day 是今天的日期（js/engine/day.js）
       explore: () => req('GET', '/match/explore'),                                 // 探索：目前可以出現的人，依相容度排序 [user]
       undo: () => req('POST', '/match/deck/undo')                                  // 反悔這一組的上一位；配對成功的不能反悔
     },
