@@ -228,6 +228,7 @@ function paintStage() {
 }
 function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
+  if (V.route === 'pgen' && V.pg.el && $('.mstage') !== V.pg.el) $('.mstage').replaceWith(V.pg.el);   // 重畫時留著正在演出的鏡子
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
   mountBody(); fitMatch(); SWIPE.sync(); PICKS.sync();
@@ -486,8 +487,7 @@ function holoBody(g) {
   const k = B3.kind(g), rings = [[24, 92, 1.5, .8], [72, 90, .7, .35], [124, 96, .7, .25], [176, 96, .7, .2], [316, 88, .7, .3], [372, 92, .7, .4]];
   const arc = (y, rx, ry, front) => `M${100 - rx} ${y}A${rx} ${ry} 0 0 ${front ? 0 : 1} ${100 + rx} ${y}`;
   const half = front => `<g fill="none" stroke="currentColor">${rings.map(([y, rx, w, o]) => `<path d="${arc(y, rx, 11, front)}" stroke-width="${w}" opacity="${front ? o : o * .55}"/>`).join('')}
-    <path d="${arc(412, 80, 14, front)}" stroke-width="1.6" opacity=".9"/><path d="${arc(412, 58, 9.5, front)}" stroke-width=".8" opacity=".5"/>
-    <g class="hscan"><path d="${arc(0, 88, 13, front)}" stroke-width="5" opacity=".25"/><path d="${arc(0, 88, 13, front)}" stroke-width="1.8" stroke="#fff"/></g></g>`;
+    <path d="${arc(412, 80, 14, front)}" stroke-width="1.6" opacity=".9"/><path d="${arc(412, 58, 9.5, front)}" stroke-width=".8" opacity=".5"/></g>`;
   let dots = '', s = 3;
   for (let i = 0; i < 22; i++) { s = (s * 9301 + 49297) % 233280; const x = s % 200; s = (s * 9301 + 49297) % 233280; const y = s % 430; dots += `<circle class="tw" style="animation-delay:${(i % 7) * .35}s" cx="${x}" cy="${y}" r="${i % 3 ? .8 : 1.3}" fill="currentColor"/>`; }
   return `<div class="hbody h-${k}" role="img" aria-label="立體人體示意，可以左右拖曳轉動，只是視覺效果">
@@ -495,11 +495,12 @@ function holoBody(g) {
     <div class="hcv"><img src="assets/body/${k}.webp" alt="" draggable="false"></div>
     <svg class="hfront" viewBox="0 0 200 440" aria-hidden="true">${half(true)}</svg></div>`;
 }
+const bodyData = () => { const has = bodyFill().done; return { sex: field('gender').value, fill: Object.fromEntries(Object.entries(PARTS).map(([k, ids]) => [k, ids.filter(id => has[id]).length / ids.length])) }; };
 function mountBody() {
-  const el = $('#view .hcv'); if (!el) return; const has = bodyFill().done;
-  B3.mount(el, { sex: field('gender').value, fill: Object.fromEntries(Object.entries(PARTS).map(([k, ids]) => [k, ids.filter(id => has[id]).length / ids.length])) }).then(() => { if (V.scanDue && el.isConnected && !V.gen) playScan(); });
+  const el = $('#view .hcv'); if (!el || (V.route === 'pgen' && V.pg.full)) return;   // 鏡前的完整演出由 playGen 自己掛上
+  B3.mount(el, bodyData()).then(() => { if (V.scanDue && el.isConnected && !V.gen) playScan(); });
 }
-/* 只有 AI 更新 Persona 或個人簡介更新時掃一次，掃完停下。人不在 Persona 分頁時先記著，下次打開再補掃 */
+/* 只有 AI 更新 Persona 或個人簡介更新時，鏡面掃過一次就停。人不在 Persona 分頁時先記著，下次打開再補 */
 function playScan(note = true) {
   V.scanDue = false; if (B3.scan()) return true; if (!note) return false;
   const b = $('#view .hbody'); if (!b || b.querySelector('.hnote')) return;   // 減少動態效果或不支援立體畫面：改用文字提示
@@ -520,14 +521,14 @@ function infoCard(id) {
 }
 function pOverview() {
   const p = S.persona, g = V.gen;
-  const stages = ['初始化數位輪廓', '全身掃描', '人格解析', '人格建構', '生成完成'];
+  const stages = ['整理你的資料', '人格解析', '人格建構', '更新完成'];
   const text = g ? g.text : p.desc;
   return `<div class="holo"><div class="side">${['age', 'height', 'weight'].map(infoCard).join('')}</div>
     <div class="body">${holoBody(field('gender').value)}</div>
     <div class="side">${['gender', 'mbti', 'zodiac'].map(infoCard).join('')}</div></div>
     <div class="hdone"><span>資料完成度</span><span class="track"><i style="width:${bodyFill().pct}%"></i></span><b>${bodyFill().pct}%</b></div>
-    <p class="note" style="text-align:center;padding:0 24px">人體與掃描只是視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
-    ${g ? `<div class="gen" aria-live="polite"><b>Persona 生成中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
+    <p class="note" style="text-align:center;padding:0 24px">人體與鏡子只是視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
+    ${g ? `<div class="gen" aria-live="polite"><b>Persona 更新中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
     ${pDesc(g, text)}${g ? '' : pLearned()}
     <div class="pdesc two"><div><p class="hd ro"><b>核心特質</b></p><div class="tags">${p.traits.map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">還沒有整理</small>'}</div></div>
       <div><button class="hd" data-a="twinChat" aria-label="興趣領域。和我的 Twin 聊聊"><b>興趣領域</b>${ic('chat')}</button><div class="tags">${String(field('interests').value || '').split(/[、,，]/).map(t => t.trim()).filter(Boolean).map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">尚未填寫</small>'}</div></div></div>
@@ -549,24 +550,41 @@ function pLearned() {
       ${open ? `${st ? `<p class="use" role="status">${st}</p>` : ''}${(more ? l : l.slice(0, 4)).map(x => `<div class="lrow"><span class="lk ${x.kind}">${x.kind === 'said' ? '你說過' : 'AI 推測'}</span><span class="grow">${esc(x.content)}</span><button class="ibtn" data-a="learnForget" data-v="${esc(x.id)}" aria-label="刪除：${esc(x.content)}">${ic('close')}</button></div>`).join('')}
       <div class="btns">${l.length > 4 ? `<button class="btn ghost sm" data-a="learnMore" aria-expanded="${!!more}">${more ? '只看最近 4 則' : `全部 ${l.length} 則`}</button>` : ''}<button class="btn ghost sm" data-a="recMem">${on ? '管理 AI 記憶' : '到 AI 記憶查看'}</button></div>` : ''}</div>`;
 }
-/* 打開 Persona 時檢查。整理有新內容就掃描一次，同一次整理不重複掃 */
+/* 打開 Persona 時檢查。整理有新內容時鏡面掃過一次，同一次整理不重複 */
 async function checkDigest() {
   if (V.dig === 'busy') return; const slow = setTimeout(() => { V.dig = 'busy'; if (onOver()) render(); }, 1200), seen = () => { try { const at = (S.persona.digest || {}).at; if (at && localStorage.getItem('meeror.digest') !== at) { localStorage.setItem('meeror.digest', at); return true; } } catch (e) {} return false; };
   let st = 'none'; try { V.digRun = true; st = (await API.persona.organize()).status; if (st === 'done' || st === 'server') { const p = await API.persona.get(); Object.assign(S.persona, { learned: p.learned, digest: p.digest, desc: V.gen ? S.persona.desc : p.desc }); } } catch (e) { console.error(e); st = 'fail'; }
   clearTimeout(slow); V.digRun = false; const was = V.dig; V.dig = st; if (onOver() && (st !== 'wait' || was === 'busy')) render(); if (seen()) scanBody();
 }
 const onOver = () => V.route === 'persona' && V.ptab === 'overview' && !V.gen;
-/* 建立 Persona 時的生成畫面：沿用黑底全息人體，可以略過 */
-const GEN_STAGES = ['初始化數位輪廓', '全身掃描', '人格解析', '人格建構', '生成完成'];
-const genList = n => `<div class="gen" aria-live="polite"><b>${n >= 4 ? 'Persona 已生成' : 'Persona 生成中'}</b><ol>${GEN_STAGES.map((t, i) => `<li class="${i < n ? 'done' : i === n ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>`;
-VIEWS.pgen = () => `<div class="persona pgen"><div class="body">${holoBody(field('gender').value)}</div>
-  ${genList(V.pg.stage)}<div class="pdesc card"><p id="pg-t" class="caret">${esc(V.pg.text)}</p></div><p class="note">掃描只是視覺示意，不使用相機，也不讀取生物特徵</p><button class="obskip" data-a="genSkip">略過動畫</button></div>`;
-async function playGen(desc) {
-  const reduce = calm(), g = V.pg = { stage: 0, text: '', skip: false }; go('pgen');
-  const live = () => !g.skip && V.route === 'pgen';
-  for (let i = 1; i <= 4 && live(); i++) { await sleep(reduce ? 60 : 480); if (live()) { g.stage = i; if (i === 1) playScan(false); const el = $('.pgen .gen'); if (el) el.outerHTML = genList(i); } }
-  for (let i = 0; i <= desc.length && live() && !reduce; i += 4) { g.text = desc.slice(0, i); const t = $('#pg-t'); if (t) t.textContent = g.text; await sleep(22); }
-  if (live()) { const t = $('#pg-t'); if (t) t.textContent = desc; await sleep(reduce ? 60 : 700); }
+/* 生成 Persona 的畫面。第一次是完整版：人站在鏡前，鏡中的倒影成形，鏡面掃過後成為一模一樣的另一位（js/body.js 的 mirror）。
+ * 已經有 Persona 的人重新生成時只看到鏡面掃過一次。動畫跟著真正的結果走：還沒回來就停在倒影成形中，失敗時倒影散去並可以重試。 */
+const GEN_STAGES = ['站到鏡前', '映出輪廓', '倒影成形', '鏡中復刻', '生成完成'], GEN_MAX = 60000, GEN_SLOW = 8000;
+const noSkip = g => g.skip || g.err || g.n >= 5 || calm();
+const inTime = p => Promise.race([p, sleep(GEN_MAX).then(() => { throw new Error('生成逾時'); })]);
+const genBox = g => g.err ? `<div class="gen fail" role="alert"><b>這次沒有生成成功</b><p>你填的資料已經存好了，可以再試一次。</p><div class="row"><button class="btn sm grow" data-a="genPick" data-v="retry">再試一次</button><button class="btn sm ghost grow" data-a="genPick" data-v="later">稍後再生成</button></div></div>`
+  : `<div class="gen" aria-live="polite"><b>${g.n >= 5 ? 'Persona 已生成' : 'Persona 生成中'}</b><ol>${GEN_STAGES.map((t, i) => `<li class="${i < g.n ? 'done' : i === g.n ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol>${g.slow ? '<p class="note">這次比較久，倒影還在成形，請再等一下。</p>' : ''}</div>`;
+VIEWS.pgen = () => { const g = V.pg, k = B3.kind(field('gender').value), pic = `<img src="assets/body/${k}.webp" alt="" draggable="false">`; return `<div class="persona pgen" data-a="genSkip">${g.full ? `<div class="mstage h-${k}" role="img" aria-label="立體人體站在鏡子前，鏡中的倒影逐漸成為一模一樣的另一位，只是視覺效果"><div class="hcv">${pic}</div><div class="mtwo">${pic}${pic}</div></div>` : `<div class="body">${holoBody(field('gender').value)}</div>`}
+  <div id="pg-box">${genBox(g)}</div><div class="pdesc card"><p id="pg-t" class="${g.n >= 5 ? '' : 'caret'}">${esc(g.text)}</p></div><p class="note">鏡中成形的是你的 Persona，也就是 AI 對你的理解。鏡子只是視覺示意，不使用相機，也不讀取生物特徵</p><button class="obskip" data-a="genSkip" ${noSkip(g) ? 'hidden' : ''}>略過動畫</button></div>`; };
+/* work 真正去生成並存檔，回傳描述。生成好回傳 true；失敗後選「稍後再生成」回傳 false */
+async function playGen(work, full = true) {
+  const g = V.pg = { n: 0, text: '', full, skip: false, err: false, slow: false }; go('pgen');
+  const here = () => V.pg === g && V.route === 'pgen', paint = () => { if (!here()) return; $('#pg-box').innerHTML = genBox(g); $('.pgen .obskip').hidden = noSkip(g); }, to = n => { if (n > g.n) { g.n = n; paint(); } };
+  const type = async () => { for (let i = 0; i <= g.desc.length && here() && !g.skip && !calm(); i += 4) { g.text = g.desc.slice(0, i); $('#pg-t').textContent = g.text; await sleep(22); } };
+  let ctl = null, typing = null; const done = new Promise(ok => { g.end = ok; }), skipped = new Promise(ok => { g.skipNow = ok; });
+  if (full) { g.el = $('.mstage'); B3.mirror($('.mstage .hcv'), bodyData(), e => { if (e === 'done') return g.end(); to(3); typing = type(); }).then(c => { ctl = c; if (c && g.over) c.finish(); }).catch(e => console.error(e)); }
+  let desc; for (;;) {
+    let wait = true; const run = g.run = (g.run || 0) + 1; [[600, 1], [1300, 2]].forEach(([ms, n]) => setTimeout(() => { if (g.run === run && !g.err) to(n); }, calm() ? 0 : ms)); setTimeout(() => { if (wait) { g.slow = true; paint(); } }, GEN_SLOW);
+    try { desc = await inTime(work()); wait = false; break; } catch (e) {
+      wait = false; console.error(e); g.err = true; g.slow = false; if (ctl) ctl.fail(); paint(); const pick = new Promise(ok => { g.pick = ok; }); if (!here() || await pick !== 'retry') return false;
+      g.err = g.skip = false; g.n = 0; if (ctl) ctl.again(); paint();
+    }
+  }
+  g.desc = desc; g.slow = false; g.over = true;
+  if (full && ctl && !g.skip && !calm()) { ctl.ready(); await Promise.race([done, skipped, sleep(9000)]); if (typing) await typing; }   // 演出最長不到 5 秒；畫面被捲走或停住時也會往下走
+  if (full && ctl) ctl.finish(); else if (full && here()) $('.mstage').classList.add('two'); else if (!full) playScan();
+  g.text = desc; to(5); if (here()) { const t = $('#pg-t'); t.textContent = desc; t.className = ''; H.play('ok'); await Promise.race([sleep(calm() || !full ? 1200 : 900), g.skip ? sleep(350) : skipped]); }
+  return true;
 }
 function pDetail() {
   const groups = ['基本資料', '背景資料', '相處風格'];
@@ -1411,8 +1429,10 @@ async function mergeImport(parsed, sel) {
   S.persona = await API.persona.save(S.persona);
   return keep.length;
 }
-A.obImportOk = async () => { const n = await mergeImport(V.ob.parsed, V.ob.sel); if (!S.onb || S.onb.persona !== 'done') { S.persona.desc = (await API.persona.generate()).desc; S.persona = await API.persona.save(S.persona); }   // 已經有 Persona 的人，匯入不改寫描述
-  await playGen(S.persona.desc); if (V.ob.solo) toast('已加入 ' + n + ' 項資料'); await personaStep('done'); };
+const hasPersona = () => !!(S.onb && S.onb.persona === 'done');
+const makePersona = async () => { const { desc } = await API.persona.generate(); S.persona.desc = desc; S.persona = await API.persona.save(S.persona); return desc; };
+A.obImportOk = async () => { const n = await mergeImport(V.ob.parsed, V.ob.sel); if (hasPersona()) V.scanDue = true; else if (!await playGen(makePersona)) return personaStep('skipped');   // 已經有 Persona 的人，匯入不改寫描述，下次打開 Persona 時鏡面掃過一次
+  if (V.ob.solo) toast('已加入 ' + n + ' 項資料'); await personaStep('done'); };
 A.obTag = v => { V.ob.picks[v] = !V.ob.picks[v]; if (!V.ob.picks[v]) V.ob.custom = V.ob.custom.filter(x => x !== v); render(); };
 /* 沒有選任何項目就等於略過 */
 A.obDone = async () => {
@@ -1442,14 +1462,13 @@ A.publicView = async () => { V.sheet = { k: 'publicView' }; renderSheet(); const
 A.regen = async () => {
   const reduce = calm();
   V.gen = { stage: 0, text: '', typing: false }; render();
-  let scanned = false;
   try {
-    const res = API.persona.generate(); res.catch(() => {});
-    for (let i = 1; i <= 4; i++) { await sleep(reduce ? 50 : 650); V.gen.stage = i; render(); if (i === 1) scanned = playScan(false); }
-    const { desc } = await res; V.gen.typing = true; render();
-    for (let i = 0; i <= desc.length; i += reduce ? desc.length : 2) { V.gen.text = desc.slice(0, i); const t = $('#pdesc-t'); if (t) t.textContent = V.gen.text; await sleep(28); }
-    V.gen.text = desc; V.gen.stage = 5; render(); await sleep(400);
-    S.persona.desc = desc; S.persona = await API.persona.save(S.persona); V.gen = null; render(); toast('Persona 已更新'); if (!scanned) playScan();
+    const res = inTime(API.persona.generate()); res.catch(() => {});
+    for (let i = 1; i <= 2; i++) { await sleep(reduce ? 50 : 650); V.gen.stage = i; render(); }   // 結果還沒回來時停在「人格建構」
+    const { desc } = await res; V.gen.stage = 3; V.gen.typing = true; render();
+    for (let i = 0; i <= desc.length; i += reduce ? desc.length || 1 : 2) { V.gen.text = desc.slice(0, i); const t = $('#pdesc-t'); if (t) t.textContent = V.gen.text; await sleep(28); }
+    V.gen.text = desc; V.gen.stage = 4; render(); await sleep(400);
+    S.persona.desc = desc; S.persona = await API.persona.save(S.persona); V.gen = null; render(); toast('Persona 已更新'); scanBody();
   } catch (e) { V.gen = null; render(); toast('沒有更新成功，請再試一次'); }
 };
 A.importParse = async () => {
@@ -1824,8 +1843,8 @@ F.quick = async (form) => {
   if (showWhole($('#q-age'), $('#q-err'), wholeErr('age', d.age))) return;
   Object.keys(d).forEach(k => { const f = field(k); if (f.id) f.value = String(d[k]).trim(); });
   S.persona = await API.persona.save(S.persona);
-  const g = await API.persona.generate(); S.persona.desc = g.desc; S.persona = await API.persona.save(S.persona);
-  await refreshMatch(); await playGen(S.persona.desc); if (V.ob.solo) toast('Persona 已建立，可以隨時修改'); await personaStep('done');
+  const match = refreshMatch().catch(e => console.error(e)); if (!await playGen(makePersona, !hasPersona())) return personaStep('skipped');
+  await match; if (V.ob.solo) toast('Persona 已建立，可以隨時修改'); await personaStep('done');
 };
 F.obCustom = form => { const v = form.elements.namedItem('t').value.trim(); if (!v) return; V.ob.picks[v] = true; if (!V.ob.custom.includes(v)) V.ob.custom.push(v); render(); };
 F.field = async (form) => {
@@ -1922,7 +1941,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isCompos
   if (e.key === 'Escape' && V.sheet) A.closeSheet(); });
 addEventListener('hashchange', () => { if (/^#(share|story)=/.test(location.hash)) return openShare(); const h = location.hash.slice(1); if (S.user && NAV.some(n => n[0] === h) && h !== V.route) go(h); });
 
-A.genSkip = () => { V.pg.skip = true; };
+A.genSkip = () => { const g = V.pg; if (g.err || g.skip) return; g.skip = true; $('.pgen .obskip').hidden = true; g.skipNow(); };
+A.genPick = v => V.pg.pick(v);
 /* 評價 */
 async function loadReviews(id, sort) {
   const d = await API.reviews.list(id, sort); d.sort = sort; d.from = V.rv && V.rv.script.id === id ? V.rv.from : V.route === 'studio' ? 'studio' : 'scripts';

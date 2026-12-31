@@ -365,7 +365,6 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .hcv canvas,.hcv img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
 .hcv canvas,.hcv.on img{opacity:0}.hcv.on canvas{opacity:1}
 .hcv img{object-fit:contain;pointer-events:none}
-.hscan{opacity:0}
 .hnote{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:6px 14px;border-radius:99px;background:rgba(8,12,32,.86);border:1px solid var(--hc);color:#fff;font-size:14px;white-space:nowrap}
 .tw{animation:tw 2.4s ease-in-out infinite}
 @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
@@ -838,6 +837,13 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .pgen{min-height:100%;display:flex;flex-direction:column;padding:16px 0 8px}
 .pgen .obskip{position:sticky;bottom:0;width:100%;margin-top:auto;background:linear-gradient(180deg,rgba(8,10,18,0),var(--deep) 14px);color:#8590b0}
 .pgen .body{width:min(46vw,190px);max-height:none}
+.mstage{position:relative;width:100%;height:clamp(250px,44vh,400px);margin:0 auto;flex:none;--hc:#2f8fb8}
+.mstage.h-m{--hc:#2f6bff}.mstage.h-f{--hc:#8b45ff}
+.mstage .hcv{inset:0;cursor:inherit}.mstage .hcv canvas{transition:opacity .25s}
+.mtwo{display:none}
+.mstage.two .hcv{visibility:hidden}.mstage.two .mtwo{display:flex;justify-content:center;gap:4%;position:absolute;inset:0}.mtwo img{flex:none;height:100%;width:auto;max-width:48%;object-fit:contain;clip-path:inset(0 2%)}.mtwo img+img{transform:scaleX(-1)}
+.pgen .gen.fail p{margin:6px 0 12px;font-size:14px;color:#cfd8f0}.pgen .gen.fail .row{gap:10px}.pgen .gen .note{margin-top:8px}
+.pgen .obskip[hidden]{display:none}
 .pgen .pdesc{min-height:104px}
 .pgen>.note{text-align:center;padding:10px 24px 0}
 .mytwin{display:flex;align-items:center;gap:14px;width:calc(100% - 36px);margin:8px 18px 6px;padding:16px;border-radius:22px;text-align:left;color:#fff;background:#1b2348}
