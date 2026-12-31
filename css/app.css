@@ -465,13 +465,14 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .ideal .slider-l{color:var(--mute)}
 
 /* ---------- 配對 ---------- */
-.mtabs{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:4px 12px 0;background:var(--bg)}.mtabs::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}
+.mtabs{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:4px 8px 0 12px;background:var(--bg)}.mtabs::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}
 .mmain{flex:1;min-width:0;display:flex}
 .mmain button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:14px;white-space:nowrap;color:#51607a}
 .mmain svg{width:23px;height:23px}.mmain .dot{position:absolute;top:2px;left:calc(50% + 8px)}
 .mmain button.on{color:var(--blue);font-weight:700}
 .mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--blue)}
-@media (max-width:360px){.mtabs{gap:6px;padding:4px 8px 0}.mtabs .slogo{--h:38px}.mmain button{font-size:13px}}
+.mlogo{flex:none;display:block;height:44px;width:auto}
+@media (max-width:360px){.mtabs{gap:2px;padding:4px 4px 0 8px}.mlogo{height:38px}.mmain button{font-size:13px}}
 .mrec{display:flex;flex-direction:column;flex:1 0 auto}
 #view:has(.mrec){display:flex;flex-direction:column}
 #view:has(.mrec)>*{flex-shrink:0}
@@ -574,7 +575,7 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .reasons{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .reasons li{display:flex;gap:8px;font-size:15px}
 .reasons li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--blue);margin-top:8px;flex:none}
-.acts3{position:sticky;bottom:0;z-index:4;display:flex;justify-content:center;align-items:center;gap:26px;align-self:center;height:86px;margin-top:-86px;padding:0 12px;pointer-events:none}
+.acts3{position:sticky;bottom:0;z-index:4;display:flex;justify-content:center;align-items:center;gap:min(62px,16vw);align-self:center;height:86px;margin-top:-86px;padding:0 12px;pointer-events:none}
 .acts3 button{pointer-events:auto}
 #view:has(.acts3)::after{display:none}
 .acts3 button{width:58px;height:58px;border-radius:50%;background:#fff;border:1px solid rgba(27,36,51,.1);box-shadow:0 8px 22px rgba(20,28,48,.26),0 2px 5px rgba(20,28,48,.16);display:grid;place-items:center;color:#46526b}

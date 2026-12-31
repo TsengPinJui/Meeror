@@ -859,7 +859,7 @@ const MTABS = [['top', '精選', 'sparkle'], ['rec', '推薦', 'cards'], ['likes
 VIEWS.match = () => {
   const n = (S.likes || []).filter(x => x.status === 'pending').length, body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
   return `<h1 class="sr">配對</h1>
-    <div class="mtabs">${barLogo(false)}<div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div></div>
+    <div class="mtabs"><img class="mlogo" src="${LOGO.icon_light}" alt="鏡伴 Meeror"><div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div><button class="ibtn" data-a="midealTop" aria-label="理想型設定" title="理想型設定">${ic('sliders')}</button></div>
     ${V.mview ? matchOne() : body ? body() : `<div class="mrec">${matchDeck()}</div>`}`;
 };
 
@@ -1345,9 +1345,12 @@ A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
 /* 從卡片的條件明細進理想型設定：上方多一個「返回配對」，回到同一個人並重新展開明細 */
 A.mideal = id => { const from = { id, tab: V.mmain, one: !!V.mview }; A.toIdeal(); V.fromCard = from; render(); };
+/* 右上角的理想型設定：回來時停在原本的分頁；開著完整卡片時回到同一個人 */
+A.midealTop = () => { if (V.mview) return A.mideal(V.mview.c.id); const tab = V.mmain; A.toIdeal(); V.fromCard = { tab }; render(); };
 A.midealBack = async () => {
   const f = V.fromCard; if (!f || holdIdeal(A.midealBack)) return;
   if (V.isaved) { try { await refreshMatch(); } catch (e) { console.warn(e.message); } if (V.fromCard !== f) return; }   // 條件剛改過，先等新的名單
+  if (!f.id) { V.mmain = f.tab; V.mopen = ''; go('match'); $('#view').scrollTop = 0; return; }
   const l = S.deck.cards, i = f.one || f.tab !== 'rec' ? -1 : l.findIndex(x => x.id === f.id); if (i > 0) l.unshift(l.splice(i, 1)[0]);
   V.mmain = f.tab; V.mopen = ''; go('match'); $('#view').scrollTop = 0; if (i < 0) A.mview(f.id);
   if (i < 0 && !V.mview) return toast('條件改變後，這個人不在目前的名單裡');
