@@ -170,7 +170,9 @@ const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" 
 /* 首頁與「我」共用的品牌列。配對頁試著拿掉（2026-12-31），要還原就把 brandBar 加回那一頁最上面 */
 const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>`;
 /* 配對頁不放通知鈴鐺，改放在聊天頁 */
-const brandBar = (right, bell = true) => `<div class="brand"><img src="${isDark() ? LOGO.horizontal_dark : LOGO.horizontal_light}" alt="Meeror"><b>鏡伴</b>${bell ? bellBtn() : ''}${right || ''}</div>`;
+/* 橫式 logo 加「鏡伴」。中文的大小與位置依圖上英文的大寫字高與基線換算，比例在 css 的 .hlogo */
+const hLogo = dark => `<span class="hlogo${dark ? ' dk' : ''}"><img src="${dark ? LOGO.horizontal_dark : LOGO.horizontal_light}" alt="Meeror"><b>鏡伴</b></span>`;
+const brandBar = (right, bell = true) => `<div class="brand">${hLogo(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
 const DARK = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
@@ -1054,7 +1056,7 @@ const stickerImg = (id, size) => stickerName(id) ? `<img class="stk" src="assets
 const stickerTray = () => { const k = V.chat.tray; return `<div class="stk-tray"><div class="stk-who" role="tablist" aria-label="貼圖角色">${Object.entries(STICKERS).map(([id, [n]]) => `<button role="tab" aria-selected="${k === id}" class="who-${id}${k === id ? ' on' : ''}" data-a="tray" data-v="${id}">${n}</button>`).join('')}</div>
   <div class="stk-grid">${STICKERS[k][1].map((n, i) => { const id = k + String(i + 1).padStart(2, '0'); return `<button data-a="sendSticker" data-v="${id}" aria-label="傳送貼圖 ${n}">${stickerImg(id, 84)}</button>`; }).join('')}</div></div>`; };
 /* 會被傳出去的內容（故事卡片、劇本邀請、分享連結打開的畫面）結尾的小品牌標示。app 內的一般頁面不放 */
-const brandMark = () => `<div class="bmark"><img src="${LOGO.horizontal_dark}" alt="Meeror"><span>鏡伴</span></div>`;
+const brandMark = () => `<div class="bmark">${hLogo(true)}</div>`;
 /* 故事：玩過的劇本紀錄。只包含自己的結局與選擇，不帶出同伴 */
 const storyCard = m => { const s = scriptById(m.script), st = m.story; return `<div class="im">${img(coverUrl(s), '')}</div><div class="in"><span class="small" style="color:#a9c4ff">${m.me ? '我' : esc(m.from || '對方')}的故事</span><br><b>${esc(s.title || st.title)}</b>${st.summary ? `<p class="small clip2" style="color:#c3cbe0">${esc(st.summary)}</p>` : ''}<p class="small" style="color:#c3cbe0">${st.end ? '結局：' + esc(st.end) : '在途中結束了故事'}</p>${(st.picks || []).length ? `<ol class="spk">${st.picks.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}${st.read ? `<button class="btn sm block" style="margin-top:10px" data-a="srShared" data-v="${esc(st.read)}">閱讀故事</button>` : ''}${s.id ? `<button class="btn sm ${st.read ? 'glass ' : ''}block" style="margin-top:10px" data-a="openScript" data-v="${esc(s.id)}">看這部劇本</button>` : ''}${brandMark()}</div>`; };
 /* 貼圖、圖片、故事共用的訊息外框 */

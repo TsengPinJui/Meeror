@@ -8,7 +8,7 @@
 index.html            頁面骨架與載入順序
 css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖
-                      scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）
+                      scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集；brand-tc 只有「鏡伴」兩字，取自 Noto Sans TC Black，配 logo 用。授權見 OFL.txt）
                       music/（8 首背景音樂，來源與授權見 CREDITS.md）
                       logo/（正式 logo 的去背版：horizontal 橫式、word 只有英文字、icon 圖示，light／navy 用在淺底、dark／glow 用在深底；app_icon_192.png 是 favicon 與 app 圖示。原始檔在 source/，程式不載入）
                       intro_*.webp（導覽頁插畫，取自設計稿）
