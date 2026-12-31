@@ -4,7 +4,7 @@
  * 資料一律經過 API.studio；AI 沒有接上時直接說明，不用範本內容代替。
  * ===================================================================== */
 window.MEEROR_STUDIO = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, F, I, CH, $, esc, ic, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, startRate, freshRoute } = C;
+  const { H, FEEL, M, API, S, V, VIEWS, SHEETS, A, F, I, CH, $, esc, ic, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, startRate, freshRoute, sleep } = C;
   const D = window.MeerorEngine.schema, MOD = D.MODULES, X = API.studio;
   const sheet = s => { V.sheet = s; renderSheet(); }, open = r => { V.sheet = null; freshRoute(); go(r); }, top = () => { $('#view').scrollTop = 0; };
   const nl = t => esc(t).replace(/\n/g, '<br>'), para = t => String(t || '').split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
@@ -117,7 +117,7 @@ window.MEEROR_STUDIO = function (C) {
     const chars = () => `${s.characters.map((c, i) => `<div class="stchar ${ST.open === c.id ? 'on' : ''}"><div class="row between"><button type="button" class="grow" data-a="stChar" data-v="${c.id}" aria-expanded="${ST.open === c.id}"><b>${esc(val(m, 'name', c.id) || `第 ${i + 1} 位角色`)}</b><span class="small mute">${esc(val(m, 'identity', c.id) || '還沒有身分')}</span></button><button type="button" class="ibtn" data-a="stCharDel" data-v="${c.id}" aria-label="移除這位角色">${ic('close')}</button></div>${ST.open === c.id ? `<div class="stack">${ai.ai.ready ? `<button type="button" class="btn sm line" data-a="stAssist" data-v="characters||${c.id}" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'characters.' + c.id ? 'AI 思考中' : '請 AI 補上空白欄位'}</button>` : ''}${Object.keys(M.fields).map(k => fieldUI(m, k, c.id)).join('')}</div>` : ''}</div>`).join('')}
       ${s.suggestions.filter(x => x.module === 'characters').map(x => sugUI(x)).join('')}<div class="row"><button type="button" class="btn line grow" data-a="stCharAdd">${ic('plus')}新增角色</button>${ai.ai.ready ? `<button type="button" class="btn line grow" data-a="stAssist" data-v="characters||" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'characters' ? 'AI 思考中' : '請 AI 提議角色'}</button>` : ''}</div>`;
     return `<div class="lib cask">${subTop(s.parent_title ? `衍生《${esc(s.parent_title)}》` : '創建劇本', 'data-a="stExit"', `<span class="small mute stsave" id="st-save" role="status">${ST.saved}</span>`)}
-      <nav class="ststeps" aria-label="步驟">${STEPS.map((x, i) => `<button data-a="stGo" data-v="${i}" class="${i === ST.step ? 'on' : ''}" ${i === ST.step ? 'aria-current="step"' : ''} aria-label="${MOD[x].label}${miss(x) ? '，還有必填' : ''}"><i></i></button>`).join('')}</nav>
+      <nav class="ststeps" aria-label="步驟">${STEPS.map((x, i) => `<button data-a="stGo" data-v="${i}" class="${i === ST.step ? 'on' : ''}${miss(x) ? ' miss' : ''}" ${i === ST.step ? 'aria-current="step"' : ''} aria-label="${MOD[x].label}${miss(x) ? '，還有必填' : ''}"><i></i></button>`).join('')}</nav>
       <div class="pad grow stform"><p class="small mute">第 ${ST.step + 1} 步，共 ${STEPS.length} 步</p><h1>${M.label}</h1><p class="note">${M.hint}</p>${ST.step ? '' : noAI()}
       ${ai.ai.ready ? `<div class="row stways">${ST.step === 0 ? `<button type="button" class="btn sm line" data-a="stTalk">${s.interview ? '回到 AI 訪談' : '改用 AI 訪談'}</button>` : ''}${m === 'characters' || m === 'interaction' ? '' : `<button type="button" class="btn sm line" data-a="stAssist" data-v="${m}||" ${ST.busy ? 'disabled' : ''}>${ST.busy === m ? 'AI 思考中' : '請 AI 補上空白欄位'}</button>`}</div>` : ''}
       ${m === 'world' && s.canon ? `<div class="stcanon"><b>原作的核心世界觀</b>${para(s.canon)}<p class="note">會一起交給 AI，不能修改。</p></div>` : ''}
@@ -194,7 +194,7 @@ window.MEEROR_STUDIO = function (C) {
    * 預覽與正式生成
    * ===================================================================== */
   function vPreview() {
-    const s = ST.s, w = now(), lic = MOD.license.fields, edit = m => `<button class="btn sm line" data-a="stGo" data-v="${STEPS.indexOf(m)}" aria-label="修改${MOD[m].label}">修改</button>`;
+    const s = ST.s, w = now(), lic = MOD.license.fields, edit = m => `<button class="sthelp" data-a="stGo" data-v="${STEPS.indexOf(m)}" aria-label="修改${MOD[m].label}">修改</button>`;
     const sec = (t, m, body) => `<section class="strev"><div class="row between"><h2>${t}</h2>${edit(m)}</div>${body}</section>`, dl = (m, keys, quiet) => { const l = keys.filter(k => D.applies(D.field(m, k), w) && !D.isEmpty(s[m][k])); return l.length ? `<dl class="dinfo">${l.map(k => `<div><dt>${D.field(m, k).label}</dt><dd>${D.field(m, k).type === 'list' ? s[m][k].map(x => esc(x)).join('<br>') : nl(D.show(D.field(m, k), s[m][k]))}</dd></div>`).join('')}</dl>` : quiet ? '' : '<p class="note">還沒有填寫</p>'; };
     return `<div class="lib cask">${subTop('劇本預覽', `data-a="stGo" data-v="${STEPS.length - 1}"`, `<span class="small mute stsave" id="st-save" role="status">${ST.saved}</span>`)}<div class="stcover">${img(coverSrc(s.basic.cover), '')}<div><h1>${esc(s.basic.title || '還沒命名')}</h1><p>${esc([...s.basic.genres, D.isDuo(s) ? '雙人' : '單人', ...s.basic.themes].join('・'))}</p></div></div>
       <div class="pad grow stform">${s.missing.length ? `<div class="stnote"><p>生成前還需要：</p><div class="chips">${s.missing.map(x => `<button class="chip" data-a="stGo" data-v="${STEPS.indexOf(x.module)}">${x.label}</button>`).join('')}</div></div>` : ''}
@@ -237,17 +237,17 @@ window.MEEROR_STUDIO = function (C) {
   let asked = '';
   function actions(w) {
     const x = INFO[w.id], k = w.id + (V.sheet && V.sheet.t || (V.sheet ? V.sheet.t = Date.now() : '')); if (asked !== k) { asked = k; info(w.id); }
-    const going = x ? x.items.filter(i => i.status === 'playing') : [], duo = w.mode === '雙人', dark = 'style="background:rgba(255,255,255,.1);color:#fff"';
-    return `<p class="small" style="color:#c3cbe0">${!x ? '正在讀取遊玩紀錄' : x.stats.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${x.stats.avg_rounds} 輪・${x.stats.finished} 次完成`}</p>${ai.ai.ready ? '' : '<p class="note">這裡還沒有接上 AI，暫時不能開始新的一輪。</p>'}
-      ${going.slice(0, 3).map(i => `<button class="btn block" data-a="stResume" data-v="${i.id}">${ic('play')}接著玩（第 ${i.round} 輪）</button>`).join('')}<button class="btn block" ${going.length ? dark : ''} data-a="stPlayAsk" data-v="${w.id}">${going.length ? '開始新的故事' : `${ic('play')}${duo ? '開始雙人體驗' : '開始單人體驗'}`}</button>${duo && ai.online ? `<button class="btn block" ${dark} data-a="stJoinAsk">輸入邀請碼加入</button>` : ''}`;
+    const going = x ? x.items.filter(i => i.status === 'playing') : [], duo = w.mode === '雙人';
+    return `<p class="small dmeta">${!x ? '正在讀取遊玩紀錄' : x.stats.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${x.stats.avg_rounds} 輪・${x.stats.finished} 次完成`}</p>${ai.ai.ready ? '' : '<p class="note">這裡還沒有接上 AI，暫時不能開始新的一輪。</p>'}
+      ${going.slice(0, 3).map(i => `<button class="btn block" data-a="stResume" data-v="${i.id}">${ic('play')}接著玩（第 ${i.round} 輪）</button>`).join('')}<button class="btn block ${going.length ? 'glass' : ''}" data-a="stPlayAsk" data-v="${w.id}">${going.length ? '開始新的故事' : `${ic('play')}${duo ? '開始雙人體驗' : '開始單人體驗'}`}</button>${duo && ai.online ? `<button class="btn block glass" data-a="stJoinAsk">輸入邀請碼加入</button>` : ''}`;
   }
-  async function readAI(w) { V.rd = { ai: await X.publicView(w.id), w, from: V.route === 'studio' ? 'studio' : 'scripts' }; open('reader'); }
+  async function readAI(w, only) { V.rd = { ai: await X.publicView(w.id), w, only: !!only, from: V.route === 'studio' ? 'studio' : 'scripts' }; open('reader'); }
   const readOld = VIEWS.reader;
   VIEWS.reader = () => {
     if (!V.rd || !V.rd.ai) return readOld(); const r = V.rd.ai, w = V.rd.w, dl = l => l.length ? `<dl class="dinfo">${l.map(x => `<div><dt>${esc(x.label)}</dt><dd>${nl(x.text)}</dd></div>`).join('')}</dl>` : '<p>作者沒有補充</p>';
-    return `<div class="lib">${subTop('劇本介紹', 'data-a="readBack"')}<article class="pad read"><h1>${esc(w.title)}</h1><p class="note">這部劇本由 AI 依玩家的選擇即時推進，沒有固定的分支。角色秘密、隱藏內容和結局條件不會顯示。</p>${para(r.intro)}
+    return `<div class="lib longread">${subTop('劇本介紹', 'data-a="readBack"', C.readBtn)}<article class="pad read"><h1>${esc(w.title)}</h1><p class="note">這部劇本由 AI 依玩家的選擇即時推進，沒有固定的分支。角色秘密、隱藏內容和結局條件不會顯示。</p>${para(r.intro)}
       ${r.canon ? `<section><h2>原作的核心世界觀</h2>${para(r.canon)}</section>` : ''}<section><h2>世界觀</h2>${dl(r.world)}</section>${r.characters.length ? `<section><h2>角色</h2>${r.characters.map(c => `<p><b>${esc(c.name)}</b>${c.identity ? '・' + esc(c.identity) : ''}<br>${esc([c.appearance, c.personality].filter(Boolean).join('　'))}</p>`).join('')}</section>` : ''}
-      <section><h2>開場</h2>${para(r.opening)}<p><b>你要做的事：</b>${esc(r.goal)}</p>${r.players.map((p, i) => `<p><b>${r.players.length > 1 ? `第${'一二'[i]}位玩家` : '你的身分'}：</b>${esc(p)}</p>`).join('')}</section><section><h2>互動與 AI 敘事</h2>${dl(r.interaction.concat(r.ai))}</section></article></div>`;
+      <section><h2>開場</h2>${para(r.opening)}<p><b>你要做的事：</b>${esc(r.goal)}</p>${r.players.map((p, i) => `<p><b>${r.players.length > 1 ? `第${'一二'[i]}位玩家` : '你的身分'}：</b>${esc(p)}</p>`).join('')}</section><section><h2>互動與 AI 敘事</h2>${dl(r.interaction.concat(r.ai))}</section>${V.rd.only ? C.brandMark() : ''}</article></div>`;
   };
 
   /* =====================================================================
@@ -262,11 +262,19 @@ window.MEEROR_STUDIO = function (C) {
   A.stJoinAsk = () => sheet({ k: 'stJoin' });
   SHEETS.stJoin = () => `<h3>輸入邀請碼</h3><form data-s="stJoin" class="stack"><label class="f" for="st-code">邀請碼</label><input class="inp" id="st-code" name="code" maxlength="12" autocapitalize="characters" autocomplete="off"><label class="f" for="st-jn">你的名字</label><input class="inp" id="st-jn" name="name" maxlength="60" value="${esc(myName())}"><p class="use">${N.NAME_HINT}</p><button class="btn block">加入故事</button></form>`;
   F.stJoin = async f => { try { enter(await X.join({ code: f.code.value, name: f.name.value }), true); } catch (e) { failToast(e); } };
-  async function begin(id, d) { try { const st = await X.startStory(id, d); if (API.scripts.markPlayed) API.scripts.markPlayed(id).catch(e => console.warn(e.message)); enter(st, true); } catch (e) { failToast(e); } }
-  A.stResume = async id => { try { ai = await X.status(); enter(await X.story(id)); } catch (e) { failToast(e); } };
-  function enter(st, run) { clearTimeout(AS && AS.poll); AS = { st, busy: false, err: '', seat: '', text: '', scene: '', from: V.route === 'aistory' ? 'studio' : V.route === 'create' ? 'studio' : V.route }; if (V.route === 'create') ST = null; open('aistory'); paintScene(); watch(); if (run && st.phase === 'settling') return advance(); }
+  async function begin(id, d) { try { const st = await X.startStory(id, d); if (API.scripts.markPlayed) API.scripts.markPlayed(id).catch(e => console.warn(e.message)); await door(st, id); } catch (e) { failToast(e); } }
+  /* 走進 AI 故事也用同一個入口，門後是劇本的封面 */
+  async function door(st, id) { const url = C.coverUrl(scriptById(id)), a = $('#app'), src = M.pick($('#sheet .poster')) || (url && { url, rect: { left: '0px', top: '0px', width: a.clientWidth + 'px', height: a.clientHeight * .8 + 'px' } }); H.play('gate'); await M.gate(src, () => enter(st, false)); if (st.phase === 'settling') return advance(); }
+  A.stResume = async id => { try { ai = await X.status(); const st = await X.story(id); await door(st, st.script_id); } catch (e) { failToast(e); } };
+  function enter(st, run) { FEEL.reset(); clearTimeout(AS && AS.poll); AS = { st, busy: false, err: '', seat: '', text: '', scene: coverUrl(scriptById(st.script_id)) || '', from: V.route === 'aistory' ? 'studio' : V.route === 'create' ? 'studio' : V.route }; if (V.route === 'create') ST = null; open('aistory'); paintScene(); watch(); if (run && st.phase === 'settling') return advance(); }
   const live = me => V.route === 'aistory' && AS === me;
-  async function paintScene() { const me = AS, r = me.st.rounds[me.st.rounds.length - 1]; if (!r) return; try { const x = await API.scenes.resolve(r.scene); me.scene = x && x.asset ? API.scenes.url(x.asset) : ''; if (live(me)) { const el = $('#as-bg'); if (el) el.innerHTML = img(me.scene, ''); } } catch (e) { console.warn(e.message); } }
+  async function paintScene() { const me = AS, r = me.st.rounds[me.st.rounds.length - 1]; if (!r) return; try { const x = await API.scenes.resolve(r.scene); me.scene = x && x.asset ? API.scenes.url(x.asset) : ''; if (live(me)) { const el = $('#as-bg'); if (el && el.dataset.s !== me.scene) await swap(el, me); if (live(me) && $('#as-bg')) FEEL.scene($('#as-bg'), sceneNow()); } } catch (e) { console.warn(e.message); } }
+  /* 換場：新的場景載好後才淡入，和真人房間相同 */
+  const lay = u => `<div class="aslay">${img(u, '')}</div>`;
+  async function swap(el, me) {
+    const url = me.scene, old = [...el.querySelectorAll('.aslay')], t = document.createElement('template'); t.innerHTML = lay(url); const n = t.content.firstChild, im = n.querySelector('img'); el.dataset.s = url; if (im) { im.loading = 'eager'; await Promise.race([im.decode().catch(() => {}), sleep(600)]); }
+    if (el.dataset.s !== url || !el.isConnected) return; el.prepend(n); old.forEach(o => { n.before(o); }); const f = old.some(o => o.firstChild) ? M.an(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'linear' }) : null; if (im) M.an(im, [{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 2400, easing: M.E.std }); M.over(f).then(() => old.forEach(o => o.remove()));
+  }
   /* 只有連線的故事需要等對方：定時讀取，離開畫面就停 */
   function watch() {
     const me = AS; clearTimeout(me.poll); if (me.st.link !== 'online' || me.st.status !== 'playing') return;
@@ -274,9 +282,15 @@ window.MEEROR_STUDIO = function (C) {
   }
   async function took(me, st) {
     const was = me.st; me.st = st; const next = st.round !== was.round; if (next) { me.seat = ''; me.text = ''; me.since = 0; } if (st.phase === 'settling' && !me.since) me.since = Date.now();
-    if (live(me)) { render(); if (next || st.status !== was.status) top(); paintScene(); }
+    if (live(me)) { render(); if (next || st.status !== was.status) top(); paintScene(); if (next || st.status !== was.status) arrive(st, was); }
     if (was.status === 'playing' && st.status !== 'playing' && st.rounds.length) try { await API.scripts.recordPlay({ script_id: st.script_id, end: st.ending ? st.ending.name : '由玩家結束', ended_by: st.ended_by, picks: [] }); await refreshScripts(); const w = scriptById(st.script_id); if (w.id && !w.mine && w.publication_status !== 'draft') { startRate(w.id); me.rate = true; } delete INFO[st.script_id]; if (live(me)) render(); } catch (e) { console.warn(e.message); }
   }
+  /* 新的一輪：文字一段一段出現，最後才是選項；場景的氣氛改變時畫面跟著變 */
+  function arrive(st, was) {
+    const v = $('#view'), r = st.rounds[st.rounds.length - 1]; if (st.status !== 'playing') return FEEL.ending(() => $('.asend h1'));
+    if (st.round === was.round || !r) return; M.beat(v, r.round === 1, { lines: '.asbeats>*', acts: '.asact>*' }); FEEL.turn(r.scene, $('#as-bg'), false);
+  }
+  const sceneNow = () => { const r = AS && AS.st.rounds[AS.st.rounds.length - 1]; return r ? r.scene : null; };
   async function advance() {
     const me = AS; if (me.busy) return; me.busy = true; me.err = ''; if (live(me)) { render(); const v = $('#view'); v.scrollTop = v.scrollHeight; }
     let st = null; try { st = await X.advance(me.st.id); } catch (e) { if (e.status === 409) me.since = Date.now(); else me.err = e.message; }
@@ -286,10 +300,10 @@ window.MEEROR_STUDIO = function (C) {
   async function choose(d) {
     const me = AS; if (me.busy) return; me.busy = true; let st = null;
     try { st = await X.choose(me.st.id, { ...d, round: me.st.round, ...(me.st.mine.length > 1 ? { seat: turn(me.st) } : {}) }); } catch (e) { failToast(e); }
-    me.busy = false; if (!st) return; me.text = ''; me.seat = ''; await took(me, st); if (st.phase === 'settling') return advance(); if (live(me)) render();
+    me.busy = false; if (!st) { if (live(me)) render(); return; } me.text = ''; me.seat = ''; await took(me, st); if (st.phase === 'settling') return advance(); if (live(me)) render();
   }
-  A.asPick = i => choose({ index: +i }); I.asText = el => { AS.text = el.value; };
-  F.asOwn = f => { const t = f.querySelector('textarea').value.trim(); if (!t) return toast('先寫下你想做的事'); return choose({ text: t }); };
+  A.asPick = (i, el) => { if (!AS.busy) { FEEL.pick(el); if (el) { el.classList.add('on'); el.parentNode.classList.add('sent'); } } return choose({ index: +i }); }; I.asText = el => { AS.text = el.value; };
+  F.asOwn = f => { const t = f.querySelector('textarea').value.trim(); if (!t) return toast('先寫下你想做的事'); H.play('pick'); return choose({ text: t }); };
   A.asSeat = v => { AS.seat = v; render(); };
   const turn = st => st.need.find(x => st.mine.includes(x) && !st.chosen.includes(x)) || '', nameOf = (st, x) => (st.players.find(p => p.seat === x) || {}).name || '', shortOf = (st, x) => N.shortName(nameOf(st, x));
   const beats = l => l.map(b => b.who === 'narrator' ? para(b.text) : `<p class="say"><b>${esc(b.who)}</b>${nl(b.text)}</p>`).join('');
@@ -297,7 +311,7 @@ window.MEEROR_STUDIO = function (C) {
 
   /* 雙人故事的思考時間：從輪到自己開始倒數。時間到只提醒，不替玩家決定 */
   const left = () => { const st = AS.st, k = st.round + turn(st); if (AS.tk !== k) { AS.tk = k; AS.t0 = Date.now(); } const n = Math.ceil(st.think_seconds - (Date.now() - AS.t0) / 1000); return n > 0 ? `思考時間還有 ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : '思考時間到了，請儘快決定'; };
-  setInterval(() => { const el = AS && V.route === 'aistory' && $('#as-time'); if (el) { const t = left(); if (el.textContent !== t) el.textContent = t; } }, 500);
+  setInterval(() => { const el = AS && V.route === 'aistory' && $('#as-time'); if (el) { const t = left(); if (el.textContent !== t) el.textContent = t; FEEL.clock(Math.max(0, Math.ceil(AS.st.think_seconds - (Date.now() - AS.t0) / 1000)), el); } }, 500);
 
   VIEWS.aistory = () => {
     if (!AS) return `<div class="lib">${subTop('故事', 'data-a="go" data-v="scripts"')}<p class="empty">請從劇本頁開始</p></div>`;
@@ -307,27 +321,27 @@ window.MEEROR_STUDIO = function (C) {
       : duoHere && st.need.length > 1 && AS.seat !== who ? `<div class="aspass"><h2>輪到${esc(shortOf(st, who))}</h2><p class="note">${st.chosen.length ? '上一位已經選好，內容會在結算後一起揭曉。' : '兩位各自選擇，另一位先不要看。'}</p><button class="btn block" data-a="asSeat" data-v="${who}">我是${esc(shortOf(st, who))}</button></div>`
       : `<h2 class="asask">${st.mode === 'duo' && duoHere ? esc(shortOf(st, who)) + '，' : ''}你要怎麼做？</h2>${st.think_seconds ? `<p class="note" id="as-time" role="timer">${left()}</p>` : ''}<div class="asopts">${r.choices.map((c, i) => `<button data-a="asPick" data-v="${i}">${esc(c)}</button>`).join('')}</div>
         <form class="stcomp" data-s="asOwn"><label class="sr" for="as-own">自訂行動</label><textarea class="inp" id="as-own" rows="2" maxlength="200" placeholder="或者，寫下你自己的行動" data-i="asText">${esc(AS.text)}</textarea><button class="btn">行動</button></form><p class="note">自訂行動會多花點數，費率還沒公布，目前不會扣點。</p>`;
-    return `<div class="lib asview"><div class="asbg" id="as-bg">${img(AS.scene, '')}</div><div class="asbody">${subTop(esc(st.title), 'data-a="asLeave"', end ? '' : `${C.musicBtn()}<button class="ibtn" data-a="asState" aria-label="故事狀態">${ic('book')}</button><button class="ibtn" data-a="asMenu" aria-label="更多">${ic('more')}</button>`)}
+    return `<div class="lib asview"><div class="asbg" id="as-bg" data-s="${esc(AS.scene)}">${lay(AS.scene)}</div><div class="asbody">${subTop(esc(st.title), 'data-a="asLeave"', end ? '' : `${C.musicBtn()}<button class="ibtn" data-a="asState" aria-label="故事狀態">${ic('book')}</button><button class="ibtn" data-a="asMenu" aria-label="更多">${ic('more')}</button>`)}
       <div class="asplace"><b>${esc(st.state.place || '')}</b><span>${[st.round ? `第 ${st.round} 輪` : '', st.state.time].filter(Boolean).map(esc).join('・')}</span></div>
       ${st.rounds.length > 1 ? `<button class="stskip aslog" data-a="asLog">回顧前面的故事</button>` : ''}
       ${st.phase === 'waiting' ? `<div class="aspass"><h2>邀請對方加入</h2>${st.join_code ? `<p class="ascode">${esc(st.join_code)}</p><button class="btn block" data-a="asCopy">複製邀請碼</button>` : ''}<p class="note">對方加入後，故事就會開始。</p></div>` : ''}
       ${r ? `${st.rounds.length > 1 ? picks(st, st.rounds[st.rounds.length - 2]) : ''}<article class="asbeats">${beats(r.beats)}</article>` : ''}
       ${other && other.wants_end && !end ? `<div class="stnote"><p>${esc(N.shortName(other.name))}想結束故事。</p><button class="btn sm line" data-a="asEndGo">同意結束</button></div>` : ''}
-      <div class="asact" aria-live="polite">${end ? `<div class="asend"><span class="small">${st.ending ? (D.ENDINGS.find(o => o[0] === st.ending.type) || [0, ''])[1] + '結局' : '由玩家結束'}</span><h1>${esc(st.ending ? st.ending.name : '故事停在這裡')}</h1>${st.ending ? para(st.ending.reason) : ''}<p class="note">一共走過 ${st.round} 輪。</p>${C.keepBox(st.id, 'ai')}<button class="btn block" data-a="asLog">回顧整個故事</button>${AS.rate ? `<button class="btn line block" data-a="reviewsOpen" data-v="${st.script_id}">評價這部劇本</button>` : ''}<button class="btn line block" data-a="asLeave">離開</button></div>` : st.phase === 'settling' ? `${r ? picks(st, r) : ''}${settle()}` : st.phase === 'choosing' ? ask() : ''}</div></div></div>`;
+      <div class="asact" aria-live="polite">${end ? `<div class="asend"><span class="small">${st.ending ? (D.ENDINGS.find(o => o[0] === st.ending.type) || [0, ''])[1] + '結局' : '由玩家結束'}</span><h1>${esc(st.ending ? st.ending.name : '故事停在這裡')}</h1>${st.ending ? para(st.ending.reason) : ''}<p class="note">一共走過 ${st.round} 輪。</p>${C.keepBox(st.id, 'ai')}<button class="btn ghost block" data-a="asLog">回顧整個故事</button>${AS.rate ? `<button class="btn line block" data-a="reviewsOpen" data-v="${st.script_id}">評價這部劇本</button>` : ''}<button class="btn line block" data-a="asLeave">離開</button></div>` : st.phase === 'settling' ? `${r ? picks(st, r) : ''}${settle()}` : st.phase === 'choosing' ? ask() : ''}</div></div></div>`;
   };
-  A.asLeave = async () => { const f = AS.from; clearTimeout(AS.poll); if (f === 'studio') { try { await refresh(); } catch (e) { console.warn(e.message); } } open(['studio', 'scripts', 'home', 'derive'].includes(f) ? f : 'scripts'); };
+  A.asLeave = async () => { const f = AS.from; FEEL.reset(); clearTimeout(AS.poll); if (f === 'studio') { try { await refresh(); } catch (e) { console.warn(e.message); } } open(['studio', 'scripts', 'home', 'derive'].includes(f) ? f : 'scripts'); };
   A.asCopy = async () => { try { await navigator.clipboard.writeText(AS.st.join_code); toast('已複製邀請碼'); } catch (e) { toast('無法自動複製，請手動抄下邀請碼'); } };
   A.asLog = () => sheet({ k: 'asLog' });
   SHEETS.asLog = () => `<h3>${esc(AS.st.title)}</h3><div class="asbeats">${AS.st.rounds.map(r => `<h4 class="sth4">第 ${r.round} 輪</h4>${beats(r.beats)}${picks(AS.st, r)}`).join('')}</div>`;
   A.asState = () => sheet({ k: 'asState' });
   SHEETS.asState = () => { const x = AS.st.state, me = AS.st.players.filter(p => AS.st.mine.includes(p.seat)), Q = { active: '進行中', done: '已完成', failed: '失敗' }; return `<h3>故事狀態</h3>${x.situation ? `<p>${esc(x.situation)}</p>` : ''}${me.map(p => `<p class="small mute">${esc(N.shortName(p.name))}：${esc(p.identity)}</p>`).join('')}<h4 class="sth4">目標</h4>${x.quests.map(q => `<p>${esc(q.text || q.title || q.name || '')}<span class="small mute">　${Q[q.status] || ''}</span></p>`).join('') || '<p class="note">還沒有</p>'}<h4 class="sth4">遇過的人</h4>${x.characters.map(c => `<p><b>${esc(c.name)}</b><span class="small mute">　${esc([c.status, c.place, c.attitude].filter(Boolean).join('・'))}</span></p>`).join('') || '<p class="note">還沒有</p>'}<h4 class="sth4">已經知道的事</h4>${(Array.isArray(x.facts) ? x.facts.map(f => [f.key, f.value]) : Object.entries(x.facts || {})).map(([k, v]) => `<p>${esc(k)}：${esc(v)}</p>`).join('') || '<p class="note">還沒有</p>'}`; };
   A.asMenu = () => sheet({ k: 'asMenu' });
-  SHEETS.asMenu = () => { const st = AS.st, mine = st.players.find(p => p.me), on = st.link === 'online'; return `<h3>要離開嗎？</h3><p class="small">進度會自動保存，之後可以從劇本頁接著玩。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="asLeave">先離開</button>${on && mine && mine.wants_end ? '<button class="btn line block" data-a="asEndCancel">取消結束的請求</button>' : `<button class="btn danger block" data-a="asEndGo">${on && st.players.length > 1 ? '提出結束故事' : '結束這個故事'}</button>`}</div>${on && st.players.length > 1 ? '<p class="note">兩位玩家都同意才會結束。</p>' : ''}`; };
+  SHEETS.asMenu = () => { const st = AS.st, mine = st.players.find(p => p.me), on = st.link === 'online'; return `<h3>故事選單</h3>${C.READ.rows()}<div class="setgrp"><div>${C.feelRows()}</div></div><p class="small mute" style="margin-top:14px">離開時進度會自動保存，之後可以從劇本頁接著玩。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="asLeave">先離開</button>${on && mine && mine.wants_end ? '<button class="btn line block" data-a="asEndCancel">取消結束的請求</button>' : `<button class="btn danger block" data-a="asEndGo">${on && st.players.length > 1 ? '提出結束故事' : '結束這個故事'}</button>`}</div>${on && st.players.length > 1 ? '<p class="note">兩位玩家都同意才會結束。</p>' : ''}`; };
   A.asEndGo = async () => { const me = AS; try { const st = await X.end(me.st.id, {}); V.sheet = null; await took(me, st); render(); if (st.status === 'playing') toast('已送出，等對方同意'); } catch (e) { failToast(e); } };
   A.asEndCancel = async () => { try { AS.st = await X.end(AS.st.id, { cancel: true }); V.sheet = null; render(); } catch (e) { failToast(e); } };
 
   /* 刪除還沒公開的作品時，引擎裡的設定和試玩紀錄一起刪除 */
   const removeWork = id => X.remove(id);
   const playing = () => AS && AS.st.status === 'playing' ? { genres: scriptById(AS.st.script_id).genres } : null;   // 背景音樂用
-  return { refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing };
+  return { refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, sceneNow };
 };

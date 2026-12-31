@@ -6,7 +6,7 @@
  *   故事分享（story）和劇本邀請（invite）是兩種訊息：前者只能閱讀，後者接受後是全新的故事。
  * ===================================================================== */
 window.MEEROR_STORIES = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, storyCard, canRich } = C, T = window.MeerorEngine.stories, X = API.stories;
+  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, TIPS, qm, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich } = C, T = window.MeerorEngine.stories, X = API.stories;
   const kept = {}, load = l => Promise.all([...new Set(l.map(x => x.script_id))].map(id => ensureScript(id))), th = id => `<span class="th">${img(coverUrl(scriptById(id)), '')}</span>`;
   const day = iso => { const d = new Date(iso); return iso && !isNaN(d) ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : ''; }, left = at => `<b data-close="${esc(at)}">${T.leftText(at)}</b>`;
   const state = x => x.status === 'waiting' ? '等待加入' : x.status === 'playing' ? `第 ${x.kind === 'tree' ? x.round + 1 : x.round} 輪` : x.end ? '結局：' + x.end : '已經結束';
@@ -47,8 +47,8 @@ window.MEEROR_STORIES = function (C) {
     const x = s.x, v = esc(x.kind + '|' + x.id), closing = !!x.closing_at, ok = x.record_id && !x.stale;
     return `<h3>${esc(x.title)}</h3><p class="small mute">${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${closing ? `・聊天室還有 ${left(x.closing_at)}關閉` : ''}</p><div class="stack" style="margin-top:14px">
       ${x.status === 'playing' && !closing ? `<button class="btn block" data-a="${x.kind === 'ai' ? 'stResume' : 'startRoom'}" data-v="${x.kind === 'ai' ? esc(x.id) : esc(x.script_id) + '|player|' + esc(x.id)}">${ic('play')}接著玩</button>` : ''}
-      ${ok ? `<button class="btn ghost block" data-a="srOpen" data-v="${esc(x.record_id)}">${ic('book')}閱讀與分享</button>` : `<button class="btn ${x.status === 'playing' && !closing ? 'ghost' : ''} block" data-a="skKeep" data-v="${v}">${ic('star')}${x.stale ? '更新保存的內容' : '保存到我的故事'}</button><button class="btn ghost block" data-a="srTemp" data-v="${v}">${ic('book')}閱讀到目前為止</button>`}
-      <button class="btn ghost block" data-a="skDown" data-v="${v}">${ic('import')}下載</button>
+      ${ok ? '' : `<button class="btn ${x.status === 'playing' && !closing ? 'ghost' : ''} block" data-a="skKeep" data-v="${v}">${ic('star')}${x.stale ? '更新保存的內容' : '保存到我的故事'}</button>`}
+      <div class="row pair">${ok ? `<button class="btn ghost grow" data-a="srOpen" data-v="${esc(x.record_id)}">${ic('book')}閱讀與分享</button>` : `<button class="btn ghost grow" data-a="srTemp" data-v="${v}">${ic('book')}先閱讀</button>`}<button class="btn ghost grow" data-a="skDown" data-v="${v}">${ic('import')}下載</button></div>
       ${x.status === 'completed' && x.kind === 'tree' && !ok && X.discard ? `<button class="btn danger block" data-a="skDropAsk">刪除這個故事</button>` : ''}</div>
       ${ok ? '<p class="note" style="margin-top:10px">已保存到我的故事。</p>' : `<p class="note" style="margin-top:10px">${x.room_id ? '故事暫存在聊天室，不會自動永久保存。' : '還沒有保存到我的故事。'}</p>`}`;
   };
@@ -74,15 +74,16 @@ window.MEEROR_STORIES = function (C) {
   SHEETS.rsSwitch = s => `<h3>和${esc(s.name)}的其他故事</h3>${s.l.length ? `<p class="small mute">目前這個故事會保留進度，每個故事的選擇各自分開。</p><div class="stack" style="margin-top:10px">${s.l.map(x => `<button class="srow" data-a="startRoom" data-v="${esc(x.script_id)}|player|${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><span class="small mute">${esc(state(x))}</span></span>${ic('chev')}</button>`).join('')}</div>` : '<p class="mute" style="margin-top:8px">沒有其他進行中的故事。可以在聊天室邀請對方玩另一部劇本。</p>'}`;
 
   /* ---------- 我的故事 ---------- */
+  TIPS.mystories = ['我的故事', '聊天室裡的故事是暫存的，不會自動永久保存。', `有人退出聊天室 ${T.CLOSE_HOURS} 小時後，沒保存的故事會刪除。`, '保存後不受聊天室關閉影響，可以重讀、下載和分享。'];
   const MINE = ['mystories', 'sread'];
   async function fill() { const [list, temp] = await Promise.all([X.list(), X.unsaved()]); await load(list.concat(temp)); V.mine = Object.assign(V.mine || {}, { list, temp }); list.forEach(r => { kept[r.source_id] = r.id; }); }
   A.myStories = attempt(async () => { const from = MINE.includes(V.route) ? (V.mine || {}).from : V.route === 'chatroom' ? 'chat' : ['room', 'aistory', 'summary'].includes(V.route) ? 'scripts' : V.route; await fill(); V.mine.from = from; V.sheet = null; go('mystories'); $('#view').scrollTop = 0; });
   A.myBack = () => go((V.mine || {}).from || 'home');
   VIEWS.mystories = () => {
     const M = V.mine; if (!M) return `<div class="lib">${subTop('我的故事', 'data-a="go" data-v="home"')}</div>`;
-    return `<div class="lib">${subTop('我的故事', 'data-a="myBack"')}<div class="pad skmine">
-      ${M.temp.length ? `<h2>還沒保存</h2><p class="note">聊天室裡的故事是暫存的。有人退出 ${T.CLOSE_HOURS} 小時後，沒保存的會刪除。</p>${M.temp.map(x => `<button class="recr" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><small>${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${x.stale ? '・有新進度' : ''}</small>${x.closing_at ? `<span class="skleft">還有 ${left(x.closing_at)}關閉</span>` : ''}</span>${ic('chev')}</button>`).join('')}` : ''}
-      <h2>已保存</h2>${M.list.map(r => `<button class="recr" data-a="srOpen" data-v="${esc(r.id)}">${th(r.script_id)}<span class="grow"><b>${esc(r.title)}</b><small>${r.mates.length ? '和' + esc(r.mates.map(window.MeerorEngine.schema.shortName).join('、')) + '・' : ''}${esc(T.endText(r))}</small><small>${day(r.played_at)}・${r.rounds} 輪</small></span>${ic('chev')}</button>`).join('') || '<p class="empty">還沒有保存的故事。玩完一部劇本後，按「保存故事」就會放在這裡。</p>'}</div></div>`;
+    return `<div class="lib">${subTop('我的故事', 'data-a="myBack"', qm('mystories'))}<div class="pad skmine">
+      ${M.temp.length ? `<h2>還沒保存</h2>${M.temp.map(x => `<button class="recr" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><small>${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${x.stale ? '・有新進度' : ''}</small>${x.closing_at ? `<span class="skleft">還有 ${left(x.closing_at)}關閉</span>` : ''}</span>${ic('chev')}</button>`).join('')}` : ''}
+      <h2>已保存</h2>${M.list.map(r => `<button class="recr" data-a="srOpen" data-v="${esc(r.id)}">${th(r.script_id)}<span class="grow"><b>${esc(r.title)}</b><small>${r.mates.length ? '和' + esc(r.mates.map(window.MeerorEngine.schema.shortName).join('、')) + '・' : ''}${esc(T.endText(r))}</small><small>${day(r.played_at)}・${r.rounds} 輪</small></span>${ic('chev')}</button>`).join('') || '<div class="empty"><p>玩完一部劇本後，按「保存故事」就會放在這裡。</p><button class="btn sm glass" data-a="go" data-v="scripts">去劇本庫看看</button></div>'}</div></div>`;
   };
 
   /* ---------- 閱讀 ---------- */
@@ -96,7 +97,7 @@ window.MEEROR_STORIES = function (C) {
     return h + (c.k === 'npc' || c.k === 'mate_say' ? `<p class="say"><b>${esc(c.who)}</b>${esc(c.t)}</p>` : c.k === 'mine' ? `<p class="skpick"><b>${own ? '你的選擇' : '分享者的選擇'}</b>${esc(c.t)}</p>` : c.k === 'mate' ? `<p class="skpick"><b>${esc(String(c.who).split('・')[0])}的選擇</b>${esc(c.t)}</p>` : c.k === 'rule' || c.k === 'note' ? `<p class="note">${esc(c.t)}</p>` : para(c.t)); }).join(''); };
   VIEWS.sread = () => {
     const d = V.sr; if (!d) return `<div class="lib">${subTop('故事', 'data-a="myStories"')}</div>`; const r = d.r, own = d.mode === 'mine' || d.mode === 'temp', shared = !own;
-    return `<div class="lib">${subTop(d.mode === 'preview' ? '分享後別人看到的樣子' : shared ? '分享的故事' : '我的故事', 'data-a="srBack"', d.mode === 'mine' ? `<button class="ibtn" data-a="srMore" aria-label="更多">${ic('more')}</button>` : '')}
+    return `<div class="lib longread">${subTop(d.mode === 'preview' ? '分享後別人看到的樣子' : shared ? '分享的故事' : '我的故事', 'data-a="srBack"', C.readBtn + (d.mode === 'mine' ? `<button class="ibtn" data-a="srMore" aria-label="更多">${ic('more')}</button>` : ''))}
       <article class="pad skread"><div class="skcover">${img(coverUrl(scriptById(r.script_id)), '')}</div><h1>${esc(r.title)}</h1><p class="note">${[own ? r.mates.length ? '和' + r.mates.map(window.MeerorEngine.schema.shortName).join('、') + '一起玩' : '單人故事' : r.mode === 'duo' ? '雙人故事' : '單人故事', `${r.rounds} 輪`, own ? day(r.played_at) : ''].filter(Boolean).map(esc).join('・')}</p>
       ${r.summary ? `<p class="sksum">${esc(r.summary)}</p>` : ''}
       ${own ? `<div class="row skact">${d.mode === 'mine' ? `<button class="btn sm grow" data-a="srShare">${ic('send')}分享</button><button class="btn sm ghost grow" data-a="skDown" data-v="rec|${esc(r.id)}">${ic('import')}下載</button>` : `<button class="btn sm grow" data-a="skKeep" data-v="${esc(d.v)}">${ic('star')}保存故事</button><button class="btn sm ghost grow" data-a="skDown" data-v="${esc(d.v)}">${ic('import')}下載</button>`}</div>` : ''}
@@ -104,7 +105,7 @@ window.MEEROR_STORIES = function (C) {
       ${r.cut ? '<p class="stnote">之後的劇情是回應兩個人的選擇寫成的，為了不透露同伴做了什麼，這裡只放開場。</p>' : ''}
       ${shared && r.picks && r.cut && r.picks.length ? `<h4 class="skround">分享者的選擇</h4><ol class="spk">${r.picks.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
       <div class="skend"><span>${r.status === 'playing' ? '' : '結局'}</span><h2>${esc(r.ending || T.endText(r))}</h2>${r.ending_note ? para(r.ending_note) : ''}</div>
-      ${d.mode === 'shared' ? `<button class="btn block" data-a="openScript" data-v="${esc(r.script_id)}">看這部劇本</button><p class="note" style="margin-top:8px">這裡只能閱讀。想玩的話，會從頭開始一個屬於你的故事。</p>` : ''}</article></div>`;
+      ${d.mode === 'shared' ? `<button class="btn block" data-a="openScript" data-v="${esc(r.script_id)}">看這部劇本</button><p class="note" style="margin-top:8px">這裡只能閱讀。想玩的話，會從頭開始一個屬於你的故事。</p>` : ''}${shared ? brandMark() : ''}</article></div>`;
   };
   A.srMore = () => sheet({ k: 'srMore' });
   SHEETS.srMore = () => `<h3>${esc(V.sr.r.title)}</h3><div class="stack" style="margin-top:12px"><button class="btn danger block" data-a="sheet" data-v="srDel">從我的故事刪除</button></div>`;

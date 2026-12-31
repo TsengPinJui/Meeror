@@ -6,8 +6,8 @@
 <title>鏡伴 Meeror 原型</title>
 <meta name="claude:search" content="鏡伴 Meeror 的手機版 Web App 原型，結合 AI 數位人格、智慧配對、真人聊天與互動劇本。可以註冊登入、建立 Persona 並設定三層隱私、調整理想型條件、瀏覽配對推薦、在深色沉浸式劇本房間做分支選擇與觀戰投票，以及在聊天中切換真人、Twin 與群組對話。外觀為藍白社交介面搭配黑底藍紫全息人體與深色劇本頁，類似社交配對 App 與互動小說。">
 <meta name="theme-color" content="#080A12">
-<link rel="icon" href="assets/logo_flat_192.png">
-<link rel="apple-touch-icon" href="assets/logo_flat_192.png">
+<link rel="icon" href="assets/logo/app_icon_192.png">
+<link rel="apple-touch-icon" href="assets/logo/app_icon_192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
@@ -16,10 +16,14 @@
 <link rel="stylesheet" href="css/social.css">
 <link rel="stylesheet" href="css/card.css">
 <link rel="stylesheet" href="css/stories.css">
+<link rel="stylesheet" href="css/feel.css">
+<link rel="stylesheet" href="css/script.css">
+<link rel="stylesheet" href="css/reading.css">
 </head>
 <body>
 <div id="app">
   <div id="stage" aria-hidden="true"></div>
+  <div id="atmos" aria-hidden="true"></div>
   <main id="view" aria-live="off"><div class="auth" style="justify-content:center;align-items:center;text-align:center"><p>鏡伴 Meeror 載入中…</p></div></main>
   <nav id="nav" aria-label="主要導覽" hidden></nav>
   <div id="sheet"></div>
@@ -47,6 +51,9 @@
 <!-- API 介面與畫面 -->
 <script src="js/api.js"></script>
 <script src="js/motion.js"></script>
+<script src="js/haptics.js"></script>
+<script src="js/feel.js"></script>
+<script src="js/reading.js"></script>
 <script src="js/music.js"></script>
 <script src="js/tour.js"></script>
 <script src="js/play.js"></script>

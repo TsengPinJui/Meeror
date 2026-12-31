@@ -1,0 +1,39 @@
+/* 故事與長文的閱讀。字級 --rs、行距 --rl 由 js/reading.js 設定；敘事用明體，對話與選項用黑體 */
+.line{font-size:calc(17px*var(--rs,1));line-height:calc(1.85*var(--rl,1))}.line.host{font-size:calc(19px*var(--rs,1));line-height:calc(1.9*var(--rl,1))}
+.line,.asbeats p,.read p{line-break:strict;overflow-wrap:anywhere;text-wrap:pretty}
+.choice,.asopts button{font-size:calc(17px*var(--rs,1))}.recap .line{font-size:calc(16px*var(--rs,1))}.recap .line.host{font-size:calc(17px*var(--rs,1))}.line.sys,.recap .line.sys{font-size:calc(14px*var(--rs,1));color:rgba(255,255,255,.8)}
+.asbeats{font-size:calc(17px*var(--rs,1));line-height:calc(1.85*var(--rl,1))}.asbeats p:not(.say,.note,.skpick){font-family:var(--serif);font-weight:500;font-synthesis:none;font-size:calc(19px*var(--rs,1));line-height:calc(1.9*var(--rl,1));letter-spacing:.02em;color:#f4f2ee}
+#sheet .asbeats{font-size:calc(16px*var(--rs,1));line-height:calc(1.8*var(--rl,1))}#sheet .asbeats p:not(.say,.note,.skpick){font-size:calc(17px*var(--rs,1))}.asbeats .aspick p:not(.say){font:inherit;letter-spacing:0}
+.tale .read section p:not(.rc,.note),.tale .read>p:not(.note){font-size:calc(17px*var(--rs,1));line-height:calc(1.85*var(--rl,1))}.tale .read .rc,.skpick{font-size:calc(16px*var(--rs,1))}.sksum{font-size:calc(16px*var(--rs,1))}
+/* 文字疊在圖上 */
+.room .story,.room .choices,.room .finale,.asplace,.asbody>.asbeats{text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 14px rgba(0,0,0,.55)}.choice.won{text-shadow:none}
+.inroom #stage::before,.asbg::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(10,11,13,.8);opacity:var(--dim,0)}#atmos,.asbg .atmos{opacity:calc(1 - var(--dim,0)*.75)}
+/* 工具列：捲動時貼在上方，讀的時候收起來 */
+.room .rtop,.asview .subtop,.longread .subtop{position:sticky;top:0;z-index:4;padding-top:8px;padding-bottom:10px;transition:transform .28s cubic-bezier(.2,0,0,1),opacity .28s}
+.room .rtop::before,.asview .subtop::before,.longread .subtop::before{content:"";position:absolute;inset:0 0 -14px;z-index:-1;background:linear-gradient(rgba(12,13,15,.96) 62%,transparent);opacity:0;transition:opacity .25s;pointer-events:none}
+html.scrolled :is(.room .rtop,.asview .subtop,.longread .subtop)::before{opacity:1}
+.rtop .t,.rtop .eyes,.rtop .mus,.rtop .ibtn,.asview .subtop>b,.rtools{transition:opacity .5s}
+html.quiet :is(.room .rtop,.asview .subtop) :is(.t,.eyes,.mus),html.quiet .asview .subtop>b,html.quiet .rtools{opacity:0}html.quiet .rtools,html.quiet :is(.room .rtop,.asview .subtop) .mus{pointer-events:none}
+html.quiet :is(.room .rtop,.asview .subtop) .ibtn:not(.mus){opacity:.55}
+html.quiet.scrolled :is(.room .rtop,.asview .subtop,.longread .subtop):not(:focus-within){transform:translateY(-110%);opacity:0;pointer-events:none}
+.rprog{position:absolute;left:0;right:0;bottom:2px;height:2px;background:var(--paper);transform:scaleX(0);transform-origin:0 50%;opacity:0;transition:opacity .25s}html.scrolled .rprog{opacity:.7}
+/* 文字還在出現時，不會誤按到還看不見的選項 */
+.beating :is(.choices,.asact,.finale){pointer-events:none}
+.beathint{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));z-index:43;transform:translateX(-50%);padding:7px 14px;border-radius:4px;background:rgba(14,15,18,.72);color:rgba(255,255,255,.86);font-size:13px;white-space:nowrap;pointer-events:none}
+/* AI 故事的場景和真人房間一樣佔滿畫面，捲動時不動 */
+.asbg{position:sticky;top:0;height:100vh;height:100dvh;margin-bottom:-100vh;margin-bottom:-100dvh}.asbg .aslay{position:absolute;inset:0 0 20%;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}.asbg img{opacity:1}
+.asbg::after{background:linear-gradient(180deg,rgba(9,10,12,.55) 0,rgba(9,10,12,.1) 18%,rgba(9,10,12,.32) 38%,rgba(14,15,18,.86) 74%,var(--deep) 100%)}.asbg .atmos{height:62%}.asplace{padding-top:25vh}
+.asopts button{transition:opacity .25s,background .25s}.asopts.sent button{opacity:.35}.asopts.sent .on{opacity:1;background:rgba(255,255,255,.12);padding-inline:14px}
+/* 我的故事與分享的故事：封面滿版，標題壓在下緣 */
+.longread{position:relative}.tale .skread .skcover{margin:-62px -18px 0;aspect-ratio:4/3;border-radius:0;position:relative}.skcover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,10,12,.6) 0,rgba(9,10,12,0) 30%,rgba(14,15,18,.3) 58%,var(--deep) 100%)}.skread h1{position:relative;margin-top:-44px;font-size:28px}
+.longread .subtop+.pad{padding-top:0}.longread .read{padding-top:12px!important}
+.ibtn.aa{font-family:var(--serif);font-size:18px;font-weight:500;letter-spacing:0}
+.rdrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}.rdrow b{font-size:15px;font-weight:500;white-space:nowrap}.rdrow .seg{flex:0 1 220px}.rdrow .seg button{flex:1;padding:0 4px;white-space:nowrap}
+.rdview{margin:14px 0 10px;padding:16px;border-radius:6px;background:rgba(255,255,255,.05);min-height:150px}
+/* 結算延續故事最後的場景 */
+.sumpage{position:relative}.sumbg{position:absolute;inset:0 0 auto;height:320px;overflow:hidden;pointer-events:none}.sumbg img{width:100%;height:100%;object-fit:cover;display:block}.sumbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,10,12,.55),rgba(14,15,18,.35) 40%,var(--deep))}
+.sumpage>:not(.sumbg){position:relative}.sumbg~.sum{padding-top:104px}
+@media (max-height:700px){.sumbg{height:250px}.sumbg~.sum{padding-top:64px}.asplace{padding-top:17vh}}
+.skread h1+.note{position:relative;margin-top:4px;color:#d5d7dc}.asbody .aslog,.asbody>.aspick b,.asplace span{color:#dfe0e4}.asbody .aslog{text-shadow:0 0 10px rgba(0,0,0,.7)}
+#sheet .rdrow .seg{background:rgba(255,255,255,.08);border-radius:6px}#sheet .rdrow .seg button{color:var(--ink2);border-radius:4px}#sheet .rdrow .seg button.on{background:var(--paper);color:var(--pink);box-shadow:none}
+.asact .stthink{font-family:var(--serif);font-size:calc(17px*var(--rs,1));color:#dfe0e4;padding:20px 0}
