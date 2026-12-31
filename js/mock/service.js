@@ -53,7 +53,7 @@ window.MockApi = (function () {
   db.reports = Array.isArray(db.reports) ? db.reports : [];
   db.ideal = migrateIdeal(db.ideal);
   /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
-  db.swipes = db.swipes || []; db.saved = db.saved || []; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
+  db.swipes = db.swipes || []; db.saved = db.saved || []; db.skipped = db.skipped || {}; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
   db.works = db.works || clone(D.works); db.links = db.links || []; db.takedowns = db.takedowns || [];
   db.progress = db.progress || sampleProgress();
   db.rooms = db.rooms || [];
@@ -122,7 +122,7 @@ window.MockApi = (function () {
   function fresh() {
     return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
       works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
-      interests: null, favs: ['s2'], swipes: [], saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
+      interests: null, favs: ['s2'], swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
 
@@ -156,10 +156,17 @@ window.MockApi = (function () {
   }
 
   /* 方向 A：對方是否符合我的條件。回傳陣列，因為標籤會拆成逐項；無偏好、沒設內容或選「不限」都回傳空陣列 */
+  /* 共同興趣：我公開的興趣和對方公開的興趣相同的有哪些。我的興趣是自由輸入，所以用包含與同義詞比對；任一方沒有公開就是 undefined */
+  function sharedInterests(c) {
+    const me = mine('interests'), l = theirs(c, 'interests'); if (!me || !Array.isArray(l) || !l.length) return undefined;
+    const al = DEF.interests.aliases, words = String(me).split(/[、，,；;\n]/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    return l.filter(t => words.some(w => w.includes(t.toLowerCase()) || Object.keys(al).some(k => al[k] === t && w.includes(k))));
+  }
   function checkMine(x, c, strict) {
     const d = DEF[x.condition_id], sel = x.selected_value, id = x.condition_id;
     if (!d || x.preference_level === 'no_preference') return [];
     const v = d.field && theirs(c, d.field);
+    if (d.condition_type === 'shared') { const l = sharedInterests(c); return [item(id, d.label, l && l.length > 0, l && l.length ? '你們都喜歡' + l.join('、') : l ? '目前沒有相同的興趣' : mine('interests') ? '' : '你還沒有公開自己的興趣', { shared: l || [] })]; }
     if (d.condition_type === 'range') {
       const a = x.min_value, b = x.max_value; if (a == null && b == null) return [];
       const lo = a == null ? -Infinity : a, hi = b == null ? Infinity : b, slack = Math.round(d.slack * (100 - strict) / 100), ok = v === undefined ? undefined : v >= lo && v <= hi;
@@ -210,7 +217,7 @@ window.MockApi = (function () {
     return {
       card: {
         id: c.id, name: pub.nickname, avatar: pub.avatar, age: show('age'), gender: show('gender'), city: show('city'), job: show('job') || '', hue: c.hue, photo: c.photo, online: c.online, isNew: c.isNew,
-        bio: pub.bio, common: c.common.slice(), genres: c.genres.slice(), score, profile: pub,
+        bio: pub.bio, common: sharedInterests(c) || [], genres: c.genres.slice(), score, profile: pub,
         reasons: [`人格相容性 ${f.persona}、關係相容性 ${f.relation}、興趣相容性 ${f.interest}`, `劇本偏好：喜歡${c.genres.join('、')}題材，${c.style}`],
         conditions: { theyFitMe: { must, nice }, iFitThem: { must: strip(back.must), nice: strip(back.nice) } },
         action: swipe ? swipe.action : null, saved: db.saved.includes(c.id)
@@ -223,6 +230,21 @@ window.MockApi = (function () {
     const all = D.candidates.filter(visible).map(c => profile(c, ideal)), ok = all.filter(x => !x.blockedByMust);   // 必要條件雙向硬篩選；未知不排除
     const loose = c => c.conditions.theyFitMe.must.some(x => x.relaxed) ? 1 : 0;   // 放寬條件後才出現的人排在完全符合的人後面
     return { results: ok.map(x => x.card).sort((a, b) => loose(a) - loose(b) || b.score - a.score), excludedCount: all.length - ok.length };
+  }
+  /* 滑卡一次一組，最多 10 張。沒看完就換組的人記在 skipped，下次排到後面再出現；滑過的人不再出現。
+   * done 是這一組滑過的紀錄，依順序，反悔時從最後一筆往回退 */
+  const DECK = 10, deckSig = () => JSON.stringify([db.ideal.conditions, db.ideal.strict]);
+  const freeCards = l => l.filter(c => !c.action);
+  function deal() {
+    const n = c => db.skipped[c.id] || 0, l = freeCards(computeMatches().results).map((c, i) => [c, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]);
+    db.deck = { sig: deckSig(), ids: l.slice(0, DECK).map(([c]) => c.id), done: [] }; save();
+  }
+  function deckNow() {
+    if (!db.deck || db.deck.sig !== deckSig()) { db.skipped = {}; deal(); }   // 理想型條件改了，就依新的條件重新發一組
+    const all = () => computeMatches().results, unseen = l => db.deck.ids.map(id => l.find(c => c.id === id)).filter(c => c && !c.action);
+    let l = all(), cards = unseen(l); if (!cards.length && !db.deck.done.length && freeCards(l).length) { deal(); l = all(); cards = unseen(l); }
+    const who = id => D.candidates.find(c => c.id === id); db.deck.done = db.deck.done.filter(x => who(x.id) && visible(who(x.id)));
+    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, status: x.status })), more: freeCards(l).length - cards.length, passed: db.swipes.filter(x => x.action === 'pass').length };
   }
   function likedMe() {
     const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
@@ -480,17 +502,30 @@ window.MockApi = (function () {
         return db.saved.slice().reverse().map(id => D.candidates.find(c => c.id === id)).filter(c => c && visible(c)).map(c => { const card = profile(c).card; return { user: card, status: db.matches.some(m => m.userId === c.id) ? 'matched' : card.action === 'like' ? 'liked' : 'none' }; });
       },
       /* action：like｜pass｜save。回傳 { status: liked｜matched｜passed｜saved｜unsaved, match? } */
-      async act(id, action) {
+      async deck() { await wait(60); return clone(deckNow()); },
+      /* 換一組。沒有其他人可以換時 changed 為 false，維持原本這一組 */
+      async nextDeck() {
+        await wait(120); const now = deckNow(); if (!now.more) return { ...clone(now), changed: false, left: 0 };
+        now.cards.forEach(c => { db.skipped[c.id] = (db.skipped[c.id] || 0) + 1; }); deal(); return { ...clone(deckNow()), changed: true, left: now.cards.length };
+      },
+      /* 反悔這一組的上一張，連同喜歡或略過一起撤銷。已經配對成功的不能撤銷 */
+      async undo() {
+        await wait(80); deckNow(); const last = db.deck.done[db.deck.done.length - 1]; if (!last) throw new Error('沒有可以反悔的卡片');
+        if (db.matches.some(m => m.userId === last.id)) throw new Error('已經配對成功，不能反悔');
+        db.deck.done.pop(); db.swipes = db.swipes.filter(x => x.to !== last.id); if (!db.deck.ids.includes(last.id)) db.deck.ids.unshift(last.id); save(); return { id: last.id };
+      },
+      async act(id, action, from) {
         await wait(80);
         if (action === 'save') { const on = !db.saved.includes(id); db.saved = db.saved.filter(x => x !== id); if (on) db.saved.push(id); save(); return { status: on ? 'saved' : 'unsaved' }; }
         const at = new Date().toISOString();
         db.swipes = db.swipes.filter(x => x.to !== id); db.swipes.push({ to: id, action, at });
         let match = null;
         if (action === 'like' && db.likesIn.some(l => l.from === id)) { match = db.matches.find(m => m.userId === id); if (!match) { match = { id: 'm' + Date.now(), userId: id, at }; db.matches.push(match); const p = D.candidates.find(c => c.id === id); if (p) startChat(p.name, p.hue); } }
+        if (from === 'deck' && db.deck) db.deck.done.push({ id, action, status: match ? 'matched' : action === 'like' ? 'liked' : 'passed' });
         save();
         return match ? { status: 'matched', match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed' };
       },
-      async resetPasses() { db.swipes = db.swipes.filter(x => x.action !== 'pass'); save(); return { ok: true }; }
+      async resetPasses() { db.swipes = db.swipes.filter(x => x.action !== 'pass'); db.deck = null; db.skipped = {}; save(); return { ok: true }; }
     },
     scripts: {
       async list() { return allWorks().filter(listed).map(present); },              // 公開劇本庫
