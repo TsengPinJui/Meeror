@@ -87,10 +87,10 @@
       saved: () => req('GET', '/match/saved'),                                      // 收藏的對象：[{ user, status: none｜liked｜matched }]，只有自己看得到
       likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, at }]
       resetPasses: () => req('DELETE', '/match/passes'),
-      act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從滑卡送出，之後可以反悔
-      deck: () => req('GET', '/match/deck'),                                       // 目前這一組（最多 10 張）{ cards, done: [{ user, action, status }], more, passed }
+      act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從推薦頁送出，之後可以反悔
+      deck: () => req('GET', '/match/deck'),                                       // 目前這一組（最多 10 位）{ cards, done: [{ user, action, status }], more, passed }
       nextDeck: () => req('POST', '/match/deck'),                                  // 換一組，多回傳 { changed, left }
-      undo: () => req('POST', '/match/deck/undo')                                  // 反悔這一組的上一張；配對成功的不能反悔
+      undo: () => req('POST', '/match/deck/undo')                                  // 反悔這一組的上一位；配對成功的不能反悔
     },
     scripts: {
       list: () => req('GET', '/scripts'),                                          // 公開劇本庫，每筆帶 rights（read、play、derive、share）

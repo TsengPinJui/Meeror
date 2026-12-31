@@ -69,7 +69,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
 | home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS`，預設為 pmatch、ideal、likes、twin。新功能適合從首頁進入時加在這裡，不改預設 |
 | match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
-| match.deck / nextDeck / undo | GET、POST /match/deck、POST /match/deck/undo | 一組最多 10 張：`{ cards, done: [{ user, action, status }], more, passed }`，`more` 是這一組以外還有幾位。nextDeck 換一組，多回傳 `{ changed, left }`。undo 撤銷這一組的上一個動作，配對成功的要拒絕。從卡片送出的 act 帶 `{ from: 'deck' }` |
+| match.deck / nextDeck / undo | GET、POST /match/deck、POST /match/deck/undo | 一組最多 10 位：`{ cards, done: [{ user, action, status }], more, passed }`，`more` 是這一組以外還有幾位。nextDeck 換一組，多回傳 `{ changed, left }`。undo 撤銷這一組的上一個動作，配對成功的要拒絕。從推薦頁送出的 act 帶 `{ from: 'deck' }` |
 | match.saved | GET /match/saved | 收藏的對象 `[{ user, status: none｜liked｜matched }]`，只有本人看得到，不受目前篩選影響 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
 | scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }` |
@@ -167,7 +167,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
-- 推薦卡片：一疊卡片，每組 10 張，只用按鍵選擇（反悔、略過、收藏、喜歡、刷新），沒有左右滑動。卡片在照片與姓名之後先逐項列出理想型條件（必要在前、加分在後），未公開的標「未知」，其他資訊在下面。暫定：同一組內可以連續反悔，配對成功後不能反悔；中途刷新時沒看的人排到後面再出現；不足 10 位時有幾位顯示幾位；理想型改變後重新發一組；沒有次數或時間限制。
+- 配對推薦：完整版面，一次一位，每組 10 位。照片滿版在上，內容往下捲動，底部固定略過、收藏、喜歡三個按鍵，反悔與刷新在頂端。只用按鍵選擇，沒有左右滑動。照片與姓名之後先逐項列出理想型條件（必要在前、加分在後），未公開的標「未知」，其他資訊在下面。暫定：同一組內可以連續反悔，配對成功後不能反悔；中途刷新時沒看的人排到後面再出現；不足 10 位時有幾位顯示幾位；理想型改變後重新發一組；沒有次數或時間限制。
 - 共同興趣（`shared` 條件）：可設為必要或加分，暫定至少一項相同就算符合。只用雙方公開的興趣比對，任一方沒有公開就是「未知」。
 - 配對：推薦只有一份清單，依理想型設定篩選與排序，沒有次分類；放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（各項權重相同，未知不列入計算）＋人格、關係、興趣各 20%，不含「你符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
 - 立體人體：即時繪製的 3D 模型，會緩慢轉動，也能左右拖曳。男藍、女紫，其他或不透露為青白。只有 AI 更新 Persona 或個人簡介更新時掃描一次（`scanBody()`）。模型由 MakeHuman 基礎人體（CC0）調整而成。

@@ -7,7 +7,7 @@
 .pfh{margin:26px 0 8px;font-size:18px}
 .pface{text-align:center;margin:8px 0 16px}.pface .av{margin:0 auto 10px}.pface h2{font-size:22px;overflow-wrap:anywhere}
 .av>img{width:100%;height:100%;object-fit:cover;display:block}
-.pview.pview h3,#sheet .pview h3,.mcard .in .pbits h3{margin:18px 0 4px;font-size:14px;font-weight:500;font-family:inherit;color:var(--mute)}
+.pview.pview h3,#sheet .pview h3,.mperson .in .pbits h3{margin:18px 0 4px;font-size:14px;font-weight:500;font-family:inherit;color:var(--mute)}
 #sheet .dk .pview h3{color:var(--dmute)}.dk .pview .ptags{color:#a9c4ff}
 .pbio{line-height:1.8;white-space:pre-line;overflow-wrap:anywhere}.pview p,.pbits p{overflow-wrap:anywhere}
 .pfup{position:relative;overflow:hidden;cursor:pointer}.pfup input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.pfup:focus-within{outline:3px solid var(--blue);outline-offset:2px}
