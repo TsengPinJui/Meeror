@@ -170,7 +170,7 @@ async function refreshScripts() { S.other = {}; [S.scripts, S.works] = await Pro
 const coverUrl = s => s && s.coverAsset ? API.scenes.url(s.coverAsset) : '';
 const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" loading="lazy">` : '';
 
-/* 首頁與「我」共用的品牌列。配對頁試著拿掉（2026-12-31），要還原就把 brandBar 加回那一頁最上面 */
+/* 首頁與「我」共用的品牌列。配對頁的 logo 接在返回鍵右邊（.mbar），不用這一列 */
 const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>`;
 /* 配對頁不放通知鈴鐺，改放在聊天頁 */
 /* 橫式 logo 加「鏡伴」。中文的大小與位置依圖上英文的大寫字高與基線換算，比例在 css 的 .hlogo */
@@ -865,7 +865,7 @@ function matchTabs() {
 VIEWS.match = () => {
   const body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
   return `<h1 class="sr">配對</h1>
-    <div class="mbar"><button class="ibtn" ${V.mview ? 'data-a="mback" aria-label="返回名單"' : 'data-a="matchBack" aria-label="返回"'}>${ic('back')}</button></div>
+    <div class="mbar"><button class="ibtn" ${V.mview ? 'data-a="mback" aria-label="返回名單"' : 'data-a="matchBack" aria-label="返回"'}>${ic('back')}</button>${barLogo(false)}</div>
     ${V.mview ? matchOne() : body ? body() : `<div class="mrec">${matchDeck()}</div>`}`;
 };
 
