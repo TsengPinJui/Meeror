@@ -293,9 +293,8 @@ window.MOCK_PLAY = function (x) {
   const limit = id => Object.assign({ hide_candidates: false, hide_profiles: false }, (work(id) || {}).match_limits);   // 劇本作者的限制優先
   const pub = id => { const f = db().persona.fields.find(f => f.id === id); return f && f.priv === 'public' && f.value ? f.value : null; };   // 只讀公開欄位
   const theirs = (p, k) => (p.persona[k] || [])[1] === 'public' ? p.persona[k][0] : null;
-  const GENRE = { '懸疑推理': ['懸疑', '推理'], '青春校園': ['青春'], '日常療癒': ['日常', '療癒'], '奇幻': ['奇幻'], '科幻': ['科幻'] };
   function taste() {
-    const g = new Set((((db().interests || {}).picks) || []).flatMap(k => GENRE[k] || [])); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) w.genres.forEach(k => g.add(k)); }); return g;
+    const g = new Set((((db().interests || {}).picks) || []).flatMap(k => window.MeerorEngine.social.STORY_GENRES[k] || [])); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) w.genres.forEach(k => g.add(k)); }); return g;
   }
   const playable = ids => D.scripts.concat(db().works).filter(w => w.mode === '雙人' && w.publication_status !== 'draft' && canPlay('me', w.id) && x.listed(work(w.id)) && (!ids || ids.includes(w.id))).map(w => w.id);
   /* 四個方向各 0 到 1，沒有資料就不列入；四項同等重要（權重暫定） */
@@ -348,7 +347,7 @@ window.MOCK_PLAY = function (x) {
     },
     async profile(userId, scriptId) {
       const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
-      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), card: x.publicProfile(p.id, p.card), genres: p.genres.slice(), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title) };
+      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), card: x.publicProfile(p.id, p.card), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title) };
     },
     /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。找到後由雙方各自確認 */
     async auto(c, skip) {

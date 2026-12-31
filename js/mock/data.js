@@ -457,7 +457,7 @@ window.MOCK_DATA = {
   };
   D.candidates.forEach((c, i) => {
     const { height, zodiac, education } = c.traits || {};
-    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education }, c.priv), interests: (c.traits || {}).interests || c.common, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
+    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
     /* 示範照片 3 到 6 張，都是插畫：主照片、換角度、以興趣為主題 */
     c.card.photos = [{ kind: 'art', hue: c.hue }, { kind: 'art', hue: c.hue, v: 1 }].concat(c.card.interests.slice(0, 1 + i % 4).map((t, n) => ({ kind: 'art', hue: (c.hue + 50 * (n + 1)) % 360, t })));
     /* 對方設為公開的理想型。沒有公開的條件不放進來 */
@@ -467,5 +467,5 @@ window.MOCK_DATA = {
     Object.assign(c.card, NOW[c.id]); delete c.persona; delete c.bio;
   });
   const about = { p1: ['推理', '細心'], p2: ['入戲', '感性'], p3: ['步調慢'], p4: ['慢熟', '好聊'], p6: ['愛討論', '穩重'] };
-  D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], tags: about[p.id] || [], extras: [], own: true }; });
+  D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], genres: p.genres, tags: about[p.id] || [], extras: [], own: true }; });
 }

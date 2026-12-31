@@ -118,3 +118,21 @@ test('照片與公開的理想型：3 到 6 張、第 1 張當頭像、舊卡片
   await store.batch([{ put: 'user_profiles', row: { ...R.cleanProfile({ nickname: '舊' }), id: 'a', avatar: ph(1)[0], photos: undefined, ideal: undefined } }]); const old = await api.profileOf('b', 'a'); assert.deepEqual([old.photos, old.ideal], [ph(1), []]);
   await api.saveDraft('a', { ...d(1), bio: '新簡介' }); await api.publish('a'); assert.equal((await api.profileOf('b', 'a')).bio, '新簡介'); await api.saveDraft('a', d(0)); await assert.rejects(api.publish('a'), /至少要 1 張/);
 });
+test('喜歡的劇本類型：只收劇本庫的分類，公開後別人才看得到，魔法棒只當素材', async () => {
+  const store = openStore(':memory:'); ['a', 'b'].forEach(u => store.users.add(u, 'h' + u)); let seen = ''; const { api } = Social.create({ store, model: { ready: async () => ({ ready: true }), complete: async o => { seen += o.prompt; return JSON.stringify({ bio: '我喜歡聽故事。', recent: '', topics: ['最近的故事'] }); } } });
+  const photos = ['AAAA', 'BBBB', 'CCCC'].map(x => ({ kind: 'photo', photo: 'data:image/jpeg;base64,' + x })), d = { nickname: '阿曾', photos, bio: '聽故事', genres: ['推理', '不存在', '科幻', '推理'] };
+  assert.deepEqual((await api.profileOf('b', 'a')).genres, []); await api.saveDraft('a', d); assert.deepEqual((await api.profile('a')).pending.genres, ['科幻', '推理']); assert.deepEqual((await api.profileOf('b', 'a')).genres, []);
+  await api.publish('a'); assert.deepEqual((await api.profileOf('b', 'a')).genres, ['科幻', '推理']); const w = await api.compose('a', d); assert.deepEqual([w.card.genres, w.card.genresFrom], [['科幻', '推理'], '']); assert.match(seen, /喜歡的劇本類型/); assert.deepEqual(R.cleanProfile({ nickname: 'x', genres: 'x' }).genres, []);
+});
+test('推算劇本類型：行為紀錄夠就用行為，不夠才用公開的興趣', async () => {
+  const act = (genres, o = { view: true }) => ({ genres, ...o }), acts = [act(['科幻']), act(['科幻', '推理']), act(['療癒'], { view: true, play: true })], me = (priv = {}) => fill({ interests: '登山、推理小說' }, priv), d = { nickname: 'x', genres: ['青春'] };
+  assert.deepEqual(R.genresByActs(acts.slice(0, 2)), []); assert.deepEqual(R.genresByActs(acts), ['科幻', '療癒']); assert.deepEqual(R.genresByActs([act(['科幻'], {}), act(['科幻']), act(['科幻'])]), []);
+  const off = { model: { ready: async () => ({ ready: false }) } }, run = async (p, a, m = off) => { const { card } = await R.composeCard(m, d, p, null, a); return [card.genres, card.genresFrom]; };
+  assert.deepEqual(await run(me(), acts), [['科幻', '療癒'], 'act']); assert.deepEqual(await run(me(), []), [['推理', '冒險'], 'persona']);
+  /* 興趣沒有公開：不拿來推，保留自己選的 */
+  assert.deepEqual(await run(fill({ interests: '登山', city: '台中' }, { interests: 'twin' }), []), [['青春'], '']);
+  assert.equal((await R.composeCard(off, d, { fields: [] }, null, acts)).only, 'genres');
+  const ai = genres => ({ model: { ready: async () => ({ ready: true }) }, ask: async (m, o) => { const v = { bio: '我喜歡登山', recent: '', topics: ['第一座山'], genres }; assert.equal(o.check(v).length, genres.includes('亂填') ? 1 : 0); return v; } });
+  assert.deepEqual(await run(me(), [], ai(['奇幻'])), [['奇幻'], 'persona']); assert.deepEqual(await run(me(), acts, ai(['奇幻'])), [['科幻', '療癒'], 'act']); await run(me(), [], ai(['亂填']));
+  const p = R.publicProfile('a', R.cleanProfile({ ...d, genresFrom: 'act' })); assert.ok(!('genresFrom' in p));
+});
