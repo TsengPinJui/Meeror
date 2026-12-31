@@ -833,6 +833,9 @@ const rateTag = s => s.rating && s.rating.count ? `<span class="rt">${ic('starf'
 /* 三層篩選取交集：分頁（推薦、雙人、單人、收藏）、類型、我玩過。切換分頁會保留類型；開了「我玩過」就依最近遊玩排序 */
 const inTab = s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'solo' ? s.mode === '單人' : V.stab === 'fav' ? s.fav : true;
 async function loadPlayed() { S.played = await API.rooms.played(); await Promise.all(S.played.map(p => ensureScript(p.script_id).catch(() => null))); }
+/* 劇本庫的分區都是一排可左右滑動的封面卡片，新增分區時共用這兩個 */
+const scriptCard = (s, sub) => `<button class="mini-cover" data-a="openScript" data-v="${esc(s.id)}"><span class="im">${img(coverUrl(s), '')}</span><span class="tx"><b>${esc(s.title)}</b><small>${sub || esc(s.genres.join('・'))}</small></span></button>`;
+const rail = (key, cards) => `<div class="hscroll rail" data-keep="${key}">${cards.join('')}</div>`;
 VIEWS.scripts = () => {
   const q = V.q.trim();
   const done = {}, base = V.played ? (S.played || []).map(p => { done[p.script_id] = p.done; return scriptById(p.script_id); }).filter(s => s.id) : S.scripts;
@@ -848,10 +851,10 @@ VIEWS.scripts = () => {
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.played && base.length) ? '沒有符合的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${V.genre || V.played ? '<button class="btn sm glass" style="margin-top:14px" data-a="filterClear">清除篩選</button>' : ''}</div>`}
     <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b><span>找真人一起玩</span></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b><span>建立、加入或觀戰</span></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
-    <div class="hscroll" data-keep="interest">${S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => `<button class="mini-cover" data-a="openScript" data-v="${s.id}"><div class="im">${img(coverUrl(s), '')}</div><span class="tx"><b>${esc(s.title)}</b><small>${esc(s.genres.join('・'))}</small></span></button>`).join('')}</div>
+    ${rail('interest', S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => scriptCard(s)))}
     <div class="sec"><h2>依關係階段</h2></div>
-    ${STAGES.map(([t, d]) => `<div class="stage"><b>${t}</b><p class="small mute">${d}</p><div class="chips" style="margin-top:8px">${S.scripts.filter(s => s.stage === t).map(s => `<button class="chip" data-a="openScript" data-v="${s.id}">${esc(s.title)}</button>`).join('') || '<span class="small mute">即將推出</span>'}</div></div>`).join('')}
-    ${S.memories.length ? `<div class="sec"><h2>共同回憶</h2></div>${S.memories.map(m => `<div class="stage row between"><button class="grow memo" data-a="openScript" data-v="${esc(m.script)}"><b>${esc(m.title)}</b><p class="small mute">結局：${esc(m.end)}${m.with ? '・和' + esc(m.with) : ''}</p></button><button class="ibtn" data-a="memDel" data-v="${esc(m.id)}" aria-label="移除這段回憶">${ic('close')}</button></div>`).join('')}<p class="note" style="padding:0 18px">只有你看得到，不會公開遊玩紀錄。</p>` : ''}
+    ${STAGES.map(([t, d], i) => { const a = S.scripts.filter(s => s.stage === t); return `<section class="stage" aria-label="${t}"><h3>${t}</h3><p class="small mute">${d}</p>${a.length ? rail('stage' + i, a.map(s => scriptCard(s))) : '<p class="small mute stage-no">即將推出</p>'}</section>`; }).join('')}
+    ${S.memories.length ? `<div class="sec"><h2>共同回憶</h2></div>${rail('memories', S.memories.map(m => `<div class="mini-cover mem">${scriptCard({ id: m.script, title: m.title, coverAsset: m.coverAsset }, `結局：${esc(m.end)}${m.with ? '・和' + esc(m.with) : ''}`)}<button class="mx" data-a="memDel" data-v="${esc(m.id)}" aria-label="移除這段回憶：${esc(m.title)}">${ic('close')}</button></div>`))}<p class="note" style="padding:0 18px">只有你看得到，不會公開遊玩紀錄。</p>` : ''}
     ${mockLine()}</div>`;
 };
 

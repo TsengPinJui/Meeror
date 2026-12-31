@@ -86,7 +86,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | studio.* | 見下方「劇本創作與 AI 遊玩」 | 路徑由 `js/engine/service.js` 的 ROUTES 產生 |
 | scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
-| rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
+| rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到。每筆帶劇本的 `title` 與 `coverAsset`，畫面用來顯示封面 |
 | chat.twinWelcome | POST /chats/twin/welcome | 新手引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
 | rooms.played | GET /me/played | 開始玩過的劇本，包含還沒玩完的 `[{ script_id, done, at }]`，最近的在前。劇本庫的「我玩過」使用 |

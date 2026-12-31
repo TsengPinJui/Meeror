@@ -699,7 +699,7 @@ window.MockApi = (function () {
       },
       async history() { return db.sessions.filter(x => x.status === 'completed').map(x => ({ id: x.id, script_id: x.script_id, cleared: !!x.cleared, end: x.end || '', picks: clone(x.picks || []), completed_at: x.completed_at })).reverse(); },
       async saveMemory(roomId, summary) { db.memories.push(Object.assign({ id: 'mem' + Date.now(), at: new Date().toISOString() }, summary)); save(); return true; },
-      async memories() { return db.memories.map((m, i) => { const w = work(m.script); return Object.assign({ id: 'old' + i, title: w ? w.title : '已移除的劇本' }, clone(m)); }).reverse(); },
+      async memories() { return db.memories.map((m, i) => { const w = work(m.script); return Object.assign({ id: 'old' + i, title: w ? w.title : '已移除的劇本', coverAsset: w ? clone(D.sceneLibrary.find(a => a.scene_asset_id === w.cover)) : null }, clone(m)); }).reverse(); },
       async removeMemory(id) { db.memories = db.memories.filter((m, i) => (m.id || 'old' + i) !== id); save(); return true; }
     },
     playmatch: play.playmatch,
