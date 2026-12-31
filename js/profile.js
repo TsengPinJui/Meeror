@@ -57,7 +57,7 @@ window.MEEROR_PROFILE = function (C) {
   /* 每一段：[名稱, 沒內容時的提示, 編輯欄]。順序由共用的卡片元件決定 */
   const EDIT = {
     recent: ['最近', () => `<h3 class="pnow">${LOOK}最近</h3>${empty('點這裡寫最近的事。沒寫就不會顯示')}`, () => area('recent', LOOK + '最近', L.recent, '最近在忙什麼、迷上什麼', USE + '。留空就不顯示')],
-    basics: ['基本資料', () => `<h3>基本資料</h3>${empty('點這裡選擇要公開的基本資料')}`, d => `<b>基本資料</b>${R.PROFILE_BASICS.map(b => { const x = d.basics[b.id]; return `<div class="pfb"><label class="f" for="ce-${b.id}">${b.label}${b.unit ? `（${b.unit}）` : ''}</label><div class="row">${b.options ? `<select class="inp grow" id="ce-${b.id}" data-c="ceBasic" data-v="${b.id}" aria-describedby="ce-${b.id}-u"><option value="">未填寫</option>${b.options.map(o => `<option ${o === x.value ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input class="inp grow" id="ce-${b.id}" maxlength="${b.max || 3}" ${b.whole ? 'inputmode="numeric"' : ''} value="${esc(x.value)}" data-i="ceBasic" data-v="${b.id}" aria-describedby="ce-${b.id}-u">`}${swBtn(x.show, '顯示' + b.label, 'ceShow', b.id)}</div>${use(x.value ? shows(x.show) : '還沒填寫，不會顯示', `ce-${b.id}-u`)}</div>`; }).join('')}`],
+    basics: ['基本資訊', () => `<h3>基本資訊</h3>${empty('點這裡選擇要公開的項目')}`, d => `<b>基本資訊</b>${R.PROFILE_BASICS.map(b => { const x = d.basics[b.id]; return `<div class="pfb"><label class="f" for="ce-${b.id}">${b.label}${b.unit ? `（${b.unit}）` : ''}</label><div class="row">${b.options ? `<select class="inp grow" id="ce-${b.id}" data-c="ceBasic" data-v="${b.id}" aria-describedby="ce-${b.id}-u"><option value="">未填寫</option>${b.options.map(o => `<option ${o === x.value ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input class="inp grow" id="ce-${b.id}" maxlength="${b.max || 3}" ${b.whole ? 'inputmode="numeric"' : ''} value="${esc(x.value)}" data-i="ceBasic" data-v="${b.id}" aria-describedby="ce-${b.id}-u">`}${swBtn(x.show, '顯示' + b.label, 'ceShow', b.id)}</div>${use(x.value ? shows(x.show) : '還沒填寫，不會顯示', `ce-${b.id}-u`)}</div>`; }).join('')}`],
     interests: ['興趣', () => `<h3>興趣</h3>${empty('點這裡填興趣')}`, d => `<label class="f" for="ce-interests">興趣（用頓號分開，最多 ${L.interests} 個）</label><input class="inp" id="ce-interests" value="${esc(d.interests)}" data-i="ce" data-v="interests" aria-describedby="ce-int-u">${use(USE, 'ce-int-u')}`],
     bio: ['個人簡介', () => `<h3>個人簡介</h3>${empty('點這裡介紹自己')}`, d => `${area('bio', '個人簡介', L.bio, '用自己的話介紹自己', USE)}
         <div class="row between cauto"><span><b>沒寫時顯示系統草稿</b><br><span class="use">只用你公開的資料整理，適用簡介和破冰話題</span></span>${swBtn(d.autoBio, '沒寫時顯示系統草稿', 'ceAuto')}</div>`],
@@ -70,24 +70,19 @@ window.MEEROR_PROFILE = function (C) {
         <button type="button" class="btn line sm block" data-a="toIdeal">前往理想型設定</button>`; }]
   };
   const swBtn = (on, name, a, v) => `<button type="button" class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${name}" data-a="${a}" ${v ? `data-v="${v}"` : ''}></button>`;
-  /* 暫時的卡片，介面和配對頁的共用元件 js/card.js 相同。共用元件併入後就移除 */
-  const CARD0 = { view: (p, o) => { const v = k => (p.basics.find(b => b.id === k) || {}).value, h = (t, x) => x ? `<h3>${t}</h3>${x}` : '', w = (k, x) => o.wrap(k, x), pic = a => a.kind === 'photo' ? `<img src="${esc(a.photo)}" alt="">` : C.portrait({ name: p.nickname, hue: a.hue });
-    return `<article class="mperson ${o.cls}" aria-label="${o.label}"><div class="pic">${pic(p.photos[0])}${o.over}<div class="ov"><h2>${esc(p.nickname)} <span>${esc(v('age') || '')}</span></h2><span class="loc">${ic('pin')}${esc([v('city'), v('job')].filter(Boolean).join('・'))}</span></div></div><div class="in">
-      ${w('recent', p.recent && now({ recent: p.recent }))}${w('cond', o.cond)}${w('basics', h('基本資料', basicsOf(p)))}${w('interests', h('興趣', p.interests.length && chips(p.interests)))}${w('bio', h('個人簡介', p.bio && `<p class="pbio">${esc(p.bio)}</p>`))}${w('topics', p.topics.length ? now({ topics: p.topics }) : '')}${w('tags', h('個人標籤', p.tags.length && chips(p.tags)))}${w('extras', p.extras.map(x => h(esc(x.label), `<p>${esc(x.value)}</p>`)).join(''))}
-      ${w('photos', p.photos.slice(1).map(a => `<div class="pic" style="margin-top:8px;border-radius:14px">${pic(a)}</div>`).join(''))}${w('ideal', h('理想型', p.ideal.map(x => `<p>${esc(x.label)}：${esc(x.value)}</p>`).join('')))}${o.foot}</div></article>`; } };
   const card = () => {
-    const c = V.pc, d = c.d, p = R.publicProfile('me', { ...tidy(d), own: true }, S.persona), n = d.photos.length;
+    const c = V.pc, d = c.d, p = R.publicProfile('me', { ...tidy(d), own: true }, S.persona), n = d.photos.length, v = k => (p.basics.find(b => b.id === k) || {}).value;
     const wrap = (k, html) => {
       if (k === 'cond') return html; const [name, none, edit] = EDIT[k], drafted = k === 'bio' && p.bio_draft || k === 'topics' && p.topics_draft;
       if (c.open === k && edit) return `<section class="ced on" aria-label="編輯${name}">${edit(d)}${done}</section>`;
       const old = k === 'ideal' && idealOld(d.ideal) ? `<div class="cold"><p>你改過理想型設定，卡片上還是之前的內容。</p><button class="btn sm ghost" data-a="ceIdealSync">更新內容</button></div>` : '';
-      return `<section class="ced">${html || none()}${drafted ? tag : ''}<button class="cedb" ${k === 'photos' ? 'data-a="cePhoto"' : `data-a="ceOpen" data-v="${k}"`} aria-label="編輯${name}">${ic('edit')}</button></section>${old}`;
+      return `<section class="ced">${k === 'bio' && !p.bio ? none() : html || none()}${drafted ? tag : ''}<button class="cedb" ${k === 'photos' ? 'data-a="cePhoto"' : `data-a="ceOpen" data-v="${k}"`} aria-label="編輯${name}">${ic('edit')}</button></section>${old}`;
     };
     return `<div class="cstat">${bar()}</div>
-    ${(C.CARD || CARD0).view(p, { wrap, cls: 'cardme' + (c.busy ? ' busy' : ''), label: '你的卡片',
+    ${C.CARD.view(p, { wrap, cls: 'cardme' + (c.busy ? ' busy' : ''), label: '你的卡片',
       cond: '<div class="cond cphold"><b>符合幾項條件</b><p class="use">示意區塊。對方會在這裡看到你符合幾項，依對方的理想型計算，不能編輯。</p></div>',
       foot: '<div class="cond cphold"><b>推薦依據</b><p class="use">示意區塊。對方會在這裡看到為什麼推薦你，由系統依雙方的理想型計算，不能編輯。</p></div>',
-      over: `<button class="cpick" data-a="cePhoto" aria-label="編輯照片與暱稱，目前 ${n} 張照片">${ic('photo')}照片 ${n}/${L.photos}</button>` })}
+      over: `<button class="cpick" data-a="cePhoto" aria-label="編輯照片與暱稱，目前 ${n} 張照片">${ic('photo')}照片 ${n}/${L.photos}</button><button class="ov" data-a="cePhoto" aria-label="編輯暱稱與照片"><h2>${esc(p.nickname || '還沒填暱稱')} <span>${esc(v('age') || '')}</span>${ic('edit')}</h2><span class="loc">${ic('pin')}${esc([v('city'), v('job')].filter(Boolean).join('・') || '未提供地區')}</span></button>` })}
     ${c.open ? '' : `<div class="cwand">${c.undo ? `<button class="btn sm wundo" data-a="ceUndo">${ic('undo')}復原生成前</button>` : ''}<button class="wandb" data-a="ceWand" aria-label="一鍵生成卡片" title="一鍵生成" ${c.busy ? 'disabled aria-busy="true"' : ''}>${ic('wand')}</button></div>`}`;
   };
   const view = () => { if (!V.pc) fresh(); return card(); };
@@ -114,7 +109,7 @@ window.MEEROR_PROFILE = function (C) {
     <div><div class="row between"><b>照片</b><span class="use" role="status">${n} / ${L.photos} 張</span></div>${use(n < L.photosMin ? `公開卡片需要 ${L.photosMin} 到 ${L.photos} 張，還差 ${L.photosMin - n} 張。草稿會先幫你存著。` : USE)}
       <ul class="cph">${l.map((x, i) => `<li><div class="cphi"><img src="${esc(x.photo)}" alt="第 ${i + 1} 張照片">${i ? '' : '<span>主照片</span>'}</div><div class="cphb">${b('cePhMove', `${i}|-1`, 'back', `第 ${i + 1} 張往前移`, !i)}${b('cePhMove', `${i}|1`, 'chev', `第 ${i + 1} 張往後移`, i === n - 1)}<label title="更換">${ic('refresh')}<input type="file" accept="image/*" data-c="cePhoto" data-v="${i}" aria-label="更換第 ${i + 1} 張照片"></label>${b('cePhDel', i, 'close', `刪除第 ${i + 1} 張照片`)}</div></li>`).join('')}
         ${n < L.photos ? `<li><label class="cphadd">${ic('plus')}新增照片<input type="file" accept="image/*" multiple data-c="cePhoto" aria-label="新增照片"></label></li>` : ''}</ul></div>
-    <p class="note">年齡、地區和職業在卡片的「基本資料」修改。</p><button class="btn block" data-a="closeSheet">完成</button></div>`; };
+    <p class="note">年齡、地區和職業在卡片的「基本資訊」修改。</p><button class="btn block" data-a="closeSheet">完成</button></div>`; };
   I.ceName = el => { V.pc.d.nickname = el.value; const u = $('#ce-name-u'); u.textContent = el.value.trim() ? USE : '暱稱不能空白，填好才能公開'; u.classList.toggle('bad', !el.value.trim()); touch(); const h = $('.cardme .ov h2'); if (h && h.firstChild) h.firstChild.textContent = el.value.trim() + ' '; };
   A.cePhMove = v => { const [i, k] = v.split('|').map(Number), l = V.pc.d.photos; if (!l[i + k]) return; [l[i], l[i + k]] = [l[i + k], l[i]]; touch(); render(); const b = $(`[data-a=cePhMove][data-v="${i + k}|${k}"]`); if (b && !b.disabled) b.focus(); };
   A.cePhDel = i => { V.pc.d.photos.splice(+i, 1); touch(); render(); };
