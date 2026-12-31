@@ -60,7 +60,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
 | persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me | 匯出與刪除 |
-| profile.get / save / preview / of | GET、PUT /profile、GET /users/:id/profile | 個人簡介，和 Persona 分開的資料表。`/users/:id/profile` 只回傳本人打開顯示的項目；`draft` 是沒填時的系統草稿 |
+| profile.get / save / preview / of / write | GET、PUT /profile、GET /users/:id/profile、POST /profile/write | 個人簡介，和 Persona 分開的資料表。`/users/:id/profile` 只回傳本人打開顯示的項目；`draft` 是沒填時的系統草稿；`write` 請 AI 一起寫簡介、`recent`（最近）與 `topics`（破冰話題），只回傳建議不存檔，沒有接上 AI 時 `ai` 為 false |
 | memory.list / add / remove | GET、POST /twin/memories、DELETE /twin/memories/:id | 使用者按「記住」才會新增的 AI 記憶 |
 | ideal.schema / get / save / preview | GET /ideal/schema、GET / PUT /ideal、POST /ideal/preview | schema 是條件定義；get / save 為 `{ version: 2, strict, conditions[] }`；preview 用未儲存的內容試算 `{ count }` |
 | twin.get / save / log | /twin/settings、/twin/log | `mimic`（預設 true）表示表現風格模仿主人，依 Persona 的相處風格推得，對應表是 `js/app.js` 的 `MIMIC`，後端產生 Twin 回覆時要用同一套規則；關閉後用 `style` 六項表現風格（low｜mid｜high）。`style.privacy` 不模仿，一律以使用者設定為準。兩者都與行為權限 `autoChat`、`contact`、`offline` 分開；另有話題界線、離線上限、暫停、撤銷。資料權限永遠優先於表現風格 |
@@ -176,7 +176,8 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
 - 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 14 步，其中一步要使用者親自切換 Persona 與個人簡介。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 群組聊天暫緩：`js/config.js` 的 `GROUP_CHAT` 為 false 時，介面不顯示群組分頁與群組聊天室，程式與示範資料保留。
-- Persona 與個人簡介：Persona 由 AI 整理、只能透過補充資料、匯入或重新生成更新；個人簡介由使用者自己寫，配對、候選名單與聊天對象都讀它。沒寫時顯示系統草稿（`draftProfile`），只使用公開的 Persona 欄位，是固定句型，尚未接上 AI。
+- Persona 與個人簡介：Persona 由 AI 整理、只能透過補充資料、匯入或重新生成更新；個人簡介由使用者自己寫，配對、候選名單與聊天對象都讀它。沒寫時顯示系統草稿（`draftProfile`），只使用公開的 Persona 欄位，是固定句型。
+- 最近與破冰話題：兩個都是公開欄位，顯示在配對推薦的理想型條件之後，沒填就不顯示。使用者可以自己寫，也可以按「生成草稿」請 AI 一起寫（`writeProfile`）。素材只有編輯頁會公開的項目與公開 Persona 欄位的草稿，不含聊天與 AI 記憶；本人沒寫近況時「最近」一定留空。配對成功後，本人接手且還沒說過話時，對方的破冰話題會出現在輸入框上方。
 - 預設權限：公開為性別、年齡、居住地、興趣；完全私人為體重、外型與身材；其餘僅 Twin 可用。舊資料只收緊仍停在舊預設的欄位，使用者改過的不動。輸入欄位旁的用途說明由 `useNote` 產生。
 - 保存期限：只有聊天訊息保留 90 天。Persona、AI 記憶、Twin 活動、劇本紀錄不套用。Twin 活動只記訊息編號，不另存回覆內容。Twin 活動本身要保留多久待確認。
 - 個人聊天室與 Twin 代聊：每間個人聊天室都有 `mode`，群組沒有。watch、assist 算開，takeover、paused 算關；總設定（全開、全關、自訂）由各聊天室推算，一致時記在 `twin.autoChat`，新配對照它決定預設模式。`chat.twinAll(on)`（PUT /chats/twin-mode）一次套用到所有個人聊天室。名稱依雙方即時狀態顯示，`/chats` 需回傳 `mode` 與 `partnerTwin`（對方最後一則是否由 Twin 發出）。`twin.told` 表示已看過第一次代聊的說明。舊資料的 Twin 對話會併入同一個人的聊天室，原本只有真人的聊天室維持本人回覆。

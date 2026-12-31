@@ -10,7 +10,7 @@ window.MEEROR_PROFILE = function (C) {
   const face = (a, name, size) => a && a.kind === 'photo' ? `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(a.photo)}" alt="${esc(name || '')}的頭像"></div>` : av(name || '', (a || {}).hue, size);
   const chips = l => `<div class="ptags">${l.map(t => `<span>#${esc(t)}</span>`).join('')}</div>`;
   const basicsOf = p => p.basics.length ? `<dl class="pfields">${p.basics.map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
-  /* 簡介的主要內容，配對卡片、聊天對象與候選名單共用 */
+  /* 簡介的主要內容，配對推薦、聊天對象與候選名單共用 */
   const body = (p, { bio = true, interests = true, recent = true } = {}) => `${bio ? `<p class="pbio">${esc(p.bio || '還沒有填寫簡介')}</p>` : ''}${recent ? now(p) : ''}${basicsOf(p)}${interests && p.interests.length ? `<h3>興趣</h3>${chips(p.interests)}` : ''}${p.tags.length ? `<h3>個人標籤</h3>${chips(p.tags)}` : ''}${p.extras.map(x => `<h3>${esc(x.label)}</h3><p>${esc(x.value)}</p>`).join('')}`;
   /* 眼睛看向右邊的微笑表情 */
   const LOOK = '<svg class="look" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#ffd35c"/><ellipse cx="9.6" cy="9.6" rx="2.6" ry="3" fill="#fff"/><ellipse cx="16.4" cy="9.6" rx="2.6" ry="3" fill="#fff"/><circle cx="10.9" cy="9.8" r="1.35" fill="#33260a"/><circle cx="17.7" cy="9.8" r="1.35" fill="#33260a"/><path d="M8.6 15.2c1.3 1.7 2.9 2.4 4.6 2.3 1.6-.1 3-.8 4-2.2" fill="none" stroke="#33260a" stroke-width="1.6" stroke-linecap="round"/></svg>';
