@@ -22,7 +22,7 @@ html.quiet.scrolled :is(.room .rtop,.asview .subtop,.longread .subtop):not(:focu
 .beathint{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));z-index:43;transform:translateX(-50%);padding:7px 14px;border-radius:4px;background:rgba(14,15,18,.72);color:rgba(255,255,255,.86);font-size:13px;white-space:nowrap;pointer-events:none}
 /* AI 故事的場景和真人房間一樣佔滿畫面，捲動時不動 */
 .asbg{position:sticky;top:0;height:100vh;height:100dvh;margin-bottom:-100vh;margin-bottom:-100dvh}.asbg .aslay{position:absolute;inset:0 0 20%;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}.asbg img{opacity:1}
-.asbg::after{background:linear-gradient(180deg,rgba(9,10,12,.55) 0,rgba(9,10,12,.08) 18%,rgba(9,10,12,.12) 34%,rgba(14,15,18,.86) 74%,var(--deep) 100%)}.asbg .atmos{height:62%}.asplace{padding-top:25vh}
+.asbg::after{background:linear-gradient(180deg,rgba(9,10,12,.55) 0,rgba(9,10,12,.1) 18%,rgba(9,10,12,.32) 38%,rgba(14,15,18,.86) 74%,var(--deep) 100%)}.asbg .atmos{height:62%}.asplace{padding-top:25vh}
 .asopts button{transition:opacity .25s,background .25s}.asopts.sent button{opacity:.35}.asopts.sent .on{opacity:1;background:rgba(255,255,255,.12);padding-inline:14px}
 /* 我的故事與分享的故事：封面滿版，標題壓在下緣 */
 .longread{position:relative}.tale .skread .skcover{margin:-62px -18px 0;aspect-ratio:4/3;border-radius:0;position:relative}.skcover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,10,12,.6) 0,rgba(9,10,12,0) 30%,rgba(14,15,18,.3) 58%,var(--deep) 100%)}.skread h1{position:relative;margin-top:-44px;font-size:28px}
@@ -34,3 +34,6 @@ html.quiet.scrolled :is(.room .rtop,.asview .subtop,.longread .subtop):not(:focu
 .sumpage{position:relative}.sumbg{position:absolute;inset:0 0 auto;height:320px;overflow:hidden;pointer-events:none}.sumbg img{width:100%;height:100%;object-fit:cover;display:block}.sumbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,10,12,.55),rgba(14,15,18,.35) 40%,var(--deep))}
 .sumpage>:not(.sumbg){position:relative}.sumbg~.sum{padding-top:104px}
 @media (max-height:700px){.sumbg{height:250px}.sumbg~.sum{padding-top:64px}.asplace{padding-top:17vh}}
+.skread h1+.note{position:relative;margin-top:4px;color:#d5d7dc}.asbody .aslog,.asbody>.aspick b,.asplace span{color:#dfe0e4}.asbody .aslog{text-shadow:0 0 10px rgba(0,0,0,.7)}
+#sheet .rdrow .seg{background:rgba(255,255,255,.08);border-radius:6px}#sheet .rdrow .seg button{color:var(--ink2);border-radius:4px}#sheet .rdrow .seg button.on{background:var(--paper);color:var(--pink);box-shadow:none}
+.asact .stthink{font-family:var(--serif);font-size:calc(17px*var(--rs,1));color:#dfe0e4;padding:20px 0}
