@@ -1,0 +1,190 @@
+/* =====================================================================
+ * 鏡伴 Meeror｜個人簡介、Persona、Twin、聊天與紀錄的共用規則
+ * ---------------------------------------------------------------------
+ * 瀏覽器的模擬後端（js/mock/service.js）與伺服器（server/social.js）用同一份：
+ *   個人簡介（公開展示）與 Persona（AI 使用）是兩份資料，沒有自動同步。
+ *   Persona 欄位的內容與權限分開存，Twin 只拿得到授權的部分。
+ *   聊天訊息、Twin 活動、AI 記憶各自一張表。只有聊天訊息套用 90 天期限。
+ * 劇本的遊玩紀錄不在這裡，StorySession 與 StoryEvent 對應 schema.js 的 stories、story_rounds、event_log、decision_log。
+ * ===================================================================== */
+(function (root, make) {
+  if (typeof module === 'object' && module.exports) module.exports = make(); else (root.MeerorEngine = root.MeerorEngine || {}).social = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const bad = m => Object.assign(new Error(m), { user: true });
+  const text = (v, max) => Array.from(String(v == null || typeof v === 'object' ? '' : v).replace(/\r/g, '').trim()).slice(0, max).join('');
+  const line = (v, max) => text(String(v == null || typeof v === 'object' ? '' : v).replace(/\s+/g, ' '), max);
+  const uniq = (l, n, max) => [...new Set((Array.isArray(l) ? l : []).map(x => line(x, max)).filter(Boolean))].slice(0, n);
+
+  /* ---------- 資料表 ---------- */
+  const TABLES = {
+    user_profiles: { cols: ['nickname', 'avatar', 'bio', 'basics', 'interests', 'tags', 'extras', 'own', 'autoBio', 'updated_at'], json: ['avatar', 'basics', 'interests', 'tags', 'extras', 'own', 'autoBio'] },   // UserProfile，id 是使用者
+    personas: { cols: ['description', 'desc_priv', 'traits', 'updated_at'], json: ['traits'] },                                          // Persona，id 是使用者
+    persona_fields: { cols: ['user_id', 'field', 'value', 'updated_at'], json: [] },
+    persona_field_permissions: { cols: ['user_id', 'field', 'level', 'updated_at'], json: [] },                                          // PersonaFieldPermission
+    twins: { cols: ['name', 'mimic', 'style', 'told', 'updated_at'], json: ['mimic', 'style', 'told'] },                                 // Twin：名字與說話方式
+    twin_authorizations: { cols: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'dailyCount', 'dailyMinutes', 'boundaries', 'memory', 'scriptPersonal', 'updated_at'], json: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'boundaries', 'memory', 'scriptPersonal'] },   // TwinAuthorization：能做什麼
+    chat_rooms: { cols: ['kind', 'pair_key', 'created_at'], json: [] },                                                                  // kind：human｜twin-self
+    chat_members: { cols: ['room_id', 'user_id', 'mode', 'read_at'], json: [] },                                                         // 每個人在每間聊天室各自的模式
+    chat_messages: { cols: ['room_id', 'sender_id', 'type', 'content', 'sent_at', 'by_twin', 'ai_label', 'status', 'visible_to'], json: ['content', 'by_twin'] },
+    twin_activity_logs: { cols: ['owner_id', 'room_id', 'partner_id', 'message_id', 'at', 'mode', 'action', 'replied', 'taken_over', 'stop_reason'], json: ['replied', 'taken_over'] },
+    persona_memories: { cols: ['user_id', 'content', 'source', 'created_at'], json: [] }
+  };
+  const INDEX = { persona_fields: ['user_id'], persona_field_permissions: ['user_id'], chat_rooms: ['pair_key'], chat_members: ['room_id', 'user_id'], chat_messages: ['room_id', 'sent_at'], twin_activity_logs: ['owner_id'], persona_memories: ['user_id'] };
+
+  /* ---------- 個人簡介：每個人自己填，自己決定顯示哪些 ---------- */
+  const GOALS = ['交朋友', '曖昧探索', '認真交往', '長期關係'];
+  const PROFILE_BASICS = [
+    { id: 'gender', label: '性別', options: ['男', '女', '非二元', '不透露'] }, { id: 'age', label: '年齡', whole: true, unit: '歲' }, { id: 'height', label: '身高', whole: true, unit: 'cm' },
+    { id: 'city', label: '居住地', max: 20 }, { id: 'job', label: '職業', max: 20 }, { id: 'education', label: '學歷', max: 20 },
+    { id: 'goal', label: '關係目標', options: GOALS }, { id: 'zodiac', label: '星座', max: 10 }, { id: 'mbti', label: 'MBTI', max: 10 }
+  ];
+  const LIMIT = { nickname: 20, bio: 300, interests: 12, tags: 8, word: 12, extras: 5, extraLabel: 12, extraValue: 80, avatar: 48000 };
+  const blankProfile = nickname => ({ nickname: line(nickname, LIMIT.nickname) || '新朋友', avatar: { kind: 'art', hue: 220 }, bio: '', basics: Object.fromEntries(PROFILE_BASICS.map(b => [b.id, { value: '', show: false }])), interests: [], tags: [], extras: [], own: false, autoBio: true });
+  function cleanAvatar(a) {
+    if (a && a.kind === 'photo') {
+      if (typeof a.photo !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.photo)) throw bad('頭像格式不正確');
+      if (a.photo.length > LIMIT.avatar) throw bad('頭像檔案太大'); return { kind: 'photo', photo: a.photo };
+    }
+    const h = Math.round(Number(a && a.hue)); return { kind: 'art', hue: h >= 0 && h <= 360 ? h : 220 };
+  }
+  /* 只收認得的欄位；不會讀 Persona，也不會接受其他來源的資料 */
+  function cleanProfile(d) {
+    d = d || {}; const nickname = line(d.nickname, LIMIT.nickname); if (!nickname) throw bad('請填寫暱稱');
+    const basics = {}; PROFILE_BASICS.forEach(b => {
+      const x = (d.basics || {})[b.id] || {}; let v = line(x.value, b.max || 20);
+      if (b.whole) { v = v.normalize('NFKC'); if (v && !/^[1-9]\d{0,2}$/.test(v)) throw bad(b.label + '請填整數'); }
+      if (b.options && v && !b.options.includes(v)) throw bad(b.label + '的選項不正確');
+      basics[b.id] = { value: v, show: !!(v && x.show) };
+    });
+    return { nickname, avatar: cleanAvatar(d.avatar), bio: text(d.bio, LIMIT.bio), basics, interests: uniq(d.interests, LIMIT.interests, LIMIT.word), tags: uniq(d.tags, LIMIT.tags, LIMIT.word),
+      extras: (Array.isArray(d.extras) ? d.extras : []).map(x => ({ label: line(x && x.label, LIMIT.extraLabel), value: line(x && x.value, LIMIT.extraValue) })).filter(x => x.label && x.value).slice(0, LIMIT.extras), own: true, autoBio: d.autoBio !== false };
+  }
+  /* 還沒填個人簡介時的代擬內容。只讀設為公開的 Persona 欄位：
+     不使用人格描述與核心特質，因為那是從全部資料歸納出來的，可能帶出未公開的內容。
+     居住地只留到縣市；含有聯絡方式、網址，或和未公開資料重複的字句會拿掉。目前是固定句型，沒有接上 AI */
+  const CONTACT = /@|https?:|www\.|\d{4,}|line\s*id|賴|微信|telegram|ig\s*[:：]/i;
+  function draftProfile(persona) {
+    const all = (persona && persona.fields) || [], hidden = all.filter(f => f.priv !== 'public'), safe = v => !CONTACT.test(v) && !hidden.some(f => leaks(v, f)), get = k => { const f = all.find(x => x.id === k); return f && f.priv === 'public' && f.value ? String(f.value).trim() : ''; };
+    const place = get('city'), m = /^[台臺新桃高基嘉苗彰南雲屏宜花澎金連].[縣市]?/.exec(place), city = m ? m[0] : place.length <= 4 && !/\d/.test(place) ? place : '';
+    const interests = uniq(get('interests').split(/[、，,；;\n]/).filter(safe), LIMIT.interests, LIMIT.word), talk = get('communication'), basics = blankProfile('').basics;
+    ['gender', 'age', 'height', 'zodiac', 'mbti'].forEach(k => { const v = get(k); if (v && v !== '不透露') basics[k] = { value: v, show: true }; }); if (city) basics.city = { value: city, show: true };
+    const parts = [city && `住在${city}`, interests.length && `平常喜歡${interests.slice(0, 3).join('、')}`, talk && `溝通時${talk}`].filter(Boolean);
+    return { bio: parts.length ? parts.join('，') + '。' : '', basics, interests };
+  }
+  /* 個人簡介目前的內容。自己存過就以自己的為準，只有文字留空時才用代擬的補上；從沒存過則全部用代擬 */
+  function effectiveProfile(p, persona) {
+    const d = draftProfile(persona), auto = p.autoBio !== false && !p.bio && !!d.bio;
+    return Object.assign({}, p, p.own ? {} : { basics: d.basics, interests: d.interests }, { bio: auto ? d.bio : p.bio, bio_draft: auto });
+  }
+  /* 別人看到的個人簡介。用白名單組成，沒有打開顯示的項目連欄位名稱都不會回傳 */
+  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: p.nickname, avatar: p.avatar, bio: p.bio || '', bio_draft: !!p.bio_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
+
+  /* ---------- Persona：欄位定義、三層權限 ---------- */
+  const LEVELS = ['public', 'twin', 'private'], sel = (...o) => ({ type: 'select', options: o });
+  /* priv 是預設權限：只公開一般人普遍能接受的最少資訊，其餘給 Twin 用，敏感的完全私人。使用者可以自己調整 */
+  const PERSONA_FIELDS = [
+    { id: 'gender', group: '基本資料', label: '性別', priv: 'public', ...sel('男', '女', '非二元', '不透露') }, { id: 'age', group: '基本資料', label: '年齡', unit: '歲', priv: 'public' }, { id: 'height', group: '基本資料', label: '身高', unit: 'cm', priv: 'twin' },
+    { id: 'weight', group: '基本資料', label: '體重', unit: 'kg', priv: 'private' }, { id: 'build', group: '基本資料', label: '外型與身材', priv: 'private' },
+    { id: 'city', group: '背景資料', label: '居住地', priv: 'public' }, { id: 'interests', group: '背景資料', label: '興趣', priv: 'public' }, { id: 'edu', group: '背景資料', label: '學經歷', priv: 'twin' }, { id: 'zodiac', group: '背景資料', label: '星座', priv: 'twin' }, { id: 'mbti', group: '背景資料', label: 'MBTI', priv: 'twin' },
+    { id: 'extraversion', group: '相處風格', label: '外向程度', priv: 'twin', ...sel('', '外向', '內外向平衡', '內向') }, { id: 'emotion', group: '相處風格', label: '情緒表達', priv: 'twin', ...sel('', '內斂', '適中', '外顯') },
+    { id: 'maturity', group: '相處風格', label: '成熟程度', priv: 'twin', ...sel('', '成熟穩重', '活潑有趣') }, { id: 'humor', group: '相處風格', label: '幽默感', priv: 'twin', ...sel('', '喜歡幽默', '偏好認真') },
+    { id: 'attitude', group: '相處風格', label: '生活態度', priv: 'twin', ...sel('', '積極上進', '隨性自在', '兩者兼具') }, { id: 'social', group: '相處風格', label: '社交需求', priv: 'twin', ...sel('', '喜歡社交', '偏好獨處', '平衡型') },
+    { id: 'communication', group: '相處風格', label: '溝通方式', priv: 'twin', ...sel('', '直接坦率', '委婉體貼') }, { id: 'extra', group: '背景資料', label: '性格補充', priv: 'twin' }
+  ];
+  /* 收到的權限不合法時一律當成完全私人，不會放寬 */
+  function cleanPersona(p) {
+    p = p || {}; const by = {}; (Array.isArray(p.fields) ? p.fields : []).forEach(f => { if (f && typeof f.id === 'string') by[f.id] = f; });
+    const fields = PERSONA_FIELDS.map(d => {
+      const f = by[d.id], v = f ? text(f.value, 500) : '';
+      if (['age', 'height', 'weight'].includes(d.id) && v && !/^[1-9]\d{0,2}$/.test(v)) throw bad(d.label + '請填整數'); if (d.type === 'select' && v && !d.options.includes(v)) throw bad(d.label + '的選項不正確');
+      return Object.assign({}, d, { value: v, priv: !f ? d.priv : LEVELS.includes(f.priv) ? f.priv : 'private' });
+    });
+    return { fields, desc: text(p.desc, 2000), descPriv: p.descPriv == null ? 'twin' : LEVELS.includes(p.descPriv) ? p.descPriv : 'private', traits: uniq(p.traits, 12, 20) };
+  }
+  /* Twin 讀得到的 Persona。完全私人的內容不會出現在回傳值裡，連有這筆資料都不透露。
+     say 是可以對別人說的，know 只能用來理解主人 */
+  function twinView(p, auth, memories) {
+    if (stopped(auth)) return { say: [], know: [], memories: [] };
+    const all = p.fields.filter(f => f.value).map(f => ({ id: f.id, label: f.label, value: f.value, level: f.priv })).concat(p.desc ? [{ id: 'desc', label: '人格描述', value: p.desc, level: p.descPriv }] : []), out = l => all.filter(x => x.level === l).map(({ level, ...x }) => x);
+    return { say: out('public'), know: out('twin'), memories: (auth || {}).memory === false ? [] : (memories || []).map(m => m.content) };
+  }
+
+  /* ---------- Twin：說話方式與授權分開 ---------- */
+  const AUTH_KEYS = TABLES.twin_authorizations.cols.filter(k => k !== 'updated_at'), TWIN_KEYS = ['name', 'mimic', 'style', 'told'];
+  const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && o[k] !== undefined && o[k] !== null).map(k => [k, o[k]]));
+  const TOPICS = { '家庭': /家人|父母|爸媽|兄弟姊妹/, '感情史': /前任|前男友|前女友|感情史|上一段(感情|戀情)/, '收入': /薪水|薪資|收入|月薪|年薪/, '健康': /生病|病史|看醫生|吃藥|健康狀況/, '工作細節': /哪間公司|公司名稱|專案內容|客戶名單/, '政治與宗教': /政黨|選舉|投票給|宗教|信仰/, '住址與行程': /地址|住哪|住址|行程/ };
+  const STYLE = ['proactive', 'share', 'humor', 'emotion', 'warmth', 'privacy'], AUTH0 = { paused: false, revoked: false, autoChat: true, contact: false, offline: false, dailyCount: 5, dailyMinutes: 30, boundaries: ['感情史', '收入', '健康'], memory: true, scriptPersonal: true };
+  function cleanTwin(d, was) {
+    d = Object.assign({}, was, d); const s = d.style || {}, num = (v, ok, x) => ok.includes(+v) ? +v : x;
+    return { name: line(d.name, 12), mimic: d.mimic !== false, told: !!d.told, style: Object.fromEntries(STYLE.map(k => [k, ['low', 'mid', 'high'].includes(s[k]) ? s[k] : k === 'share' || k === 'privacy' ? 'low' : 'mid'])),
+      paused: !!d.paused || !!d.revoked, revoked: !!d.revoked, autoChat: d.autoChat !== false, contact: !!d.contact, offline: !!d.offline, dailyCount: num(d.dailyCount, [3, 5, 10, 20], 5), dailyMinutes: num(d.dailyMinutes, [15, 30, 60, 120], 30),
+      boundaries: (Array.isArray(d.boundaries) ? d.boundaries : AUTH0.boundaries).filter(x => TOPICS[x]), memory: d.memory !== false, scriptPersonal: d.scriptPersonal !== false, allBoundaries: Object.keys(TOPICS) };
+  }
+  const stopped = auth => !!(auth && (auth.paused || auth.revoked));
+
+  /* ---------- 聊天 ---------- */
+  const MODES = ['watch', 'assist', 'takeover', 'paused'], TYPES = ['text', 'image', 'sticker', 'invite', 'story'], AI_LABEL = 'AI Twin';
+  /* 授權停止時，代聊的模式一律當成暫停 */
+  const effectiveMode = (mode, auth) => !MODES.includes(mode) ? 'takeover' : stopped(auth) && (mode === 'watch' || mode === 'assist') ? 'paused' : mode;
+  /* 本人在各種情況下可以送出的類型。協作補充的文字只給自己的 Twin，不會送給對方 */
+  function canSend(kind, mode, type) {
+    if (!TYPES.includes(type)) return false; if (kind === 'twin-self') return type === 'text' || type === 'image'; if (kind === 'group') return true;
+    return mode === 'takeover' ? true : type === 'invite' ? true : mode === 'assist' && type === 'text';
+  }
+  const whySend = (kind, mode) => kind === 'twin-self' ? '和自己的 Twin 只能傳文字與圖片' : mode === 'assist' ? '協作補充時只能輸入文字給自己的 Twin，或分享劇本' : '切換到「真人接管」後才能傳送';
+  const id = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  /* 每則訊息的固定格式。Twin 發的一定帶 AI 標示，呼叫的人不能取消 */
+  function message({ room_id, sender_id, type = 'text', content, sent_at, by_twin, status, visible_to, id: given }) {
+    return { id: given || id('m'), room_id, sender_id, type, content: content || {}, sent_at: sent_at || new Date().toISOString(), by_twin: !!by_twin, ai_label: by_twin ? AI_LABEL : null, status: status || 'sent', visible_to: visible_to || null };
+  }
+  function cleanContent(type, c) {
+    c = c || {}; const need = (v, m) => { if (!v) throw bad(m); return v; };
+    if (type === 'text') return { text: need(text(c.text, 2000), '請輸入內容') };
+    if (type === 'image') return { image: need(line(c.image, 80), '圖片沒有上傳成功'), w: Math.min(9999, Math.abs(+c.w) || 0), h: Math.min(9999, Math.abs(+c.h) || 0) };
+    if (type === 'sticker') return { sticker: need(/^(yao|liri)(0[1-9]|1[0-6])$/.test(c.sticker) && c.sticker, '沒有這張貼圖') };
+    if (type === 'story') return { script: need(line(c.script, 80), '找不到這段故事'), story: { title: line((c.story || {}).title, 40), end: line((c.story || {}).end, 60), picks: ((c.story || {}).picks || []).map(x => line(x, 200)).slice(0, 200) } };
+    return { script: need(line(c.script, 80), '找不到這部劇本') };
+  }
+  /* 畫面用的格式。伺服器與模擬後端都回傳 chat_messages 的資料列，由這裡轉換，畫面不需要知道資料從哪裡來。
+     who：mine 我的 Twin、theirs 對方的 Twin、me 我本人、partner-human 對方本人、note 只給自己 Twin 的補充、system 只有自己看得到的提示 */
+  const p2 = n => String(n).padStart(2, '0'), sameDay = (a, b) => a.toDateString() === b.toDateString();
+  const clockOf = iso => { const d = new Date(iso), t = d.getHours() + ':' + p2(d.getMinutes()); return sameDay(d, new Date()) ? t : d.getMonth() + 1 + '/' + d.getDate() + ' ' + t; };
+  const ago = iso => { const d = new Date(iso), m = Math.floor((Date.now() - d) / 6e4); if (!iso || isNaN(d)) return ''; if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; if (sameDay(d, new Date())) return Math.floor(m / 60) + ' 小時前'; const y = new Date(); y.setDate(y.getDate() - 1); return sameDay(d, y) ? '昨天' : d.getFullYear() === y.getFullYear() ? d.getMonth() + 1 + '/' + d.getDate() : d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
+  function view(m, uid, kind, from) {
+    const own = m.sender_id === uid, { text: t, ...rest } = m.content, o = { id: m.id, room_id: m.room_id, sender_id: m.sender_id, type: m.type, sent_at: m.sent_at, by_twin: m.by_twin, ai_label: m.ai_label, time: clockOf(m.sent_at), me: own && !m.by_twin && m.type !== 'system', ...rest };
+    if (t != null) o.t = t; if (m.type !== 'text' && m.type !== 'system') o.kind = m.type; if (kind === 'group' && !own && from) o.from = from;
+    if (kind === 'human') o.who = m.type === 'system' ? 'system' : own ? m.by_twin ? 'mine' : m.visible_to ? 'note' : 'me' : m.by_twin ? 'theirs' : 'partner-human'; return o;
+  }
+  /* 畫面送出的 { t } 或 { kind, … } 轉成 { type, content } */
+  const wire = ({ t, kind, ...rest }) => kind ? { type: kind, content: rest } : { type: 'text', content: { text: t } };
+  const preview = (m, title) => !m ? '' : m.type === 'sticker' ? '傳送了貼圖' : m.type === 'image' ? '傳送了圖片' : m.type === 'story' ? `分享了《${(m.content.story || {}).title || '劇本'}》的故事` : m.type === 'invite' ? `分享了劇本《${title || ''}》` : m.content.text || '';
+  const visibleTo = (m, user) => !m.visible_to || m.visible_to === user;
+
+  /* Twin 送出前的檢查：不承諾、不談設定的話題、不說出未公開的資料、不冒充真人 */
+  const PROMISE = /見面|地址|住址|住哪|電話|承諾|答應|交往|在一起|錢|借|匯款|轉帳/, POSE = /我(就)?是(真人|本人)|我不是\s*(AI|機器人)/i;
+  function leaks(t, f) {
+    if (f.priv === 'public' || !f.value) return false; const v = String(f.value);
+    if (f.unit) return new RegExp('(^|\\D)' + v.replace(/\D/g, '') + '\\s*(' + { 歲: '歲', cm: 'cm|公分', kg: 'kg|公斤' }[f.unit] + ')', 'i').test(t);
+    return v.split(/[、，,。；;／/！!？?\n]+/).map(x => x.trim()).filter(x => x.length >= 3).some(x => t.toLowerCase().includes(x.toLowerCase()));
+  }
+  function guard(t, { persona, auth } = {}) {
+    t = String(t || ''); if (stopped(auth)) return { ok: false, reason: 'stopped' }; if (POSE.test(t)) return { ok: false, reason: 'identity' };
+    const topic = ((auth || {}).boundaries || []).find(x => TOPICS[x] && TOPICS[x].test(t)); if (topic) return { ok: false, reason: 'boundary', topic };
+    if (PROMISE.test(t)) return { ok: false, reason: 'promise' };
+    const list = persona ? persona.fields.concat(persona.desc ? [{ value: persona.desc, priv: persona.descPriv }] : []) : [];
+    return list.some(f => leaks(t, f)) ? { ok: false, reason: 'permission' } : { ok: true };
+  }
+  const STOP = { stopped: 'Twin 已暫停或撤銷授權', identity: '內容可能讓人誤以為是真人', boundary: '你設定不談的話題', promise: '涉及個人承諾或私人資訊', permission: '包含你沒有公開的 Persona 資料' };
+
+  /* ---------- Twin 活動紀錄：只記事件與訊息編號，不另外複製回覆內容 ----------
+   * 訊息到期刪除後，活動仍看得到時間、對象與結果，但內容不會從這裡留下來 */
+  const activity = ({ owner_id, room_id, partner_id, message_id, at, mode, action, stop_reason }) => ({ id: id('a'), owner_id, room_id, partner_id: partner_id || null, message_id: message_id || null, at: at || new Date().toISOString(), mode, action, replied: action === 'reply', taken_over: action === 'takeover', stop_reason: stop_reason || null });
+  /* 模式改變要不要記：由代聊改成本人或暫停，或反過來 */
+  const modeAction = (was, now) => { const on = m => m === 'watch' || m === 'assist'; return was === now ? '' : now === 'takeover' ? on(was) || was === 'paused' ? 'takeover' : '' : now === 'paused' ? 'paused' : on(was) ? '' : 'resume'; };
+
+  /* ---------- 保存期限：只有聊天訊息 ---------- */
+  const KEEP_DAYS = 90, cutoff = now => new Date((now == null ? Date.now() : +new Date(now)) - KEEP_DAYS * 864e5).toISOString();
+  const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
+
+  return { TABLES, INDEX, PROFILE_BASICS, draftProfile, effectiveProfile, PERSONA_FIELDS, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+});

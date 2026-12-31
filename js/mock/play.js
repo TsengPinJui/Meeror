@@ -348,7 +348,7 @@ window.MOCK_PLAY = function (x) {
     },
     async profile(userId, scriptId) {
       const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
-      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), bio: p.bio, genres: p.genres.slice(), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title), persona: Object.entries(p.persona).filter(([, v]) => v[1] === 'public').map(([k, v]) => ({ label: (db().persona.fields.find(f => f.id === k) || {}).label || k, value: v[0] })) };
+      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), card: x.publicProfile(p.id, p.card), genres: p.genres.slice(), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title) };
     },
     /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。找到後由雙方各自確認 */
     async auto(c, skip) {

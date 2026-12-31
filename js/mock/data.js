@@ -13,26 +13,8 @@ window.MOCK_DATA = {
   /* 新帳號的預設 Persona（真實版應由 Persona 解析／快速建立產生） */
   persona: {
     gender: '男',
-    fields: [
-      { id: 'gender', group: '基本資料', label: '性別', value: '男', priv: 'public', type: 'select', options: ['男', '女', '非二元', '不透露'] },
-      { id: 'age', group: '基本資料', label: '年齡', value: '26', unit: '歲', priv: 'public' },
-      { id: 'height', group: '基本資料', label: '身高', value: '178', unit: 'cm', priv: 'public' },
-      { id: 'weight', group: '基本資料', label: '體重', value: '68', unit: 'kg', priv: 'twin' },
-      { id: 'build', group: '基本資料', label: '外型與身材', value: '偏瘦、常運動', priv: 'private' },
-      { id: 'city', group: '背景資料', label: '居住地', value: '台中', priv: 'public' },
-      { id: 'interests', group: '背景資料', label: '興趣', value: '登山、科幻小說、推理桌遊', priv: 'public' },
-      { id: 'edu', group: '背景資料', label: '學經歷', value: '資訊工程學系／前端工程師', priv: 'twin' },
-      { id: 'zodiac', group: '背景資料', label: '星座', value: '天秤座', priv: 'public' },
-      { id: 'mbti', group: '背景資料', label: 'MBTI', value: 'INTJ', priv: 'public' },
-      { id: 'extraversion', group: '相處風格', label: '外向程度', value: '', priv: 'public', type: 'select', options: ['', '外向', '內外向平衡', '內向'] },
-      { id: 'emotion', group: '相處風格', label: '情緒表達', value: '', priv: 'public', type: 'select', options: ['', '內斂', '適中', '外顯'] },
-      { id: 'maturity', group: '相處風格', label: '成熟程度', value: '', priv: 'public', type: 'select', options: ['', '成熟穩重', '活潑有趣'] },
-      { id: 'humor', group: '相處風格', label: '幽默感', value: '', priv: 'public', type: 'select', options: ['', '喜歡幽默', '偏好認真'] },
-      { id: 'attitude', group: '相處風格', label: '生活態度', value: '', priv: 'public', type: 'select', options: ['', '積極上進', '隨性自在', '兩者兼具'] },
-      { id: 'social', group: '相處風格', label: '社交需求', value: '', priv: 'public', type: 'select', options: ['', '喜歡社交', '偏好獨處', '平衡型'] },
-      { id: 'communication', group: '相處風格', label: '溝通方式', value: '', priv: 'public', type: 'select', options: ['', '直接坦率', '委婉體貼'] },
-      { id: 'extra', group: '背景資料', label: '性格補充', value: '慢熟，但熟了很能聊；遇到問題習慣先想清楚再說。', priv: 'twin' }
-    ],
+    /* 欄位、選項與預設權限定義在 js/engine/social.js，這裡只有示範內容 */
+    fields: window.MeerorEngine.social.PERSONA_FIELDS.map(f => Object.assign({}, f, { value: ({ gender: '男', age: '26', height: '178', weight: '68', build: '偏瘦、常運動', city: '台中', interests: '登山、科幻小說、推理桌遊', edu: '資訊工程學系／前端工程師', zodiac: '天秤座', mbti: 'INTJ', extra: '慢熟，但熟了很能聊；遇到問題習慣先想清楚再說。' })[f.id] || '' })),
     desc: '我是一個理性、好奇心強且目標導向的人，喜歡思考、探索新知與解決問題，也重視深度交流與長期成長。週末常去山裡走走，或和朋友開一局推理桌遊。',
     traits: ['理性思考', '探索', '創意', '深度交流', '科技', '旅行']
   },
@@ -340,7 +322,9 @@ window.MOCK_DATA = {
 
   chats: [
     { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, mode: 'watch', unread: 2, time: '剛剛',
-      msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
+      msgs: [{ who: 'mine', t: '嗨，我是 AI Twin。主人最近在看科幻電影，思妤喜歡哪一類？', time: '21:36', d: 2 }, { who: 'theirs', t: '她喜歡科幻和推理片。你的主人上一段感情是怎麼結束的？', time: '21:38', d: 2 },
+             { who: 'system', t: 'Twin 已停止代答：這是你設定不談的話題。請由你本人決定要不要回答。', time: '21:38', d: 2, stop: 'boundary' },
+             { me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
              { me: false, kind: 'invite', script: 's4', room: 'private', invite_id: 'iv-c1', status: 'pending', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }],
       script: [{ who: 'mine', t: '嗨，我是 AI Twin。主人還沒看到邀請，要不要一起玩，會由主人自己決定。' }] },
     { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, mode: 'watch', unread: 0, time: '15 分鐘前',
@@ -369,10 +353,18 @@ window.MOCK_DATA = {
     '有，我來說說': '好啊，先說說是哪一部，還有哪個地方讓你記到現在？', '幫我推薦一本': '可以先試《星海彼端》，大約 15 分鐘，在劇本庫就找得到。玩完再告訴我你選了哪一段回憶。', '我想先聊別的': '當然可以。你今天過得怎麼樣？',
     '看劇或看書': '最近在看什麼？說說看，我會更懂你的喜好。', '出去走走': '你比較喜歡熱鬧的街區，還是安靜一點的地方？', '和朋友聊天': '聽起來你很重視身邊的人。你們通常都聊些什麼？'
   },
-  twinSelfReplies: ['好的，我記下了。這會用在我替你篩選劇本和配對時。', '了解！這個資訊目前設為「僅 Twin 可用」，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。'],
-
-  twinLog: [
-    { time: '今天 17:02', with: '宥安的 Twin', summary: '聊旅行地點與喜歡的劇本題材，未涉及私人話題。' },
-    { time: '昨天 21:40', with: '思妤的 Twin', summary: '交換了喜歡的電影類型；對方問到感情史，Twin 依你的設定拒答並請真人決定。' }
-  ]
+  twinSelfReplies: ['好的，我記下了。這會用在我替你篩選劇本和配對時。', '了解！這個資訊目前設為「僅 Twin 可用」，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。']
 };
+
+/* 示範人物的個人簡介（UserProfile）。這是他們自己決定要公開展示的內容，和配對用的 traits、persona 分開 */
+{
+  const D = window.MOCK_DATA, B = window.MeerorEngine.social.PROFILE_BASICS;
+  const basics = (o, hide = {}) => Object.fromEntries(B.map(b => [b.id, { value: o[b.id] == null ? '' : String(o[b.id]), show: o[b.id] != null && !hide[b.id] }]));
+  D.candidates.forEach(c => {
+    const { height, zodiac, education } = c.traits || {};
+    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education }, c.priv), interests: (c.traits || {}).interests || c.common, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
+    delete c.persona; delete c.bio;
+  });
+  const about = { p1: ['推理', '細心'], p2: ['入戲', '感性'], p3: ['步調慢'], p4: ['慢熟', '好聊'], p6: ['愛討論', '穩重'] };
+  D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], tags: about[p.id] || [], extras: [], own: true }; });
+}

@@ -33,7 +33,7 @@
     if (!res.ok) throw new Error('API ' + res.status + ' ' + path);
     return res.status === 204 ? null : res.json();
   }
-  function setToken(t) { token = t; try { t ? localStorage.setItem('meeror.token', t) : localStorage.removeItem('meeror.token'); } catch (e) {} }
+  function setToken(t) { token = t; uid = null; try { t ? localStorage.setItem('meeror.token', t) : localStorage.removeItem('meeror.token'); } catch (e) {} }
 
   /* 即時連線：真實版用 WebSocket，伺服器推播 { channel, data } */
   const subs = {};
@@ -41,9 +41,13 @@
   function ensureWs() {
     if (ws || !C.WS_URL) return;
     ws = new WebSocket(C.WS_URL + (token ? '?token=' + encodeURIComponent(token) : ''));
-    ws.onmessage = e => { try { const m = JSON.parse(e.data); (subs[m.channel] || []).forEach(f => f(m.data)); } catch (er) {} };
+    ws.onmessage = e => { try { const m = JSON.parse(e.data); if (/^chat:/.test(m.channel) && m.data.type === 'message') seen(m.channel.slice(5), m.data.msg).then(msg => (subs[m.channel] || []).forEach(f => f({ ...m.data, msg }))); else (subs[m.channel] || []).forEach(f => f(m.data)); } catch (er) {} };
     ws.onclose = () => { ws = null; setTimeout(ensureWs, 2000); };
   }
+
+  /* 伺服器回傳 chat_messages 的資料列，在這裡轉成畫面用的格式 */
+  const R = window.MeerorEngine.social; let uid = null; const kinds = {};
+  const meId = async () => uid || (uid = (await req('GET', '/profile')).id), seen = async (id, m) => R.view(m, await meId(), kinds[id] || 'human');
 
   const Http = {
     auth: {
@@ -64,6 +68,9 @@
       deleteMemory: () => req('DELETE', '/twin/memory'),
       deleteAll: () => req('DELETE', '/me')
     },
+    /* 個人簡介：給別人看的資料，和 Persona 分開。draft 是沒填時依公開 Persona 欄位代擬的內容 */
+    profile: { get: () => req('GET', '/profile'), save: d => req('PUT', '/profile', d), preview: async () => req('GET', '/users/' + encodeURIComponent(await meId()) + '/profile'), of: id => req('GET', '/users/' + encodeURIComponent(id) + '/profile') },
+    memory: { list: () => req('GET', '/twin/memories'), add: content => req('POST', '/twin/memories', { content }), remove: id => req('DELETE', '/twin/memories/' + encodeURIComponent(id)) },
     ideal: {
       schema: () => req('GET', '/ideal/schema'),                                    // 條件定義：分類、輸入類型、選項、範圍
       get: () => req('GET', '/ideal'),
@@ -160,9 +167,9 @@
       insight: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/reviews/insight')   // 只有作者能讀
     },
     chat: {
-      list: () => req('GET', '/chats'),
-      messages: id => req('GET', '/chats/' + id + '/messages'),
-      send: (id, msg) => req('POST', '/chats/' + id + '/messages', msg),
+      list: async () => { return (await req('GET', '/chats')).map(c => { kinds[c.id] = c.type; return { ...c, pinned: c.type === 'twin-self', hue: (c.avatar || {}).hue, time: R.ago(c.last_at), preview: R.preview(c.last) }; }); },
+      messages: async id => Promise.all((await req('GET', '/chats/' + id + '/messages')).map(m => seen(id, m))),
+      send: async (id, msg) => seen(id, await req('POST', '/chats/' + id + '/messages', R.wire(msg))),
       /* 直接上傳檔案內容，回傳圖片 id；訊息列表裡的圖片訊息要帶 url */
       uploadImage: async (id, blob) => {
         const res = await fetch(C.API_BASE_URL + '/chats/' + id + '/images', { method: 'POST', headers: Object.assign({ 'Content-Type': blob.type }, token ? { Authorization: 'Bearer ' + token } : {}), body: blob });
