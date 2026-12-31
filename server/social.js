@@ -133,7 +133,7 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE, onLeave = asyn
       return lock(room, async () => {
         const s = await seat(u, room), [persona, auth, card, draft] = await Promise.all([loadPersona(u), loadTwin(u), store.get('user_profiles', u), store.get('profile_drafts', u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch'; if (s.room.closing_at) return { sent: false, reason: 'stopped' };
         if (human && mode !== 'watch' && mode !== 'assist') return { sent: false, reason: mode === 'takeover' ? 'takeover' : 'stopped' };
-        const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenPay(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
+        const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenBasics(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
         if (!g.ok) { if (human) await store.batch([log(s, u, { mode, action: 'blocked', stop_reason: g.reason })]); return { sent: false, reason: g.reason }; }
         const m = R.message({ room_id: room, sender_id: u, content: R.cleanContent('text', { text }), sent_at: at(), by_twin: true }); await store.batch([put('chat_messages', m)].concat(human ? [log(s, u, { mode, action: 'reply', message_id: m.id })] : [])); return { sent: true, message: m };
       });

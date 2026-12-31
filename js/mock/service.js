@@ -457,7 +457,7 @@ window.MockApi = (function () {
   const note = (c, o) => { db.activity.push(R.activity({ owner_id: 'me', room_id: c.id, partner_id: mateId(c), mode: c.mode, ...o })); save(); };
   /* 我的 Twin 送出訊息：先檢查承諾、話題與未公開的 Persona，通過才寫入，並留下對應的活動紀錄。check 是要檢查的原文 */
   function twinSay(c, text, check) {
-    const g = R.guard(check || text, { persona: withLearned(), auth: db.twin, hidden: R.hiddenPay(db.profile, db.profileDraft) });
+    const g = R.guard(check || text, { persona: withLearned(), auth: db.twin, hidden: R.hiddenBasics(db.profile, db.profileDraft) });
     if (!g.ok) { note(c, { action: 'blocked', stop_reason: g.reason }); return g.reason === 'stopped' ? null : addRow(c, { sender_id: 'me', type: 'system', content: { text: `Twin 已停止代答：${R.STOP[g.reason]}。請由你本人決定怎麼回覆。` }, visible_to: 'me' }); }
     const m = addRow(c, { sender_id: 'me', content: { text }, by_twin: true }); note(c, { action: 'reply', message_id: m.id }); return m;
   }

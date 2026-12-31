@@ -9,7 +9,7 @@ window.MEEROR_PROFILE = function (C) {
   /* 頭像：插畫或自己上傳的照片。照片只接受後端檢查過的 data: 圖片 */
   const face = (a, name, size) => a && a.kind === 'photo' ? `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(a.photo)}" alt="${esc(name || '')}的頭像"></div>` : av(name || '', (a || {}).hue, size);
   const chips = l => `<div class="ptags">${l.map(t => `<span>#${esc(t)}</span>`).join('')}</div>`;
-  const basicsOf = p => p.basics.length ? `<dl class="pfields">${p.basics.map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
+  const basicsOf = p => p.basics.length ? `<dl class="pfields">${R.shownBasics(p.basics).map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
   /* 簡介的主要內容，配對推薦、聊天對象與候選名單共用 */
   const body = (p, { bio = true, interests = true, recent = true } = {}) => `${bio ? `<p class="pbio">${esc(p.bio || '還沒有填寫簡介')}</p>` : ''}${recent ? now(p) : ''}${basicsOf(p)}${interests && p.interests.length ? `<h3>興趣</h3>${chips(p.interests)}` : ''}${(p.genres || []).length ? `<h3>喜歡的劇本類型</h3>${chips(p.genres)}` : ''}${p.tags.length ? `<h3>個人標籤</h3>${chips(p.tags)}` : ''}${p.extras.map(x => `<h3>${esc(x.label)}</h3><p>${esc(x.value)}</p>`).join('')}`;
   /* 眼睛看向右邊的微笑表情 */
