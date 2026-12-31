@@ -557,9 +557,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .mtags{display:flex;flex-wrap:wrap;gap:5px;max-width:100%;overflow:hidden}.mcs{max-height:24px}.mcs span{height:24px;padding:0 8px;border-radius:7px;background:#e7f6ee;color:#1a6a42;font-size:12.5px;line-height:24px;white-space:nowrap}
 .mis{max-height:61px}.mis span.chip{min-height:28px;height:28px;padding:0 9px;gap:4px;font-size:13px;white-space:nowrap;box-sizing:border-box}.mis .chip svg{width:15px;height:15px}.mis .chip small{margin-left:2px}.mis span.chip.pf{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:26px}.mis .pf{background:#f1f3f7;color:#33405a}.mis .pf small,.mcs small{margin-left:4px;font-size:11px;font-weight:400}
 .mstat{position:absolute;z-index:1;top:12px;left:12px;padding:3px 10px;border-radius:999px;background:rgba(10,14,32,.62);font-size:12.5px;font-weight:700}
-/* 精選：完整一張加下一張的一小部分 */
-.mtop{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 18px;scrollbar-width:none}.mtop::-webkit-scrollbar{display:none}
-.mtop .mtile{flex:none;width:calc((100% - 12px)/1.25);height:calc(var(--fh) - 30px);max-height:680px;scroll-snap-align:start}.mtop .mt-in b{font-size:26px}
 /* 喜歡我：一個畫面 2×2 */
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mgrid .mtile{height:calc((var(--fh) - 42px)/2)}
 /* 探索：一個畫面兩個完整、第三個露出一部分 */
