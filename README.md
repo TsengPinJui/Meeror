@@ -59,7 +59,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | ideal.schema / get / save / preview | GET /ideal/schema、GET / PUT /ideal、POST /ideal/preview | schema 是條件定義；get / save 為 `{ version: 2, strict, conditions[] }`；preview 用未儲存的內容試算 `{ count }` |
 | twin.get / save / log | /twin/settings、/twin/log | `mimic`（預設 true）表示表現風格模仿主人，依 Persona 的相處風格推得，對應表是 `js/app.js` 的 `MIMIC`，後端產生 Twin 回覆時要用同一套規則；關閉後用 `style` 六項表現風格（low｜mid｜high）。`style.privacy` 不模仿，一律以使用者設定為準。兩者都與行為權限 `autoChat`、`contact`、`offline` 分開；另有話題界線、離線上限、暫停、撤銷。資料權限永遠優先於表現風格 |
 | interests.get / save | /interests | Onboarding 偏好 |
-| onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 自己的 Twin 聊天室（可直接前往首頁） |
+| onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 新手引導 → 自己的 Twin 聊天室（可直接前往首頁） |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
 | home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS` |
 | match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
@@ -165,8 +165,9 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 劇本庫篩選：分頁（為你推薦、雙人共遊、單人、收藏）、類型、我玩過三層可以同時套用，切換分頁會保留類型。「我玩過」包含還沒玩完的劇本。
 - 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
-- 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 10 步。訪客與新帳號看完導覽頁會直接接新手引導，結束後到自己的 Twin。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
-- 自己的 Twin：聊天頁最上方的獨立卡片，不列入其他對話的分類，不能取消置頂。
+- 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 11 步。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
+- Twin 之間的對話：聊天室名稱、標籤、頭像與狀態跟著模式改變，列表共用同一組函式。後端的 `/chats` 需回傳 `mode` 與 `partnerLive`（最後一則是否由對方本人發出）。
+- 自己的 Twin：聊天頁最上方的獨立卡片，可以改名（`twin.name`，最多 12 字，只有本人看得到），不列入其他對話的分類，不能取消置頂。
 - 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一輪文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
 - 劇本評價：整體與四個面向都用五星（已確認）；只有整體必填。作者不能評自己的作品（已確認）。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。
 - 劇本推薦：原本的契合度，加上評價品質（則數少時往 4 星靠攏）與個人偏好（自己的評價、遊玩、收藏），權重為暫定；關閉「依劇本行為個人化推薦」時不使用個人偏好。
