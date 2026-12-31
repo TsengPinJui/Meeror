@@ -272,7 +272,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .slogo{--h:44px;display:inline-flex;align-items:center;gap:calc(var(--h)*.2);flex:none;height:var(--h);color:var(--logo-ink,#000)}.slogo.dk{color:#fff}
 .slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.1)}
 .slogo .cn{display:block;width:100%;height:auto;overflow:visible}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.12)}
-@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo,.blogo>span,.mbar>span{--h:40px}}
+@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo,.blogo>span{--h:40px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
 .dayw{margin-top:16px}.dayh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px;margin-bottom:10px}.dayw h2{font-size:19px;font-weight:900;white-space:nowrap}
@@ -465,30 +465,13 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .ideal .slider-l{color:var(--mute)}
 
 /* ---------- 配對 ---------- */
-/* 上方是返回鍵和 logo，往下捲也留在最上面；四個分頁在底部，取代全站導覽列 */
-.mbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:2px;padding:6px 8px 0;background:var(--bg)}
+.mtabs{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:4px 12px 0;background:var(--bg)}.mtabs::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}
 .mmain{flex:1;min-width:0;display:flex}
-#nav .mmain button{min-width:0;justify-content:center;white-space:nowrap;color:#51607a}#nav .mmain button.on{color:var(--blue)}
-#nav .mmain svg,#nav .mmain button.on svg{fill:none}.mmain .dot{position:absolute;top:3px;left:calc(50% + 8px)}
-.mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
-/* 圓形首頁鍵站在四個分頁正中間，寬度和一個分頁相同；氣泡沿弧線排在它上方 */
-#nav:has(.hub){position:relative;z-index:6}
-.mmain button:nth-child(3){margin-left:20%}
-.hub{position:absolute;left:50%;top:0;width:0;height:56px}
-#nav .hub button{flex:none;min-height:0;padding:0;justify-content:center}
-#nav .hubkey{position:absolute;left:-23px;top:5px;width:46px;height:46px;border-radius:50%;background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(40,120,240,.35);transition:background-color .2s,transform .12s}
-#nav .hubkey:active{transform:scale(.94)}
-#nav .hubkey svg{position:absolute;width:24px;height:24px;transition:opacity .18s,transform .22s}
-#nav .hubkey svg+svg,#nav .hub.open .hubkey svg{opacity:0;transform:rotate(-45deg)}
-#nav .hub.open .hubkey{background:#22304f}#nav .hub.open .hubkey svg+svg{opacity:1;transform:none}
-.hubdim{position:absolute;left:-50vw;width:100vw;bottom:57px;height:100vh;background:rgba(8,10,18,.5);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
-#nav .hubs button{position:absolute;left:-33px;top:-33px;width:66px;height:66px;border-radius:50%;background:#fff;color:#1b2a4a;font-size:12.5px;font-weight:700;box-shadow:0 8px 22px rgba(8,10,18,.3);opacity:0;visibility:hidden;transform:translateY(28px) scale(.3);transition:transform .2s ease-in,opacity .15s,visibility .2s}
-#nav .hubs button svg{color:var(--blue)}
-#nav .hubs button:nth-child(1){--x:-112px;--y:-54px}#nav .hubs button:nth-child(2){--x:-41px;--y:-104px;--d:30ms}#nav .hubs button:nth-child(3){--x:41px;--y:-104px;--d:60ms}#nav .hubs button:nth-child(4){--x:112px;--y:-54px;--d:90ms}
-#app:has(.hub.open) .acts3{opacity:0;visibility:hidden}.acts3{transition:opacity .15s,visibility .15s}
-.hub.open .hubdim{opacity:1;visibility:visible}
-#nav .hub.open .hubs button{opacity:1;visibility:visible;transform:translate(var(--x),var(--y));transition:transform var(--spring-t,.35s) var(--spring,ease-out) var(--d,0s),opacity .15s var(--d,0s),visibility 0s}
-#nav .hub.open .hubs button:active{transform:translate(var(--x),var(--y)) scale(.94);transition:transform .1s}
+.mmain button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:14px;white-space:nowrap;color:#51607a}
+.mmain svg{width:23px;height:23px}.mmain .dot{position:absolute;top:2px;left:calc(50% + 8px)}
+.mmain button.on{color:var(--blue);font-weight:700}
+.mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--blue)}
+@media (max-width:360px){.mtabs{gap:6px;padding:4px 8px 0}.mtabs .slogo{--h:38px}.mmain button{font-size:13px}}
 .mrec{display:flex;flex-direction:column;flex:1 0 auto}
 #view:has(.mrec){display:flex;flex-direction:column}
 #view:has(.mrec)>*{flex-shrink:0}
@@ -589,6 +572,7 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 @container (max-height:198px){.mrow .mr-in{gap:3px;padding:4px 14px}}
 @container (max-height:164px){.mis{display:none}}
 .mr-in b{font-size:19px;line-height:1.3}.mr-in .loc{color:#51607a}.mr-in .mfit{color:var(--blue)}.mr-in .on{display:inline-block;width:10px;height:10px;margin-left:7px;border-radius:50%;background:#1f9d5b}
+.mone .dhud{right:auto;left:calc(2.5% + 21.2px)}.mone .compat{left:62px}
 .mchat{position:sticky;bottom:14px;z-index:2;display:flex;justify-content:center;margin-top:-72px;padding-bottom:14px}
 .reasons{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .reasons li{display:flex;gap:8px;font-size:15px}
