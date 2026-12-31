@@ -715,12 +715,13 @@ function deckCard(c) {
       ${c.profile.interests.length ? `<h3>興趣</h3><div class="chips">${c.profile.interests.slice().sort((a, b) => c.common.includes(b) - c.common.includes(a)).map(x => `<span class="chip ${c.common.includes(x) ? 'same' : ''}">${ic(TRAIT_IC[x] || 'star')}${esc(x)}${c.common.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : ''}
       <div class="pbits">${PROFILE.body(c.profile, { bio: false, interests: false })}<button class="cmore" data-a="userOpen" data-v="${c.id}">查看個人簡介${ic('chev')}</button></div>
       <h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「你符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。${ex ? `另有 ${ex} 位因雙方必要條件不相容而未列出。` : ''}</p>${mockLine()}</div></article>`;
+      <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「你符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</div></article>`;
 }
 const lastDone = () => S.deck.done[S.deck.done.length - 1];
+/* 不顯示剩幾位或共幾位，只留反悔與刷新，兩個都要先確認 */
 function deckHud() {
-  const { cards, done } = S.deck, all = cards.length + done.length, l = lastDone(), no = !l || l.status === 'matched';
-  return `<b role="status">剩 ${cards.length} 位</b><span class="dticks" aria-hidden="true">${Array.from({ length: all }, (x, i) => `<i class="${i < done.length ? 'past' : i === done.length ? 'now' : ''}"></i>`).join('')}</span><button class="ibtn" data-a="mundo" aria-disabled="${no}" aria-label="${l && !no ? `反悔，回到${esc(l.user.name)}` : '反悔上一位'}" title="反悔">${ic('undo')}</button><button class="ibtn" data-a="mnext" aria-label="刷新，換一組" title="刷新">${ic('refresh')}</button>`;
+  const l = lastDone(), no = !l || l.status === 'matched';
+  return `<button class="ibtn" data-a="mundo" aria-haspopup="dialog" aria-disabled="${no}" aria-label="反悔，回到上一位" title="反悔">${ic('undo')}</button><button class="ibtn" data-a="mnext" aria-haspopup="dialog" aria-label="刷新，換一組新的人" title="刷新">${ic('refresh')}</button>`;
 }
 function deckActs() {
   const c = S.deck.cards[0];
@@ -729,9 +730,9 @@ function deckActs() {
 function deckEnd() {
   const { done, more, passed } = S.deck, liked = done.filter(x => x.action === 'like'), l = lastDone(), undo = l && l.status !== 'matched';
   return `<div class="empty dend"><span class="dico" aria-hidden="true">${ic(more ? 'refresh' : 'tick')}</span>
-    <b>${done.length ? '這一組看完了' : '目前沒有可以推薦的人'}</b><p class="small">${done.length ? `你喜歡了 ${liked.length} 位，略過 ${done.length - liked.length} 位。` : ''}${more ? `還有 ${more} 位符合條件的人。` : done.length || passed ? '符合條件的人都看過了。' : '可以調整理想型條件，看看更多人。'}</p>
+    <b>${done.length ? '這一組看完了' : '目前沒有可以推薦的人'}</b><p class="small">${more ? '還有其他符合條件的人，可以繼續看。' : done.length || passed ? '符合條件的人都看過了。' : '可以調整理想型條件，看看更多人。'}</p>
     ${liked.length ? `<div class="dliked" role="img" aria-label="這一組你喜歡的人：${liked.map(x => esc(x.user.name)).join('、')}">${liked.slice(0, 6).map(x => av(x.user.name, x.user.hue, 44)).join('')}</div>` : ''}
-    <div class="stack">${more ? `<button class="btn block" data-a="mnext">${ic('refresh')}換下一組</button>` : ''}${!more && passed ? '<button class="btn block" data-a="mreset">重新瀏覽略過的人</button>' : ''}${undo ? `<button class="btn ghost block" data-a="mundo">${ic('undo')}反悔上一位</button>` : ''}${more ? '' : '<button class="btn line block" data-a="toIdeal">調整理想型條件</button>'}</div></div>${mockLine()}`;
+    <div class="stack">${more ? `<button class="btn block" data-a="mnextOk">${ic('refresh')}換下一組</button>` : ''}${!more && passed ? '<button class="btn block" data-a="mreset">重新瀏覽略過的人</button>' : ''}${undo ? `<button class="btn ghost block" data-a="mundo">${ic('undo')}反悔上一位</button>` : ''}${more ? '' : '<button class="btn line block" data-a="toIdeal">調整理想型條件</button>'}</div></div>${mockLine()}`;
 }
 function matchDeck() {
   const d = S.deck || (S.deck = { cards: [], done: [], more: 0, passed: 0 });
@@ -1412,24 +1413,36 @@ A.mswipe = act => {
   });
   soft();
 };
-/* 反悔：回到上一位，並撤銷剛才的選擇 */
-A.mundo = async () => {
-  const x = S.deck && lastDone(); if (V.dealing) return; if (!x) return toast('這一組還沒有可以反悔的對象');
+/* 反悔與刷新先確認。等前一個選擇送完再問，避免確認時才發現已經配對成功 */
+const undoable = () => {
+  const x = S.deck && lastDone(); if (!x) return toast('還沒有可以反悔的對象');
   if (x.status === 'matched') return toast(`你和${x.user.name}已經配對成功，不能反悔`);
+  return x;
+};
+const ACTED = { pass: '略過', like: '喜歡' };
+SHEETS.mundo = s => `<h3>回到上一位？</h3><p class="small">會回到${esc(s.x.user.name)}，並取消你剛才的「${ACTED[s.x.action] || '選擇'}」。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="mundoOk">確定反悔</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
+SHEETS.mnext = () => `<h3>換一組新的人？</h3><p class="small">現在這一組會換掉，也不能再反悔剛才的選擇。還沒看的人之後會再出現。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="mnextOk">確定刷新</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
+const askDeck = f => async () => { await V.mq; if (V.dealing || V.sheet || V.route !== 'match') return; const s = f(); if (s) { V.sheet = s; renderSheet(); } };
+A.mundo = askDeck(() => { const x = undoable(); return x && { k: 'mundo', x }; });
+A.mnext = askDeck(() => S.deck.more ? { k: 'mnext' } : toast('目前沒有其他符合條件的人可以換'));
+const shut = () => { if (V.sheet) { V.sheet = null; renderSheet(); } };
+/* 反悔：回到上一位，並撤銷剛才的選擇 */
+A.mundoOk = async () => {
+  shut(); if (V.dealing || !undoable()) return;
   V.dealing = true;
   try {
-    await V.mq; if (x.status === 'matched') return; await API.match.undo(); const d = S.deck; d.done.pop(); d.cards.unshift(Object.assign(x.user, { action: null })); V.mopen = '';
+    await API.match.undo(); const d = S.deck, x = d.done.pop(); d.cards.unshift(Object.assign(x.user, { action: null })); V.mopen = '';
     swapPerson(-1); soft();
   } catch (e) { console.error(e); toast(e.message && /反悔/.test(e.message) ? e.message : '沒有反悔成功，請再試一次'); await refreshMatch().catch(() => {}); if (V.route === 'match') render(); }
   finally { V.dealing = false; }
 };
 /* 刷新：換一組新的 10 位 */
-A.mnext = async () => {
-  if (V.dealing) return; V.dealing = true;
+A.mnextOk = async () => {
+  shut(); if (V.dealing) return; V.dealing = true;
   try {
-    await V.mq; const r = await API.match.nextDeck(); if (!r.changed) return toast('目前符合條件的就是這幾位，沒有其他人可以換');
+    await V.mq; const r = await API.match.nextDeck(); if (!r.changed) return toast('目前沒有其他符合條件的人可以換');
     S.deck = r; V.mopen = ''; if (V.route !== 'match') return; swapPerson(0);
-    if (r.left) toast(`換了新的一組，還沒看的 ${r.left} 位之後會再出現`);
+    if (r.left) toast('換了新的一組，還沒看的人之後會再出現');
   } catch (e) { console.error(e); if (V.route === 'match') render(); toast('沒有換組成功，請再試一次'); }
   finally { V.dealing = false; }
 };
