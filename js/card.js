@@ -15,7 +15,8 @@ window.MEEROR_CARD = function (C) {
     if (a.t) return `<div class="ptheme" style="--h:${+a.hue || 0}" role="img" aria-label="示意圖：${esc(a.t)}">${ic(traitIcon(a.t))}<span>${esc(a.t)}</span></div>`;
     return a.v ? `<div class="pturn">${portrait({ name, hue: a.hue })}</div>` : portrait({ name, hue: a.hue });
   };
-  const basics = p => p.basics.length ? `<h3>基本資訊</h3><dl class="pfields">${p.basics.map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
+  const { shownBasics } = window.MeerorEngine.social;
+  const basics = p => p.basics.length ? `<h3>基本資訊</h3><dl class="pfields">${shownBasics(p.basics).map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
   const interests = (p, common) => p.interests.length ? `<h3>興趣</h3><div class="chips">${p.interests.slice().sort((a, b) => common.includes(b) - common.includes(a)).map(x => `<span class="chip ${common.includes(x) ? 'same' : ''}">${ic(traitIcon(x))}${esc(x)}${common.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : '';
   const genres = (p, mine) => (p.genres || []).length ? `<h3>喜歡的劇本類型</h3><div class="chips">${p.genres.slice().sort((a, b) => mine.includes(b) - mine.includes(a)).map(x => `<span class="chip ${mine.includes(x) ? 'same' : ''}">${esc(x)}${mine.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : '';
   /* 對方公開的理想型。fit 有值時標出我符不符合；不寫總數，也不提有沒有未公開的條件 */

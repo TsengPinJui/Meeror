@@ -458,10 +458,12 @@ window.MOCK_DATA = {
     u7: n('開始存裝備，準備明年走南二段。', '新手適合哪條步道'), u8: n('手上這本書稿讓我哭了兩次。', '抄過最喜歡的一句話', '看完會想推薦給朋友的電影', '安靜的週末怎麼過'), u9: n('報名了人生第一場半馬。', '跑完最想吃什麼宵夜', '怎麼養成運動習慣'), u10: n('', '聽過最冷的笑話', '小時候最怕哪一科'), u11: n('剛組好一把聲音很小的鍵盤。', '最喜歡的桌遊機制', '最近在研究的小東西'), u12: n('這週在拍夜市的攤販。', '底片和手機拍照的差別', '臨時起意去過最遠的地方')
   };
   const INCOME = { u2: 72, u4: 85, u5: 130, u9: 78, u11: 110, u14: 95, u17: 160, u20: 88 };   // 示範年薪，沒列出的人沒有填
+  const SCHOOL = { u4: '晴川護理健康大學', u6: '明澤大學', u8: '晴川大學', u11: '遠山科技大學', u12: '晴川大學' };   // 示範校名，全部虛構。沒列出的人沒有填
   D.candidates.forEach((c, i) => {
+    if (SCHOOL[c.id]) { c.traits.school = SCHOOL[c.id]; if (c.id === 'u8') c.priv = { ...c.priv, school: 'private' }; }   // u8 填了但沒有公開
     if (INCOME[c.id]) { c.traits.income = INCOME[c.id]; if (c.id === 'u11') c.priv = { ...c.priv, income: 'private' }; }   // u11 填了但沒有公開
-    const { height, zodiac, education, income } = c.traits || {};
-    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education, income }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
+    const { height, zodiac, education, school, income } = c.traits || {};
+    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education, school, income }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
     /* 示範照片 3 到 6 張，都是插畫：主照片、換角度、以興趣為主題 */
     c.card.photos = [{ kind: 'art', hue: c.hue }, { kind: 'art', hue: c.hue, v: 1 }].concat(c.card.interests.slice(0, 1 + i % 4).map((t, n) => ({ kind: 'art', hue: (c.hue + 50 * (n + 1)) % 360, t })));
     /* 對方設為公開的理想型。沒有公開的條件不放進來 */

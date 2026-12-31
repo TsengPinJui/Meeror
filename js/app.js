@@ -808,7 +808,7 @@ const condTag = c => { const s = condSum(c); return s.n ? `<span class="mcnt ${s
 const FIND_SKIP = ['gender', 'age', 'city', 'job', 'goal', 'common'];
 function findInfo(c) {
   const p = c.profile, l = condSets(c).flatMap(x => x[1]), yes = l.filter(x => x.status === 'yes'), all = p.interests || [], liked = x => /^interests/.test(x.id) && all.find(t => x.label === '喜歡' + t);
-  const val = id => { const b = (p.basics || []).find(x => x.id === id); return b ? `${id === 'income' ? '年薪 ' : ''}${b.value}${b.unit ? ' ' + b.unit : ''}` : ''; }, good = id => !l.some(x => x.id === id && (x.status !== 'yes' || x.relaxed));
+  const val = id => { const b = RANGE.shownBasics(p.basics).find(x => x.id === id); return b ? `${id === 'income' ? '年薪 ' : ''}${b.value}${b.unit ? ' ' + b.unit : ''}` : ''; }, good = id => !l.some(x => x.id === id && (x.status !== 'yes' || x.relaxed));
   const met = yes.filter(x => !x.relaxed && !FIND_SKIP.includes(x.id) && !liked(x)).sort((a, b) => (a.zone === 'edge') - (b.zone === 'edge'));
   const must = c.conditions.theyFitMe.must, tags = met.filter(x => must.includes(x)).concat(met.filter(x => !must.includes(x))), self = id => id === 'income' ? '<small>自填</small>' : '';
   const cs = tags.map(x => `<span>${esc(x.id === 'distance' ? x.detail.split('，')[0] : val(x.id) || x.label)}${self(x.id)}</span>`);
