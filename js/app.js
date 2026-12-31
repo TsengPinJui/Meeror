@@ -527,6 +527,8 @@ function isum(d, c) {
   if (d.rank) return c.selected_value + '以上';
   return c.selected_value;
 }
+/* 可以放上卡片的理想型：有設定分類與內容的條件。要公開哪些由使用者在卡片編輯逐項打開 */
+const idealList = () => S.ideal.conditions.map(c => [idef(c.condition_id), c]).filter(([d, c]) => d && c.preference_level !== 'no_preference' && hasValue(d, c) && !(d.any && c.selected_value === d.any)).map(([d, c]) => ({ id: d.condition_id, label: d.label, value: isMany(d) ? c.selected_value.join('、') : String(isum(d, c)), level: c.preference_level === 'must_have' ? 'must' : 'nice' }));
 /* 每個選項代表一段可接受範圍，不是只配對完全相同的人 */
 const rangeNote = (d, v) => {
   const p = v && ((S.ischema.compat || {})[d.condition_id] || {})[v]; if (!p) return '';
@@ -561,7 +563,7 @@ function condCard(d) {
   return `<div class="icond ${lv}" id="ic-${id}"><div class="ihead"><b>${d.label}</b>${off ? '' : `<span class="isum" data-sum="${id}">${esc(isum(d, c))}</span>`}</div>
     <div class="ilevel" role="radiogroup" aria-label="${d.label}的分類">${LEVELS.map(([k, t]) => `<button role="radio" aria-checked="${lv === k}" class="${lv === k ? 'on ' + k : ''}" data-a="idealLevel" data-v="${id}|${k}">${t}</button>`).join('')}</div>
     ${off ? '' : `<div class="ictl">${(ICTL[d.condition_type] || (() => '<p class="note">這個版本還不支援編輯這項條件。</p>'))(d, c)}</div>
-    <div class="ifoot"><label><input type="checkbox" data-c="idealPub" data-v="${id}" ${c.is_public ? 'checked' : ''}>讓別人看到這項條件</label><button data-a="idealClear" data-v="${id}" aria-label="清除${d.label}">清除</button></div>`}</div>`;
+    <div class="ifoot"><span class="use">${(S.profile.ideal || []).some(x => x.id === id) ? '已公開在你的卡片上' : '不公開，只用來配對'}</span><button data-a="idealClear" data-v="${id}" aria-label="清除${d.label}">清除</button></div>`}</div>`;
 }
 function pIdeal() {
   const I0 = idraft(), n = k => I0.conditions.filter(c => c.preference_level === k).length, f = V.ifilter;
@@ -571,7 +573,7 @@ function pIdeal() {
     const open = f !== 'all' || !!V.iopen[k.id], cnt = lv => all.filter(d => icond(d.condition_id).preference_level === lv).length, m = cnt('must_have'), ni = cnt('nice_to_have');
     return `<section class="icat">${f === 'all' ? `<button class="icath" data-a="idealOpen" data-v="${k.id}" aria-expanded="${open}"><span class="grow"><b>${k.label}</b><small>${m || ni ? [m ? `必要 ${m}` : '', ni ? `加分 ${ni}` : ''].filter(Boolean).join('・') : k.hint}</small></span>${ic('down')}</button>` : `<h3 class="icath"><b>${k.label}</b></h3>`}${open ? l.map(condCard).join('') : ''}</section>`;
   }).join('');
-  return `<div class="ideal"><h2>我的理想型</h2><p class="mute">設定你期待認識的對象，讓鏡伴為你找到更適合的人。</p>
+  return `<div class="ideal"><h2>我的理想型</h2><p class="mute">設定你期待認識的對象，讓鏡伴為你找到更適合的人。</p><p class="use">條件預設不公開，仍會用來配對，但不會顯示給對方。要放上卡片的，到<button class="ulink" data-a="pfOpen">卡片編輯</button>逐項打開。</p>
     <div class="ifilter" role="group" aria-label="條件分類">${[['must_have', '必要條件', 'Must-have'], ['nice_to_have', '加分條件', 'Nice-to-have']].map(([k, t, e]) => `<button class="${k} ${f === k ? 'on' : ''}" aria-pressed="${f === k}" data-a="idealFilter" data-v="${k}"><span>${t}<small>${e}</small></span><b>${n(k)}</b></button>`).join('')}</div>
     <div class="ifilter2"><button class="${f === 'all' ? 'on' : ''}" aria-pressed="${f === 'all'}" data-a="idealFilter" data-v="all">全部條件</button><button class="${f === 'no_preference' ? 'on' : ''}" aria-pressed="${f === 'no_preference'}" data-a="idealFilter" data-v="no_preference">無偏好 ${n('no_preference')}</button><button class="rst" data-a="sheet" data-v="idealReset">全部重設</button></div>
     <p class="note">${{ all: '必要條件不符合的人不會出現在推薦；加分條件只影響排序；無偏好完全不影響。', must_have: '不符合的人不會出現在推薦。對方沒有公開的資料會標為未知，不會因此排除。', nice_to_have: '不會排除任何人，符合越多排越前面。', no_preference: '這些條件不影響推薦結果。' }[f]}</p>
@@ -1305,7 +1307,7 @@ A.idealSave = async () => {
   const sent = copyOf(idraft()); V.isaving = true; paintSave();
   try {
     S.ideal = await API.ideal.save(sent); if (JSON.stringify(V.idraft) === JSON.stringify(sent)) V.idraft = null;   // 儲存途中又改的內容要留著
-    V.isaved = true; toast('理想型設定已儲存');
+    V.isaved = true; toast(PROFILE.idealOld(S.profile.ideal) ? '已儲存。卡片上公開的條件還是舊的，到「卡片編輯」更新' : '理想型設定已儲存');
   } catch (e) { console.error(e); toast('沒有儲存成功，修改還在，請再試一次'); return false; } finally { V.isaving = false; paintSave(); }
   try { await refreshMatch(); } catch (e) { console.error(e); }
   return true;
@@ -1656,7 +1658,6 @@ const CH = {
     const box = wrap.querySelector('.dual'); box.classList.remove('any'); paintDual(box); touchIdeal(id);
   },
   idealSelect: el => { icond(el.dataset.v).selected_value = el.value; touchIdeal(el.dataset.v); },
-  idealPub: el => { icond(el.dataset.v).is_public = el.checked; touchIdeal(); },
   twinVal: el => { const k = el.dataset.v; S.twin[k] = +el.value; API.twin.save(S.twin); render(); },
   obPick: el => { const [k, i] = el.dataset.v.split(':'); V.ob.sel[k][+i] = el.checked; }
 };
@@ -1768,7 +1769,7 @@ const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背�
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
-const PC = { scanBody, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
