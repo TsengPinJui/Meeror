@@ -19,6 +19,7 @@ const IC = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
   heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+  horn: '<path d="M4 10v4h3l7 4V6l-7 4zM17.5 9.5a4 4 0 0 1 0 5"/>',
   clap: '<rect x="3" y="10" width="18" height="11" rx="2.5"/><path d="M3.4 7.2 18.8 3.4l.8 3L4.2 10.2z"/><path class="cut" d="M8 6.2l2.4 2.4M13 5l2.4 2.4"/>',
   chat: '<path d="M12 4c-5 0-9 3.3-9 7.6 0 2.4 1.3 4.5 3.3 5.9L5.6 21l4-2.1c.8.2 1.6.2 2.4.2 5 0 9-3.2 9-7.5S17 4 12 4z"/><path class="cut" d="M8.3 11.6h.01" stroke-width="2.4"/><path class="cut" d="M12 11.6h.01" stroke-width="2.4"/><path class="cut" d="M15.7 11.6h.01" stroke-width="2.4"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path class="cut" d="M4 7l8 6.5L20 7"/>',
@@ -233,7 +234,7 @@ function afterRender() {
   mountBody(); fitMatch(); SWIPE.sync(); PICKS.sync();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
-  autoCovers(); MIRROR.sync();
+  FRAMES.sync(); autoCovers(); MIRROR.sync();
 }
 /* 劇本大封面的頁點 */
 function paintDots() {
@@ -832,15 +833,17 @@ function findInfo(c) {
   const is = same.concat(want).map(chip).concat(pf, rest.filter(x => !want.includes(x)).map(chip));
   return `${yes.length ? `<span class="mcnt">${cicon('yes')}符合 ${yes.length} 項</span>` : ''}${cs.length ? `<span class="mtags mcs">${cs.join('')}</span>` : ''}${is.length ? `<span class="mtags mis">${is.join('')}</span>` : ''}`;
 }
+/* 鏡框依這些數值決定（js/frames.js） */
+const frameData = c => `data-fit="${+c.score || 0}"${c.promoted ? ' data-promo="1"' : ''}`;
 const MSTAT = { matched: '已配對', liked: '已喜歡' }, mstat = (c, st) => st === 'liked' && c.flower ? '已送花' : MSTAT[st], fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
 function matchTop() {
   const l = (S.daily && S.daily.items) || [];
-  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<div class="mcell"><button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${mstat(c, status) ? `<span class="mstat">${mstat(c, status)}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${condTag(c)}</span><i class="mdim" aria-hidden="true"></i></button></div>`).join('')}</div>`
+  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<div class="mcell"><button class="mtile" data-a="mview" data-v="${c.id}" ${frameData(c)}>${portrait(c)}${mstat(c, status) ? `<span class="mstat">${mstat(c, status)}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${condTag(c)}</span><i class="mdim" aria-hidden="true"></i></button></div>`).join('')}</div>`
     : `<div class="empty"><b>目前沒有精選對象</b><p class="small" style="margin:6px 0 14px">可以調整理想型條件，看看更多人。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
 }
 function matchLikes() {
   const l = S.likes || [], wait = l.filter(x => x.status === 'pending'), ok = l.filter(x => x.status === 'matched');
-  const tile = ({ user: c, kind, message }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${kind === 'flower' ? `<span class="mstat mflower">${ic('flower')}送花給你</span>` : ''}<span class="mt-in"><b>${esc(c.name)} <i>${c.age || ''}</i></b>${message ? `<span class="mmsg">${ic('chat')}<span>${esc(message)}</span></span>` : ''}${fitTag(c)}</span></button>`;
+  const tile = ({ user: c, kind, message }) => `<button class="mtile" data-a="mview" data-v="${c.id}" ${frameData(c)}>${portrait(c)}${kind === 'flower' ? `<span class="mstat mflower">${ic('flower')}送花給你</span>` : ''}<span class="mt-in"><b>${esc(c.name)} <i>${c.age || ''}</i></b>${message ? `<span class="mmsg">${ic('chat')}<span>${esc(message)}</span></span>` : ''}${fitTag(c)}</span></button>`;
   return `<div class="mfill">${wait.length ? `<div class="mgrid">${wait.map(tile).join('')}</div>` : `<div class="empty"><b>目前沒有等待回覆的喜歡</b><p class="small" style="margin-top:6px">有人喜歡你時會出現在這裡。</p></div>`}
     ${ok.length ? `<h2 class="mh2">已配對</h2><div class="mgrid">${ok.map(tile).join('')}</div>` : ''}</div>`;
 }
@@ -2043,6 +2046,8 @@ const TOUR = window.MEEROR_TOUR(PC);
 const SWIPE = window.MEEROR_SWIPE(PC);
 /* ---------- 鏡面反光、漣漪與穿過鏡子（js/mirror.js） ---------- */
 const MIRROR = window.MEEROR_MIRROR(PC); PC.MIRROR = MIRROR;
+/* ---------- 雕花鏡框（js/frames.js） ---------- */
+const FRAMES = window.MEEROR_FRAMES(PC);
 /* ---------- 精選的換卡、抽卡與起霧（js/picks.js、js/fog.js） ---------- */
 const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 

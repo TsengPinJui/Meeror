@@ -28,7 +28,7 @@ window.MEEROR_PICKS = function (C) {
   function measure() { w = cells[0].offsetWidth; vw = row.clientWidth; step = cells.length > 1 ? cells[1].offsetLeft - cells[0].offsetLeft : 1; }
   function paint() {
     raf = 0; if (!row || !row.isConnected) return; const flat = calm();
-    cells.forEach((c, i) => { const r = rest(i), b = c.firstElementChild; b.style.transform = flat ? '' : r.t; b.querySelector('.mdim').style.opacity = flat ? 0 : (DIM * Math.abs(r.p)).toFixed(3); MIRROR.shine(b.querySelector('.mglare'), r.p); });
+    cells.forEach((c, i) => { const r = rest(i), b = c.firstElementChild; b.style.transform = flat ? '' : r.t; b.querySelector('.mdim').style.opacity = flat ? 0 : (DIM * Math.abs(r.p)).toFixed(3); MIRROR.shine(b.querySelector('.mglare'), r.p); const m = b.querySelector('.rim i'); if (m) m.style.transform = flat ? '' : `translateX(${(r.p * 26).toFixed(2)}%)`; });
   }
   const now = () => Math.max(0, Math.min(cells.length - 1, Math.round(row.scrollLeft / step)));
   /* 停下來：只有使用者自己滑到另一張才彈，程式把位置放回去時不彈 */
