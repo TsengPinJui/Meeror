@@ -267,12 +267,12 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 @font-face{font-family:"Meeror Brand";src:url(../assets/fonts/brand-tc.woff2) format("woff2");font-weight:900;font-display:block;ascent-override:88%;descent-override:12%;line-gap-override:0%}
 .hlogo{--h:44px;display:inline-flex;align-items:flex-start;flex:none;height:var(--h);color:var(--logo-ink,#000)}
 .hlogo img{height:var(--h);width:auto;display:block}
-.hlogo b{font:900 calc(var(--h)*.415)/1 "Meeror Brand","Noto Sans TC",sans-serif;margin:calc(var(--h)*.232) 0 0 calc(var(--h)*.17);white-space:nowrap;letter-spacing:.02em}
-.hlogo.dk{color:#fff}.hlogo.dk b{font-size:calc(var(--h)*.39);margin-top:calc(var(--h)*.25)}
-/* 上下兩行：鏡伴大、Meeror 小，以筆畫邊緣對齊：中文字面寬 1.966em，字距補到和英文（圖高的 1.16 倍）左右切齊 */
+.hlogo .cn{display:block;overflow:visible;flex:none;height:calc(var(--h)*.4);width:auto;margin:calc(var(--h)*.234) 0 0 calc(var(--h)*.175)}
+.hlogo.dk{color:#fff}.hlogo.dk .cn{height:calc(var(--h)*.375);margin-top:calc(var(--h)*.259)}
+/* 上下兩行：鏡伴大、Meeror 小。中文比英文窄一成，左右各內縮一樣多（圖高的 0.05 倍） */
 .slogo{--h:44px;display:inline-flex;align-items:center;gap:calc(var(--h)*.2);flex:none;height:var(--h);color:var(--logo-ink,#000)}.slogo.dk{color:#fff}
-.slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.16);font:900 calc(var(--h)*.56)/1 "Meeror Brand","Noto Sans TC",sans-serif;white-space:nowrap}
-.slogo b{display:block;font:inherit;margin:calc(var(--h)*.03) 0 0 -.012em;letter-spacing:calc(var(--h)*1.16 - 1.966em)}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.0885)}
+.slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.16)}
+.slogo .cn{display:block;width:calc(var(--h)*1.06);height:auto;margin-left:calc(var(--h)*.05);overflow:visible}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.12)}
 @media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo{--h:40px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
