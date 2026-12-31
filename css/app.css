@@ -48,7 +48,7 @@ h1,h2,h3,p{margin:0}
 /* ---------- 通用元件 ---------- */
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 18px 8px;background:var(--bg)}
 .dark .top{background:var(--deep)}
-.top .tname{font-family:"Meeror Brand","Noto Sans TC",sans-serif;font-weight:900;color:var(--logo-ink,#000)}
+.top .tname{color:var(--logo-ink,#000)}.top .tname .cn{width:1.95em;height:auto;margin-left:.02em;overflow:visible;opacity:1}
 .tlogo{height:44px;display:block;flex:none}.top:has(.tlogo){padding-top:10px}@media (max-width:360px){.tlogo{height:40px}.top:has(.tlogo){padding-left:14px}}
 .top h1{font-size:28px;font-weight:900;line-height:1.1;flex:1;letter-spacing:.01em}
 .ibtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
