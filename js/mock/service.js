@@ -252,9 +252,10 @@ window.MockApi = (function () {
   /* 封鎖、檢舉或已註銷的人不會再出現在任何配對清單 */
   const visible = c => !c.deleted && !(db.blocked || []).includes(c.id) && !(db.reports || []).some(r => r.userId === c.id);
   /* 配對失敗：任一方按略過。滿 7 日可以再出現，再略過一次就從那時重新計時。喜歡後還沒有回應是等待中，不算失敗。
-   * 對方略過我（passesIn）只在後端用來排除，不回傳給畫面；我已喜歡的人就算被對方略過，畫面也維持「已喜歡」，不會再發給我 */
+   * 對方略過我（passesIn）不回傳也不通知。我喜歡的人略過我時，7 日內畫面維持「已喜歡」，滿 7 日後那次喜歡失效，可以重新選擇 */
   const RETRY = 7 * 864e5, within = at => Date.now() - Date.parse(at) < RETRY, nowIso = () => new Date(Date.now()).toISOString();
-  function swipeOn(id) { const x = db.swipes.find(s => s.to === id); return x && (x.action !== 'pass' || within(x.at)) ? x : null; }
+  const lapsed = x => db.passesIn.some(p => p.from === x.to && !within(p.at) && Date.parse(x.at) < Date.parse(p.at) + RETRY);   // 滿 7 日後才按的喜歡是新的一次，不受影響
+  function swipeOn(id) { const x = db.swipes.find(s => s.to === id); return x && (x.action === 'pass' ? within(x.at) : !lapsed(x)) ? x : null; }
   const isMatched = id => db.matches.some(m => m.userId === id), turnedDown = id => db.passesIn.some(x => x.from === id && within(x.at));
   const openCards = l => l.filter(c => !c.action && !isMatched(c.id) && !turnedDown(c.id));
   function computeMatches(ideal) {
@@ -266,7 +267,7 @@ window.MockApi = (function () {
   const localDay = () => { const d = new Date(Date.now()); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
   /* 精選對象：目前沒有配對失敗的相容度前 3 名，首頁與配對頁同一份。day 是使用者當地的日期。
    * 略過一位就由下一名補上；當天喜歡或配對成功的人留到當天結束並標示。理想型改了就重選。
-   * 對方今天才略過我時，名單不會馬上變動，避免從畫面看出來 */
+   * 對方今天才略過我時，當天的名單不變 */
   function topNow(day) {
     const l = computeMatches().results, d = db.daily || {}, same = d.day === day && d.sig === deckSig();
     const ids = (same ? d.ids : []).filter(id => l.some(c => c.id === id && c.action !== 'pass'));
