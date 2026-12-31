@@ -66,7 +66,7 @@ window.MEEROR_STORIES = function (C) {
   /* 聊天室開始倒數或已經關閉。在 API 呼叫之後由推播通知，沒有推播時由列表更新 */
   async function onRoom(e) {
     const c = V.chat; if (!c) return; if (e.type === 'closed') { toast('這個聊天室已經關閉'); if (V.route === 'chatroom') go('chat'); return; }
-    Object.assign(c.meta, { closing_at: e.closing_at, left_by: e.left_by }); c.typing = false; c.tray = ''; V.sheet = null; [S.chats, S.notes, S.cont] = await Promise.all([API.chat.list(), API.home.notifications(), API.home.continueStories()]); V.notesSeen = false; await loadChat(c); if (V.chat === c) { c.meta = S.chats.find(x => x.id === c.meta.id) || c.meta; render(); }
+    Object.assign(c.meta, { closing_at: e.closing_at, left_by: e.left_by }); c.typing = false; c.tray = ''; V.sheet = null; [S.chats, S.notes, S.cont] = await Promise.all([API.chat.list(), API.home.notifications(), API.home.continueStories()]); V.notesSeen = false; await loadChat(c); if (V.chat === c) { c.meta = S.chats.find(x => x.id === c.meta.id) || c.meta; if (c.meta.gone) c.msgs = await API.chat.messages(c.meta.id); render(); }
   }
   const rowNote = c => c.closing_at ? `<span class="skleft">還有 ${left(c.closing_at)}關閉，記得保存故事</span>` : '';
 
