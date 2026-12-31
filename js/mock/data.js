@@ -13,26 +13,8 @@ window.MOCK_DATA = {
   /* 新帳號的預設 Persona（真實版應由 Persona 解析／快速建立產生） */
   persona: {
     gender: '男',
-    fields: [
-      { id: 'gender', group: '基本資料', label: '性別', value: '男', priv: 'public', type: 'select', options: ['男', '女', '非二元', '不透露'] },
-      { id: 'age', group: '基本資料', label: '年齡', value: '26', unit: '歲', priv: 'public' },
-      { id: 'height', group: '基本資料', label: '身高', value: '178', unit: 'cm', priv: 'public' },
-      { id: 'weight', group: '基本資料', label: '體重', value: '68', unit: 'kg', priv: 'twin' },
-      { id: 'build', group: '基本資料', label: '外型與身材', value: '偏瘦、常運動', priv: 'private' },
-      { id: 'city', group: '背景資料', label: '居住地', value: '台中', priv: 'public' },
-      { id: 'interests', group: '背景資料', label: '興趣', value: '登山、科幻小說、推理桌遊', priv: 'public' },
-      { id: 'edu', group: '背景資料', label: '學經歷', value: '資訊工程學系／前端工程師', priv: 'twin' },
-      { id: 'zodiac', group: '背景資料', label: '星座', value: '天秤座', priv: 'public' },
-      { id: 'mbti', group: '背景資料', label: 'MBTI', value: 'INTJ', priv: 'public' },
-      { id: 'extraversion', group: '相處風格', label: '外向程度', value: '', priv: 'public', type: 'select', options: ['', '外向', '內外向平衡', '內向'] },
-      { id: 'emotion', group: '相處風格', label: '情緒表達', value: '', priv: 'public', type: 'select', options: ['', '內斂', '適中', '外顯'] },
-      { id: 'maturity', group: '相處風格', label: '成熟程度', value: '', priv: 'public', type: 'select', options: ['', '成熟穩重', '活潑有趣'] },
-      { id: 'humor', group: '相處風格', label: '幽默感', value: '', priv: 'public', type: 'select', options: ['', '喜歡幽默', '偏好認真'] },
-      { id: 'attitude', group: '相處風格', label: '生活態度', value: '', priv: 'public', type: 'select', options: ['', '積極上進', '隨性自在', '兩者兼具'] },
-      { id: 'social', group: '相處風格', label: '社交需求', value: '', priv: 'public', type: 'select', options: ['', '喜歡社交', '偏好獨處', '平衡型'] },
-      { id: 'communication', group: '相處風格', label: '溝通方式', value: '', priv: 'public', type: 'select', options: ['', '直接坦率', '委婉體貼'] },
-      { id: 'extra', group: '背景資料', label: '性格補充', value: '慢熟，但熟了很能聊；遇到問題習慣先想清楚再說。', priv: 'twin' }
-    ],
+    /* 欄位、選項與預設權限定義在 js/engine/social.js，這裡只有示範內容 */
+    fields: window.MeerorEngine.social.PERSONA_FIELDS.map(f => Object.assign({}, f, { value: ({ gender: '男', age: '26', height: '178', weight: '68', build: '偏瘦、常運動', city: '台中', interests: '登山、科幻小說、推理桌遊', edu: '資訊工程學系／前端工程師', zodiac: '天秤座', mbti: 'INTJ', extra: '慢熟，但熟了很能聊；遇到問題習慣先想清楚再說。' })[f.id] || '' })),
     desc: '我是一個理性、好奇心強且目標導向的人，喜歡思考、探索新知與解決問題，也重視深度交流與長期成長。週末常去山裡走走，或和朋友開一局推理桌遊。',
     traits: ['理性思考', '探索', '創意', '深度交流', '科技', '旅行']
   },
@@ -97,6 +79,7 @@ window.MOCK_DATA = {
       { condition_id: 'communication', category: 'personality', condition_type: 'choice', label: '溝通方式', field: 'communication', options: ['直接坦率', '委婉體貼', '都可以'], any: '都可以' },
       { condition_id: 'interests', category: 'lifestyle', condition_type: 'tags', label: '興趣', field: 'interests', prefix: '喜歡', options: ['旅行', '電影', '音樂', '閱讀', '運動', '美食', '戶外活動', '電玩', '藝術', '科技', '桌遊', '攝影'], placeholder: '搜尋或新增興趣',
         aliases: { '旅遊': '旅行', '出國': '旅行', '看電影': '電影', '影集': '電影', '聽音樂': '音樂', '看書': '閱讀', '讀書': '閱讀', '健身': '運動', '跑步': '運動', '吃美食': '美食', '露營': '戶外活動', '爬山': '戶外活動', '打電動': '電玩', '遊戲': '電玩', '電動': '電玩', '桌上遊戲': '桌遊', '拍照': '攝影', '3c': '科技' } },
+      { condition_id: 'common', category: 'lifestyle', condition_type: 'shared', label: '共同興趣', field: 'interests' },
       { condition_id: 'habits', category: 'lifestyle', condition_type: 'tags', label: '生活習慣', field: 'habits', options: ['不抽菸', '少喝酒', '早睡早起', '規律運動', '喜歡下廚', '養寵物'], placeholder: '搜尋或新增生活習慣',
         aliases: { '不吸菸': '不抽菸', '禁菸': '不抽菸', '不喝酒': '少喝酒', '早起': '早睡早起', '早睡': '早睡早起', '常運動': '規律運動', '下廚': '喜歡下廚', '煮飯': '喜歡下廚', '養貓': '養寵物', '養狗': '養寵物' } },
       { condition_id: 'mbti', category: 'background', condition_type: 'multi', label: 'MBTI', field: 'mbti', options: ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'] },
@@ -112,7 +95,7 @@ window.MOCK_DATA = {
     preset: [
       ['gender', 'must_have', '女'], ['age', 'must_have', null, 20, 30], ['goal', 'must_have', ['曖昧探索', '認真交往', '長期關係']], ['attitude', 'must_have', '積極上進'],
       ['distance', 'nice_to_have', null, 0, 50], ['height', 'nice_to_have', null, 155, 175], ['emotion', 'nice_to_have', '適中'], ['humor', 'nice_to_have', '喜歡幽默'], ['social', 'nice_to_have', '平衡型'],
-      ['interests', 'nice_to_have', ['旅行', '閱讀']], ['habits', 'nice_to_have', ['不抽菸']], ['mbti', 'nice_to_have', ['INFJ', 'INFP', 'ENFJ', 'ENFP']]
+      ['common', 'nice_to_have', ''], ['interests', 'nice_to_have', ['旅行', '閱讀']], ['habits', 'nice_to_have', ['不抽菸']], ['mbti', 'nice_to_have', ['INFJ', 'INFP', 'ENFJ', 'ENFP']]
     ]
   },
 
@@ -130,7 +113,7 @@ window.MOCK_DATA = {
    * traits  ：可拿來比對理想型的資料，鍵對應 idealSchema 的 field；沒有這個鍵＝對方未提供（未知）
    * habits  ：true 符合、false 不符合、沒有這個鍵＝未知
    * fit     ：人格／關係／興趣相容性（0–100，正式版由後端計算）
-   * wants   ：對方的條件；pub 是對方願意公開的必要條件，nice 只列公開的加分條件 */
+   * wants   ：對方的條件；pub 是對方願意公開的必要條件，nice 是加分條件，pub: false 代表沒有公開，只參與計算 */
   candidates: [
     { id: 'u1', name: '思妤', age: 22, gender: '女', city: '台中', job: '學生', goal: '認真交往', mbti: 'INFP', hue: 210, isNew: false, online: true,
       priv: { mbti: 'twin', weight: 'private' }, fit: { persona: 97, relation: 95, interest: 95 },
@@ -138,14 +121,14 @@ window.MOCK_DATA = {
       common: ['推理', '旅行', '心理學'], genres: ['科幻', '推理'], style: '合作型、喜歡共同決策',
       bio: '喜歡探索世界、看電影與有深度的對話，也期待一段可以一起成長的關係。',
       persona: { summary: '溫和、好奇，習慣先傾聽再回應；重視真誠的交流與彼此的步調。', traits: ['好奇心強', '善於傾聽', '重視成長'] },
-      wants: { gender: '男', age: [23, 32], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡推理', field: 'interests', has: '推理' }, { label: '喜歡戶外活動', field: 'interests', has: '登山' }, { label: 'MBTI 外向型（E）', field: 'mbti', has: 'E' }, { label: '情緒表達適中', field: 'emotion', want: '適中' }, { label: '作息規律' }] } },
+      wants: { gender: '男', age: [23, 32], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '喜歡推理', field: 'interests', has: '推理' }, { label: '喜歡戶外活動', field: 'interests', has: '登山' }, { label: 'MBTI 外向型（E）', field: 'mbti', has: 'E' }, { label: '情緒表達適中', field: 'emotion', want: '適中' }, { label: '作息規律', pub: false }] } },
     { id: 'u2', name: '宥安', age: 27, gender: '女', city: '台北', job: '設計師', goal: '長期關係', mbti: 'ENFJ', hue: 330, isNew: true,
       priv: {}, fit: { persona: 82, relation: 88, interest: 74 },
       traits: { height: 166, distance: 165, education: '大學', jobType: '設計創意', emotion: '外顯', extraversion: '外向', attitude: '積極上進', social: '喜歡社交', interests: ['旅行', '攝影', '閱讀'], habits: { '不抽菸': true } },
       common: ['旅行', '攝影'], genres: ['療癒', '奇幻'], style: '喜歡角色扮演與多結局',
       bio: '白天做設計，晚上看小說。相信好的關係是一起把日子過有趣。',
       persona: { summary: '溫暖、有主見，喜歡把日常過得有儀式感。', traits: ['有同理心', '有創意', '行動派'] },
-      wants: { gender: '男', age: [25, 33], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡閱讀', field: 'interests', has: '小說' }, { label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+      wants: { gender: '男', age: [25, 33], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡閱讀', field: 'interests', has: '小說' }, { label: '生活態度積極上進', field: 'attitude', want: '積極上進', pub: false }] } },
     { id: 'u3', name: '晴', age: 23, gender: '女', city: '台北', job: '咖啡師', goal: '交朋友', mbti: 'ESFP', hue: 40, isNew: true,
       priv: {}, fit: { persona: 62, relation: 48, interest: 60 }, traits: { height: 158, distance: 165, jobType: '服務業', humor: '喜歡幽默', attitude: '隨性自在', social: '喜歡社交', interests: ['咖啡', '運動'], habits: {} },
       common: ['咖啡'], genres: ['日常'], style: '輕鬆趣味題',
@@ -155,7 +138,7 @@ window.MOCK_DATA = {
       priv: { goal: 'private' }, fit: { persona: 78, relation: 84, interest: 66 }, traits: { height: 160, distance: 190, education: '大學', jobType: '醫療', emotion: '內斂', maturity: '成熟穩重', attitude: '積極上進', social: '偏好獨處', interests: ['登山', '戶外活動'], habits: { '不抽菸': true, '早睡早起': true } },
       common: ['登山'], genres: ['療癒', '日常'], style: '慢節奏、喜歡共同創作',
       bio: '週末喜歡往山裡跑，也喜歡安靜地待在家看劇。', persona: { summary: '細心、穩定，步調慢但很可靠。', traits: ['細心', '有耐心'] },
-      wants: { gender: '男', age: [24, 32], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡登山', field: 'interests', has: '登山' }, { label: '偏好獨處', field: 'social', want: '偏好獨處' }] } },
+      wants: { gender: '男', age: [24, 32], city: '不限', pub: ['gender', 'age'], nice: [{ label: '喜歡登山', field: 'interests', has: '登山' }, { label: '偏好獨處', field: 'social', want: '偏好獨處', pub: false }] } },
     { id: 'u5', name: '安琪', age: 31, gender: '女', city: '台北', job: '行銷', goal: '認真交往', mbti: 'ENTJ', hue: 280, isNew: false,
       priv: {}, fit: { persona: 80, relation: 76, interest: 78 }, traits: { height: 168, distance: 165, education: '碩士', jobType: '商業行銷', attitude: '積極上進', communication: '直接坦率', interests: ['科技', '旅行'], habits: {} },
       common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
@@ -169,7 +152,95 @@ window.MOCK_DATA = {
     { id: 'u7', name: '子謙', age: 28, gender: '男', city: '台中', job: '工程師', goal: '交朋友', mbti: 'ISTP', hue: 220, isNew: false,
       priv: {}, fit: { persona: 70, relation: 60, interest: 72 }, traits: { height: 176, distance: 5, education: '大學', jobType: '科技', attitude: '隨性自在', interests: ['登山', '科技', '運動'], habits: {} }, common: ['登山', '科技'], genres: ['冒險'], style: '合作型',
       bio: '想找一起爬百岳的山友。', persona: { summary: '安靜務實，動手比動口快。', traits: ['務實', '獨立'] },
-      wants: { gender: '不限', age: [22, 35], city: '不限', pub: ['age'], nice: [] } }
+      wants: { gender: '不限', age: [22, 35], city: '不限', pub: ['age'], nice: [] } },
+    { id: 'u8', name: '昀蓁', age: 26, gender: '女', city: '台中', job: '編輯', goal: '認真交往', mbti: 'INFP', hue: 20, isNew: true,
+      priv: {}, fit: { persona: 88, relation: 86, interest: 84 }, traits: { height: 161, distance: 12, zodiac: '巨蟹座', education: '大學', jobType: '設計創意', emotion: '適中', humor: '喜歡幽默', attitude: '積極上進', social: '平衡型', interests: ['閱讀', '電影', '咖啡'], habits: { '不抽菸': true } },
+      common: ['閱讀', '電影'], genres: ['療癒', '日常'], style: '慢慢聊、重視對白', bio: '在出版社工作，讀到好句子會抄下來。', persona: { summary: '安靜但有想法，熟了以後話很多。', traits: ['細膩', '有主見'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u9', name: '芷涵', age: 25, gender: '女', city: '台中', job: '物理治療師', goal: '長期關係', mbti: 'ISFJ', hue: 100, isNew: false, online: true,
+      priv: {}, fit: { persona: 84, relation: 90, interest: 76 }, traits: { height: 164, distance: 6, zodiac: '金牛座', education: '大學', jobType: '醫療', emotion: '內斂', humor: '偏好認真', attitude: '積極上進', social: '平衡型', interests: ['運動', '戶外活動', '美食'], habits: {} },
+      common: ['戶外活動'], genres: ['冒險', '日常'], style: '合作型', bio: '下班去河濱跑步，跑完一定要吃宵夜。', persona: { summary: '可靠、守時，答應的事會做到。', traits: ['可靠', '規律'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u10', name: '品妤', age: 24, gender: '女', city: '彰化', job: '國小老師', goal: '認真交往', mbti: 'ESFJ', hue: 350, isNew: false,
+      priv: {}, fit: { persona: 80, relation: 88, interest: 74 }, traits: { height: 158, distance: 22, zodiac: '雙魚座', education: '大學', jobType: '教育', emotion: '外顯', humor: '喜歡幽默', attitude: '兩者兼具', social: '喜歡社交', interests: ['旅行', '音樂', '藝術'], habits: { '不抽菸': true, '早睡早起': true } },
+      common: ['旅行'], genres: ['青春', '療癒'], style: '喜歡角色扮演', bio: '每天被二十八個小朋友逗笑，也常常講冷笑話。', persona: { summary: '熱心、會照顧人，情緒很好懂。', traits: ['熱情', '有耐心'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u11', name: '雅筑', age: 28, gender: '女', city: '台中', job: '前端工程師', goal: '長期關係', mbti: 'INTP', hue: 260, isNew: false,
+      priv: {}, fit: { persona: 90, relation: 80, interest: 86 }, traits: { height: 167, distance: 15, zodiac: '水瓶座', education: '碩士', jobType: '科技', emotion: '內斂', humor: '喜歡幽默', attitude: '積極上進', social: '偏好獨處', interests: ['科技', '電玩', '桌遊'], habits: { '喜歡下廚': true } },
+      common: ['桌遊', '科技'], genres: ['科幻', '推理'], style: '解謎優先', bio: '白天修錯字，晚上修自己組的鍵盤。', persona: { summary: '理性、好奇，喜歡把事情想清楚。', traits: ['理性', '好奇心強'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u12', name: '語彤', age: 23, gender: '女', city: '台中', job: '研究生', goal: '曖昧探索', mbti: 'ENFP', hue: 305, isNew: false,
+      priv: {}, fit: { persona: 82, relation: 74, interest: 88 }, traits: { height: 160, distance: 4, zodiac: '獅子座', education: '碩士', jobType: '學生', emotion: '外顯', humor: '喜歡幽默', attitude: '兩者兼具', social: '喜歡社交', interests: ['電影', '旅行', '攝影'], habits: { '不抽菸': true } },
+      common: ['旅行', '攝影'], genres: ['青春', '冒險'], style: '即興型', bio: '口袋裡永遠有一張底片還沒拍完。', persona: { summary: '點子多，說走就走。', traits: ['活潑', '有創意'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u13', name: '思穎', age: 29, gender: '女', city: '台北', job: '品牌企劃', goal: '長期關係', mbti: 'ENFJ', hue: 70, isNew: true, online: true,
+      priv: {}, fit: { persona: 85, relation: 84, interest: 78 }, traits: { height: 165, distance: 160, zodiac: '天秤座', education: '大學', jobType: '商業行銷', emotion: '適中', humor: '喜歡幽默', attitude: '積極上進', social: '喜歡社交', interests: ['旅行', '閱讀', '美食'], habits: {} },
+      common: ['旅行'], genres: ['療癒', '懸疑'], style: '喜歡多結局', bio: '出差很多，所以更珍惜能好好吃一頓飯的晚上。', persona: { summary: '溫暖、善於表達，會主動說清楚。', traits: ['善於溝通', '行動派'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u14', name: '怡安', age: 27, gender: '女', city: '台中', job: '獸醫助理', goal: '認真交往', mbti: 'ISFP', hue: 170, isNew: false,
+      priv: {}, fit: { persona: 83, relation: 85, interest: 80 }, traits: { height: 159, distance: 9, zodiac: '處女座', education: '大學', jobType: '醫療', emotion: '內斂', humor: '喜歡幽默', attitude: '兩者兼具', social: '偏好獨處', interests: ['攝影', '戶外活動', '音樂'], habits: { '不抽菸': true, '早睡早起': true } },
+      common: ['攝影', '登山'], genres: ['療癒', '奇幻'], style: '慢節奏', bio: '家裡有兩隻貓，牠們決定我幾點起床。', persona: { summary: '溫柔、慢熟，對動物比對人多話。', traits: ['溫柔', '有耐心'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u15', name: '柏瑜', age: 26, gender: '女', city: '南投', job: '茶葉品牌經營', goal: '長期關係', mbti: 'ISTJ', hue: 130, isNew: false,
+      priv: {}, fit: { persona: 81, relation: 87, interest: 70 }, traits: { height: 163, distance: 38, zodiac: '摩羯座', education: '大學', jobType: '商業行銷', emotion: '適中', humor: '偏好認真', attitude: '積極上進', social: '平衡型', interests: ['美食', '戶外活動', '閱讀'], habits: { '喜歡下廚': true } },
+      common: ['登山'], genres: ['日常', '冒險'], style: '按部就班', bio: '接手家裡的茶園，正在學怎麼把老味道賣給年輕人。', persona: { summary: '踏實、有計畫，說話不快。', traits: ['務實', '有規劃'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u16', name: '佳蓉', age: 22, gender: '女', city: '台中', job: '大學生', goal: '曖昧探索', mbti: 'INFJ', hue: 235, isNew: false,
+      priv: {}, fit: { persona: 89, relation: 78, interest: 85 }, traits: { height: 162, distance: 7, zodiac: '天蠍座', education: '大學', jobType: '學生', emotion: '適中', humor: '喜歡幽默', attitude: '兩者兼具', social: '平衡型', interests: ['閱讀', '藝術', '電影'], habits: { '不抽菸': true } },
+      common: ['推理', '閱讀'], genres: ['推理', '療癒'], style: '喜歡找伏筆', bio: '看電影會坐到工作人員名單跑完。', persona: { summary: '敏銳、體貼，會記得小細節。', traits: ['敏銳', '善於傾聽'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u17', name: '宛庭', age: 30, gender: '女', city: '台中', job: '室內設計師', goal: '認真交往', mbti: 'ENTJ', hue: 45, isNew: false, online: true,
+      priv: {}, fit: { persona: 84, relation: 79, interest: 73 }, traits: { height: 169, distance: 18, zodiac: '牡羊座', education: '碩士', jobType: '設計創意', emotion: '適中', humor: '偏好認真', attitude: '積極上進', social: '平衡型', interests: ['藝術', '旅行', '運動'], habits: {} },
+      common: ['旅行'], genres: ['科幻', '懸疑'], style: '目標導向', bio: '喜歡把空的房間變成有人住的樣子。', persona: { summary: '果斷、有條理，也願意聽別人的想法。', traits: ['果斷', '有條理'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u18', name: '詩涵', age: 25, gender: '女', city: '苗栗', job: '護理師', goal: '長期關係', mbti: 'ESFJ', hue: 320, isNew: true,
+      priv: {}, fit: { persona: 78, relation: 88, interest: 72 }, traits: { height: 157, distance: 42, zodiac: '巨蟹座', education: '大學', jobType: '醫療', emotion: '外顯', humor: '喜歡幽默', attitude: '積極上進', social: '平衡型', interests: ['美食', '音樂', '電影'], habits: { '不抽菸': true, '早睡早起': true } },
+      common: ['電影'], genres: ['日常', '青春'], style: '輕鬆聊天', bio: '輪班生活裡，最期待休假日的早午餐。', persona: { summary: '直接、開朗，累的時候也會笑。', traits: ['開朗', '有同理心'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u19', name: '映彤', age: 24, gender: '女', city: '台中', job: '插畫接案', goal: '曖昧探索', mbti: 'INFP', hue: 285, isNew: false,
+      priv: {}, fit: { persona: 86, relation: 76, interest: 87 }, traits: { height: 155, distance: 11, zodiac: '雙魚座', education: '大學', jobType: '設計創意', emotion: '內斂', humor: '喜歡幽默', attitude: '兩者兼具', social: '偏好獨處', interests: ['藝術', '閱讀', '桌遊'], habits: { '喜歡下廚': true } },
+      common: ['桌遊', '閱讀'], genres: ['奇幻', '療癒'], style: '喜歡世界觀', bio: '畫得最多的是月亮，畫得最好的是貓。', persona: { summary: '想像力豐富，需要一點時間暖機。', traits: ['有創意', '慢熟'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u20', name: '家瑜', age: 28, gender: '女', city: '新竹', job: '製程工程師', goal: '認真交往', mbti: 'ISTP', hue: 190, isNew: false,
+      priv: {}, fit: { persona: 82, relation: 77, interest: 83 }, traits: { height: 166, distance: 85, zodiac: '射手座', education: '碩士', jobType: '科技', emotion: '內斂', humor: '喜歡幽默', attitude: '積極上進', social: '平衡型', interests: ['運動', '科技', '戶外活動'], habits: { '不抽菸': true } },
+      common: ['登山', '科技'], genres: ['冒險', '科幻'], style: '合作型', bio: '平日在無塵室，週末在山上。', persona: { summary: '冷靜、動手能力強，不愛繞圈子。', traits: ['獨立', '務實'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u21', name: '心怡', age: 27, gender: '女', city: '台中', job: '咖啡店店長', goal: '長期關係', mbti: 'ENFP', hue: 15, isNew: false, online: true,
+      priv: {}, fit: { persona: 83, relation: 86, interest: 79 }, traits: { height: 160, distance: 5, zodiac: '雙子座', education: '大學', jobType: '服務業', emotion: '外顯', humor: '喜歡幽默', attitude: '積極上進', social: '喜歡社交', interests: ['美食', '音樂', '旅行'], habits: {} },
+      common: ['咖啡', '旅行'], genres: ['日常', '療癒'], style: '隨興', bio: '記得每位熟客喝什麼，但常忘記自己把手機放哪。', persona: { summary: '熱情、健談，很會讓人放鬆。', traits: ['熱情', '隨和'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u22', name: '采潔', age: 26, gender: '女', city: '台南', job: '文史導覽員', goal: '認真交往', mbti: 'INFJ', hue: 60, isNew: false,
+      priv: {}, fit: { persona: 87, relation: 83, interest: 82 }, traits: { height: 161, distance: 140, zodiac: '處女座', education: '碩士', jobType: '教育', emotion: '適中', humor: '喜歡幽默', attitude: '兩者兼具', social: '平衡型', interests: ['旅行', '閱讀', '攝影'], habits: { '不抽菸': true, '早睡早起': true } },
+      common: ['旅行', '攝影'], genres: ['懸疑', '奇幻'], style: '重視故事', bio: '帶人走老街，順便講一點課本沒寫的事。', persona: { summary: '有耐心、很會說故事。', traits: ['會說故事', '有耐心'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u23', name: '沛珊', age: 23, gender: '女', city: '台中', job: '舞蹈老師', goal: '曖昧探索', mbti: 'ESFP', hue: 340, isNew: true,
+      priv: {}, fit: { persona: 76, relation: 75, interest: 77 }, traits: { height: 163, distance: 13, zodiac: '獅子座', education: '大學', jobType: '教育', emotion: '外顯', humor: '喜歡幽默', attitude: '積極上進', social: '喜歡社交', interests: ['音樂', '運動', '旅行'], habits: { '喜歡下廚': true } },
+      common: ['旅行'], genres: ['青春', '冒險'], style: '行動派', bio: '走路會踩拍子，改不掉。', persona: { summary: '有活力、樂觀，喜歡嘗試新東西。', traits: ['有活力', '樂觀'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u24', name: '筱晴', age: 29, gender: '女', city: '台中', job: '會計師', goal: '長期關係', mbti: 'ISTJ', hue: 215, isNew: false,
+      priv: {}, fit: { persona: 85, relation: 87, interest: 71 }, traits: { height: 164, distance: 20, zodiac: '摩羯座', education: '碩士', jobType: '商業行銷', emotion: '內斂', humor: '偏好認真', attitude: '積極上進', social: '偏好獨處', interests: ['閱讀', '電影', '美食'], habits: { '不抽菸': true } },
+      common: ['電影'], genres: ['推理', '懸疑'], style: '注重邏輯', bio: '數字很清楚，方向感很差。', persona: { summary: '穩重、細心，信任要慢慢建立。', traits: ['穩重', '細心'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u25', name: '若涵', age: 25, gender: '女', city: '台中', job: '花藝師', goal: '認真交往', mbti: 'ISFP', hue: 110, isNew: false, online: true,
+      priv: {}, fit: { persona: 84, relation: 82, interest: 81 }, traits: { height: 158, distance: 8, zodiac: '金牛座', education: '大學', jobType: '設計創意', emotion: '適中', humor: '喜歡幽默', attitude: '兩者兼具', social: '平衡型', interests: ['藝術', '攝影', '戶外活動'], habits: {} },
+      common: ['攝影'], genres: ['療癒', '青春'], style: '溫柔細膩', bio: '最喜歡下過雨的清晨去花市。', persona: { summary: '柔和、有審美，喜歡安靜的陪伴。', traits: ['溫柔', '有美感'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u26', name: '以柔', age: 21, gender: '女', city: '台中', job: '大學生', goal: '曖昧探索', mbti: 'INTP', hue: 255, isNew: false,
+      priv: {}, fit: { persona: 88, relation: 72, interest: 89 }, traits: { height: 162, distance: 10, zodiac: '水瓶座', education: '大學', jobType: '學生', emotion: '內斂', humor: '喜歡幽默', attitude: '兩者兼具', social: '偏好獨處', interests: ['電玩', '閱讀', '科技'], habits: { '不抽菸': true, '早睡早起': true } },
+      common: ['科技', '推理'], genres: ['科幻', '推理'], style: '愛推理', bio: '會為了一個冷知識查到半夜兩點。', persona: { summary: '好奇、有點宅，聊到喜歡的會停不下來。', traits: ['好奇心強', '專注'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } },
+    { id: 'u27', name: '靖雯', age: 28, gender: '女', city: '台北', job: '律師助理', goal: '長期關係', mbti: 'ESTJ', hue: 5, isNew: false,
+      priv: {}, fit: { persona: 80, relation: 81, interest: 74 }, traits: { height: 167, distance: 158, zodiac: '牡羊座', education: '大學', jobType: '公職', emotion: '適中', humor: '偏好認真', attitude: '積極上進', social: '平衡型', interests: ['運動', '閱讀', '旅行'], habits: { '喜歡下廚': true } },
+      common: ['旅行'], genres: ['懸疑', '推理'], style: '講求證據', bio: '工作講證據，生活講直覺。', persona: { summary: '有原則、很有行動力。', traits: ['有原則', '行動派'] },
+      wants: { gender: '不限', age: [22, 36], city: '不限', pub: ['age'], nice: [{ label: '喜歡戶外活動', field: 'interests', has: '登山' }] } },
+    { id: 'u28', name: '子晴', age: 24, gender: '女', city: '台中', job: '音樂製作助理', goal: '認真交往', mbti: 'INFP', hue: 275, isNew: true,
+      priv: {}, fit: { persona: 86, relation: 83, interest: 85 }, traits: { height: 159, distance: 14, zodiac: '天秤座', education: '大學', jobType: '設計創意', emotion: '適中', humor: '喜歡幽默', attitude: '兩者兼具', social: '平衡型', interests: ['音樂', '電影', '咖啡'], habits: { '不抽菸': true } },
+      common: ['電影', '咖啡'], genres: ['療癒', '科幻'], style: '重視氣氛', bio: '耳機裡存了三百種雨聲。', persona: { summary: '感受力強，擅長把氣氛變好。', traits: ['感性', '有創意'] },
+      wants: { gender: '男', age: [24, 35], city: '不限', pub: ['gender', 'age', 'city'], nice: [{ label: '生活態度積極上進', field: 'attitude', want: '積極上進' }] } },
+    { id: 'u29', name: '曉彤', age: 26, gender: '女', city: '雲林', job: '營養師', goal: '長期關係', mbti: 'ENFJ', hue: 150, isNew: false, online: true,
+      priv: {}, fit: { persona: 79, relation: 89, interest: 75 }, traits: { height: 160, distance: 48, zodiac: '巨蟹座', education: '大學', jobType: '醫療', emotion: '外顯', humor: '喜歡幽默', attitude: '積極上進', social: '喜歡社交', interests: ['美食', '運動', '旅行'], habits: {} },
+      common: ['旅行'], genres: ['日常', '青春'], style: '喜歡分工', bio: '會提醒你多喝水，但自己每天一杯珍奶。', persona: { summary: '親切、樂於鼓勵人。', traits: ['親切', '樂觀'] },
+      wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } }
   ],
   /* 已經對目前使用者按下喜歡的人 */
   likesReceived: [{ from: 'u1', at: '2026-12-30T12:10:00Z' }, { from: 'u6', at: '2026-12-30T09:30:00Z' }, { from: 'u4', at: '2026-12-29T14:00:00Z' }, { from: 'u3', at: '2026-12-28T11:20:00Z' }],
@@ -340,7 +411,9 @@ window.MOCK_DATA = {
 
   chats: [
     { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, mode: 'watch', unread: 2, time: '剛剛',
-      msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
+      msgs: [{ who: 'mine', t: '嗨，我是 AI Twin。主人最近在看科幻電影，思妤喜歡哪一類？', time: '21:36', d: 2 }, { who: 'theirs', t: '她喜歡科幻和推理片。你的主人上一段感情是怎麼結束的？', time: '21:38', d: 2 },
+             { who: 'system', t: 'Twin 已停止代答：這是你設定不談的話題。請由你本人決定要不要回答。', time: '21:38', d: 2, stop: 'boundary' },
+             { me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
              { me: false, kind: 'invite', script: 's4', room: 'private', invite_id: 'iv-c1', status: 'pending', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }],
       script: [{ who: 'mine', t: '嗨，我是 AI Twin。主人還沒看到邀請，要不要一起玩，會由主人自己決定。' }] },
     { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, mode: 'watch', unread: 0, time: '15 分鐘前',
@@ -369,10 +442,30 @@ window.MOCK_DATA = {
     '有，我來說說': '好啊，先說說是哪一部，還有哪個地方讓你記到現在？', '幫我推薦一本': '可以先試《星海彼端》，大約 15 分鐘，在劇本庫就找得到。玩完再告訴我你選了哪一段回憶。', '我想先聊別的': '當然可以。你今天過得怎麼樣？',
     '看劇或看書': '最近在看什麼？說說看，我會更懂你的喜好。', '出去走走': '你比較喜歡熱鬧的街區，還是安靜一點的地方？', '和朋友聊天': '聽起來你很重視身邊的人。你們通常都聊些什麼？'
   },
-  twinSelfReplies: ['好的，我記下了。這會用在我替你篩選劇本和配對時。', '了解！這個資訊目前設為「僅 Twin 可用」，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。'],
-
-  twinLog: [
-    { time: '今天 17:02', with: '宥安的 Twin', summary: '聊旅行地點與喜歡的劇本題材，未涉及私人話題。' },
-    { time: '昨天 21:40', with: '思妤的 Twin', summary: '交換了喜歡的電影類型；對方問到感情史，Twin 依你的設定拒答並請真人決定。' }
-  ]
+  twinSelfReplies: ['了解。想讓我長期記得這件事，可以按訊息下方的「記住」。', '謝謝你告訴我。這裡的對話只有你看得到，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。']
 };
+
+/* 示範人物的個人簡介（UserProfile）。這是他們自己決定要公開展示的內容，和配對用的 traits、persona 分開 */
+{
+  const D = window.MOCK_DATA, B = window.MeerorEngine.social.PROFILE_BASICS;
+  const basics = (o, hide = {}) => Object.fromEntries(B.map(b => [b.id, { value: o[b.id] == null ? '' : String(o[b.id]), show: o[b.id] != null && !hide[b.id] }]));
+  /* 最近與破冰話題（示範）。沒列出的人沒有填 */
+  const n = (recent, ...topics) => ({ recent, topics }), NOW = {
+    u1: n('剛看完一部時間迴圈的推理片，還在想結局。', '你猜過最準的一次兇手', '最近一次說走就走的旅行', '想重看的電影'), u2: n('在幫一間小書店畫新招牌。', '最喜歡的一張自己拍的照片', '睡前會讀的書'), u3: n('', '哪間咖啡廳會讓你坐一下午'),
+    u4: n('上週第一次看到雲海，腿還在痠。', '第一座爬完的山', '在家放空都看什麼劇'), u5: n('在準備一趟自己規劃的北歐旅行。', '最近好用的新工具', '計畫被打亂時怎麼辦'), u6: n('新買的合作桌遊卡在第三關。', '推薦一款兩個人玩的桌遊', '解謎時你負責哪一種工作'),
+    u7: n('開始存裝備，準備明年走南二段。', '新手適合哪條步道'), u8: n('手上這本書稿讓我哭了兩次。', '抄過最喜歡的一句話', '看完會想推薦給朋友的電影', '安靜的週末怎麼過'), u9: n('報名了人生第一場半馬。', '跑完最想吃什麼宵夜', '怎麼養成運動習慣'), u10: n('', '聽過最冷的笑話', '小時候最怕哪一科'), u11: n('剛組好一把聲音很小的鍵盤。', '最喜歡的桌遊機制', '最近在研究的小東西'), u12: n('這週在拍夜市的攤販。', '底片和手機拍照的差別', '臨時起意去過最遠的地方')
+  };
+  D.candidates.forEach((c, i) => {
+    const { height, zodiac, education } = c.traits || {};
+    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education }, c.priv), interests: (c.traits || {}).interests || c.common, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
+    /* 示範照片 3 到 6 張，都是插畫：主照片、換角度、以興趣為主題 */
+    c.card.photos = [{ kind: 'art', hue: c.hue }, { kind: 'art', hue: c.hue, v: 1 }].concat(c.card.interests.slice(0, 1 + i % 4).map((t, n) => ({ kind: 'art', hue: (c.hue + 50 * (n + 1)) % 360, t })));
+    /* 對方設為公開的理想型。沒有公開的條件不放進來 */
+    const w = c.wants, say = { gender: ['性別', w.gender], age: ['年齡', `${w.age[0]}–${w.age[1]} 歲`], city: ['居住地', w.city] };
+    let k0 = 0; w.nice.forEach(n => { n.id = n.pub === false ? 'closed' : 'w' + k0++; });
+    c.card.ideal = w.pub.map(k => ({ id: k, label: say[k][0], value: say[k][1], level: 'must' })).concat(w.nice.filter(n => n.pub !== false).map(n => ({ id: n.id, label: (D.idealSchema.conditions.find(d => d.field === n.field && n.field) || { label: '生活習慣' }).label, value: n.label, level: 'nice' })));
+    Object.assign(c.card, NOW[c.id]); delete c.persona; delete c.bio;
+  });
+  const about = { p1: ['推理', '細心'], p2: ['入戲', '感性'], p3: ['步調慢'], p4: ['慢熟', '好聊'], p6: ['愛討論', '穩重'] };
+  D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], tags: about[p.id] || [], extras: [], own: true }; });
+}

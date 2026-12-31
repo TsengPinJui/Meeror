@@ -6,23 +6,27 @@
  * ===================================================================== */
 window.MEEROR_TOUR = function (C) {
   const { M, API, S, V, A, $, esc, ic, go, calm } = C, KEY = 'meeror.tour';
-  /* [頁面, 目標, 標題, 說明, Persona 分頁] */
+  /* [頁面, 目標, 標題, 說明, 「我」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
   const MAIN = [
-    ['home', '.quick', '從首頁開始', '推薦和常用功能都在這裡。這排入口可以自己換，也能調整順序。'],
-    ['persona', '.holo', 'Persona 和 Twin', 'Persona 是你的數位畫像，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
+    ['home', '.quick', '從首頁開始', '今日精選和常用功能都在這裡。這排入口可以自己換，也能調整順序。'],
+    ['persona', '.holo', 'Persona 和 Twin', 'Persona 是 AI 對你的理解，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
+    ['persona', '.pswcard', 'Persona 只給 AI 用', '這段由 AI 整理，全文只有你看得到，不能直接修改。想補充時，點對話框圖示去和 Twin 聊聊，或匯入更多資料。', 'overview'],
     ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],
-    ['persona', '.frow', '個人資料', '年齡、背景和相處風格都在這一頁。全部自願填寫，點一下就能修改。', 'detail'],
-    ['persona', '.legend', '隱私權限', '每一項資料都能設為公開、僅 Twin 可用或完全私人，隨時可以改。', 'detail'],
-    ['match', '.top-card', '遇見合得來的人', '右滑喜歡，左滑略過。卡片會列出你們符合哪些條件。'],
+    ['persona', '.frow', '個人資料', '年齡、背景和相處風格都在「資料與權限」。全部自願填寫，每項下方會寫出目前用在哪裡。', 'detail'],
+    ['persona', '.legend', '隱私權限', '每一項都能設為公開、僅 Twin 可用或完全私人。一開始只公開最基本的資料，隨時可以改。', 'detail'],
+    ['persona', '#pt-card', '換你打開看看', '點亮起來的「卡片編輯」，看看別人眼中的你。', 'overview', { tap: 'card', label: '打開卡片編輯' }],
+    ['persona', '.cardme .pic', '這是別人看到的你', '卡片裡是你的照片和個人簡介。點一下就能改，修改會先存成草稿，按「公開」後別人才看得到。', 'card'],
+    ['persona', '.cwand', '一鍵生成卡片', '魔法棒會依你公開的資料和風格寫好草稿。不滿意可以復原，也可以自己再改。', 'card'],
+    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方的卡片和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。'],
     ['scripts', '.pgate', '一起走進故事', '開房間找朋友，或用劇本匹配找玩伴。想一個人玩，上面有單人劇本。']
   ];
   const TWIN = [
     ['chatroom', '.composer', '和你的 Twin 對話', '想到什麼都可以告訴它。不知道聊什麼，就點它給的回覆。'],
-    ['chatroom', '.msgs', '它會記錄你的畫像', '聊到的喜好和想法，會讓它越來越懂你。沒有你的授權，它不會說給別人聽。'],
+    ['chatroom', '.msgs', '它會記錄你的畫像', '聊到重要的喜好和想法，按訊息下方的「記住」，它就會記下來。沒有你的授權，它不會說給別人聽。'],
     ['chatroom', '.chead', '它可以替你聊天', '剛配對到新對象時，它會先幫你開場。每間聊天室都能換你接手，也可以全部關閉，由你選擇。'],
-    ['chatroom', '.chead .tname', '風格和權限都能調整', '到 Persona 的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
+    ['chatroom', '.chead .tname', '風格和權限都能調整', '到「我」的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
   ];
-  const PARTS = [['home', '首頁'], ['persona', 'Persona'], ['match', '配對'], ['scripts', '劇本'], ['chatroom', 'Twin']];
+  const PARTS = [['home', '首頁'], ['persona', '我'], ['match', '配對'], ['scripts', '劇本'], ['chatroom', 'Twin']];
   /* hush：主段剛被略過，這次進聊天室先不打擾；force：從設定重看時接著播 Twin 段 */
   let STEPS = MAIN, from = 'home', then = null, box = null, i = 0, wait = 0, back = null, busy = false, hush = 0, force = false;
   const guest = () => S.user && S.user.email === 'guest@local', keyOf = k => k === 'twin' ? KEY + '.twin' : KEY;
@@ -52,7 +56,7 @@ window.MEEROR_TOUR = function (C) {
   function open(steps, next) { STEPS = steps; from = V.route; then = next || null;
     clearTimeout(wait); V.sheet = null; back = document.activeElement; box = document.createElement('div'); box.className = 'tour'; box.innerHTML = '<div class="tspot" aria-hidden="true"></div><section class="tcard" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1"></section>';
     $('#app').append(box); ['#view', '#nav', '#sheet'].forEach(q => { $(q).inert = true; }); i = 0; show(0);
-    box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || busy) return; const v = b.dataset.t; if (v === 'skip') end('skipped'); else if (v === 'next' && i === STEPS.length - 1) end('done'); else show(i + (v === 'next' ? 1 : -1)); });
+    box.addEventListener('click', e => { const b = e.target.closest('button'); if (busy) return; if (!b) { const x = opt().tap && target(), r = x && x.getBoundingClientRect(); if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) A.ptab(opt().tap); return; } const v = b.dataset.t; if (v === 'tap') A.ptab(opt().tap); else if (v === 'skip') end('skipped'); else if (v === 'next' && i === STEPS.length - 1) end('done'); else show(i + (v === 'next' ? 1 : -1)); });
     M.an(box, [{ opacity: 0 }, { opacity: 1 }], { duration: M.T.state, easing: 'linear' });
   }
   function close() { if (!box) return; const b = box; box = null; busy = false; ['#view', '#nav', '#sheet'].forEach(q => { $(q).inert = false; }); const a = M.an(b, [{ opacity: 1 }, { opacity: 0 }], { duration: M.T.exit, easing: 'linear', fill: 'forwards' }); M.over(a).then(() => b.remove()); if (back && back.isConnected) back.focus({ preventScroll: true }); }
@@ -61,18 +65,21 @@ window.MEEROR_TOUR = function (C) {
     const k = kind(), f = then; then = null; close(); mark(k, v); if (k === 'twin') return; V.ptab = 'overview';
     if (f) return f(v); if (V.route !== from) go(from);
   }
+  const opt = () => STEPS[i][5] || {};
+  /* 使用者在引導中親自打開分頁後，接著說明那一頁 */
+  const did = (k, v) => { if (box && !busy && k === 'ptab' && opt().tap === v) show(i + 1); };
   async function show(n) {
     const first = n === 0 && i === 0, r = STEPS[n][0], tab = STEPS[n][4], turn = tab && V.ptab !== tab; i = n; busy = true;
     if (tab) V.ptab = tab; if (r === 'match') V.mmain = 'rec'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = false; V.searching = false; V.q = ''; }
     if (V.route !== r || turn) go(r); if (!box) return; const card = box.querySelector('.tcard'), last = n === STEPS.length - 1, mine = STEPS.filter(x => x[0] === r), at = mine.indexOf(STEPS[n]) + 1, seg = PARTS.findIndex(x => x[0] === r);
-    card.innerHTML = `<div class="row between"><span class="small mute">${PARTS[seg][1]}${mine.length > 1 ? `　${at} / ${mine.length}` : ''}</span><button class="tskip" data-t="skip">略過引導</button></div><div class="tseg5" role="img" aria-label="第 ${seg + 1} 段，共 ${PARTS.length} 段">${PARTS.map((x, k) => `<i style="--p:${k < seg ? 1 : k === seg ? at / mine.length : 0}"></i>`).join('')}</div><h2 id="tour-t">${esc(STEPS[n][2])}</h2><p>${esc(STEPS[n][3])}</p>${last && kind() === 'twin' ? '<p class="small mute">想再看一次，從設定裡的「重看新手引導」打開。</p>' : ''}<div class="row between tbtn">${n ? `<button class="btn sm ghost" data-t="back">上一步</button>` : '<span></span>'}<button class="btn sm" data-t="next">${!last ? '下一步' : kind() === 'twin' ? '開始聊天' : '認識你的 Twin'}</button></div>`;
-    const el = target(); if (el) { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
+    card.innerHTML = `<div class="row between"><span class="small mute">${PARTS[seg][1]}${mine.length > 1 ? `　${at} / ${mine.length}` : ''}</span><button class="tskip" data-t="skip">略過引導</button></div><div class="tseg5" role="img" aria-label="第 ${seg + 1} 段，共 ${PARTS.length} 段">${PARTS.map((x, k) => `<i style="--p:${k < seg ? 1 : k === seg ? at / mine.length : 0}"></i>`).join('')}</div><h2 id="tour-t">${esc(STEPS[n][2])}</h2><p>${esc(STEPS[n][3])}</p>${last && kind() === 'twin' ? '<p class="small mute">想再看一次，從設定裡的「重看新手引導」打開。</p>' : ''}<div class="row between tbtn">${n ? `<button class="btn sm ghost" data-t="back">上一步</button>` : '<span></span>'}<button class="btn sm" data-t="${opt().tap ? 'tap' : 'next'}">${opt().tap ? opt().label : ''}${opt().tap ? '' : !last ? '下一步' : kind() === 'twin' ? '開始聊天' : '認識你的 Twin'}</button></div>`;
+    const el = target(); if (el && getComputedStyle(el).position !== 'sticky') { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
     place(first); card.focus({ preventScroll: true }); busy = false;
   }
   const target = () => $('#view ' + STEPS[i][1]) || $(`#nav [data-v=${STEPS[i][0]}]`);
   /* 亮框圍住目標，說明放在空間較大的一側 */
   function place(first) {
-    if (!box) return; const a = $('#app').getBoundingClientRect(), el = target(), spot = box.querySelector('.tspot'), card = box.querySelector('.tcard'); if (!el) return;
+    if (!box) return; const a = $('#app').getBoundingClientRect(), el = target(), spot = box.querySelector('.tspot'), card = box.querySelector('.tcard'); if (!el) return; spot.classList.toggle('tap', !!opt().tap);
     const b = el.getBoundingClientRect(), nav = $('#nav'), h = card.offsetHeight, floor = (nav.hidden ? a.bottom - 8 : nav.getBoundingClientRect().top) - a.top - 8, x = Math.max(8, b.left - a.left - 6), w = Math.min(a.width - 16, b.width + 12), y = Math.max(8, b.top - a.top - 6), gap = 14;
     let bh = b.height + 12; const below = floor - (y + bh) - gap; let cy;
     if (below >= h) cy = y + bh + gap; else if (y - gap - h >= 8) cy = y - gap - h; else { bh = Math.max(90, floor - h - gap - y); cy = floor - h; }
@@ -83,5 +90,5 @@ window.MEEROR_TOUR = function (C) {
   addEventListener('keydown', e => { if (!box) return; if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end('skipped'); } else if (e.key === 'Tab') { const l = [...box.querySelectorAll('button')], k = l.indexOf(document.activeElement), n = e.shiftKey ? (k <= 0 ? l.length - 1 : k - 1) : (k + 1) % l.length; e.preventDefault(); l[n].focus(); } }, true);
   /* 從設定重看：主段看完接著到 Twin 聊天室；中途略過回首頁 */
   A.tourReplay = () => { V.sheet = null; go('home'); if (V.route !== 'home') return; open(MAIN, v => { const me = S.chats.find(c => c.type === 'twin-self'); if (v === 'skipped' || !me) return go('home'); force = true; C.openChat(me.id); }); };
-  return { check, first, active: () => !!box };
+  return { check, first, did, active: () => !!box };
 };
