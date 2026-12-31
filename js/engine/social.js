@@ -17,7 +17,7 @@
 
   /* ---------- 資料表 ---------- */
   const TABLES = {
-    user_profiles: { cols: ['nickname', 'avatar', 'bio', 'basics', 'recent', 'topics', 'interests', 'tags', 'extras', 'own', 'autoBio', 'updated_at'], json: ['avatar', 'basics', 'topics', 'interests', 'tags', 'extras', 'own', 'autoBio'] },   // UserProfile，id 是使用者
+    user_profiles: { cols: ['nickname', 'avatar', 'bio', 'basics', 'recent', 'topics', 'interests', 'tags', 'extras', 'photos', 'ideal', 'own', 'autoBio', 'updated_at'], json: ['photos', 'ideal', 'avatar', 'basics', 'topics', 'interests', 'tags', 'extras', 'own', 'autoBio'] },   // UserProfile，id 是使用者
     profile_drafts: { cols: ['content', 'updated_at'], json: ['content'] },                                                              // 還沒公開的卡片草稿，id 是使用者。只有本人讀得到
     personas: { cols: ['description', 'desc_priv', 'traits', 'updated_at'], json: ['traits'] },                                          // Persona，id 是使用者
     persona_fields: { cols: ['user_id', 'field', 'value', 'updated_at'], json: [] },
@@ -39,8 +39,8 @@
     { id: 'city', label: '居住地', max: 20 }, { id: 'job', label: '職業', max: 20 }, { id: 'education', label: '學歷', max: 20 },
     { id: 'goal', label: '關係目標', options: GOALS }, { id: 'zodiac', label: '星座', max: 10 }, { id: 'mbti', label: 'MBTI', max: 10 }
   ];
-  const LIMIT = { nickname: 20, bio: 300, recent: 80, topics: 5, topic: 24, interests: 12, tags: 8, word: 12, extras: 5, extraLabel: 12, extraValue: 80, avatar: 120000 };
-  const blankProfile = nickname => ({ nickname: line(nickname, LIMIT.nickname) || '新朋友', avatar: { kind: 'art', hue: 220 }, bio: '', recent: '', topics: [], basics: Object.fromEntries(PROFILE_BASICS.map(b => [b.id, { value: '', show: false }])), interests: [], tags: [], extras: [], own: false, autoBio: true });
+  const LIMIT = { nickname: 20, bio: 300, recent: 80, topics: 5, topic: 24, interests: 12, tags: 8, word: 12, extras: 5, extraLabel: 12, extraValue: 80, avatar: 120000, photos: 6, photosMin: 3, ideal: 40, idealValue: 200 };
+  const blankProfile = nickname => ({ nickname: line(nickname, LIMIT.nickname) || '新朋友', avatar: { kind: 'art', hue: 220 }, bio: '', recent: '', topics: [], basics: Object.fromEntries(PROFILE_BASICS.map(b => [b.id, { value: '', show: false }])), interests: [], tags: [], extras: [], photos: [], ideal: [], own: false, autoBio: true });
   function cleanAvatar(a) {
     if (a && a.kind === 'photo') {
       if (typeof a.photo !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.photo)) throw bad('頭像格式不正確');
@@ -48,6 +48,10 @@
     }
     const h = Math.round(Number(a && a.hue)); return { kind: 'art', hue: h >= 0 && h <= 360 ? h : 220 };
   }
+  /* 照片最多 6 張，第 1 張是主照片，也當頭像。舊資料只有頭像照片時當成第 1 張 */
+  const photosOf = p => Array.isArray(p.photos) && p.photos.length ? p.photos : p.avatar && p.avatar.kind === 'photo' ? [p.avatar] : [];
+  /* 理想型：只收使用者決定公開的條件與當時的文字。沒公開的條件不會送到這裡，所以也不可能外流 */
+  const cleanIdeal = l => { const seen = new Set(); return (Array.isArray(l) ? l : []).map(x => ({ id: line(x && x.id, 40), label: line(x && x.label, 20), value: line(x && x.value, LIMIT.idealValue), level: x && x.level === 'must' ? 'must' : 'nice' })).filter(x => /^\w+$/.test(x.id) && x.label && x.value && !seen.has(x.id) && seen.add(x.id)).slice(0, LIMIT.ideal); };
   /* 只收認得的欄位；不會讀 Persona，也不會接受其他來源的資料 */
   function cleanProfile(d, draft) {   // draft：暫存時不擋未填完的內容，公開時才檢查
     d = d || {}; const nickname = line(d.nickname, LIMIT.nickname); if (!nickname && !draft) throw bad('請填寫暱稱');
@@ -57,8 +61,14 @@
       if (b.options && v && !b.options.includes(v)) throw bad(b.label + '的選項不正確');
       basics[b.id] = { value: v, show: !!(v && x.show) };
     });
-    return { nickname, avatar: cleanAvatar(d.avatar), bio: text(d.bio, LIMIT.bio), recent: line(d.recent, LIMIT.recent), topics: uniq(d.topics, LIMIT.topics, LIMIT.topic), basics, interests: uniq(d.interests, LIMIT.interests, LIMIT.word), tags: uniq(d.tags, LIMIT.tags, LIMIT.word),
+    const photos = photosOf(d).slice(0, LIMIT.photos).map(a => { if (!a || a.kind !== 'photo') throw bad('照片格式不正確'); return cleanAvatar(a); });
+    return { nickname, avatar: photos[0] || cleanAvatar(d.avatar), photos, ideal: cleanIdeal(d.ideal), bio: text(d.bio, LIMIT.bio), recent: line(d.recent, LIMIT.recent), topics: uniq(d.topics, LIMIT.topics, LIMIT.topic), basics, interests: uniq(d.interests, LIMIT.interests, LIMIT.word), tags: uniq(d.tags, LIMIT.tags, LIMIT.word),
       extras: (Array.isArray(d.extras) ? d.extras : []).map(x => ({ label: line(x && x.label, LIMIT.extraLabel), value: line(x && x.value, LIMIT.extraValue) })).filter(x => x.label && x.value).slice(0, LIMIT.extras), own: true, autoBio: d.autoBio !== false };
+  }
+  /* 公開前的檢查：照片至少 3 張。以前公開過、照片較少的卡片仍可更新，只是不能再變少 */
+  function publishable(d, now) {
+    const p = cleanProfile(d), need = now && now.own ? Math.min(LIMIT.photosMin, photosOf(now).length) : LIMIT.photosMin;
+    if (p.photos.length < need) throw bad(`至少要 ${need} 張照片才能公開，目前有 ${p.photos.length} 張`); return p;
   }
   /* 用已公開的興趣整理破冰話題，固定句型。「最近」沒有可以依據的公開資料，不代擬 */
   const ASK = [x => `怎麼開始喜歡${x}的`, x => `${x}最吸引人的地方`, x => `第一次接觸${x}的經驗`], topicsOf = l => (l || []).slice(0, 3).map((x, i) => line(ASK[i](x), LIMIT.topic));
@@ -80,7 +90,7 @@
     return Object.assign({}, p, p.own ? {} : { basics: d.basics, interests: d.interests }, { bio: auto ? d.bio : p.bio, bio_draft: auto, topics: ask.length ? ask : own, topics_draft: !!ask.length });
   }
   /* 別人看到的個人簡介。用白名單組成，沒有打開顯示的項目連欄位名稱都不會回傳 */
-  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: p.nickname, avatar: p.avatar, bio: p.bio || '', bio_draft: !!p.bio_draft, recent: p.recent || '', topics: (p.topics || []).slice(), topics_draft: !!p.topics_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
+  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: p.nickname, avatar: p.avatar, photos: photosOf(p).length ? photosOf(p).slice() : [p.avatar], ideal: cleanIdeal(p.ideal), bio: p.bio || '', bio_draft: !!p.bio_draft, recent: p.recent || '', topics: (p.topics || []).slice(), topics_draft: !!p.topics_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
 
   /* 魔法棒：依 Persona、隱私權限與個人風格生成卡片，結果只放進草稿，按公開後別人才看得到。
      素材是公開的 Persona 欄位與卡片上會公開的內容；和未公開資料重複的內容、聊天與 AI 記憶都不送出。
@@ -216,5 +226,5 @@
   const KEEP_DAYS = 90, cutoff = now => new Date((now == null ? Date.now() : +new Date(now)) - KEEP_DAYS * 864e5).toISOString();
   const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
 
-  return { TABLES, INDEX, PROFILE_BASICS, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+  return { TABLES, INDEX, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
 });

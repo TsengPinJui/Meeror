@@ -39,7 +39,7 @@ function create({ store, model, clock = Date.now }) {
     /* 卡片草稿另存一張表，profileOf 不讀它，所以別人和別人的 Twin 都拿不到。按公開才寫進 user_profiles */
     async saveDraft(u, d) { await store.batch([put('profile_drafts', { id: u, content: R.cleanProfile(d, true), updated_at: at() })]); return { ok: true }; },
     async dropDraft(u) { await store.batch([{ del: 'profile_drafts', id: u }]); return api.profile(u); },
-    async publish(u) { const x = await store.get('profile_drafts', u); if (!x) no('沒有還沒公開的修改'); const p = Object.assign({ id: u }, R.cleanProfile(x.content), { updated_at: at() }); await store.batch([put('user_profiles', p), { del: 'profile_drafts', id: u }]); return api.profile(u); },
+    async publish(u) { const x = await store.get('profile_drafts', u); if (!x) no('沒有還沒公開的修改'); const p = Object.assign({ id: u }, R.publishable(x.content, await store.get('user_profiles', u)), { updated_at: at() }); await store.batch([put('user_profiles', p), { del: 'profile_drafts', id: u }]); return api.profile(u); },
     async saveProfile(u, d) { const p = Object.assign({ id: u }, R.cleanProfile(d), { updated_at: at() }); await store.batch([put('user_profiles', p)]); return api.profile(u); },
     /* 魔法棒：只回傳生成的卡片，由畫面存進草稿 */
     async compose(u, d) { return R.composeCard({ model, ask }, d, await loadPersona(u), await loadTwin(u)); },
