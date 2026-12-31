@@ -7,21 +7,32 @@
  * 身分目前是匿名代碼，正式上線要改接會員系統，只需要換掉 identify()。
  * ===================================================================== */
 const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
-const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js');
+const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js');
 
-function createServer({ env = process.env, model, file, random } = {}) {
+function createServer({ env = process.env, model, file, random, clock } = {}) {
   model = model || provider(env);
-  const store = openStore(file || env.DB_FILE || 'meeror.db'), svc = Service.create({ store, model, random, options: { online: true, mode: 'server' } }), social = Social.create({ store, model, zone: env.TIME_ZONE || undefined });
+  const store = openStore(file || env.DB_FILE || 'meeror.db'), svc = Service.create({ store, model, random, options: { online: true, mode: 'server', room: (u, id) => social.system.canPlay(u, id) } });
+  const social = Social.create({ store, model, zone: env.TIME_ZONE || undefined, clock, onLeave: room => svc.system.stopRoom(room), onClose: async room => { await svc.system.wipeRoom(room); await stories.system.roomClosed(room); } });
+  /* 我的故事與分享。故事內容由伺服器從引擎讀，不接受畫面送來的內容 */
+  const stories = Stories.create({ store, clock, hooks: {
+    snapshot: async (u, d) => { const v = await svc.api.story(u, d.id), b = await store.get('scripts', v.script_id); return Stories.fromAI(v, { summary: b && b.summary, cover: b && b.cover }); },
+    shelf: async u => { const l = []; for (const x of await svc.api.myStories(u)) { const r = x.room_id && await store.get('chat_rooms', x.room_id); l.push({ ...x, kind: 'ai', closing_at: (r && r.closing_at) || null }); } return l; },
+    waiting: async (u, room) => (await store.find('stories', { room_id: room, status: 'playing' })).filter(x => x.phase === 'waiting').map(x => ({ id: x.id, kind: 'ai', script_id: x.script_id, title: x.title, mode: x.mode, status: 'waiting', round: 0, end: '', mate: '', room_id: room, join_code: x.owner_id === u ? '' : x.join_code, updated_at: x.updated_at })),
+    member: (u, room) => social.system.member(u, room),
+    canShare: async (u, id) => { const [s, l] = await Promise.all([store.get('scripts', id), store.get('script_licenses', id)]); return !!s && s.status === 'generated' && !!l && l.publication === 'public' && l.share !== 'no'; }
+  } });
   const allow = String(env.ALLOW_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean), sha = s => createHash('sha256').update(s).digest('hex'), perMin = +env.AI_PER_MINUTE || 12;
   const AI = new Set(['assist', 'startInterview', 'answer', 'editAnswer', 'finishInterview', 'generate', 'advance', 'social.compose']), hits = new Map();
   const over = (key, max) => { const t = Date.now(), l = (hits.get(key) || []).filter(x => t - x < 60000); if (l.length >= max) return true; l.push(t); hits.set(key, l); return false; };
   const sweep = setInterval(() => { const t = Date.now(); hits.forEach((l, k) => { if (l.every(x => t - x > 60000)) hits.delete(k); }); }, 60000); sweep.unref();
   /* 聊天訊息只留 90 天：啟動時清一次，之後每小時檢查。讀取時也會濾掉到期的訊息 */
   const purge = () => social.system.purge().then(n => { if (n) console.log('[保存期限] 已刪除 ' + n + ' 則超過 90 天的聊天訊息'); }).catch(e => console.error('[保存期限]', e.message)); purge(); const keep = setInterval(purge, 3600000);
+  /* 有人退出滿 72 小時的聊天室：啟動時與每 10 分鐘檢查。還沒清掉之前，讀取也會被擋下 */
+  const closeDue = () => social.system.closeDue().then(n => { if (n) console.log('[聊天室] 已關閉 ' + n + ' 間'); }).catch(e => console.error('[聊天室]', e.message)); closeDue(); const closer = setInterval(closeDue, 600000); closer.unref();
   /* Persona 每日整理：每 30 分鐘檢查一次，當地過了 0 點就整理前一天有聊天的人。同時間只跑一輪 */
   let busy = false; const organize = () => { if (busy) return; busy = true; social.system.organizeAll().then(n => { if (n) console.log('[每日整理] 已整理 ' + n + ' 人的 Persona'); }).catch(e => console.error('[每日整理]', e.message)).then(() => { busy = false; }); }; const daily = setInterval(organize, 1800000); daily.unref(); keep.unref();
-  const apis = { ...svc.api, ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])) };
-  const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
+  const apis = { ...svc.api, ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])), ...Object.fromEntries(Stories.ROUTES.map(r => ['library.' + r[2], stories.api[r[2]]])) };
+  const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name]), Stories.ROUTES.map(([m, p, name]) => [m, p, 'library.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
   const identify = req => { const t = /^Bearer (.+)$/.exec(req.headers.authorization || ''); const u = t && store.users.byHash(sha(t[1])); return u && u.id; };
   const codeOk = c => { if (!env.ACCESS_CODE) return true; const a = Buffer.from(sha(String(c || ''))), b = Buffer.from(sha(env.ACCESS_CODE)); return timingSafeEqual(a, b); };
   const body = (req, max = 262144) => new Promise((ok, no) => { let s = '', n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Service.UserError('內容太長', 413)); req.destroy(); } else s += c; }); req.on('end', () => { if (!s) return ok({}); try { const v = JSON.parse(s); ok(v && typeof v === 'object' ? v : {}); } catch (e) { no(new Service.UserError('格式不正確')); } }); req.on('error', no); });
@@ -43,7 +54,7 @@ function createServer({ env = process.env, model, file, random } = {}) {
       console.error(e); send(500, { error: '伺服器發生錯誤' });
     }
   });
-  server.social = social; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(daily); store.close(); }); return server;
+  server.social = social; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); store.close(); }); return server;
 }
 module.exports = { createServer };
 if (require.main === module) { const port = +process.env.PORT || 8787; createServer().listen(port, () => console.log('鏡伴劇本伺服器：http://localhost:' + port)); }

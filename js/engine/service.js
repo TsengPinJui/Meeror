@@ -16,7 +16,7 @@
     ['GET', '/scripts/:id/interview', 'interview'], ['POST', '/scripts/:id/interview', 'startInterview'], ['POST', '/scripts/:id/interview/answers', 'answer'], ['PATCH', '/scripts/:id/interview/answers/:seq', 'editAnswer'],
     ['POST', '/scripts/:id/interview/skip', 'skip'], ['POST', '/scripts/:id/interview/facts', 'setFact'], ['POST', '/scripts/:id/interview/finish', 'finishInterview'], ['POST', '/scripts/:id/interview/apply', 'applyInterview'],
     ['POST', '/scripts/:id/generate', 'generate'], ['POST', '/scripts/:id/revise', 'revise'], ['GET', '/scripts/:id/public', 'publicView'],
-    ['GET', '/scripts/:id/stories', 'stories'], ['POST', '/scripts/:id/stories', 'startStory'], ['POST', '/stories/join', 'join'], ['GET', '/stories/:id', 'story'],
+    ['GET', '/stories', 'myStories'], ['GET', '/scripts/:id/stories', 'stories'], ['POST', '/scripts/:id/stories', 'startStory'], ['POST', '/stories/join', 'join'], ['GET', '/stories/:id', 'story'],
     ['POST', '/stories/:id/choices', 'choose'], ['POST', '/stories/:id/advance', 'advance'], ['POST', '/stories/:id/end', 'end']
   ];
   const CHARS = 'abcdefghjkmnpqrstuvwxyz23456789', MULTI = Object.entries(S.MODULES).filter(([, M]) => !M.many).map(([m]) => m);
@@ -73,7 +73,7 @@
     async function viewStory(u, stid) {
       const { st, players, mine } = await openStory(u, stid), state = await store.get('story_states', stid), rounds = (await store.find('story_rounds', { story_id: stid })).sort((a, b) => a.round - b.round), dec = await store.find('decision_log', { story_id: stid }), s = await load(st.script_id), need = needed(st), cur = dec.filter(d => d.round === st.round);
       const shown = d => d.round < st.round || (mine.length === 1 && mine.includes(d.seat));
-      return { id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
+      return { id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
         players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen: need.filter(x => cur.some(d => d.seat === x)),
         rounds: rounds.map(r => ({ round: r.round, beats: r.beats, choices: r.choices, scene: r.scene, moves: (r.dice || {}).moves || [], params: r.params, decisions: dec.filter(d => d.round === r.round && (shown(d) || st.status !== 'playing')).map(d => ({ seat: d.seat, kind: d.kind, text: d.text })) })),
         state: { place: state.story_state.place, time: state.story_state.time, situation: state.story_state.situation, facts: state.story_state.facts, quests: state.quest_state.filter(q => q.status !== 'waiting'), characters: Object.entries(state.character_state).filter(([, c]) => c.met).map(([name, c]) => ({ name, status: c.status, place: c.place, attitude: c.attitude })) },
@@ -85,7 +85,7 @@
         await mustAI(); const script = await load(cur.script_id), bp = await store.get('script_blueprints', cur.script_id), state = await store.get('story_states', sid), rounds = (await store.find('story_rounds', { story_id: sid })).sort((a, b) => a.round - b.round);
         const events = (await store.find('event_log', { story_id: sid })).sort((a, b) => a.round - b.round || a.seq - b.seq), decisions = (await store.find('decision_log', { story_id: sid })).sort((a, b) => a.round - b.round || (a.seat < b.seat ? -1 : 1));
         const r = await T.run(model, { script, blueprint: bp, story: cur, state, rounds, events, decisions }, undefined, rnd), done = r.state.ending_state.reached, at = now();
-        if ((await store.get('stories', sid)).status !== 'playing') return;   // 等待 AI 時故事已經結束
+        const still = await store.get('stories', sid); if (!still || still.status !== 'playing') return;   // 等待 AI 時故事已經結束，或聊天室已經關閉
         await store.batch([put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, ...r.round, result: '', created_at: at }),
           ...r.events.map((e, i) => put('event_log', { id: `${sid}:${r.round.round}:${i}`, story_id: sid, round: r.round.round, seq: i, ...e })), put('stories', { ...cur, round: r.round.round, phase: done ? 'ended' : 'choosing', status: done ? 'completed' : 'playing', ended_by: done ? 'ending' : '', updated_at: at })]);
       });
@@ -112,7 +112,7 @@
       async remove(u, sid) {
         const s = await own(u, sid); if (s.status === 'generated' && s.license.publication === 'public') no('公開中的作品不能刪除'); const ops = [del('scripts', sid), del('interview_sessions', sid), del('script_blueprints', sid), ...MULTI.filter(m => m !== 'basic').map(m => del(S.MODULES[m].table, sid))];
         for (const [t, k] of [['script_characters', 'script_id'], ['script_suggestions', 'script_id'], ['script_confirmations', 'script_id'], ['interview_messages', 'session_id']]) (await store.find(t, { [k]: sid })).forEach(r => ops.push(del(t, r.id)));
-        for (const st of await store.find('stories', { script_id: sid })) { ops.push(del('stories', st.id), del('story_states', st.id)); for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log']) (await store.find(t, { story_id: st.id })).forEach(r => ops.push(del(t, r.id))); }
+        for (const st of await store.find('stories', { script_id: sid })) ops.push(...await wipe(st.id));
         await store.batch(ops); return { ok: true };
       },
       /* 只更新一個模組裡有送來的欄位。授權在生成後仍然可以修改 */
@@ -231,16 +231,24 @@
         return { id: sid, title: s.basic.title, intro: bp ? bp.intro : '', canon: s.canon, world: pick('world', s.world), characters: s.characters.map(c => ({ name: c.name, identity: c.identity, appearance: c.appearance, personality: c.personality })), opening: s.story.opening, goal: s.story.goal, players: [s.story.player_a].concat(S.isDuo(s) ? [s.story.player_b] : []).filter(Boolean), interaction: pick('interaction', s.interaction), ai: pick('ai', s.ai), stats: await stats(sid) };
       },
 
+      /* 這位使用者參與的所有故事，不分劇本 */
+      async myStories(u) {
+        const out = []; for (const p of await store.find('story_players', { user_id: u })) { if (out.some(o => o.id === p.story_id)) continue; const st = await store.get('stories', p.story_id); if (!st || !st.round) continue; const mate = (await store.find('story_players', { story_id: st.id })).find(x => x.seat !== p.seat), e = (await store.get('story_states', st.id)).ending_state;
+          out.push({ id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, status: st.status, round: st.round, end: e.reached ? e.name : '', mate: st.mode === 'duo' && mate ? mate.name : '', room_id: st.room_id || null, updated_at: st.updated_at }); }
+        return out.sort((a, b) => a.updated_at < b.updated_at ? 1 : -1);
+      },
       async stories(u, sid) { const out = []; for (const p of await store.find('story_players', { user_id: u })) { const st = await store.get('stories', p.story_id); if (st && st.script_id === sid && !out.some(o => o.id === st.id)) out.push({ id: st.id, status: st.status, round: st.round, mode: st.mode, link: st.link, updated_at: st.updated_at }); } return { items: out.sort((a, b) => a.updated_at < b.updated_at ? 1 : -1), stats: await stats(sid) }; },
-      /* d：{ link: 'local'｜'online', name }。雙人 local 是同一台裝置輪流選擇；online 需要伺服器 */
+      /* d：{ link: 'local'｜'online', name, room_id }。雙人 local 是同一台裝置輪流選擇；online 需要伺服器。
+         room_id 是聊天室：故事暫存在那裡，只有聊天室裡的對方能加入 */
       async startStory(u, sid, d) {
-        const s = await load(sid); if (s.status !== 'generated') no('正式生成之後才能遊玩'); if (s.owner_id !== u && s.license.publication !== 'public') no('你沒有這部劇本的體驗授權', 403); const duo = S.isDuo(s), online = duo && d && d.link === 'online'; if (online && !opt.online) no('雙人連線需要接上伺服器'); await mustAI();
+        const s = await load(sid); if (s.status !== 'generated') no('正式生成之後才能遊玩'); if (s.owner_id !== u && s.license.publication !== 'public') no('你沒有這部劇本的體驗授權', 403); const duo = S.isDuo(s), online = duo && d && d.link === 'online'; if (online && !opt.online) no('雙人連線需要接上伺服器');
+        const room = d && d.room_id ? String(d.room_id) : null; if (room) { if (!online) no('聊天室裡的故事要用連線方式一起玩'); await mustRoom(u, room); } await mustAI();
         const stid = id('st'), at = now(), name = S.text(d && d.name, 20) || '第一位玩家';
-        const st = { id: stid, script_id: sid, title: s.basic.title, owner_id: u, mode: duo ? 'duo' : 'solo', decision: duo ? s.interaction.decision : '', decider: duo ? s.interaction.decider : 'A', link: online ? 'online' : 'local', join_code: online ? id('', 8).toUpperCase() : '', status: 'playing', phase: online ? 'waiting' : 'settling', round: 0, ended_by: '', created_at: at, updated_at: at }, seat = (x, uid, nm) => put('story_players', { id: stid + ':' + x, story_id: stid, seat: x, user_id: uid, name: nm, wants_end: 0 });
+        const st = { id: stid, script_id: sid, title: s.basic.title, owner_id: u, mode: duo ? 'duo' : 'solo', decision: duo ? s.interaction.decision : '', decider: duo ? s.interaction.decider : 'A', link: online ? 'online' : 'local', join_code: online ? id('', 8).toUpperCase() : '', status: 'playing', phase: online ? 'waiting' : 'settling', round: 0, ended_by: '', created_at: at, updated_at: at, room_id: room }, seat = (x, uid, nm) => put('story_players', { id: stid + ':' + x, story_id: stid, seat: x, user_id: uid, name: nm, wants_end: 0 });
         await store.batch([put('stories', st), put('story_states', { id: stid, story_id: stid, ...T.init(s), updated_at: at }), seat('A', u, name), ...(duo && !online ? [seat('B', u, S.text(d && d.name_b, 20) || '第二位玩家')] : [])]); return viewStory(u, stid);
       },
       async join(u, d) {
-        const code = S.text(d && d.code, 12).toUpperCase(), st = code && (await store.find('stories', { join_code: code }))[0]; if (!st || st.status !== 'playing') no('找不到這個邀請碼', 404);
+        const code = S.text(d && d.code, 12).toUpperCase(), st = code && (await store.find('stories', { join_code: code }))[0]; if (!st || st.status !== 'playing') no('找不到這個邀請碼', 404); if (st.room_id) await mustRoom(u, st.room_id);
         return lock('join:' + st.id, async () => { const ps = await store.find('story_players', { story_id: st.id }); if (ps.some(p => p.user_id === u)) return viewStory(u, st.id); if (ps.length > 1) no('這個故事已經有兩位玩家了', 409); await store.batch([put('story_players', { id: st.id + ':B', story_id: st.id, seat: 'B', user_id: u, name: S.text(d.name, 20) || '第二位玩家', wants_end: 0 }), put('stories', { ...st, phase: 'settling', updated_at: now() })]); return viewStory(u, st.id); });
       },
       async story(u, stid) { return viewStory(u, stid); },
@@ -259,11 +267,22 @@
         if (next.every(p => p.wants_end)) ops.push(put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'player', updated_at: now() })); await store.batch(ops); return viewStory(u, stid);
       }
     };
+    /* 聊天室還開著、而且自己在裡面，才能在那裡開始或加入故事。由聊天室的模組檢查 */
+    const mustRoom = async (u, room) => { if (!opt.room) no('這裡沒有聊天室'); await opt.room(u, room); };
+    /* 刪除一個故事的所有資料 */
+    async function wipe(stid) { const ops = [del('stories', stid), del('story_states', stid)]; for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log']) (await store.find(t, { story_id: stid })).forEach(r => ops.push(del(t, r.id))); return ops; }
+    /* 給聊天室的模組呼叫，沒有網址 */
+    const system = {
+      /* 有人退出：進行中的故事停在目前的地方，內容留到聊天室關閉 */
+      async stopRoom(room) { const l = await store.find('stories', { room_id: room, status: 'playing' }); if (l.length) await store.batch(l.map(st => put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'left', updated_at: now() }))); return l.length; },
+      /* 聊天室關閉：暫存在裡面的故事全部刪除。自己保存的副本在 story_records，不受影響 */
+      async wipeRoom(room) { const l = await store.find('stories', { room_id: room }); for (const st of l) await store.batch(await wipe(st.id)); return l.length; }
+    };
     /* 平均體驗輪數：只計算已經結束、至少玩過一輪的故事 */
-    async function stats(sid) { const l = (await store.find('stories', { script_id: sid, status: 'completed' })).filter(x => x.round > 0); return { finished: l.length, avg_rounds: l.length ? Math.round(l.reduce((a, b) => a + b.round, 0) / l.length * 10) / 10 : null }; }
+    async function stats(sid) { const l = (await store.find('stories', { script_id: sid, status: 'completed' })).filter(x => x.round > 0 && x.ended_by !== 'left'); return { finished: l.length, avg_rounds: l.length ? Math.round(l.reduce((a, b) => a + b.round, 0) / l.length * 10) / 10 : null }; }
     function canonOf(s) { return S.text([s.canon, `《${s.basic.title}》`, ...['era', 'geography', 'background', 'conflict', 'rules', 'limits'].filter(k => !S.isEmpty(s.world[k])).map(k => S.MODULES.world.fields[k].label + '：' + S.show(S.MODULES.world.fields[k], s.world[k]))].filter(Boolean).join('\n'), 1200); }
     /* 訪談中的設定暫時組成劇本，給 AI 整理時參考；不寫入資料庫 */
     function build(s, facts) { const o = JSON.parse(JSON.stringify(s)); Object.entries(facts).forEach(([p, f]) => { const { m, name, k } = I.split(p); if (m !== 'characters') o[m][k] = f.value; else { let c = o.characters.find(c => c.name === name); if (!c) { c = { ...S.blank('characters'), name }; o.characters.push(c); } c[k] = f.value; } }); return o; }
-    return { api, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
+    return { api, system, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   } };
 });

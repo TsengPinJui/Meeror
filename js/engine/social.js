@@ -24,14 +24,14 @@
     persona_field_permissions: { cols: ['user_id', 'field', 'level', 'updated_at'], json: [] },                                          // PersonaFieldPermission
     twins: { cols: ['name', 'mimic', 'style', 'told', 'updated_at'], json: ['mimic', 'style', 'told'] },                                 // Twin：名字與說話方式
     twin_authorizations: { cols: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'dailyCount', 'dailyMinutes', 'boundaries', 'memory', 'scriptPersonal', 'updated_at'], json: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'boundaries', 'memory', 'scriptPersonal'] },   // TwinAuthorization：能做什麼
-    chat_rooms: { cols: ['kind', 'pair_key', 'created_at'], json: [] },                                                                  // kind：human｜twin-self
+    chat_rooms: { cols: ['kind', 'pair_key', 'created_at', 'left_by', 'closing_at'], json: [] },                                                        // kind：human｜twin-self
     chat_members: { cols: ['room_id', 'user_id', 'mode', 'read_at'], json: [] },                                                         // 每個人在每間聊天室各自的模式
     chat_messages: { cols: ['room_id', 'sender_id', 'type', 'content', 'sent_at', 'by_twin', 'ai_label', 'status', 'visible_to'], json: ['content', 'by_twin'] },
     twin_activity_logs: { cols: ['owner_id', 'room_id', 'partner_id', 'message_id', 'at', 'mode', 'action', 'replied', 'taken_over', 'stop_reason'], json: ['replied', 'taken_over'] },
     persona_memories: { cols: ['user_id', 'content', 'source', 'created_at'], json: [] },
     persona_digests: { cols: ['day', 'at', 'learned', 'tried', 'tries'], json: ['learned'] }                                              // 每日整理，id 是使用者：整理到哪一天、上次更新時間、最近從聊天學到的內容
   };
-  const INDEX = { persona_fields: ['user_id'], persona_field_permissions: ['user_id'], chat_rooms: ['pair_key'], chat_members: ['room_id', 'user_id'], chat_messages: ['room_id', 'sent_at'], twin_activity_logs: ['owner_id'], persona_memories: ['user_id'] };
+  const INDEX = { persona_fields: ['user_id'], persona_field_permissions: ['user_id'], chat_rooms: ['pair_key', 'closing_at'], chat_members: ['room_id', 'user_id'], chat_messages: ['room_id', 'sent_at'], twin_activity_logs: ['owner_id'], persona_memories: ['user_id'] };
 
   /* ---------- 個人簡介：每個人自己填，自己決定顯示哪些 ---------- */
   const GOALS = ['交朋友', '曖昧探索', '認真交往', '長期關係'];
@@ -207,7 +207,7 @@
     if (type === 'text') return { text: need(text(c.text, 2000), '請輸入內容') };
     if (type === 'image') return { image: need(line(c.image, 80), '圖片沒有上傳成功'), w: Math.min(9999, Math.abs(+c.w) || 0), h: Math.min(9999, Math.abs(+c.h) || 0) };
     if (type === 'sticker') return { sticker: need(/^(yao|liri)(0[1-9]|1[0-6])$/.test(c.sticker) && c.sticker, '沒有這張貼圖') };
-    if (type === 'story') return { script: need(line(c.script, 80), '找不到這段故事'), story: { title: line((c.story || {}).title, 40), end: line((c.story || {}).end, 60), picks: ((c.story || {}).picks || []).map(x => line(x, 200)).slice(0, 200) } };
+    if (type === 'story') return { script: need(line(c.script, 80), '找不到這段故事'), story: { title: line((c.story || {}).title, 40), summary: line((c.story || {}).summary, 200), end: line((c.story || {}).end, 60), picks: ((c.story || {}).picks || []).map(x => line(x, 200)).slice(0, 200), read: /^[a-z0-9]{18}$/.test((c.story || {}).read) ? c.story.read : '' } };   // read：閱讀全文的代碼，沒有開放就是空的
     return { script: need(line(c.script, 80), '找不到這部劇本') };
   }
   /* 畫面用的格式。伺服器與模擬後端都回傳 chat_messages 的資料列，由這裡轉換，畫面不需要知道資料從哪裡來。
@@ -254,5 +254,6 @@
   const KEEP_DAYS = 90, cutoff = now => new Date((now == null ? Date.now() : +new Date(now)) - KEEP_DAYS * 864e5).toISOString();
   const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
 
-  return { CONTACT, wholeOk, rangeFull, rangeText, hiddenPay, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+  const CLOSING = '有人退出了這間聊天室，不能再傳送訊息。關閉前仍可保存或下載裡面的故事';
+  return { CLOSING, CONTACT, wholeOk, rangeFull, rangeText, hiddenPay, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
 });

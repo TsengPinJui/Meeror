@@ -4,7 +4,7 @@
  * system 裡的方法給伺服器自己的其他模組用，沒有網址：
  *   openRoom 由配對成功時呼叫；twinContext 與 twinPost 由產生 Twin 回覆的程式呼叫；purge 與 organizeAll 由排程呼叫。
  * ===================================================================== */
-const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js'), PA = require('../js/engine/persona-ai.js');
+const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js'), PA = require('../js/engine/persona-ai.js'), ST = require('../js/engine/stories.js');
 const no = (m, s) => { throw new UserError(m, s); }, now = () => new Date().toISOString(), put = (t, row) => ({ put: t, row });
 
 const ROUTES = [
@@ -12,10 +12,11 @@ const ROUTES = [
   ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['DELETE', '/persona/learned/:id', 'forget'], ['GET', '/persona/public-preview', 'personaPublic'],
   ['GET', '/twin/settings', 'twin'], ['PUT', '/twin/settings', 'saveTwin'], ['GET', '/twin/log', 'twinLog'],
   ['GET', '/twin/memories', 'memories'], ['POST', '/twin/memories', 'addMemory'], ['DELETE', '/twin/memories/:id', 'removeMemory'], ['DELETE', '/twin/memory', 'clearMemory'],
-  ['GET', '/chats', 'chats'], ['PUT', '/chats/twin-mode', 'modeAll'], ['GET', '/chats/:id/messages', 'messages'], ['POST', '/chats/:id/messages', 'send'], ['POST', '/chats/:id/read', 'read'], ['PUT', '/chats/:id/twin-mode', 'mode']
+  ['GET', '/chats', 'chats'], ['PUT', '/chats/twin-mode', 'modeAll'], ['GET', '/chats/:id/messages', 'messages'], ['POST', '/chats/:id/messages', 'send'], ['POST', '/chats/:id/read', 'read'], ['PUT', '/chats/:id/twin-mode', 'mode'], ['POST', '/chats/:id/leave', 'leave']
 ];
 
-function create({ store, model, clock = Date.now, zone = PA.ZONE }) {
+/* onLeave(room)、onClose(room)：有人退出、聊天室關閉時，讓故事的模組停下或刪除裡面的故事 */
+function create({ store, model, clock = Date.now, zone = PA.ZONE, onLeave = async () => {}, onClose = async () => {} }) {
   const at = () => new Date(clock()).toISOString(), wrap = f => async (...a) => { try { return await f(...a); } catch (e) { if (e.user && !(e instanceof UserError)) no(e.message); throw e; } };
   /* 同一間聊天室的寫入依序處理，避免模式剛改掉、舊的 Twin 回覆又寫進來 */
   const chains = new Map(), lock = (k, f) => { const p = (chains.get(k) || Promise.resolve()).then(f, f), q = p.catch(() => {}); chains.set(k, q); q.then(() => { if (chains.get(k) === q) chains.delete(k); }); return p; };
@@ -26,12 +27,12 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE }) {
     return { fields: R.PERSONA_FIELDS.map(d => Object.assign({}, d, { value: value(d.id), priv: level(d.id) || d.priv })), desc: base ? base.description : '', descPriv: base ? base.desc_priv : 'twin', traits: base ? base.traits : [], learned: dig ? dig.learned || [] : [], digest: { at: dig ? dig.at : null, day: dig ? dig.day : null } };
   }
   const loadTwin = async u => { const [t, a] = await Promise.all([store.get('twins', u), store.get('twin_authorizations', u)]); return R.cleanTwin(Object.assign({}, R.AUTH0, R.pick(t, R.TWIN_KEYS), R.pick(a, R.AUTH_KEYS))); };
-  const seat = async (u, room) => { const r = await store.get('chat_rooms', room), l = r ? await store.find('chat_members', { room_id: room }) : [], me = l.find(x => x.user_id === u); if (!me) no('找不到這間聊天室', 404); return { room: r, me, mate: l.find(x => x.user_id !== u) || null }; };
+  const seat = async (u, room) => { const r = await store.get('chat_rooms', room), l = r && !ST.isDue(r.closing_at, clock()) ? await store.find('chat_members', { room_id: room }) : [], me = l.find(x => x.user_id === u); if (!me) no('找不到這間聊天室', 404); return { room: r, me, mate: l.find(x => x.user_id !== u) || null }; };
   const alive = async (room, u) => { const min = R.cutoff(clock()); return (await store.find('chat_messages', { room_id: room })).filter(m => m.sent_at >= min && R.visibleTo(m, u)).sort((a, b) => a.sent_at < b.sent_at ? -1 : a.sent_at > b.sent_at ? 1 : 0); };
   const log = (s, u, o) => put('twin_activity_logs', R.activity({ owner_id: u, room_id: s.room.id, partner_id: s.mate && s.mate.user_id, at: at(), ...o }));
 
   async function setMode(u, room, mode) {
-    if (!R.MODES.includes(mode)) no('沒有這個模式'); const s = await seat(u, room); if (s.room.kind !== 'human') no('這個聊天室沒有 Twin 模式');
+    if (!R.MODES.includes(mode)) no('沒有這個模式'); const s = await seat(u, room); if (s.room.kind !== 'human') no('這個聊天室沒有 Twin 模式'); if (s.room.closing_at) no(R.CLOSING, 409);
     const act = R.modeAction(s.me.mode, mode); await store.batch([put('chat_members', { ...s.me, mode })].concat(act ? [log(s, u, { mode, action: act })] : [])); return { mode };
   }
   const api = {
@@ -77,33 +78,51 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE }) {
     async clearMemory(u) { return lock('digest:' + u, async () => { const d = await store.get('persona_digests', u); await store.batch((await store.find('persona_memories', { user_id: u })).map(m => ({ del: 'persona_memories', id: m.id })).concat(d ? [put('persona_digests', { ...d, learned: [] })] : [])); return { ok: true }; }); },
 
     async chats(u) {
-      const auth = await loadTwin(u), l = await Promise.all((await store.find('chat_members', { user_id: u })).map(async x => {
-        const s = await seat(u, x.room_id), msgs = await alive(x.room_id, u), last = msgs[msgs.length - 1] || null, theirs = msgs.filter(m => s.mate && m.sender_id === s.mate.user_id), p = s.mate && await api.profileOf(u, s.mate.user_id), mateAuth = s.mate && await loadTwin(s.mate.user_id);
-        return { id: x.room_id, type: s.room.kind, userId: s.mate ? s.mate.user_id : null, name: p ? p.nickname : '', avatar: p ? p.avatar : null, mode: s.room.kind === 'human' ? R.effectiveMode(x.mode, auth) : undefined, partnerTwin: !!s.mate && ['watch', 'assist'].includes(R.effectiveMode(s.mate.mode, mateAuth)), last, last_at: last ? last.sent_at : s.room.created_at, unread: theirs.filter(m => m.sent_at > (x.read_at || '')).length };
-      }));
+      const auth = await loadTwin(u), l = (await Promise.all((await store.find('chat_members', { user_id: u })).map(async x => {
+        const s = await seat(u, x.room_id).catch(e => { if (e.status === 404) return null; throw e; }); if (!s) return null;   // 剛到期、還沒清掉的聊天室
+        const msgs = await alive(x.room_id, u), last = msgs[msgs.length - 1] || null, theirs = msgs.filter(m => s.mate && m.sender_id === s.mate.user_id), p = s.mate && await api.profileOf(u, s.mate.user_id), mateAuth = s.mate && await loadTwin(s.mate.user_id);
+        return { id: x.room_id, type: s.room.kind, userId: s.mate ? s.mate.user_id : null, name: p ? p.nickname : '', avatar: p ? p.avatar : null, mode: s.room.kind === 'human' ? R.effectiveMode(x.mode, auth) : undefined, partnerTwin: !!s.mate && ['watch', 'assist'].includes(R.effectiveMode(s.mate.mode, mateAuth)), last, last_at: last ? last.sent_at : s.room.created_at, closing_at: s.room.closing_at || null, left_by: s.room.left_by ? s.room.left_by === u ? 'me' : 'mate' : '', unread: theirs.filter(m => m.sent_at > (x.read_at || '')).length };
+      }))).filter(Boolean);
       return l.sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self') || (a.last_at < b.last_at ? 1 : -1));
     },
     async messages(u, room) { await seat(u, room); return alive(room, u); },
     /* sender_id、by_twin 與 AI 標示都由伺服器決定，送來的值不採用 */
     async send(u, room, d) {
       return lock(room, async () => {
-        const s = await seat(u, room), type = d.type || 'text', mode = s.room.kind === 'human' ? R.effectiveMode(s.me.mode, await loadTwin(u)) : '';
+        const s = await seat(u, room); if (s.room.closing_at) no(R.CLOSING, 409); const type = d.type || 'text', mode = s.room.kind === 'human' ? R.effectiveMode(s.me.mode, await loadTwin(u)) : '';
         if (!R.canSend(s.room.kind, mode, type)) no(R.whySend(s.room.kind, mode), 403);
         const m = R.message({ room_id: room, sender_id: u, type, content: R.cleanContent(type, d.content), sent_at: at(), visible_to: mode === 'assist' && type === 'text' ? u : null }); await store.batch([put('chat_messages', m)]); return m;
       });
     },
     async read(u, room) { const s = await seat(u, room); await store.batch([put('chat_members', { ...s.me, read_at: at() })]); return { ok: true }; },
+    /* 退出聊天室：從這一刻起 72 小時後關閉。已經在倒數時不會重新計時，另一方之後再退出也一樣 */
+    async leave(u, room) {
+      return lock(room, async () => {
+        const s = await seat(u, room); if (s.room.kind !== 'human') no('這個聊天室不能退出'); if (s.room.closing_at) return { closing_at: s.room.closing_at };
+        const closing_at = ST.closingAt(clock()); await store.batch([put('chat_rooms', { ...s.room, left_by: u, closing_at })]); await onLeave(room); return { closing_at };
+      });
+    },
     mode: (u, room, d) => lock(room, () => setMode(u, room, d.mode)),
     async modeAll(u, d) {
       const on = !!d.on; await api.saveTwin(u, { autoChat: on });
-      for (const x of await store.find('chat_members', { user_id: u })) if (x.mode) await lock(x.room_id, () => setMode(u, x.room_id, on ? 'watch' : 'takeover')); return { on };
+      for (const x of await store.find('chat_members', { user_id: u })) if (x.mode && !((await store.get('chat_rooms', x.room_id)) || {}).closing_at) await lock(x.room_id, () => setMode(u, x.room_id, on ? 'watch' : 'takeover')); return { on };
     }
   };
 
+  /* 關閉一間聊天室：聊天內容、成員與暫存的故事都刪除，之後不能再讀取。Twin 活動只剩時間與結果，和訊息到期時相同 */
+  async function close(room) {
+    await onClose(room); const [m, l] = await Promise.all([store.find('chat_messages', { room_id: room }), store.find('chat_members', { room_id: room })]);
+    await store.batch(m.map(x => ({ del: 'chat_messages', id: x.id })).concat(l.map(x => ({ del: 'chat_members', id: x.id })), { del: 'chat_rooms', id: room }));
+  }
   const system = {
+    member: async (u, room) => !!(await seat(u, room).catch(e => { if (e.status === 404) return null; throw e; })),
+    /* 還能在這間聊天室開始或加入故事：在裡面，而且沒有人退出 */
+    async canPlay(u, room) { const s = await seat(u, room); if (s.room.kind !== 'human') no('這個聊天室不能玩故事'); if (s.room.closing_at) no(R.CLOSING, 409); return s; },
+    /* 關閉期限已到的聊天室 */
+    async closeDue() { const l = await store.due('chat_rooms', 'closing_at', at()); for (const r of l) await lock(r.id, () => close(r.id)); return l.length; },
     async openRoom(a, b) {
       const key = [a, b].sort().join('|'); return lock('pair:' + key, async () => {
-        const was = (await store.find('chat_rooms', { pair_key: key }))[0]; if (was) return was.id; const id = R.id('c'), modes = await Promise.all([a, b].map(async u => (await loadTwin(u)).autoChat ? 'watch' : 'takeover'));
+        const was = (await store.find('chat_rooms', { pair_key: key }))[0]; if (was && !ST.isDue(was.closing_at, clock())) return was.id; if (was) await close(was.id); const id = R.id('c'), modes = await Promise.all([a, b].map(async u => (await loadTwin(u)).autoChat ? 'watch' : 'takeover'));
         await store.batch([put('chat_rooms', { id, kind: a === b ? 'twin-self' : 'human', pair_key: key, created_at: at() })].concat((a === b ? [a] : [a, b]).map((u, i) => put('chat_members', { id: id + ':' + u, room_id: id, user_id: u, mode: a === b ? null : modes[i], read_at: '' })))); return id;
       });
     },
@@ -112,7 +131,7 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE }) {
     /* Twin 送出訊息。模式、授權、話題與未公開資料都在寫入前檢查；被擋下時記錄原因，不保存被擋的內容 */
     async twinPost(u, room, text) {
       return lock(room, async () => {
-        const s = await seat(u, room), [persona, auth, card, draft] = await Promise.all([loadPersona(u), loadTwin(u), store.get('user_profiles', u), store.get('profile_drafts', u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch';
+        const s = await seat(u, room), [persona, auth, card, draft] = await Promise.all([loadPersona(u), loadTwin(u), store.get('user_profiles', u), store.get('profile_drafts', u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch'; if (s.room.closing_at) return { sent: false, reason: 'stopped' };
         if (human && mode !== 'watch' && mode !== 'assist') return { sent: false, reason: mode === 'takeover' ? 'takeover' : 'stopped' };
         const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenPay(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
         if (!g.ok) { if (human) await store.batch([log(s, u, { mode, action: 'blocked', stop_reason: g.reason })]); return { sent: false, reason: g.reason }; }

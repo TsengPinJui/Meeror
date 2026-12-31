@@ -134,7 +134,7 @@
       confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 雙方都確認才開始
       quit: id => req('POST', '/rooms/' + id + '/quit'),
       enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
-      solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: !!resume }),                  // 單人、作者試玩與接續私人進度，有進度時帶 progress
+      solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
       choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
@@ -185,6 +185,7 @@
       },
       read: id => req('POST', '/chats/' + id + '/read'),
       twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused，只有個人聊天室有
+      leave: id => req('POST', '/chats/' + id + '/leave'),                           // 退出聊天室，72 小時後關閉，回傳 { closing_at }
       twinAll: on => req('PUT', '/chats/twin-mode', { on }),                         // 所有個人聊天室一起改成 watch 或 takeover
       twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 新手引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
@@ -211,9 +212,9 @@
 
   /* 劇本創作與 AI 遊玩（js/engine/）。介面由 ROUTES 產生，伺服器版與瀏覽器版相同。
    * 有 STUDIO_API_URL 或正式後端時呼叫伺服器；都沒有時，引擎直接在瀏覽器執行，資料存在這台裝置，AI 使用開啟者的 Claude */
-  const E = window.MeerorEngine, remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
+  const E = window.MeerorEngine, H = E.stories; let studioStore = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
   if (!remote) {
-    const store = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } }), wipe = window.Api.persona.deleteAll;
+    const store = studioStore = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } }), wipe = window.Api.persona.deleteAll;
     window.Api.studio = svc.forUser('me'); window.Api.persona.deleteAll = async () => { store.clear(); return wipe(); };
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
@@ -225,5 +226,22 @@
       const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status }); return d;
     };
     window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
+  }
+
+  /* 我的故事、聊天室的暫存故事與分享（js/engine/stories.js）。正式後端時呼叫伺服器；
+   * 操作版在瀏覽器執行：固定分支的故事從模擬後端讀，AI 即時推進的故事從 studio 讀，保存的副本留在這台裝置 */
+  if (!window.Api.isMock) window.Api.stories = Object.fromEntries(H.ROUTES.map(([m, p, name]) => [name, (...a) => req(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
+  else {
+    const store = studioStore || E.storeBrowser(localStorage), shelf = window.Api.shelf, studio = window.Api.studio;
+    const lib = H.create({ store, hooks: {
+      snapshot: async (u, d) => { if (d.kind !== 'ai') return shelf.snapshot(d.id); const v = await studio.story(d.id), w = await window.Api.scripts.get(v.script_id).catch(() => null); return H.fromAI(v, { summary: w && w.desc, cover: w && w.cover }); },
+      shelf: async () => (await shelf.rows()).concat((await studio.myStories().catch(e => { console.warn(e.message); return []; })).map(x => ({ ...x, kind: 'ai', room_id: null, closing_at: null }))).sort((a, b) => a.updated_at < b.updated_at ? 1 : -1),
+      canShare: (u, id) => shelf.canShare(id), member: (u, id) => shelf.member(id)
+    } });
+    window.Api.stories = { ...lib.forUser('me'), discard: id => shelf.discard(id) };
+    window.Api.realtime.subscribe('chats', e => { if (e.type === 'closed') lib.system.roomClosed(e.room_id).catch(console.error); });
+    /* 註冊新帳號時，模擬資料會重來，前一位使用者保存的故事也要一起清掉 */
+    const signup = window.Api.auth.signup; window.Api.auth.signup = async d => { const r = await signup(d); for (const x of await lib.api.list('me')) await lib.api.remove('me', x.id); return r; };
+    if (!studioStore) { const wipe = window.Api.persona.deleteAll; window.Api.persona.deleteAll = async () => { store.clear(); return wipe(); }; }
   }
 })();

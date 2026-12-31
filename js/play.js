@@ -190,6 +190,7 @@ window.MEEROR_PLAY = function (C) {
       ${API.isMock && R.as === 'player' && R.owner && pub && !R.left && R.phase === 'choose' ? '<button class="btn line block" style="margin-top:8px" data-a="simLeave">測試用：讓同伴離開</button>' : ''}
       ${API.isMock && R.as === 'player' && R.partner && R.clock && !R.clock.used[R.seat === 'A' ? 'B' : 'A'] ? '<button class="btn line block" style="margin-top:8px" data-a="simExtend">測試用：讓同伴延長時間</button>' : ''}
       <details class="rdev"><summary>場景檢索結果</summary><pre class="prompt" style="font-size:12px;margin-top:8px">${esc(JSON.stringify({ need: R.story.nodes[R.node].scene, result: sc.asset ? { scene_asset_id: sc.asset.scene_asset_id, source: sc.source, fallback: sc.fallback, usage_rights: sc.asset.usage_rights } : { fallback: 'neutral' } }, null, 2))}</pre></details>
+      ${R.as === 'player' && R.partner && !R.tryout ? '<button class="btn ghost block" style="margin-top:14px" data-a="rsSwitch">換到這個聊天室的其他故事</button>' : ''}
       ${R.as === 'player' && R.phase !== 'end' ? '<button class="btn block" style="margin-top:14px" data-a="endStory">在這裡結束故事</button>' : ''}<button class="btn danger block" style="margin-top:10px" data-a="leaveRoom">離開房間</button>`;
   };
   SHEETS.exitRoom = () => { const R = V.room, keep = R && canKeep(R), pub = R && R.type === 'public';
@@ -197,7 +198,7 @@ window.MEEROR_PLAY = function (C) {
 
   async function openRoom(room) {
     const sc = scriptById(room.script_id), story = await API.scripts.story(room.script_id);
-    const R = V.room = adoptRoom({ id: room.id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', fx: '' } }, room);
+    const R = V.room = adoptRoom({ id: room.id, sid: room.story_id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', fx: '' } }, room);
     if (story.trial) R.log.push({ cls: 'sys', t: '這本目前是試玩版，完整劇情之後由劇本引擎提供。' });
     if (room.tryout) R.log.push({ cls: 'sys', t: '作者試玩：同伴由程式模擬，不會建立房間。' }); else if (!room.solo && R.as === 'player') R.log.push({ cls: 'sys', t: `${room.type === 'private' ? '私人房間' : '公開房間'}：你和${R.partner.name}都確認了，故事開始。` });
     R.unsub = API.realtime.subscribe('room:' + room.id, onRoomEvent); freshRoute(); V.route = 'room';
@@ -208,8 +209,8 @@ window.MEEROR_PLAY = function (C) {
   /* 從面板或列表直接走進故事時，入口從那張封面打開 */
   const doorOf = el => { if (!el || V.route === 'waiting') return null; const box = el.closest('.panel') ? $('#sheet .poster') : el.closest('.rmrow'); return M.pick(box); };
   A.enterRoom = async (v, el) => { const [id, as] = v.split('|'); try { await into(() => API.rooms.enter(id, as), doorOf(el)); } catch (e) { failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };
-  /* 單人劇本、作者試玩與接續私人進度直接進入；雙人劇本要先建立房間 */
-  A.startRoom = async (v, el) => { const [id, , resume] = v.split('|'), s = await ensureScript(id); if (s.mode === '雙人' && !resume && !s.mine) return A.roomNew(id); try { await into(() => API.rooms.solo(id, !!resume), doorOf(el)); } catch (e) { failToast(e); } };
+  /* 單人劇本、作者試玩與接續私人進度直接進入；雙人劇本要先建立房間。resume 是要接續的故事編號，沒有就是全新的故事 */
+  A.startRoom = async (v, el) => { const [id, , resume] = v.split('|'), s = await ensureScript(id); if (s.mode === '雙人' && !resume && !s.mine) return A.roomNew(id); try { await into(() => API.rooms.solo(id, resume || ''), doorOf(el)); } catch (e) { failToast(e); } };
   /* resumed：接續進度時，這一輪的台詞已經在紀錄裡 */
   async function enterNode(nid, resumed) {
     const R = V.room; if (!R) return; const node = R.story.nodes[nid]; if (!resumed && R.node && R.node !== nid && !node.end) R.round++; R.node = nid; R.pick = null; R.reveal = null;
@@ -233,8 +234,8 @@ window.MEEROR_PLAY = function (C) {
   async function settleRound(R, nid, i, res, twin) {
     const cs = R.story.nodes[nid].choices, me = twin ? '你的 Twin' : '你'; R.phase = 'wait'; R.pick = i; R.state = res.state; R.picks.push({ me: i, twin: !!twin, others: res.others, decided: res.decided, rule: res.rule, texts: cs.map(c => c.t) });
     if (res.others.length) { R.reveal = { decided: res.decided, rule: res.rule, who: (i == null ? [] : [{ name: me, me: true, idx: i }]).concat(res.others) }; render(); await M.wait(1900); if (V.room !== R) return; }
-    if (i != null) R.log.push({ cls: 'me', who: me + '・' + R.role, t: cs[i].t }); res.others.forEach(o => R.log.push({ cls: '', who: o.name + '・' + o.role, t: cs[o.idx].t }));
-    R.log.push({ cls: 'sys', t: res.rule + '：' + cs[res.decided].t });
+    if (i != null) R.log.push({ cls: 'me', who: me + '・' + R.role, t: cs[i].t }); res.others.forEach(o => R.log.push({ cls: '', k: 'mate', who: o.name + '・' + o.role, t: cs[o.idx].t }));
+    R.log.push({ cls: 'sys', k: 'rule', t: res.rule + '：' + cs[res.decided].t });
     if (!res.others.length) { render(); await M.wait(700); } if (V.room === R) return enterNode(cs[res.decided].next);
   }
   function onRoomEvent(e) {
@@ -248,7 +249,7 @@ window.MEEROR_PLAY = function (C) {
     else if (e.type === 'seat-filled') { adoptRoom(R, e.room); R.left = null; R.log.push({ cls: 'sys', t: `房主同意由${e.name}接替，故事繼續。` }); }
     else if (e.type === 'decided' && e.nodeId === R.node && R.as === 'spectator') {
       const cs = R.story.nodes[R.node].choices; R.state = e.state; R.reveal = { decided: e.decided, rule: e.rule }; R.picks.push({ me: e.decided, others: [], decided: e.decided, before: true, rule: '', texts: cs.map(c => c.t) });
-      R.phase = 'wait'; setTimeout(() => { if (V.room !== R) return; R.log.push({ cls: 'sys', t: e.rule + '：' + cs[e.decided].t }); enterNode(cs[e.decided].next); }, 1500);
+      R.phase = 'wait'; setTimeout(() => { if (V.room !== R) return; R.log.push({ cls: 'sys', k: 'rule', t: e.rule + '：' + cs[e.decided].t }); enterNode(cs[e.decided].next); }, 1500);
     }
     else if (e.type === 'takeover') { adoptRoom(R, e.room); R.left = null; R.asked = false; R.phase = 'choose'; R.log.push({ cls: 'sys', t: `房主${e.by}同意了。你接替「${R.role}」，沿用原本的角色狀態與故事紀錄，從這一輪繼續。` }); toast('接替成功'); }
     if (V.route === 'room') render();
@@ -275,8 +276,8 @@ window.MEEROR_PLAY = function (C) {
 
   async function leaveRoom(ended) {
     const R = V.room; if (!R) return null; V.room = null; if (R.unsub) R.unsub();
-    const by = ended || (R.phase === 'end' ? 'ending' : ''); if (by && R.as === 'player' && R.type === 'private') S.cont = S.cont.filter(c => c.script !== R.script.id);
-    const x = by && R.as === 'player' ? await API.rooms.finish(R.id, by, { end: R.endTitle || '', picks: R.picks.filter(p => !p.before && p.me != null).map(p => p.texts[p.me]) }).catch(e => { console.error(e); return null; }) : null;
+    const by = ended || (R.phase === 'end' ? 'ending' : ''); if (by && R.as === 'player' && R.type === 'private') S.cont = S.cont.filter(c => c.id !== R.sid);
+    const x = by && R.as === 'player' ? await API.rooms.finish(R.id, by, { log: R.log, rounds: R.picks, end: R.endTitle || '', picks: R.picks.filter(p => !p.before && p.me != null).map(p => p.texts[p.me]) }).catch(e => { console.error(e); return null; }) : null;
     API.rooms.leave(R.id); return x;
   }
   A.exitRoom = () => { const R = V.room; if (!R || R.as !== 'player' || R.phase === 'end') return A.leaveRoom(); sheet({ k: 'exitRoom' }); };
@@ -289,7 +290,7 @@ window.MEEROR_PLAY = function (C) {
   A.leaveRoom = () => { const R = V.room, kept = R && canKeep(R), back = R && R.type === 'public'; V.sheet = null; if (back) return A.roomsOpen(); go('scripts'); if (kept) toast('已保留進度，可以從首頁接著玩'); };
   A.toSummary = async by => {
     const R = V.room; V.sum = { script: R.script, story: R.story, picks: R.picks, end: R.endTitle || '故事停在這裡', self: !R.endTitle, partner: R.partner ? R.partner.name : '', hue: R.partner ? R.partner.hue : 210, roomId: R.id };
-    const x = await leaveRoom(by === 'player' ? by : ''); V.sheet = null; V.sum.session = x && x.id; V.sum.mate = x && x.mate; V.sum.can = !!x && !R.script.mine && R.script.publication_status !== 'draft'; if (V.sum.can) startRate(R.script.id, (await API.reviews.list(R.script.id)).mine);
+    const sid = R.sid, x = await leaveRoom(by === 'player' ? by : ''); V.sheet = null; V.sum.sid = x ? sid : ''; V.sum.session = x && x.id; V.sum.mate = x && x.mate; V.sum.can = !!x && !R.script.mine && R.script.publication_status !== 'draft'; if (V.sum.can) startRate(R.script.id, (await API.reviews.list(R.script.id)).mine);
     V.route = 'summary'; freshRoute(); render(); refreshScripts();
   };
   A.saveMemory = async () => { await API.rooms.saveMemory(V.sum.roomId, { script: V.sum.script.id, end: V.sum.end, with: V.sum.partner || '' }); S.memories = await API.rooms.memories(); toast('已收藏到共同回憶'); };
