@@ -463,9 +463,9 @@ window.MockApi = (function () {
   }
   const line = (c, l) => l.who === 'mine' ? twinSay(c, l.t) : addRow(c, { sender_id: mateId(c), content: { text: l.t }, by_twin: true });
   const setMode = (c, mode) => { const act = R.modeAction(c.mode, mode); c.mode = mode; if (act) note(c, { action: act }); };
-  function startChat(name, hue) {
+  function startChat(name, hue, hello) {
     let c = db.chats.find(x => x.type === 'human' && x.name === name); if (c) return c;
-    const on = db.twin.autoChat !== false && !twinOff(), l = clone(D.twinOpening).map(m => Object.assign(m, { t: m.t.replace('{name}', name) })), at = new Date().toISOString();
+    const on = db.twin.autoChat !== false && !twinOff(), l = clone(D.twinOpening).map(m => Object.assign(m, { t: m.t.replace('{name}', name) })); if (hello && l[0]) l[0].t = hello; const at = new Date().toISOString();
     c = { id: 'c' + Date.now(), type: 'human', userId: personId(name), name, hue: hue || 200, mode: db.twin.autoChat !== false ? 'watch' : 'takeover', partnerTwin: true, created_at: at, read_at: at, script: on ? l : [] };
     db.chats.unshift(c); if (on) line(c, l.shift()); save(); return c;
   }

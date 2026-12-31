@@ -16,7 +16,7 @@ function boot(sessions, friends) {
 test('接受後才成為朋友並開啟聊天室', async () => {
   const { friends, chat, later } = await boot([['a', 'p1']]), n = (await chat.list()).length;
   assert.equal((await friends.mate('a')).status, 'none'); assert.equal((await friends.add('a')).status, 'sent'); assert.equal((await friends.add('a')).status, 'sent'); assert.equal((await chat.list()).length, n);
-  later(6000); assert.equal((await friends.mate('a')).status, 'friend'); assert.equal((await chat.list()).length, n + 1); assert.equal((await chat.list()).filter(c => c.userId === 'p1').length, 1);
+  later(6000); assert.equal((await friends.mate('a')).status, 'friend'); assert.equal((await chat.list()).length, n + 1); const c = (await chat.list()).filter(c => c.userId === 'p1'); assert.equal(c.length, 1); const t = (await chat.messages(c[0].id)).map(m => m.t || m.text || '').join(); assert.match(t, /一起玩完一個故事/); assert.doesNotMatch(t, /配對/);
 });
 test('對方沒有接受時，看到的仍是已邀請；沒開放的卡片看不到', async () => {
   const { friends, later } = await boot([['a', 'p5']]); await friends.add('a'); later(9e8); const m = await friends.mate('a'); assert.deepEqual([m.status, m.card], ['sent', false]); await assert.rejects(friends.card('p5', 'a'));
