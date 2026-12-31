@@ -203,6 +203,7 @@ function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
+  mountBody();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
 }
@@ -395,35 +396,10 @@ VIEWS.home = () => {
 const mockLine = () => API.isMock ? '<p class="mockline">目前為原型，人物、劇本、配對結果皆為示範資料</p>' : '';
 
 /* ---------- Persona ---------- */
-/* 人體輪廓的右半邊（以 x=100 為中軸），用 Catmull-Rom 平滑成曲線再左右鏡射 */
-const BODY_HALF = [[108, 62], [109, 74], [122, 81], [138, 87], [146, 101], [149, 132], [154, 165], [160, 198], [167, 220], [165, 238], [158, 246], [153, 232], [149, 204], [143, 170], [135, 134], [131, 116], [130, 142], [126, 168], [129, 192], [133, 218], [132, 256], [127, 296], [129, 324], [122, 372], [121, 392], [128, 406], [122, 411], [109, 408], [109, 376], [108, 328], [106, 288], [102, 230], [100, 224]];
-const HEAD = 'M100 14C87 14 81 24 82 37c1 14 9 28 18 28s17-14 18-28c1-13-5-23-18-23z';
-function bodyPath(female) {
-  const half = BODY_HALF.map(([x, y], i) => female ? [100 + (x - 100) * (i > 15 && i < 20 ? (y < 175 ? .86 : 1.06) : y < 250 && i < 16 ? .9 : .97), y] : [x, y]);
-  const pts = [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [200 - x, y])];
-  let d = `M${pts[0].join(' ')}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, n = v => v.toFixed(1);
-    d += `C${n(p1[0] + (p2[0] - p0[0]) / 6)} ${n(p1[1] + (p2[1] - p0[1]) / 6)} ${n(p2[0] - (p3[0] - p1[0]) / 6)} ${n(p2[1] - (p3[1] - p1[1]) / 6)} ${n(p2[0])} ${n(p2[1])}`;
-  }
-  return d + 'Z';
-}
-/* 三角網格：固定亂數種子，左右對稱 */
-const BODY_MESH = (() => {
-  let s = 7, lines = '', nodes = ''; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280 - .5;
-  const g = []; for (let y = 0; y < 32; y++) { g[y] = []; for (let x = 0; x < 7; x++) g[y][x] = [x ? 100 + x * 12 + (y % 2 ? -5 : 0) + r() * 7 : 100, 10 + y * 13 + r() * 7]; }
-  const seg = (a, b) => { lines += `M${a.map(v => v.toFixed(1)).join(' ')}L${b.map(v => v.toFixed(1)).join(' ')}M${(200 - a[0]).toFixed(1)} ${a[1].toFixed(1)}L${(200 - b[0]).toFixed(1)} ${b[1].toFixed(1)}`; };
-  g.forEach((row, y) => row.forEach((p, x) => {
-    if (row[x + 1]) seg(p, row[x + 1]);
-    if (g[y + 1]) { seg(p, g[y + 1][x]); const q = g[y + 1][x + (y % 2 ? -1 : 1)]; if (q) seg(p, q); }
-    [p[0], 200 - p[0]].forEach(cx => { nodes += `M${cx.toFixed(1)} ${p[1].toFixed(1)}h.01`; });
-  }));
-  return { lines, nodes };
-})();
 /* 每一項資料對應人體的一個部位，填得越多該部位越亮。只是視覺示意 */
 const PARTS = {
-  head: [4, 62, ['mbti', 'zodiac', 'humor', 'attitude', 'extra']], chest: [58, 100, ['gender', 'interests', 'emotion', 'maturity']],
-  core: [148, 100, ['age', 'weight', 'build', 'social', 'communication', 'extraversion']], legs: [236, 190, ['height', 'city', 'edu']]
+  head: ['mbti', 'zodiac', 'humor', 'attitude', 'extra'], chest: ['gender', 'interests', 'emotion', 'maturity'],
+  core: ['age', 'weight', 'build', 'social', 'communication', 'extraversion'], legs: ['height', 'city', 'edu']
 };
 function bodyFill() {
   const has = f => !!String(f.value || '').trim(), all = S.persona.fields, n = all.filter(has).length;
@@ -433,34 +409,39 @@ function bodyFill() {
 function lightBody() {
   const now = bodyFill(), was = V.bodySeen; V.bodySeen = now; if (!was) return;
   const fresh = Object.keys(now.done).filter(id => now.done[id] && !was.done[id]); if (!fresh.length || calm()) return;
-  Object.entries(PARTS).forEach(([k, p]) => { if (p[2].some(id => fresh.includes(id))) fx('.hpart.' + k, 'fx-lit', 1900); });
+  Object.entries(PARTS).forEach(([k, p]) => { if (p.some(id => fresh.includes(id))) B3.lit(k); });
   fresh.forEach(id => fx(`.info[data-v="${id}"]`, 'fx-card', 1500));
   const bar = $('.hdone i'), num = $('.hdone b'); if (!bar || now.pct <= was.pct) return;
   bar.style.transition = 'none'; bar.style.width = was.pct + '%'; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = now.pct + '%';
   const t0 = performance.now(), step = t => { if (!num.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / 900); num.textContent = Math.round(was.pct + (now.pct - was.pct) * k) + '%'; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
+/* 立體人體（js/body.js）。男藍、女紫，其他或未填用中性的青白色。光環拆成後半與前半，讓人體站在光環中間。
+ * 靜態圖先出現，立體畫面準備好後蓋上去；裝置不支援時就停在靜態圖 */
+const B3 = window.MEEROR_BODY3D;
 function holoBody(g) {
-  const fill = bodyFill().done;
-  const c = g === '男' ? ['#8fc4ff', '#2878F0', '#2f6bff'] : g === '女' ? ['#d6c4ff', '#8B5CF6', '#a259ff'] : ['#8fb8ff', '#8B5CF6', '#5f6bff'];
-  const P = bodyPath(g === '女');
+  const k = B3.kind(g), rings = [[24, 92, 1.5, .8], [72, 90, .7, .35], [124, 96, .7, .25], [176, 96, .7, .2], [316, 88, .7, .3], [372, 92, .7, .4]];
+  const arc = (y, rx, ry, front) => `M${100 - rx} ${y}A${rx} ${ry} 0 0 ${front ? 0 : 1} ${100 + rx} ${y}`;
+  const half = front => `<g fill="none" stroke="currentColor">${rings.map(([y, rx, w, o]) => `<path d="${arc(y, rx, 11, front)}" stroke-width="${w}" opacity="${front ? o : o * .55}"/>`).join('')}
+    <path d="${arc(412, 80, 14, front)}" stroke-width="1.6" opacity=".9"/><path d="${arc(412, 58, 9.5, front)}" stroke-width=".8" opacity=".5"/>
+    <g class="hscan"><path d="${arc(0, 88, 13, front)}" stroke-width="5" opacity=".25"/><path d="${arc(0, 88, 13, front)}" stroke-width="1.8" stroke="#fff"/></g></g>`;
   let dots = '', s = 3;
-  for (let i = 0; i < 26; i++) { s = (s * 9301 + 49297) % 233280; const x = s % 200; s = (s * 9301 + 49297) % 233280; const y = s % 430; dots += `<circle class="tw" style="animation-delay:${(i % 7) * .35}s" cx="${x}" cy="${y}" r="${i % 3 ? .8 : 1.4}" fill="${c[0]}"/>`; }
-  return `<svg viewBox="0 0 200 440" role="img" aria-label="全息人體示意，掃描動畫僅為視覺隱喻">
-    <defs><linearGradient id="hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>
-    <radialGradient id="hfill" gradientUnits="userSpaceOnUse" cx="100" cy="130" r="230"><stop offset="0" stop-color="${c[2]}" stop-opacity=".25"/><stop offset="1" stop-color="${c[2]}" stop-opacity=".6"/></radialGradient>
-    <linearGradient id="hlit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></linearGradient>
-    <clipPath id="hc"><path d="${P}"/><path d="${HEAD}"/></clipPath>
-    <filter id="hg" x="-40%" y="-10%" width="180%" height="120%"><feGaussianBlur stdDeviation="6"/></filter>
-    <radialGradient id="hfloor"><stop offset="0" stop-color="${c[1]}" stop-opacity=".75"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient></defs>
-    <g fill="none" stroke="${c[0]}"><ellipse cx="100" cy="24" rx="92" ry="10" stroke-width="1.5" opacity=".8"/>${[72, 124, 176, 316, 372].map((y, i) => `<ellipse cx="100" cy="${y}" rx="${[90, 96, 96, 88, 92][i]}" ry="10" stroke-width=".7" opacity="${[.35, .25, .2, .3, .5][i]}"/>`).join('')}</g>
-    <ellipse cx="100" cy="412" rx="98" ry="20" fill="url(#hfloor)"/>
-    <g fill="none" stroke="${c[0]}"><ellipse cx="100" cy="412" rx="80" ry="14" stroke-width="1.6" opacity=".9"/><ellipse cx="100" cy="412" rx="58" ry="9" stroke-width=".8" opacity=".5"/></g>
-    <g filter="url(#hg)" fill="none" stroke="${c[2]}" stroke-width="9"><path d="${P}"/><path d="${HEAD}"/></g>
-    <g clip-path="url(#hc)"><rect width="200" height="440" fill="#0a1650"/><rect width="200" height="440" fill="url(#hfill)"/><path d="${BODY_MESH.lines}" stroke="${c[0]}" stroke-width=".55" opacity=".6"/><path d="${BODY_MESH.nodes}" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".75"/>${Object.entries(PARTS).map(([k, [y, h, ids]]) => `<rect class="hpart ${k}" y="${y}" width="200" height="${h}" fill="url(#hlit)" opacity="${(ids.filter(id => fill[id]).length / ids.length * .32).toFixed(2)}"/>`).join('')}</g>
-    <g fill="none" stroke="url(#hb)" stroke-width="1.3"><path d="${P}"/><path d="${HEAD}"/></g>
-    <g class="scan"><ellipse cx="100" cy="30" rx="84" ry="11" fill="none" stroke="${c[0]}" stroke-width="1.4" opacity=".85"/></g>
-    ${dots}</svg>`;
+  for (let i = 0; i < 22; i++) { s = (s * 9301 + 49297) % 233280; const x = s % 200; s = (s * 9301 + 49297) % 233280; const y = s % 430; dots += `<circle class="tw" style="animation-delay:${(i % 7) * .35}s" cx="${x}" cy="${y}" r="${i % 3 ? .8 : 1.3}" fill="currentColor"/>`; }
+  return `<div class="hbody h-${k}" role="img" aria-label="立體人體示意，可以左右拖曳轉動，只是視覺效果">
+    <svg viewBox="0 0 200 440" aria-hidden="true"><defs><radialGradient id="hfloor"><stop offset="0" stop-color="var(--hc)" stop-opacity=".7"/><stop offset="1" stop-color="var(--hc)" stop-opacity="0"/></radialGradient></defs><ellipse cx="100" cy="412" rx="98" ry="20" fill="url(#hfloor)"/>${dots}${half(false)}</svg>
+    <div class="hcv"><img src="assets/body/${k}.webp" alt="" draggable="false"></div>
+    <svg class="hfront" viewBox="0 0 200 440" aria-hidden="true">${half(true)}</svg></div>`;
 }
+function mountBody() {
+  const el = $('#view .hcv'); if (!el) return; const has = bodyFill().done;
+  B3.mount(el, { sex: field('gender').value, fill: Object.fromEntries(Object.entries(PARTS).map(([k, ids]) => [k, ids.filter(id => has[id]).length / ids.length])) }).then(() => { if (V.scanDue && el.isConnected && !V.gen) playScan(); });
+}
+/* 只有 AI 更新 Persona 或個人簡介更新時掃一次，掃完停下。人不在概要頁時先記著，下次打開概要再補掃 */
+function playScan(note = true) {
+  V.scanDue = false; if (B3.scan()) return true; if (!note) return false;
+  const b = $('#view .hbody'); if (!b || b.querySelector('.hnote')) return;   // 減少動態效果或不支援立體畫面：改用文字提示
+  b.insertAdjacentHTML('beforeend', '<span class="hnote" role="status">已更新</span>'); setTimeout(() => { const n = b.querySelector('.hnote'); if (n) n.remove(); }, 2600);
+}
+function scanBody() { V.scanDue = true; if (V.route === 'persona' && V.ptab === 'overview' && !V.gen && $('#view .hcv')) playScan(); }
 VIEWS.persona = () => {
   const tabs = [['overview', '概要'], ['detail', '詳細資料'], ['ideal', '理想型'], ['twin', 'Twin 設定']];
   const body = { overview: pOverview, detail: pDetail, ideal: pIdeal, twin: pTwin }[V.ptab]();
@@ -481,7 +462,7 @@ function pOverview() {
     <div class="body">${holoBody(field('gender').value)}</div>
     <div class="side">${['gender', 'mbti', 'zodiac'].map(infoCard).join('')}</div></div>
     <div class="hdone"><span>資料完成度</span><span class="track"><i style="width:${bodyFill().pct}%"></i></span><b>${bodyFill().pct}%</b></div>
-    <p class="note" style="text-align:center;padding:0 24px">掃描畫面是人格建構的視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
+    <p class="note" style="text-align:center;padding:0 24px">人體與掃描只是視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
     ${g ? `<div class="gen" aria-live="polite"><b>Persona 生成中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
     <div class="pdesc card"><div class="row between"><b style="font-size:17px">Persona 描述</b><span class="row" style="gap:4px">${pv(p.descPriv || 'public')}<button class="ibtn" data-a="editDesc" aria-label="編輯人格描述" ${g ? 'disabled' : ''}>${ic('edit')}</button></span></div>
       <p id="pdesc-t" class="${g && g.typing ? 'caret' : ''}" style="margin-top:6px">${esc(text)}</p>
@@ -498,7 +479,7 @@ VIEWS.pgen = () => `<div class="persona pgen"><div class="body">${holoBody(field
 async function playGen(desc) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, g = V.pg = { stage: 0, text: '', skip: false }; go('pgen');
   const live = () => !g.skip && V.route === 'pgen';
-  for (let i = 1; i <= 4 && live(); i++) { await sleep(reduce ? 60 : 480); if (live()) { g.stage = i; const el = $('.pgen .gen'); if (el) el.outerHTML = genList(i); } }
+  for (let i = 1; i <= 4 && live(); i++) { await sleep(reduce ? 60 : 480); if (live()) { g.stage = i; if (i === 1) playScan(false); const el = $('.pgen .gen'); if (el) el.outerHTML = genList(i); } }
   for (let i = 0; i <= desc.length && live() && !reduce; i += 4) { g.text = desc.slice(0, i); const t = $('#pg-t'); if (t) t.textContent = g.text; await sleep(22); }
   if (live()) { const t = $('#pg-t'); if (t) t.textContent = desc; await sleep(reduce ? 60 : 700); }
 }
@@ -1021,7 +1002,7 @@ const SHEETS = {
     return `<h3>編輯${esc(f.label)}</h3><form data-s="field" data-v="${f.id}" class="stack">
       ${f.type === 'select' ? `<select class="inp" id="ef-val" name="value">${f.options.map(o => `<option value="${o}" ${o === f.value ? 'selected' : ''}>${o || '未填寫'}</option>`).join('')}</select>` : `<input class="inp" id="ef-val" name="value" value="${esc(f.value)}" placeholder="可以留空"${WHOLE[f.id] ? ' inputmode="numeric" aria-describedby="ef-err"' : ''}>${WHOLE[f.id] ? '<p class="ferr" id="ef-err" role="alert"></p>' : ''}`}
       <div><label class="f">誰可以看到</label><div class="seg" role="radiogroup">${Object.keys(PRIV).map(k => `<button type="button" class="${(s.priv || f.priv) === k ? 'on' : ''}" data-a="setPriv" data-v="${k}" role="radio" aria-checked="${(s.priv || f.priv) === k}">${PRIV[k].t}</button>`).join('')}</div>${pvNow(s.priv || f.priv)}</div>
-      ${f.id === 'gender' ? '<p class="note">全息人體的顏色會跟著改變（男性偏藍、女性偏紫），App 主題不會變。</p>' : ''}
+      ${f.id === 'gender' ? '<p class="note">立體人體的體型與顏色會跟著改變（男藍、女紫，其他為青白），App 主題不會變。</p>' : ''}
       <button class="btn block" type="submit">儲存</button></form>`;
   },
   editDesc: () => `<h3>人格描述</h3><form data-s="desc" class="stack"><textarea class="inp" id="ed-desc" name="desc" style="min-height:160px">${esc(S.persona.desc)}</textarea>
@@ -1238,12 +1219,15 @@ A.publicView = async () => { V.sheet = { k: 'publicView' }; renderSheet(); const
 A.regen = async () => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   V.gen = { stage: 0, text: '', typing: false }; render();
-  const res = API.persona.generate();
-  for (let i = 1; i <= 4; i++) { await sleep(reduce ? 50 : 650); V.gen.stage = i; render(); }
-  const { desc } = await res; V.gen.typing = true; render();
-  for (let i = 0; i <= desc.length; i += reduce ? desc.length : 2) { V.gen.text = desc.slice(0, i); const t = $('#pdesc-t'); if (t) t.textContent = V.gen.text; await sleep(28); }
-  V.gen.text = desc; V.gen.stage = 5; render(); await sleep(400);
-  S.persona.desc = desc; S.persona = await API.persona.save(S.persona); V.gen = null; render(); toast('Persona 已更新');
+  let scanned = false;
+  try {
+    const res = API.persona.generate(); res.catch(() => {});
+    for (let i = 1; i <= 4; i++) { await sleep(reduce ? 50 : 650); V.gen.stage = i; render(); if (i === 1) scanned = playScan(false); }
+    const { desc } = await res; V.gen.typing = true; render();
+    for (let i = 0; i <= desc.length; i += reduce ? desc.length : 2) { V.gen.text = desc.slice(0, i); const t = $('#pdesc-t'); if (t) t.textContent = V.gen.text; await sleep(28); }
+    V.gen.text = desc; V.gen.stage = 5; render(); await sleep(400);
+    S.persona.desc = desc; S.persona = await API.persona.save(S.persona); V.gen = null; render(); toast('Persona 已更新'); if (!scanned) playScan();
+  } catch (e) { V.gen = null; render(); toast('沒有更新成功，請再試一次'); }
 };
 A.importParse = async () => {
   const t = ($('#im-paste') || {}).value || '';
@@ -1546,7 +1530,7 @@ F.field = async (form) => {
 /* 儲存成功後才播：資料列出現一個星點，權限改變時圖示旁的光環往外、往內或收攏 */
 function savedField(id, changed, priv) {
   if (calm()) return; const row = document.querySelector(`#view .frow[data-v="${id}"],#view .info[data-v="${id}"]`); if (!row) return;
-  if (changed) { const b = row.querySelector('b'); if (b) { b.classList.add('spark'); setTimeout(() => b.classList.remove('spark'), 1000); } Object.entries(PARTS).forEach(([k, p]) => { if (p[2].includes(id)) fx('.hpart.' + k, 'fx-lit', 1300); }); }
+  if (changed) { const b = row.querySelector('b'); if (b) { b.classList.add('spark'); setTimeout(() => b.classList.remove('spark'), 1000); } Object.entries(PARTS).forEach(([k, p]) => { if (p.includes(id)) B3.lit(k); }); }
   if (priv) M.ring(row.querySelector('.pv svg,.pi'), priv);
 }
 F.desc = async (form) => { S.persona.desc = form.elements.namedItem('desc').value.trim(); if (V.sheet.priv) S.persona.descPriv = V.sheet.priv; S.persona = await API.persona.save(S.persona); V.sheet = null; render(); };
@@ -1720,7 +1704,8 @@ const MUSIC = window.MEEROR_MUSIC;
 const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背景音樂" aria-pressed="${MUSIC.on()}">${ic(MUSIC.on() ? 'music' : 'mute')}</button>`;
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
-const PC = { musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
+const PC = { scanBody, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
