@@ -180,7 +180,8 @@ const hLogo = dark => `<span class="hlogo${dark ? ' dk' : ''}"><img src="${dark 
 // 橫幅的排法：'stack' 上面鏡伴、下面 Meeror（試用中）或 'row' 原本的橫式一行。改這一個字就能換回來，分享內容的 logo 不受影響
 const BRAND_LAYOUT = 'stack';
 const sLogo = dark => `<span class="slogo${dark ? ' dk' : ''}"><img src="${dark ? LOGO.icon_dark : LOGO.icon_light}" alt=""><span>${CN}<img src="${dark ? LOGO.word_dark : LOGO.word_light}" alt="Meeror"></span></span>`;
-const brandBar = (right, bell = true) => `<div class="brand">${(BRAND_LAYOUT === 'stack' ? sLogo : hLogo)(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
+const barLogo = dark => (BRAND_LAYOUT === 'stack' ? sLogo : hLogo)(dark);
+const brandBar = (right, bell = true) => `<div class="brand">${barLogo(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
 const DARK = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
@@ -1065,7 +1066,7 @@ function chatBadge(c, msgs) {
 VIEWS.chat = () => {
   const me = S.chats.find(c => c.type === 'twin-self'), others = S.chats.filter(c => c.type !== 'twin-self');
   const tab = GROUPS ? V.ctab : 'all', l = others.filter(c => tab === 'all' || c.type === tab);
-  return `<div class="top"><img class="tlogo" src="${LOGO.icon_light}" alt=""><h1 class="tname" aria-label="聊天">${CN}</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
+  return `<div class="top"><h1 class="blogo" aria-label="聊天">${barLogo(false)}</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
    ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<div class="mytwin">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>${esc(twinName())}</b><span class="badge ai">AI Twin</span></span><span class="mp">${esc(me.preview)}</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ''}<button class="opn" data-a="openChat" data-v="${me.id}" aria-label="和${esc(twinName())}聊天"></button><button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button></div>` : ''}
    <div class="cohead"><h2 class="cother">和其他人的對話</h2>${tab !== 'group' ? `<button class="tallbtn" data-a="twinAllOpen" aria-haspopup="dialog" aria-label="Twin 代聊設定，目前${tallName()}"><span>${ic('twin')}代聊 <b>${tallName()}</b></span></button>` : ''}</div>
    ${GROUPS ? `<div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>` : ''}

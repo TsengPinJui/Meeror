@@ -48,8 +48,8 @@ h1,h2,h3,p{margin:0}
 /* ---------- 通用元件 ---------- */
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 18px 8px;background:var(--bg)}
 .dark .top{background:var(--deep)}
-.top .tname{color:var(--logo-ink,#000)}.top .tname .cn{width:1.95em;height:auto;margin-left:.02em;overflow:visible;opacity:1}
-.tlogo{height:44px;display:block;flex:none}.top:has(.tlogo){padding-top:10px}@media (max-width:360px){.tlogo{height:40px}.top:has(.tlogo){padding-left:14px}}
+.top .blogo{display:flex;line-height:0}
+.tlogo{height:44px;display:block;flex:none}.top:has(.tlogo,.blogo){padding-top:10px}@media (max-width:360px){.tlogo{height:40px}.top:has(.tlogo,.blogo){padding-left:14px}}
 .top h1{font-size:28px;font-weight:900;line-height:1.1;flex:1;letter-spacing:.01em}
 .ibtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
 .ibtn svg{width:22px;height:22px}
@@ -272,7 +272,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .slogo{--h:44px;display:inline-flex;align-items:center;gap:calc(var(--h)*.2);flex:none;height:var(--h);color:var(--logo-ink,#000)}.slogo.dk{color:#fff}
 .slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.1)}
 .slogo .cn{display:block;width:100%;height:auto;overflow:visible}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.12)}
-@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo{--h:40px}}
+@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo,.blogo>span{--h:40px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
 .dayw{margin-top:16px}.dayh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px;margin-bottom:10px}.dayw h2{font-size:19px;font-weight:900;white-space:nowrap}
