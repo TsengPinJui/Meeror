@@ -111,6 +111,7 @@
       openLink: token => req('GET', '/share-links/' + encodeURIComponent(token)),
       requestTakedown: (id, target, scope, reason) => req('POST', '/scripts/' + encodeURIComponent(id) + '/takedown-requests', { target_script_id: target, scope, reason }),   // 送平台審核
       story: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/story'),
+      viewed: id => req('POST', '/me/script-views', { script_id: id }),             // 打開劇本介紹時記一筆，只用於本人的推算，不給別人看
       fav: (id, on) => req(on ? 'PUT' : 'DELETE', '/scripts/' + encodeURIComponent(id) + '/favorite')
     },
     scenes: {

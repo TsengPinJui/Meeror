@@ -61,6 +61,7 @@ window.MockApi = (function () {
   db.works.forEach(w => { if (w.mode === '多人') { w.legacy = { mode: '多人' }; w.mode = '雙人'; if (w.story && !w.story.partner) w.story.partner = '思妤'; } });
   if (db.interests && db.interests.picks) db.interests.picks = db.interests.picks.filter(k => k !== '多人合作');
   (db.chats || []).forEach(c => (c.msgs || []).forEach((m, i) => { if (m.kind === 'invite' && !m.invite_id) { m.invite_id = 'iv-' + c.id + '-' + i; m.status = m.me || c.type === 'twin-pair' ? 'expired' : 'pending'; } }));
+  db.views = db.views || {}; db.demoFavs = db.demoFavs || (db.favs.includes('s2') ? ['s2'] : []);
   db.sessions = db.sessions || []; db.reviews = db.reviews || []; db.helpful = db.helpful || []; db.reviewReports = db.reviewReports || [];
   /* 補上新版欄位：相處風格、Twin 的選項式個性（舊版是 0–100 數值） */
   db.persona.fields.forEach(f => { if (['age', 'height', 'weight'].includes(f.id) && /^\d+\.\d+$/.test(f.value)) f.value = String(Math.round(f.value)); });   // 舊資料的小數改成整數
@@ -122,7 +123,7 @@ window.MockApi = (function () {
   function fresh() {
     return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
       works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
-      interests: null, favs: ['s2'], swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
+      interests: null, favs: ['s2'], demoFavs: ['s2'], views: {}, swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
 
@@ -227,7 +228,7 @@ window.MockApi = (function () {
     return {
       card: {
         id: c.id, name: pub.nickname, avatar: pub.avatar, age: show('age'), gender: show('gender'), city: show('city'), job: show('job') || '', hue: c.hue, photo: c.photo, online: c.online, isNew: c.isNew,
-        bio: pub.bio, common, genres: c.genres.slice(), score, profile: pub,
+        bio: pub.bio, common, score, profile: pub,
         reasons,
         conditions: { theyFitMe: { must, nice }, iFitThem: open },
         action: swipe ? swipe.action : null, saved: db.saved.includes(c.id)
@@ -332,6 +333,11 @@ window.MockApi = (function () {
     return { finished: n.length, avg_rounds: r1(mean(n)) };
   }
   /* ---------- 評價與推薦（規格書 28） ---------- */
+  /* 本人在劇本庫的行為，每部一筆。預設收藏是示範資料，使用者自己按過收藏才算 */
+  function scriptActs() {
+    if (db.twin.scriptPersonal === false) return []; const view = Object.keys(db.views), fav = db.favs.filter(x => !db.demoFavs.includes(x)), play = Object.keys(db.played || {}).concat(db.sessions.map(x => x.script_id));
+    return [...new Set(view.concat(fav, play))].map(work).filter(w => w && w.creator_user_id !== 'me').map(w => ({ genres: w.genres, view: view.includes(w.id), fav: fav.includes(w.id), play: play.includes(w.id) }));
+  }
   const ASPECTS = ['worldbuilding', 'character', 'story', 'interaction'];
   const sampleReviews = D.reviews.map(([sid, uid, overall, a, text, helpful, day], i) => ({ review_id: 'sample' + i, script_id: sid, script_version_id: sid + '@1', user_id: uid, overall_rating: overall,
     ratings: Object.fromEntries(ASPECTS.map((k, n) => [k, a[n]])), comment_text: text, helpful, created_at: day + 'T12:00:00Z', updated_at: day + 'T12:00:00Z' }));
@@ -474,7 +480,7 @@ window.MockApi = (function () {
         const p = db.persona;
         return { fields: p.fields.filter(f => f.priv === 'public' && f.value).map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '' };
       },
-      async exportData() { return { profile: db.profile, profileDraft: db.profileDraft || null, persona: db.persona, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
+      async exportData() { return { profile: db.profile, profileDraft: db.profileDraft || null, persona: db.persona, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, scriptViews: db.views, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
       async deleteMemory() { await wait(); db.aiMemories = []; save(); return { ok: true }; },
       async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); db.chats.forEach(split); await clearPics(); return { ok: true }; }
     },
@@ -486,7 +492,7 @@ window.MockApi = (function () {
       async dropDraft() { await wait(120); db.profileDraft = null; save(); return api.profile.get(); },
       async publish() { await wait(120); if (!db.profileDraft) throw new Error('沒有還沒公開的修改'); db.profile = R.publishable(clone(db.profileDraft), db.profile); db.profileDraft = null; save(); return api.profile.get(); },
       /* 魔法棒：操作版用開啟者自己的 Claude，沒有接上時用固定句型補空白 */
-      async compose(d) { const L = window.MeerorEngine.llm; return R.composeCard({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona, db.twin); },
+      async compose(d) { const L = window.MeerorEngine.llm; return R.composeCard({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona, db.twin, scriptActs()); },
       async preview() { return R.publicProfile('me', clone(db.profile), db.persona); },
       async of(id) {
         const p = D.candidates.concat(D.players).find(x => x.id === id); if (!p || !visible(p)) throw new Error('找不到這位使用者'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介');
@@ -505,7 +511,7 @@ window.MockApi = (function () {
       async save(d) { await wait(150); db.ideal = fillIdeal(clone(d)); save(); return clone(db.ideal); },
       async preview(d) { return { count: computeMatches(fillIdeal(clone(d))).results.length }; }   // 試算，不儲存
     },
-    twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = R.cleanTwin(clone(d), db.twin); save(); return true; },
+    twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = R.cleanTwin(clone(d), db.twin); if (db.twin.scriptPersonal === false) db.views = {}; save(); return true; },
       /* 回覆內容從聊天訊息讀，訊息到期後只剩時間與結果 */
       async log() { return db.activity.slice().sort((a, b) => a.at < b.at ? 1 : -1).filter(x => !(db.blocked || []).includes(x.partner_id)).map(x => { const m = x.message_id && db.messages.find(m => m.id === x.message_id), c = db.chats.find(c => c.id === x.room_id); return { ...x, partner: c ? c.name : nameOf(x.partner_id || ''), hue: c && c.hue, content: m ? m.content.text || '' : null, expired: !!x.message_id && !m }; }); } },
     interests: { async get() { return clone(db.interests); }, async save(d) { db.interests = clone(d); if (db.user) db.user.isNew = false; save(); return true; } },
@@ -617,7 +623,9 @@ window.MockApi = (function () {
         const w0 = need(id); if (w0.publication_status === 'violation') throw new Error('這部作品已因違規下架');
         if (w0.engine === 'ai') throw new Error('AI 劇本沒有固定的分支內容'); return clone(storyOf(id, w0));
       },
-      async fav(id, on) { db.favs = db.favs.filter(x => x !== id); if (on) db.favs.push(id); save(); return on; }
+      /* 瀏覽紀錄：打開劇本介紹時記一筆，只有本人的推算會用到。關閉個人化推薦時不記，看自己的作品也不記 */
+      async viewed(id) { const w = work(id); if (db.twin.scriptPersonal === false || !w || w.creator_user_id === 'me') return { ok: false }; db.views[id] = new Date().toISOString(); save(); return { ok: true }; },
+      async fav(id, on) { db.demoFavs = db.demoFavs.filter(x => x !== id); db.favs = db.favs.filter(x => x !== id); if (on) db.favs.push(id); save(); return on; }
     },
     scenes: {
       async list() { return clone(D.sceneLibrary); },

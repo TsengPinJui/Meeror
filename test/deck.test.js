@@ -63,3 +63,8 @@ test('從今日精選點進去，會排在推薦頁最前面，一組仍最多 1
   const { match } = boot(), out = (await match.list()).results.map(c => c.id)[14], before = await match.deck(), d = await match.focus(out); assert.equal(d.cards[0].id, out); assert.equal(d.cards.length, 10); assert.ok(!ids(before).includes(out));
   await match.act(out, 'pass', 'deck'); await assert.rejects(match.focus(out)); assert.equal((await match.undo()).id, out);
 });
+test('劇本瀏覽紀錄：打開三部才推算，預設收藏不算，關閉個人化就刪除', async () => {
+  const A = boot(), wand = async () => (await A.profile.compose({ ...await A.profile.get(), nickname: '我' })).card; const l = (await A.scripts.list()).filter(s => !s.mine && s.genres.includes('療癒')).slice(0, 3); assert.equal(l.length, 3);
+  for (const s of l.slice(0, 2)) await A.scripts.viewed(s.id); assert.notEqual((await wand()).genresFrom, 'act'); await A.scripts.viewed(l[2].id); const c = await wand(); assert.equal(c.genresFrom, 'act'); assert.ok(c.genres.includes('療癒'));
+  await A.twin.save({ ...await A.twin.get(), scriptPersonal: false }); assert.deepEqual({ ...(await A.persona.exportData()).scriptViews }, {}); assert.equal((await A.scripts.viewed(l[0].id)).ok, false); assert.notEqual((await wand()).genresFrom, 'act');
+});
