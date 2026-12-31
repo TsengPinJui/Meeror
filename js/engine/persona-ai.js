@@ -7,17 +7,14 @@
  * 理想型魔法棒：從 Persona 找依據，列出建議；要不要套用由本人決定。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./social.js')); else (root.MeerorEngine = root.MeerorEngine || {}).personaAi = make(root.MeerorEngine.social);
-})(typeof self !== 'undefined' ? self : this, function (R) {
-  const MAX = 40, NEW = 6, LEN = 60, DESC = 400, DAYS = 7, TRIES = 3, ZONE = 'Asia/Taipei';
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./social.js'), require('./day.js')); else (root.MeerorEngine = root.MeerorEngine || {}).personaAi = make(root.MeerorEngine.social, root.MeerorEngine.day);
+})(typeof self !== 'undefined' ? self : this, function (R, DAY) {
+  const MAX = 40, NEW = 6, LEN = 60, DESC = 400, DAYS = 7, TRIES = 3, { ZONE, dayOf, shift } = DAY;
   const norm = t => String(t || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase(), len = t => Array.from(t).length;
   /* 不從聊天記下來的主題，和 Twin「不談的話題」用同一份定義 */
   const sensitive = t => R.CONTACT.test(t) || Object.values(R.TOPICS).some(re => re.test(t));
 
   /* ---------- 每日整理 ---------- */
-  /* 某個時間在當地是哪一天。zone 沒給就用這個裝置的時區 */
-  const dayOf = (time, zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(time));
-  const shift = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   /* 還沒整理的日期範圍：上次整理到的隔天，到昨天為止。第一次使用只從昨天開始；停很久時最多回頭 7 天 */
   function pendingDays(last, now, zone) {
     const to = shift(dayOf(now, zone), -1), min = shift(to, 1 - DAYS), from = last ? shift(last, 1) : to;

@@ -6,7 +6,7 @@
  * 接上真實後端後可整個刪除。
  * ===================================================================== */
 window.MockApi = (function () {
-  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi;
+  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day;
   const KEY = 'meeror.mockdb.v1';
   const clone = o => JSON.parse(JSON.stringify(o));
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -105,7 +105,7 @@ window.MockApi = (function () {
     const now = new Date(), back = { '剛剛': 1, '15 分鐘前': 15, '1 小時前': 60, '2 小時前': 120, '昨天': 1440 }[c.time] || 1, list = c.msgs, mins = t => { const m = /^(\d+):(\d+)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
     /* 舊資料只有「20:31」這樣的時間，沒有日期：最後一則以列表上的時間為準，往前保留間隔 */
     let at = +now - back * 6e4, next = null; const when = [];
-    for (let i = list.length - 1; i >= 0; i--) { const m = list[i], t = mins(m.time); if (m.d) { const d = new Date(now); d.setDate(d.getDate() - m.d); d.setHours(Math.floor(t / 60), t % 60, i, 0); when[i] = +d; continue; } if (next != null) at -= Math.max(1, t == null ? 1 : Math.min(30, (next - t + 1440) % 1440)) * 6e4; next = t == null ? next : t; when[i] = at; }
+    for (let i = list.length - 1; i >= 0; i--) { const m = list[i], t = mins(m.time); if (m.d) { when[i] = DAY.startOf(DAY.shift(DAY.dayOf(now), -m.d)) + t * 6e4 + i * 1e3; continue; } if (next != null) at -= Math.max(1, t == null ? 1 : Math.min(30, (next - t + 1440) % 1440)) * 6e4; next = t == null ? next : t; when[i] = at; }
     const mate = c.type === 'human' ? c.userId || 'name:' + c.name : null, rows = list.map((m, i) => {
       const { me, who, t, kind, from, time, d, stop, ...rest } = m, twin = who === 'mine' || who === 'theirs' || (c.type === 'twin-self' && !me), own = me || ['mine', 'me', 'note', 'system'].includes(who) || c.type === 'twin-self', pid = from && (D.candidates.concat(D.players).find(p => p.name === from) || {}).id;
       return R.message({ room_id: c.id, sender_id: own ? 'me' : c.type === 'group' ? pid || 'name:' + from : mate, type: who === 'system' ? 'system' : kind || 'text', content: kind ? rest : Object.assign({ text: t || '' }, rest.quick ? { quick: rest.quick } : {}), sent_at: new Date(when[i]).toISOString(), by_twin: twin && who !== 'system', visible_to: who === 'note' || who === 'system' ? 'me' : null });
@@ -267,8 +267,7 @@ window.MockApi = (function () {
     return { results: ok.map(x => x.card).sort((a, b) => loose(a) - loose(b) || b.score - a.score), excludedCount: all.length - ok.length };
   }
   const DECK = 10, TOP = 3, deckSig = () => JSON.stringify([db.ideal.conditions, db.ideal.strict]);
-  const localDay = () => { const d = new Date(Date.now()); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
-  /* 精選對象：目前沒有配對失敗的相容度前 3 名，首頁與配對頁同一份。day 是使用者當地的日期。
+  /* 精選對象：目前沒有配對失敗的相容度前 3 名，首頁與配對頁同一份。day 是日期，00:00 換日（js/engine/day.js）。
    * 略過一位就由下一名補上；當天喜歡或配對成功的人留到當天結束並標示。理想型改了就重選。
    * 對方今天才略過我時，當天的名單不變 */
   function topNow(day) {
@@ -279,17 +278,19 @@ window.MockApi = (function () {
     return { day, none: !ids.length, items: l.filter(c => ids.includes(c.id)).map(c => ({ user: c, status: isMatched(c.id) ? 'matched' : c.action === 'like' ? 'liked' : 'none' })) };
   }
   /* 推薦一次一組，最多 10 位，從第 4 名開始；其他人不到 10 位時，精選對象才會補在最後面。
+   * 每天 00:00 依當時的相容度重新發一組；昨天已經選過的不受影響，只是不能再反悔。
    * 沒看完就換組的人記在 skipped，下次排到後面。done 是這一組選過的紀錄，依順序，反悔時從最後一筆往回退 */
   function dealable(l) {
-    const top = topNow(db.daily ? db.daily.day : localDay()).items.map(x => x.user.id), open = openCards(l), rest = open.filter(c => !top.includes(c.id));
+    const now = DAY.today(), top = topNow(db.daily && db.daily.day > now ? db.daily.day : now).items.map(x => x.user.id), open = openCards(l), rest = open.filter(c => !top.includes(c.id));
     return rest.length < DECK ? rest.concat(open.filter(c => top.includes(c.id))) : rest;
   }
   function deal() {
     const n = c => db.skipped[c.id] || 0, l = dealable(computeMatches().results).map((c, i) => [c, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]);
-    db.deck = { sig: deckSig(), ids: l.slice(0, DECK).map(([c]) => c.id), done: [] }; save();
+    db.deck = { day: DAY.today(), sig: deckSig(), ids: l.slice(0, DECK).map(([c]) => c.id), done: [] }; save();
   }
-  function deckNow() {
-    if (!db.deck || db.deck.sig !== deckSig()) { db.skipped = {}; deal(); }   // 理想型條件改了，就依新的條件重新發一組
+  /* turn：讀取推薦時才換日。跨過 00:00 還在看同一組的人，反悔與刷新仍照原本那一組 */
+  function deckNow(turn) {
+    if (!db.deck || db.deck.sig !== deckSig() || (turn && db.deck.day !== DAY.today())) { db.skipped = {}; deal(); }   // 理想型條件改了，就依新的條件重新發一組
     let l, can, cards; const load = () => { l = computeMatches().results; can = dealable(l); const top = db.daily.ids; cards = db.deck.ids.map(id => l.find(c => c.id === id)).filter(c => c && !c.action && !isMatched(c.id) && (!top.includes(c.id) || can.some(x => x.id === c.id))); };
     load(); if (!cards.length && !db.deck.done.length && can.length) { deal(); load(); }
     const who = id => D.candidates.find(c => c.id === id); db.deck.done = db.deck.done.filter(x => who(x.id) && visible(who(x.id)));
@@ -597,7 +598,7 @@ window.MockApi = (function () {
       async list() { await wait(200); return computeMatches(); },
       async likedMe() { await wait(120); return likedMe(); },
       /* action：like｜pass｜flower。送花也算喜歡，只多記一個 gift。回傳 { status: liked｜matched｜passed, flower, match? } */
-      async deck() { await wait(60); return clone(deckNow()); },
+      async deck() { await wait(60); return clone(deckNow(true)); },
       async daily(day) { await wait(60); return clone(topNow(String(day))); },
       /* 探索：所有符合雙方必要條件、目前可以出現的人，依相容度排序。和精選、推薦可以重複 */
       async explore() { await wait(60); return clone(openCards(computeMatches().results)); },

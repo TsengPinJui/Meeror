@@ -8,7 +8,7 @@
 window.MEEROR_STORIES = function (C) {
   const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, TIPS, qm, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich } = C, T = window.MeerorEngine.stories, X = API.stories;
   const kept = {}, load = l => Promise.all([...new Set(l.map(x => x.script_id))].map(id => ensureScript(id))), th = id => `<span class="th">${img(coverUrl(scriptById(id)), '')}</span>`;
-  const day = iso => { const d = new Date(iso); return iso && !isNaN(d) ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : ''; }, left = at => `<b data-close="${esc(at)}">${T.leftText(at)}</b>`;
+  const day = T.dateText, left = at => `<b data-close="${esc(at)}">${T.leftText(at)}</b>`;
   const state = x => x.status === 'waiting' ? '等待加入' : x.status === 'playing' ? `第 ${x.kind === 'tree' ? x.round + 1 : x.round} 輪` : x.end ? '結局：' + x.end : '已經結束';
   const sheet = s => { V.sheet = s; renderSheet(); }, attempt = f => async (...a) => { try { return await f(...a); } catch (e) { failToast(e); } };
   setInterval(() => document.querySelectorAll('[data-close]').forEach(el => { const t = T.leftText(el.dataset.close); if (el.textContent !== t) el.textContent = t; }), 20000);

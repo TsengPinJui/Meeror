@@ -3,7 +3,7 @@
  * 只透過 window.Api 取得資料，不直接讀取模擬資料。
  * ===================================================================== */
 {
-const API = window.Api;
+const API = window.Api, DAY = window.MeerorEngine.day;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* 正式 logo：英文 Meeror 用圖上的字，中文「鏡伴」用一般字體。原始檔在 assets/logo/source */
@@ -440,7 +440,7 @@ const daySlides = () => (V.htab === 's' ? [] : (S.daily && S.daily.items) || [])
   .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
 const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : '目前沒有符合必要條件的新對象，可以到理想型放寬條件。';
 VIEWS.home = () => {
-  const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
+  const h = DAY.parts().h, hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const day = daySlides(), n = day.length;
   return `${brandBar()}
   <div class="hello"><h1>${hi}，${esc(RANGE.shortName((S.profile || {}).nickname || S.user.name))} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
@@ -1014,7 +1014,7 @@ const rateForm = () => { const r = V.rate; return r.done ? `<div class="row betw
 /* 給同伴的評分，和劇本評價分開 */
 const mateForm = () => { const R = V.sum, m = R.mate; return `<b class="rh">一起玩得如何？</b><div class="stars big" role="radiogroup" aria-label="給${esc(m.name)}的評分">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${m.stars === n}" aria-label="${n} 顆星" class="${n <= m.stars ? 'on' : ''}" data-a="mateStar" data-v="${n}">${ic(n <= m.stars ? 'starf' : 'star')}</button>`).join('')}</div><p class="note" role="status">${m.stars ? '已送出，可以再點一次修改。' : '會計入對方的玩家評分，只顯示平均，不顯示是誰評的。可以略過。'}</p>`; };
 const paintRate = () => { const el = $('#rate'); if (el) el.innerHTML = rateForm(); };
-const dayOf = t => String(t).slice(0, 10).replace(/-/g, '/');
+const dayOf = t => DAY.dayOf(t).replace(/-/g, '/');
 VIEWS.reviews = () => {
   const d = V.rv; if (!d) return ''; const w = d.script, s = d.summary, n = d.insight;
   const pts = (t, l) => l.length ? `<h3 class="ih">${t}</h3>${l.map(p => `<details class="enode ev"><summary><span>${esc(p.label)}<small>${p.evidence.length} 則提到</small></span>${ic('down')}</summary>${p.evidence.map(e => `<p>「${esc(e.text)}」</p>`).join('')}</details>`).join('')}` : '';
@@ -1555,11 +1555,27 @@ A.unblockUser = async id => {
 
 /* 配對 */
 async function refreshMatch() { await V.mq; await loadDaily(); [S.match, S.likes, S.deck, S.explore] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), API.match.explore(), PLAY.refreshMates()]); }   // 先取精選，推薦才知道要排除誰
-/* 今日精選：以使用者當地的日期為準，過了 0 點回到首頁或切回 app 就換一批 */
-const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+/* 今日精選：00:00 換日，S.daily.day 是這份名單的日期。回到首頁或切回 app 時也會更新狀態 */
+const today = DAY.today;
 async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
 async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && V.route === 'home') freshDaily(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; TURN.check(); if (V.route === 'home') freshDaily(); });
+/* 換日：App 開著跨過 00:00，或隔天才切回來時，重新讀取每日更新的內容。
+ * 正在看的完整卡片、聊天室、劇本和開著的面板都不動，只在背後換好資料；正在推薦看的那一位留著，下一位才是新的一組。
+ * 回傳 false 表示現在不適合，DAY.watch 會稍後再試 */
+async function newDay() {
+  if (!S.user || !S.scripts) return; const busy = () => document.hidden || !!V.sheet || V.busy || V.dealing || !!V.draw || performance.now() < (V.hold || 0) || !!$('.dayc[data-hold="1"], .tour'); if (busy()) return false;
+  await V.mq; const q = V.mq, user = S.user, daily = await API.match.daily(DAY.today());   // 先取精選，推薦才知道要排除誰
+  const [match, likes, deck, explore, scripts, works, feed, cont, chats] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), API.match.explore(), API.scripts.list(), API.scripts.mine(), API.home.feed(), API.home.continueStories(), API.chat.list(), PLAY.refreshMates()]);
+  if (S.user !== user) return; if (V.mq !== q || busy()) return false;   // 讀取期間又做了選擇或打開面板，重新讀一次
+  const ids = d => ((d && d.items) || []).map(x => x.user.id).join(), top = ids(S.daily) !== ids(daily), cur = personEl() && S.deck.cards[0];
+  if (cur) deck.cards = [cur].concat(deck.cards.filter(c => c.id !== cur.id));
+  Object.assign(S, { daily, match, likes, deck, explore, scripts, works, feed, cont, chats });
+  if (cur) return paintHud(); if (V.route === 'persona' && V.ptab === 'overview') { checkDigest(); return; }
+  if (!['home', 'scripts', 'chat', 'match'].includes(V.route) || V.mview || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+  render(); const r = top && $('.mtop'); if (r) r.scrollLeft = 0;
+}
+const TURN = DAY.watch(newDay);
 A.htab = v => { V.htab = V.htab === v ? '' : v; render(); };
 A.dayGo = i => { const c = $('.dayc'), e = c && c.children[+i]; if (e) c.scrollTo({ left: e.offsetLeft - c.children[0].offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); };
 const mCards = () => S.match.results.concat(S.deck.cards, S.explore || [], S.likes.map(x => x.user), S.daily ? S.daily.items.map(x => x.user) : [], V.mview ? [V.mview.c] : []);

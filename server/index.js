@@ -3,16 +3,16 @@
  * 啟動：cd server && npm install && ANTHROPIC_API_KEY=… npm start
  * 環境變數：PORT（8787）、DB_FILE（meeror.db）、ALLOW_ORIGIN（允許的網站，逗號分隔）、
  *          ACCESS_CODE（設定後，建立身分需要這組代碼）、AI_PER_MINUTE（每人每分鐘 AI 次數，預設 12）
- *          TIME_ZONE（每日整理用的時區，預設 Asia/Taipei）
+ * 換日的時區不在這裡設定，和畫面共用 js/engine/day.js。
  * 身分目前是匿名代碼，正式上線要改接會員系統，只需要換掉 identify()。
  * ===================================================================== */
 const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
-const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js');
+const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js');
 
 function createServer({ env = process.env, model, file, random, clock } = {}) {
   model = model || provider(env);
   const store = openStore(file || env.DB_FILE || 'meeror.db'), svc = Service.create({ store, model, random, options: { online: true, mode: 'server', room: (u, id) => social.system.canPlay(u, id) } });
-  const social = Social.create({ store, model, zone: env.TIME_ZONE || undefined, clock, onLeave: room => svc.system.stopRoom(room), onClose: async room => { await svc.system.wipeRoom(room); await stories.system.roomClosed(room); } });
+  const social = Social.create({ store, model, clock, onLeave: room => svc.system.stopRoom(room), onClose: async room => { await svc.system.wipeRoom(room); await stories.system.roomClosed(room); } });
   /* 我的故事與分享。故事內容由伺服器從引擎讀，不接受畫面送來的內容 */
   const stories = Stories.create({ store, clock, hooks: {
     snapshot: async (u, d) => { const v = await svc.api.story(u, d.id), b = await store.get('scripts', v.script_id); return Stories.fromAI(v, { summary: b && b.summary, cover: b && b.cover }); },
@@ -29,8 +29,8 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
   const purge = () => social.system.purge().then(n => { if (n) console.log('[保存期限] 已刪除 ' + n + ' 則超過 90 天的聊天訊息'); }).catch(e => console.error('[保存期限]', e.message)); purge(); const keep = setInterval(purge, 3600000);
   /* 有人退出滿 72 小時的聊天室：啟動時與每 10 分鐘檢查。還沒清掉之前，讀取也會被擋下 */
   const closeDue = () => social.system.closeDue().then(n => { if (n) console.log('[聊天室] 已關閉 ' + n + ' 間'); }).catch(e => console.error('[聊天室]', e.message)); closeDue(); const closer = setInterval(closeDue, 600000); closer.unref();
-  /* Persona 每日整理：每 30 分鐘檢查一次，當地過了 0 點就整理前一天有聊天的人。同時間只跑一輪 */
-  let busy = false; const organize = () => { if (busy) return; busy = true; social.system.organizeAll().then(n => { if (n) console.log('[每日整理] 已整理 ' + n + ' 人的 Persona'); }).catch(e => console.error('[每日整理]', e.message)).then(() => { busy = false; }); }; const daily = setInterval(organize, 1800000); daily.unref(); keep.unref();
+  /* Persona 每日整理：00:00 換日時整理前一天有聊天的人，之後每 30 分鐘檢查一次，補做還沒成功的。同時間只跑一輪 */
+  let busy = false; const organize = () => { if (busy) return; busy = true; social.system.organizeAll().then(n => { if (n) console.log('[每日整理] 已整理 ' + n + ' 人的 Persona'); }).catch(e => console.error('[每日整理]', e.message)).then(() => { busy = false; }); }; const turn = DAY.watch(organize), daily = setInterval(organize, 1800000); daily.unref(); keep.unref();
   const apis = { ...svc.api, ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])), ...Object.fromEntries(Stories.ROUTES.map(r => ['library.' + r[2], stories.api[r[2]]])) };
   const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name]), Stories.ROUTES.map(([m, p, name]) => [m, p, 'library.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
   const identify = req => { const t = /^Bearer (.+)$/.exec(req.headers.authorization || ''); const u = t && store.users.byHash(sha(t[1])); return u && u.id; };
@@ -54,7 +54,7 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
       console.error(e); send(500, { error: '伺服器發生錯誤' });
     }
   });
-  server.social = social; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); store.close(); }); return server;
+  server.social = social; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); turn.stop(); store.close(); }); return server;
 }
 module.exports = { createServer };
 if (require.main === module) { const port = +process.env.PORT || 8787; createServer().listen(port, () => console.log('鏡伴劇本伺服器：http://localhost:' + port)); }
