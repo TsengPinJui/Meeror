@@ -7,7 +7,10 @@ const API = window.Api;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* 正式 logo：英文 Meeror 用圖上的字，中文「鏡伴」用一般字體。原始檔在 assets/logo/source */
-const LOGO = Object.fromEntries(['horizontal_light', 'horizontal_dark', 'word_light', 'word_dark', 'icon_light', 'icon_navy', 'icon_glow'].map(k => [k, `assets/logo/${k}.webp`]));
+// 淺色底的 logo 顏色：'navy' 深藍（試用中）或 'black' 原本的黑色。改這一個字就能換回來，深色底不受影響
+const LOGO_INK = 'navy';
+const LOGO = Object.fromEntries(['horizontal_light', 'horizontal_dark', 'word_light', 'word_dark', 'icon_light', 'icon_navy', 'icon_glow'].map(k => [k, `assets/logo/${k}${LOGO_INK === 'navy' && k.endsWith('_light') ? '_navy' : ''}.webp`]));
+document.documentElement.style.setProperty('--logo-ink', LOGO_INK === 'navy' ? '#012656' : '#000');
 
 /* ---------- 圖示 ---------- */
 /* 魔法棒：斜的棒子加星光。沒有底色，先畫一層白色描邊，疊在照片或文字上才看得清楚 */

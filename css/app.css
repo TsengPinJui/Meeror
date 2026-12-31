@@ -186,7 +186,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .intro header{position:absolute;left:0;right:0}
 .intro header{top:clamp(6px,2cqh,28px)}
 .intro header>img{display:block;margin:0 auto;height:clamp(84px,14.5cqh,140px)}
-.iname{display:block;margin-top:2px;font-size:clamp(28px,4.4cqh,38px);font-weight:900;line-height:1.15;letter-spacing:.04em;color:#000}
+.iname{display:block;margin-top:2px;font-size:clamp(28px,4.4cqh,38px);font-weight:900;line-height:1.15;letter-spacing:.04em;color:var(--logo-ink,#000)}
 .iname .lword{display:block;height:.56em;margin:.18em auto .1em}
 .first h1{margin-top:clamp(8px,1.8cqh,18px);font-size:clamp(20px,2.9cqh,26px);line-height:1.35}
 .intro p{font-size:16px;line-height:1.65;color:#4b5672}
@@ -264,7 +264,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .ptitle{padding:4px 18px 0;font-size:26px;font-weight:900;line-height:1.3}
 /* 橫式 logo：--h 是圖高。圖上大寫 M 的字高淺底約 0.40、深底約 0.37，基線都在 0.63；中文字高與底線對齊它 */
 @font-face{font-family:"Meeror Brand";src:url(../assets/fonts/brand-tc.woff2) format("woff2");font-weight:900;font-display:block;ascent-override:88%;descent-override:12%;line-gap-override:0%}
-.hlogo{--h:44px;display:inline-flex;align-items:flex-start;flex:none;height:var(--h);color:#000}
+.hlogo{--h:44px;display:inline-flex;align-items:flex-start;flex:none;height:var(--h);color:var(--logo-ink,#000)}
 .hlogo img{height:var(--h);width:auto;display:block}
 .hlogo b{font:900 calc(var(--h)*.415)/1 "Meeror Brand","Noto Sans TC",sans-serif;margin:calc(var(--h)*.232) 0 0 calc(var(--h)*.17);white-space:nowrap;letter-spacing:.02em}
 .hlogo.dk{color:#fff}.hlogo.dk b{font-size:calc(var(--h)*.39);margin-top:calc(var(--h)*.25)}
