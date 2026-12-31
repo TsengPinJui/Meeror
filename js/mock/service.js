@@ -218,7 +218,7 @@ window.MockApi = (function () {
     /* 兩個方向取幾何平均，只有單方面符合時分數會明顯較低。對方沒公開的條件也參與計算，但不會出現在任何回傳內容 */
     const f = c.fit, base = (f.persona + f.relation + f.interest) / 3, a = degree(gm, gn), b = degree(one(back.must), one(back.nice)), both = a == null ? b : b == null ? a : Math.sqrt(a * b);
     const score = Math.min(99, Math.round(both == null ? base : both * 100 * WEIGHT.ideal + base * WEIGHT.base));
-    const swipe = db.swipes.find(x => x.to === c.id), pub = Object.assign(R.publicProfile(c.id, c.card), clone({ photos: c.card.photos, ideal: c.card.ideal })), show = k => (pub.basics.find(b => b.id === k) || {}).value;
+    const swipe = db.swipes.find(x => x.to === c.id), pub = clone(R.publicProfile(c.id, c.card)), show = k => (pub.basics.find(b => b.id === k) || {}).value;
     const strip = l => l.filter(x => x.shown === true).map(({ shown, any, ...x }) => x), open = { must: strip(back.must), nice: strip(back.nice) }, common = sharedInterests(c) || [];
     /* 推薦依據只寫實際算進去的項目。反方向只數對方公開的條件，不提有沒有未公開的 */
     const tally = (l, t) => l.length ? `${t} ${l.filter(x => x.status === 'yes').length}/${l.length}` : '';
