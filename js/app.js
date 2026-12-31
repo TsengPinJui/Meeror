@@ -222,7 +222,7 @@ function go(r) {
   if (V.route === 'room' && r !== 'room' && r !== 'summary') PLAY.leaveRoom();
   if (V.route === 'waiting' && r !== 'waiting') PLAY.leaveWaiting();
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
-  V.route = r; V.fromChat = false; V.sheet = null; render(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter();
+  V.route = r; V.fromChat = false; V.sheet = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter();
   if (['rchat', 'rtwin', 'rmem', 'rplay', 'user'].includes(r)) $('#view').scrollTop = 0;
   if (r === 'scripts' && V.played) loadPlayed().then(() => { if (V.route === 'scripts') render(); }).catch(e => console.warn(e.message));
   if (location.hash.slice(1) !== r && NAV.some(n => n[0] === r)) { try { history.replaceState(null, '', '#' + r); } catch (e) {} }
@@ -382,17 +382,16 @@ const todoCard = () => {
 VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const feat = S.scripts.find(s => s.featured) || S.scripts[0];
-  const ms = (S.match && S.match.results) || [];
-  const recS = S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 1), recP = ms.slice(0, 1);
+  const recS = S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 1), recP = (S.daily && S.daily.items) || [];
   return `${brandBar()}
   <div class="hello"><h1>${hi}，${esc((S.profile || {}).nickname || S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <button class="hero" data-a="openScript" data-v="${feat.id}"><span class="in"><b>為你推薦</b><b>劇本 × 對象 × 共同體驗</b><span class="small">《${esc(feat.title)}》・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
   <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
   <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>${todoCard()}
-  <div class="sec"><h2>今日推薦</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
-  <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">劇本推薦</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">對象推薦</button></div>
+  <div class="sec"><h2>今日精選</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
+  <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">精選劇本</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">精選對象</button></div>
   <div class="stack" style="margin-top:12px">${V.htab === 's' ? recS.map(s => `<button class="sitem rec" data-a="openScript" data-v="${s.id}"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="small">${esc((s.match_reasons || [])[0] || '符合你的興趣偏好')}</span><span class="fit">${ic('heart')}${s.match}%</span></span><span class="playc sm" aria-hidden="true">${ic('play')}</span></button>`).join('')
-    : recP.length ? recP.map(c => `<button class="sitem rec" data-a="go" data-v="match"><span class="th">${portrait(c)}</span><span class="grow"><b>${esc(c.name)} ${c.age || ''}</b><span class="mute small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="small">共同興趣：${esc(c.common.join('、'))}</span><span class="fit">${ic('heart')}相容度 ${c.score}%</span></span>${ic('chev')}</button>`).join('') : `<p class="empty">目前沒有符合必要條件的人，可以到理想型放寬條件。</p>`}</div></div>
+    : recP.length ? recP.map(({ user: c, status }) => `<button class="sitem rec day" data-a="dailyOpen" data-v="${c.id}"><span class="th">${portrait(c)}</span><span class="grow"><b>${esc(c.name)} ${c.age || ''}</b><span class="mute small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span>${c.common.length ? `<span class="small">共同興趣：${esc(c.common.join('、'))}</span>` : ''}<span class="fit">${ic('heart')}相容度 ${c.score}%${status === 'none' ? '' : `<span class="badge ok">${status === 'matched' ? '已配對' : '已喜歡'}</span>`}</span></span>${ic('chev')}</button>`).join('') : `<p class="empty">${S.daily && S.daily.none ? '目前沒有符合必要條件的新對象，可以到理想型放寬條件。' : '今天的精選看完了，明天會換一批。'}</p>`}</div></div>
   <div class="sec"><h2>你的動態</h2></div>
   <div style="padding:0 18px">${S.feed.map(f => `<button class="feed" data-a="feed" data-v="${f.action}|${f.script || ''}">${av(f.who, f.hue, 44, f.ai)}<span class="grow"><b>${esc(f.who)}</b> ${f.ai ? '<span class="badge ai">AI Twin</span> ' : ''}<span>${esc(f.text)}</span><br><span class="mute small">${esc(f.time)}</span></span>${ic('chev')}</button>`).join('')}
   <p class="note" style="margin-top:8px">動態只顯示你和對方都授權分享的內容。</p></div>
@@ -1354,7 +1353,16 @@ A.unblockUser = async id => {
 };
 
 /* 配對 */
-async function refreshMatch() { await V.mq; [S.match, S.likes, S.deck] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), PLAY.refreshMates()]); }
+async function refreshMatch() { await V.mq; [S.match, S.likes, S.deck] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), PLAY.refreshMates(), loadDaily()]); }
+/* 今日精選：以使用者當地的日期為準，過了 0 點回到首頁或切回 app 就換一批 */
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
+async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && V.route === 'home') freshDaily(); });
+A.dailyOpen = async id => {
+  const x = S.daily.items.find(i => i.user.id === id); if (!x) return; if (x.status !== 'none') return A.userOpen(id);
+  try { await V.mq; S.deck = await API.match.focus(id); V.mmain = 'rec'; V.mopen = ''; go('match'); $('#view').scrollTop = 0; } catch (e) { failToast(e); await refreshMatch().catch(() => {}); if (V.route === 'home') render(); }
+};
 A.mmain = async v => { V.mmain = v; V.mopen = ''; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match') render(); };
 A.mopen = id => {
   V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
@@ -1779,7 +1787,7 @@ async function loadAll() {
   scSaved = null; V.idraft = null;
   Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb, works, memories, other: {} });
   S.deck = null; V.mq = null;
-  await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), STUDIO.refresh().catch(console.warn)]);
+  await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), STUDIO.refresh().catch(console.warn)]);
 }
 async function start() {
   { const m = /^#share=([\w-]+)$/.exec(location.hash); if (m) V.share = m[1]; }

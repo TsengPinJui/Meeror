@@ -49,3 +49,17 @@ test('對方沒公開的加分條件會計分，但不出現在任何回傳內�
   at.value = '隨性自在'; await api.persona.save(p); const lo = await of('u2');
   assert.ok(hi && lo); assert.ok(hi.score > lo.score); assert.deepEqual({ ...hi, score: 0 }, { ...lo, score: 0 }); assert.ok(!/積極上進|closed|未公開/.test(raw(hi.reasons) + raw(hi.conditions) + raw(hi.profile.ideal)));
 });
+test('今日精選：三位相容度最高、當天固定、隔天不重複、人不夠才再出現', async () => {
+  const { match, ideal } = boot(), who = d => d.items.map(x => x.user.id), top = (await match.list()).results.map(c => c.id);
+  const a = await match.daily('2027-01-01'); assert.deepEqual(who(a), top.slice(0, 3)); assert.deepEqual(who(await match.daily('2027-01-01')), who(a));
+  await match.act(top[1], 'pass'); await match.act(top[2], 'like'); const b = await match.daily('2027-01-01'); assert.deepEqual(who(b), [top[0], top[2]]); assert.notEqual(b.items[1].status, 'none');
+  assert.deepEqual(who(await match.daily('2027-01-02')), top.slice(3, 6)); const got = new Set(who(a)); let day = 2, back = 0;
+  while (day < 30) { const l = who(await match.daily('2027-01-' + String(day++).padStart(2, '0'))); assert.equal(l.length, 3); l.forEach(x => { assert.ok(x !== top[1] && x !== top[2]); if (got.has(x)) back = back || got.size; got.add(x); }); }
+  assert.ok(back >= top.length - 3, '全部輪過才重複');
+  const I = await ideal.get(); I.conditions.find(c => c.condition_id === 'age').min_value = 27; await ideal.save(I); const c = await match.daily('2027-01-29'); assert.ok(c.items.length > 0 && c.items.every(x => +x.user.age >= 27));
+  for (const x of (await match.list()).results) await match.act(x.id, 'pass'); const z = await match.daily('2027-01-30'); assert.equal(z.items.length, 0); assert.equal(z.none, true);
+});
+test('從今日精選點進去，會排在推薦頁最前面，一組仍最多 10 位', async () => {
+  const { match } = boot(), out = (await match.list()).results.map(c => c.id)[14], before = await match.deck(), d = await match.focus(out); assert.equal(d.cards[0].id, out); assert.equal(d.cards.length, 10); assert.ok(!ids(before).includes(out));
+  await match.act(out, 'pass', 'deck'); await assert.rejects(match.focus(out)); assert.equal((await match.undo()).id, out);
+});

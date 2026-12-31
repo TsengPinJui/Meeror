@@ -304,6 +304,7 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .sitem .th img,.sitem .th svg{width:100%;height:100%;object-fit:cover;display:block}
 .sitem.rec{padding:0 14px 0 0;background:#f6f9ff;border-color:#edf2fb;box-shadow:none;overflow:hidden}
 .sitem.rec .th{width:104px;height:140px}
+.sitem.rec.day .th{height:118px}.sitem .fit .badge{margin-left:8px}
 .sitem.rec .grow{display:grid;gap:4px;padding:12px 0}
 .sitem.rec .playc{align-self:flex-end;margin-bottom:14px}
 .fit{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;color:var(--blue)}

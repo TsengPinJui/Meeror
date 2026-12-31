@@ -8,7 +8,7 @@ window.MEEROR_TOUR = function (C) {
   const { M, API, S, V, A, $, esc, ic, go, calm } = C, KEY = 'meeror.tour';
   /* [頁面, 目標, 標題, 說明, 「我」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
   const MAIN = [
-    ['home', '.quick', '從首頁開始', '推薦和常用功能都在這裡。這排入口可以自己換，也能調整順序。'],
+    ['home', '.quick', '從首頁開始', '今日精選和常用功能都在這裡。這排入口可以自己換，也能調整順序。'],
     ['persona', '.holo', 'Persona 和 Twin', 'Persona 是 AI 對你的理解，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
     ['persona', '.pswcard', 'Persona 只給 AI 用', '這段由 AI 整理，全文只有你看得到，不能直接修改。想補充時，點對話框圖示去和 Twin 聊聊，或匯入更多資料。', 'overview'],
     ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],

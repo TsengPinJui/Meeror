@@ -256,6 +256,20 @@ window.MockApi = (function () {
     const who = id => D.candidates.find(c => c.id === id); db.deck.done = db.deck.done.filter(x => who(x.id) && visible(who(x.id)));
     return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, status: x.status })), more: freeCards(l).length - cards.length, passed: db.swipes.filter(x => x.action === 'pass').length };
   }
+  /* 今日精選：每天相容度最高的 3 位，當天名單固定。day 是使用者當地的日期。
+   * 選人時排除已喜歡、已略過、已配對與已封鎖的人；以前精選過的先不重複，人選不夠時從最久沒出現的補。
+   * 理想型改了就重選。當天才喜歡的人留在名單上，略過、封鎖或不再符合必要條件的人不顯示 */
+  const DAILY = 3;
+  function dailyNow(day) {
+    const l = computeMatches().results, d = db.daily || {}, past = d.seen || {};
+    if (d.day !== day || d.sig !== deckSig()) {
+      const was = id => past[id] && past[id] < day ? past[id] : '', gone = id => db.matches.some(m => m.userId === id);   // 同一天重選時，不算以前精選過
+      const ids = freeCards(l).filter(c => !gone(c.id)).map((c, i) => [c.id, was(c.id), i]).sort((a, b) => a[1].localeCompare(b[1]) || a[2] - b[2]).slice(0, DAILY).map(x => x[0]);
+      const seen = Object.fromEntries(Object.entries(past).filter(x => x[1] !== day)); ids.forEach(id => { seen[id] = day; });
+      db.daily = { day, sig: deckSig(), ids, seen }; save();
+    }
+    return { day, none: !db.daily.ids.length, items: db.daily.ids.map(id => l.find(c => c.id === id)).filter(c => c && c.action !== 'pass').map(c => ({ user: c, status: db.matches.some(m => m.userId === c.id) ? 'matched' : c.action === 'like' ? 'liked' : 'none' })) };
+  }
   function likedMe() {
     const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
     return ids.map(id => {
@@ -518,6 +532,13 @@ window.MockApi = (function () {
       },
       /* action：like｜pass｜save。回傳 { status: liked｜matched｜passed｜saved｜unsaved, match? } */
       async deck() { await wait(60); return clone(deckNow()); },
+      async daily(day) { await wait(60); return clone(dailyNow(String(day))); },
+      /* 從今日精選點進來時，把這個人放到推薦頁最前面 */
+      async focus(id) {
+        await wait(60); deckNow(); const c = freeCards(computeMatches().results).find(x => x.id === id); if (!c) throw new Error('這位對象目前不在推薦名單');
+        const had = db.deck.ids.includes(id); db.deck.ids = [id].concat(db.deck.ids.filter(x => x !== id)); if (!had && db.deck.ids.length > DECK) { const acted = db.deck.done.map(x => x.id), at = db.deck.ids.map(x => !acted.includes(x)).lastIndexOf(true); if (at > 0) db.deck.ids.splice(at, 1); }
+        save(); return clone(deckNow());
+      },
       /* 換一組。沒有其他人可以換時 changed 為 false，維持原本這一組 */
       async nextDeck() {
         await wait(120); const now = deckNow(); if (!now.more) return { ...clone(now), changed: false, left: 0 };
