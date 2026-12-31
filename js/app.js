@@ -152,7 +152,7 @@ try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', '
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
 
 /* ---------- 動效：重新繪製後才加上，播完就移除；裝置設定減少動態效果時由 CSS 關閉 ---------- */
-const M = window.MEEROR_MOTION, calm = M.calm, H = window.MEEROR_HAPTICS, FEEL = window.MEEROR_FEEL;
+const M = window.MEEROR_MOTION, calm = M.calm, H = window.MEEROR_HAPTICS, FEEL = window.MEEROR_FEEL, READ = window.MEEROR_READ;
 function fx(sel, cls, ms = 900) { document.querySelectorAll(sel).forEach(el => { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }); }
 
 let toastT;
@@ -204,6 +204,7 @@ function render() {
   if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
   renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
   const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; MUSIC.scene(play ? play.genres || [] : null); TOUR.check();
+  READ.page(V.route);
   if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow());
 }
 /* 劇本房間的背景放在捲動區外，捲動時背景固定不動；只有場景改變時才換圖 */
@@ -904,7 +905,7 @@ VIEWS.scripts = () => {
   return `<div class="lib"><div class="top"><h1>劇本庫</h1><button class="btn sm glass mk" data-a="go" data-v="studio">${ic('edit')}創作</button><button class="ibtn" data-a="searchToggle" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button></div>
     ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
     <div class="libtabs"><div class="tabs"><div class="tl" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
-    ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="cgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
+    ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${V.played ? (done[s.id] ? '玩完過・' : '還沒玩完・') : ''}${s.parent ? '衍生劇本・' : ''}${esc(s.genres.join('・'))}・${esc(s.mode)}</span>${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
       <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}</div>`
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.played && base.length) ? '沒有符合的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || V.genre || V.played ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${V.genre || V.played ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
@@ -968,7 +969,7 @@ function storyOrder(st) { const out = [], q = [[st.start, 1]], seen = {}, by = {
 VIEWS.reader = () => {
   const r = V.rd; if (!r) return ''; const l = storyOrder(r.story), no = {}; l.forEach(n => { no[n.id] = n.node.end ? '結局' : n.label; });
   const who = x => x === 'host' ? '' : x === 'partner' ? '同伴' : x.replace(/^[np]:/, '');
-  return `<div class="lib">${subTop('閱讀劇本', 'data-a="readBack"')}<article class="pad read"><h1>${esc(r.w.title)}</h1>${workOrigin(r.w)}<p class="note">內容包含所有分支與結局。${r.only ? '這是閱讀連結，不包含體驗或衍生權限。' : ''}</p>
+  return `<div class="lib longread">${subTop('閱讀劇本', 'data-a="readBack"', readBtn)}<article class="pad read"><h1>${esc(r.w.title)}</h1>${workOrigin(r.w)}<p class="note">內容包含所有分支與結局。${r.only ? '這是閱讀連結，不包含體驗或衍生權限。' : ''}</p>
     ${l.map(n => `<section><h2>${n.node.end ? '結局：' + esc(n.node.end) : no[n.id]}</h2>${n.node.lines.map(x => `<p>${who(x.who) ? `<b>${esc(who(x.who))}：</b>` : ''}${esc(x.t)}</p>`).join('')}${(n.node.choices || []).map(c => `<p class="rc">${esc(c.t)}<small>${no[c.next] || ''}</small></p>`).join('')}</section>`).join('')}${r.only ? brandMark() : ''}</article></div>`;
 };
 
@@ -978,7 +979,7 @@ VIEWS.summary = () => {
   const R = V.sum; if (!R) return '';
   const same = R.picks.filter(p => p.others.length && !p.twin && p.others.every(o => o.idx === p.me)).length;
   const duo = R.picks.some(p => p.others.length);
-  return `<div class="lib"><div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b></div>
+  return `<div class="lib sumpage">${R.bg ? `<div class="sumbg" aria-hidden="true">${img(R.bg, '')}</div>` : ''}<div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b></div>
   <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
    ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次共玩了 ${R.picks.length} 輪，其中 <b style="color:#fff">${same}</b> 次意見一致。</p>` : ''}
    ${STORIES.keepBox(R.sid)}
@@ -1939,6 +1940,10 @@ async function openShare() {
 const feelRow = (icon, t, d, on, a, off) => `<div class="setrow"><i>${ic(icon)}</i><span class="grow"><b>${t}</b><small>${d}</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${t}" data-a="${a}" ${off ? 'disabled' : ''}></button></div>`;
 const feelRows = () => feelRow('vibe', '震動回饋', H.can ? '選擇、揭曉、倒數和配對成功時輕輕震動。手機靜音時不會震動' : '這個裝置或瀏覽器不支援震動，畫面上的動效不受影響', H.on() && H.can, 'haptics', !H.can)
   + feelRow('sparkle', '動態效果', M.sysCalm() ? '手機已開啟「減少動態效果」，這裡會跟著關閉' : '故事場景的微粒、換場與按鈕動畫', !calm(), 'motion', M.sysCalm());
+/* ---------- 閱讀設定：字級與行距（js/reading.js），只存在這台裝置 ---------- */
+A.readSize = v => { const [k, x] = v.split('|'); READ.set(k, x); renderSheet(); };
+const readBtn = '<button class="ibtn aa" data-a="sheet" data-v="readSet" aria-label="閱讀設定" aria-haspopup="dialog">Aa</button><i class="rprog" aria-hidden="true"></i>';
+SHEETS.readSet = () => `<h3>閱讀設定</h3><div class="rdview"><div class="line host">走廊的燈一盞接一盞熄滅，只剩下盡頭那扇門還透著光。</div><div class="line" style="margin-top:10px"><span class="who">同伴</span>要進去看看嗎？</div></div>${READ.rows()}<p class="note">所有故事和劇本都會套用，只存在這台裝置。</p>`;
 A.haptics = () => { H.set(!H.on()); renderSheet(); };
 A.motion = () => { M.setOn(calm()); if (V.route === 'room') PLAY.still(); render(); };
 /* ---------- 背景音樂開關（js/music.js） ---------- */
@@ -1947,7 +1952,7 @@ const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背�
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
-const PC = { TIPS, qm, H, FEEL, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { READ, readBtn, TIPS, qm, H, FEEL, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });

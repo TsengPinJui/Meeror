@@ -28,7 +28,8 @@ window.MEEROR_MOTION = (function () {
     if (!el || calm()) return null;
     const a = el.animate(frames, { duration: T.enter, easing: E.out, fill: 'backwards', ...o }); if (o.skip) { skips.add(a); a.finished.catch(() => {}).then(() => skips.delete(a)); } return a;
   }
-  addEventListener('pointerdown', () => { skips.forEach(a => { try { a.finish(); } catch (e) {} }); skips.clear(); }, { capture: true, passive: true });
+  let skipAt = -1e4; const skipped = () => performance.now() - skipAt < 600;
+  addEventListener('pointerdown', () => { if (skips.size) skipAt = performance.now(); skips.forEach(a => { try { a.finish(); } catch (e) {} }); skips.clear(); }, { capture: true, passive: true });
   /* 可以用點擊提早結束的等待 */
   const wait = ms => new Promise(r => { const done = () => { clearTimeout(t); removeEventListener('pointerdown', done, true); r(); }, t = setTimeout(done, ms); addEventListener('pointerdown', done, true); });
   const over = a => a ? a.finished.catch(() => {}) : Promise.resolve();
@@ -54,7 +55,7 @@ window.MEEROR_MOTION = (function () {
   /* ---------- 換頁：進到更深的一層往左推進，返回往右；同層分頁只淡入 ---------- */
   const DEPTH = { home: 0, persona: 0, match: 0, scripts: 0, chat: 0, chatroom: 1, rooms: 1, pmatch: 1, studio: 1, reviews: 2, waiting: 2, derive: 2, create: 2, edit: 3, reader: 3, summary: 3 };
   function page(view, from, to) {
-    if (to === 'room' || to === 'intro' || from === null) return; const a = DEPTH[from], b = DEPTH[to], d = a == null || b == null ? 0 : Math.sign(b - a);
+    if (beatEnd && to !== 'room' && to !== 'aistory') beatEnd(0); if (to === 'room' || to === 'intro' || from === null) return; if (from === 'room' || from === 'aistory') return leave(to === 'summary'); const a = DEPTH[from], b = DEPTH[to], d = a == null || b == null ? 0 : Math.sign(b - a);
     an(view, [{ opacity: 0, transform: d ? `translateX(${d * 28}px)` : 'none' }, { opacity: 1, transform: 'none' }], d ? { duration: 300 } : { duration: 160, easing: 'linear' });
   }
 
@@ -117,11 +118,19 @@ window.MEEROR_MOTION = (function () {
     try { await enter(); } finally { over(an(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: 'linear', fill: 'both' })).then(() => g.remove()); }
   }
   /* 新的一輪：敘事一段一段出現，最後才是選項 */
-  function beat(root, slow) {
-    const l = root.querySelectorAll('.story .line'), c = root.querySelectorAll('.finale>*,.choices>.choice'), step = slow ? 260 : 170;
-    stagger(l, { duration: 520, step, max: 5, y: 8, delay: 120 }); stagger(c, { duration: 360, step: 60, delay: 200 + Math.min(l.length, 5) * step, y: 8 });
-    const k = root.querySelector('#r-clock'); if (k) an(k, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 320 + Math.min(l.length, 5) * step, easing: 'linear', skip: true });
+  /* 文字出現時點一下就顯示全文。還沒出現的選項這段時間按不到；前兩次附一行提示 */
+  let beatT = 0, beatEnd = null;
+  function beat(root, slow, q = {}) {
+    const l = root.querySelectorAll(q.lines || '.story .line'), c = root.querySelectorAll(q.acts || '.finale>*,.choices>.choice'), step = slow ? 460 : 340, n = Math.min(l.length, 5); if (beatEnd) beatEnd(0);
+    stagger(l, { duration: 640, step, max: 5, y: 8, delay: 120 }); stagger(c, { duration: 360, step: 60, delay: 200 + n * step, y: 8 });
+    const k = root.querySelector('#r-clock'); if (k) an(k, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 320 + n * step, easing: 'linear', skip: true });
+    if (calm() || !l.length) return; root.classList.add('beating'); let tip = null, seen = 2; try { seen = +localStorage.getItem('meeror.skiptip') || 0; } catch (e) {}
+    if (n > 1 && seen < 2) { tip = document.createElement('p'); tip.className = 'beathint'; tip.textContent = '點一下，直接顯示全文'; document.getElementById('app').append(tip); an(tip, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 500, easing: 'linear' }); try { localStorage.setItem('meeror.skiptip', seen + 1); } catch (e) {} }
+    const tap = () => end(350), end = ms => { clearTimeout(beatT); removeEventListener('pointerdown', tap, true); beatEnd = null; if (tip) tip.remove(); if (ms) beatT = setTimeout(() => root.classList.remove('beating'), ms); else root.classList.remove('beating'); };
+    beatEnd = end; addEventListener('pointerdown', tap, true); beatT = setTimeout(() => end(0), 380 + n * step);
   }
+  /* 離開故事：畫面從黑裡亮起來，比進來快；到結算時慢一點，像片尾 */
+  function leave(long) { if (calm()) return; const i = document.createElement('i'); i.className = 'veilfx night'; i.setAttribute('aria-hidden', 'true'); document.getElementById('app').append(i); over(an(i, [{ opacity: 1 }, { opacity: 0 }], { duration: long ? 900 : 380, easing: 'ease-out', fill: 'both' })).then(() => i.remove()); }
 
   /* ---------- 光環 ---------- */
   function ring(el, kind) {
@@ -144,6 +153,6 @@ window.MEEROR_MOTION = (function () {
   const shake = el => an(el, [0, -5, 4, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
   const count = (el, a, b, ms) => { if (calm()) { el.textContent = b + '%'; return; } const t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)) + '%'; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
 
-  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, beat, ring, handoff, bubble, shake, count, onDragClose: () => {} };
+  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, beat, skipped, ring, handoff, bubble, shake, count, onDragClose: () => {} };
   return api;
 })();

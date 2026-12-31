@@ -25,7 +25,7 @@
 
 /* 劇本庫的搜尋 */
 .lsearch{margin:4px 18px 6px}.lsearch .ibtn{position:absolute;right:2px;top:2px}.lsearch .ibtn svg{position:static;width:18px;height:18px}.lsearch .inp{padding-right:46px}
-.lcount{margin:0 18px 10px}.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;padding:0 18px}.cgrid .mini-cover{width:auto;min-width:0}
+.lcount{margin:0 18px 10px}.lgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;padding:0 18px}.lgrid .mini-cover{width:auto;min-width:0}
 /* 劇本詳情：海報矮一點，標題壓在海報下緣，收藏在標題右邊 */
 #sheet .poster{aspect-ratio:16/10;margin-bottom:0}.dtop{position:relative;z-index:1;display:flex;align-items:flex-end;gap:8px;margin-top:-34px}.dtop .bigt{flex:1;margin:0!important;font-size:28px!important;overflow-wrap:anywhere;text-shadow:0 1px 10px rgba(0,0,0,.5)}
 .dtop .fav{margin:0 -8px -2px 0;color:#fff}.dtop .fav[aria-pressed=true]{color:#ff6b8a}.dmeta{margin-top:6px}.ddesc{margin:12px 0 8px;line-height:1.7}

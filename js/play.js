@@ -185,7 +185,7 @@ window.MEEROR_PLAY = function (C) {
       ${R.solo ? '' : `<ul class="sstate">${R.seats.map((p, i) => `<li><span>玩家 ${'AB'[i]}・${p ? esc(p.name) + (p.owner ? '（房主）' : '') : '空位'}</span><b>${p ? esc(p.role) : ''}</b></li>`).join('')}</ul><p class="note">房主只負責邀請、審核接替和關閉房間。劇情由玩家 A、B 平等決定。</p>`}
       ${pub ? swRow('遮蔽觀戰留言', '兩個頻道都不顯示觀戰者的留言', R.hideComments, 'hideComments') : ''}
       ${R.as === 'player' && !R.solo && !R.tryout ? swRow('逾時由我的 Twin 代選', '只在這個房間有效。關閉時，逾時由同伴決定', R.twin, 'roomTwin') : ''}
-      <div class="setgrp"><div>${C.feelRows()}</div></div>
+      ${C.READ.rows()}<div class="setgrp"><div>${C.feelRows()}</div></div>
       ${sc.failed ? '<p class="note">背景載入失敗，已改用中性背景，劇情照常進行</p>' : ''}
       ${R.as === 'player' && R.partner && !R.tryout ? '<button class="btn ghost block" style="margin-top:14px" data-a="rsSwitch">換到這個聊天室的其他故事</button>' : ''}
       <div class="row pair" style="margin-top:14px">${R.as === 'player' && R.phase !== 'end' ? '<button class="btn glass grow" data-a="endStory">結束故事</button>' : ''}<button class="btn danger grow" data-a="leaveRoom">離開房間</button></div>
@@ -290,9 +290,9 @@ window.MEEROR_PLAY = function (C) {
   SHEETS.endWait = s => `<div class="pmwait" aria-live="polite"><i class="spin"></i><h3>等${esc(s.name)}同意結束</h3><p class="small mute">雙方都同意，才算一起玩到結束。</p><button class="btn line block" data-a="closeSheet">取消，繼續玩</button></div>`;
   A.leaveRoom = () => { const R = V.room, kept = R && canKeep(R), back = R && R.type === 'public'; V.sheet = null; if (back) return A.roomsOpen(); go('scripts'); if (kept) toast('已保留進度，可以從首頁接著玩'); };
   A.toSummary = async by => {
-    const R = V.room; V.sum = { script: R.script, story: R.story, picks: R.picks, end: R.endTitle || '故事停在這裡', self: !R.endTitle, partner: R.partner ? R.partner.name : '', hue: R.partner ? R.partner.hue : 210, roomId: R.id };
+    const R = V.room; V.sum = { script: R.script, story: R.story, picks: R.picks, end: R.endTitle || '故事停在這裡', self: !R.endTitle, partner: R.partner ? R.partner.name : '', hue: R.partner ? R.partner.hue : 210, roomId: R.id, bg: R.scene.failed ? '' : R.scene.url };
     const sid = R.sid, x = await leaveRoom(by === 'player' ? by : ''); V.sheet = null; V.sum.sid = x ? sid : ''; V.sum.session = x && x.id; V.sum.mate = x && x.mate; V.sum.can = !!x && !R.script.mine && R.script.publication_status !== 'draft'; if (V.sum.can) startRate(R.script.id, (await API.reviews.list(R.script.id)).mine);
-    V.route = 'summary'; freshRoute(); render(); refreshScripts();
+    V.route = 'summary'; freshRoute(); render(); M.stagger($('.sum').children, { delay: 260, step: 70, y: 12 }); refreshScripts();
   };
   A.saveMemory = async () => { await API.rooms.saveMemory(V.sum.roomId, { script: V.sum.script.id, end: V.sum.end, with: V.sum.partner || '' }); S.memories = await API.rooms.memories(); toast('已收藏到共同回憶'); };
 
