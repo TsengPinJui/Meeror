@@ -12,7 +12,7 @@ window.MEEROR_SWIPE = function (C) {
   const PAGES = {
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs' }),
     scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true }),
-    match: () => !V.mview && ['likes', 'find'].includes(V.mmain) ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mbar', nav: '#nav', line: true } : null
+    match: () => !V.mview && ['likes', 'find'].includes(V.mmain) ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };
   const view = $('#view'), next = (p, d) => p.tabs[p.tabs.indexOf(p.on) - Math.sign(d)] || '';
@@ -20,7 +20,7 @@ window.MEEROR_SWIPE = function (C) {
 
   /* 內容與分頁標示都由位移決定：配對頁與劇本庫的底線移過去，膠囊分頁兩邊互換顏色 */
   const body = p => { const l = [], b = view.querySelector(p.bar); for (let e = b && b.nextElementSibling; e; e = e.nextElementSibling) l.push(e); return l; };
-  const tab = (p, k) => $(`${p.nav || p.bar} [role=tab][data-v="${k}"]`);   // 配對頁的分頁在底部，不在內容裡
+  const tab = (p, k) => view.querySelector(`${p.bar} [role=tab][data-v="${k}"]`);
   function paint(p, d) {
     if (!calm()) body(p).forEach(e => { e.style.translate = d ? d + 'px 0' : ''; });
     const a = tab(p, p.on), k = next(p, d), b = k && tab(p, k), q = b ? Math.min(1, Math.abs(d) / view.clientWidth) : 0; if (!a) return;
@@ -35,9 +35,9 @@ window.MEEROR_SWIPE = function (C) {
     const k = next(p, d), s = Math.sign(d), W = view.clientWidth;
     const turn = () => {
       const was = V.route + p.on, a = tab(p, p.on), b = tab(p, k); enter = { t: performance.now(), s };
-      if (a && b && !p.nav) { a.classList.remove('on'); b.classList.add('on'); }   // 標示已經移過去了，重畫時不用再滑一次
+      if (a && b && p.bar !== '.mtabs') { a.classList.remove('on'); b.classList.add('on'); }   // 標示已經移過去了，重畫時不用再滑一次
       Promise.resolve(p.to(k)).catch(e => console.error(e)); const n = page(), done = !n || V.route + n.on !== was;
-      if (done) { if (n && p.top) show(n); return H.play('tick'); } enter = null; if (a && b && !p.nav) { b.classList.remove('on'); a.classList.add('on'); }   // 被攔下，例如理想型還沒儲存
+      if (done) { if (n && p.top) show(n); return H.play('tick'); } enter = null; if (a && b && p.bar !== '.mtabs') { b.classList.remove('on'); a.classList.add('on'); }   // 被攔下，例如理想型還沒儲存
       if (calm()) paint(p, 0); else glide(p, s * W, 0, 240);
     };
     if (calm()) return turn(); glide(p, d, s * W, 130, turn);

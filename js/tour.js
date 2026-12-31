@@ -10,7 +10,7 @@ window.MEEROR_TOUR = function (C) {
   const MAIN = [
     ['home', '.quick', '從首頁開始', '今日精選和常用功能都在這裡。這排入口可以自己換，按右上方的滑桿圖示就能調整。'],
     ['scripts', '.pgate', '一起走進故事', '用劇本匹配找玩伴，或開房間找朋友。想一個人玩，上面有單人劇本。'],
-    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方的卡片和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。下方還有精選、喜歡我和探索。'],
+    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方的卡片和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。上方還有精選、喜歡我和探索。'],
     ['persona', '.holo', 'Persona 和 Twin', 'Persona 是 AI 對你的理解，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
     ['persona', '.pswcard', 'Persona 只給 AI 用', '這段由 AI 整理，全文只有你看得到，不能直接修改。想補充時，點對話框圖示去和 Twin 聊聊，或匯入更多資料。', 'overview'],
     ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],
@@ -63,7 +63,7 @@ window.MEEROR_TOUR = function (C) {
   /* 主段看完或略過後執行 then；沒有 then 就回到開始前的頁面。Twin 段留在聊天室 */
   function end(v) {
     const k = kind(), f = then; then = null; close(); mark(k, v); if (k === 'twin') return; V.ptab = 'overview';
-    if (f) return f(v); const m = V.mfrom; if (V.route !== from) go(from); V.mfrom = m;
+    if (f) return f(v); if (V.route !== from) go(from);
   }
   const opt = () => STEPS[i][5] || {};
   /* 使用者在引導中親自打開分頁後，接著說明那一頁 */
@@ -76,7 +76,7 @@ window.MEEROR_TOUR = function (C) {
     const el = target(); if (el && getComputedStyle(el).position !== 'sticky') { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
     place(first); card.focus({ preventScroll: true }); busy = false;
   }
-  const target = () => $('#view ' + STEPS[i][1]) || $(`#nav [data-v=${STEPS[i][0]}]`) || $('#nav');
+  const target = () => $('#view ' + STEPS[i][1]) || $(`#nav [data-v=${STEPS[i][0]}]`);
   /* 亮框圍住目標，說明放在空間較大的一側 */
   function place(first) {
     if (!box) return; const a = $('#app').getBoundingClientRect(), el = target(), spot = box.querySelector('.tspot'), card = box.querySelector('.tcard'); if (!el) return; spot.classList.toggle('tap', !!opt().tap);
