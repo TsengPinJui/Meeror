@@ -174,7 +174,7 @@ const DARK = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 
 /* 劇本世界有自己的視覺：紙白文字、明體標題、不用藍紫光暈 */
 const TALE = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, scripts: 1, room: 1, summary: 1 };
 const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && ['ideal', 'card'].includes(V.ptab));
-const NAV = [['home', '首頁', 'home'], ['persona', '我', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
+const NAV = [['home', '首頁', 'home'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat'], ['persona', '我', 'user']];
 let lastRoute = null, lastTab = null, shown = null;
 function render() {
   const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
@@ -391,18 +391,23 @@ VIEWS.onboard = () => {
    love 交友與喜歡、story 劇本、twin AI Twin、me 個人資料、talk 聊天、tool 通知與工具。開啟方式在 OPEN。使用者的選擇與順序存在 home.shortcuts。
    新功能適合從首頁直接進入時，加在這裡讓使用者自己選，不改預設 */
 const SHORTCUTS = {
-  pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], ideal: ['heart', '理想型', '想認識的人', 'love'], likes: ['mail', '喜歡我', '誰喜歡你', 'love'], twin: ['twin', 'Twin 設定', '你的分身', 'twin'],
-  persona: ['user', 'Persona', '我的人格', 'me'], match: ['hearts', '配對', '遇見對的人', 'love'], scripts: ['clap', '劇本', '一起體驗', 'story'], chat: ['chat', '聊天', '繼續對話', 'talk'], detail: ['lock', '資料與權限', '誰能用哪些資料', 'me'],
-  profile: ['edit', '卡片編輯', '別人看到的你', 'me'], chatlog: ['clock', '聊天紀錄', '回顧對話', 'talk'], twinlog: ['twin', 'Twin 紀錄', '分身做了什麼', 'twin'],
-  solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['star', '收藏劇本', '想玩的故事', 'story'], notes: ['bell', '通知', '最新消息', 'tool'], rooms: ['users', '劇本房間', '加入或觀戰', 'story']
+  top: ['sparkle', '精選對象', '最合的三位', 'love'], match: ['cards', '推薦對象', '認識新朋友', 'love'], likes: ['heart', '喜歡我', '誰喜歡你', 'love'], find: ['search', '探索對象', '往下慢慢看', 'love'], saved: ['star', '收藏對象', '想再看的人', 'love'], ideal: ['sliders', '理想型', '想認識的人', 'love'],
+  pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], rooms: ['users', '劇本房間', '加入或觀戰', 'story'], scripts: ['clap', '劇本庫', '挑一本開始', 'story'], solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['heart', '收藏劇本', '想玩的故事', 'story'], studio: ['edit', '劇本創作', '寫新的故事', 'story'], played: ['clock', '劇本紀錄', '玩過的故事', 'story'],
+  twinchat: ['chat', '我的 Twin', '和分身聊聊', 'twin'], twin: ['twin', 'Twin 設定', '風格與權限', 'twin'], twinlog: ['clock', 'Twin 紀錄', '分身的動態', 'twin'], memory: ['chip', 'AI 記憶', '它記得的事', 'twin'],
+  persona: ['user', 'Persona', '我的人格', 'me'], profile: ['edit', '卡片編輯', '給別人看的', 'me'], detail: ['lock', '資料與權限', '誰能用資料', 'me'],
+  chat: ['chat', '聊天', '繼續對話', 'talk'], chatlog: ['clock', '聊天紀錄', '回顧對話', 'talk'], notes: ['bell', '通知', '最新消息', 'tool']
 };
+/* 自訂入口的可選清單依類型分組。名稱與圖示要和功能頁一致；改名或搬家時只改內容，代號不變，使用者選過的入口才會留著 */
+const SC_GROUP = [['love', '交友配對'], ['story', '劇本'], ['twin', 'AI Twin'], ['me', '我'], ['talk', '聊天'], ['tool', '通知']];
 const SC_DEFAULT = ['pmatch', 'ideal', 'likes', 'twin'], SC_MAX = 8;
+const scIcon = k => ic(SHORTCUTS[k][0], ['search', 'clock', 'chip', 'sliders', 'cards'].includes(SHORTCUTS[k][0]) ? 'ln' : '');   // 這幾個填滿會看不清楚，維持線條
 const myShortcuts = () => { const l = [...new Set(S.shortcuts || [])].filter(k => Object.hasOwn(SHORTCUTS, k)).slice(0, SC_MAX); return l.length ? l : SC_DEFAULT; };
 const OPEN = {
   rooms: () => A.roomsOpen(), pmatch: () => A.pmOpen(), ideal: () => A.toIdeal(), notes: () => A.notes(),
   persona: () => { V.ptab = 'overview'; saveUi(); go('persona'); }, detail: () => { V.ptab = 'detail'; saveUi(); go('persona'); }, twin: () => { V.ptab = 'twin'; saveUi(); go('persona'); },
   profile: () => A.pfOpen(), chatlog: () => A.recChat(), twinlog: () => A.twinLog(),
-  match: () => { V.mmain = 'rec'; go('match'); }, likes: () => { go('match'); A.mmain('likes'); },
+  match: () => A.go('match'), top: () => { go('match'); A.mmain('top'); }, likes: () => { go('match'); A.mmain('likes'); }, find: () => { go('match'); A.mmain('find'); }, saved: () => { A.go('match'); return A.savedOpen(); },
+  twinchat: () => A.twinChat(), memory: () => A.recMem(), played: () => A.recPlay(), scripts: () => { V.q = ''; V.searching = false; V.stab = 'rec'; V.genre = ''; V.played = false; saveUi(); go('scripts'); },
   solo: () => { V.q = ''; V.searching = false; V.stab = 'solo'; V.genre = ''; V.played = false; saveUi(); go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'fav'; V.genre = ''; V.played = false; saveUi(); go('scripts'); }
 };
 /* 註冊時跳過的步驟，可以在這裡補完或關閉提醒 */
@@ -425,7 +430,7 @@ VIEWS.home = () => {
   <section class="dayw" aria-label="今日精選"><div class="dayh"><h2>今日精選</h2><div class="dayt" role="group" aria-label="只看其中一類">${[['p', '精選對象'], ['s', '精選劇本']].map(([k, t]) => `<button aria-pressed="${V.htab === k}" class="${V.htab === k ? 'on' : ''}" data-a="htab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${n ? `<div class="hscroll dayc" data-keep="day-${V.htab}-${(S.daily || {}).day}">${day.join('')}</div>` : `<p class="dayno">${dayEmpty()}</p>`}
     ${n > 1 ? `<div class="drow"><div class="dots">${day.map((x, i) => `<button data-a="dayGo" data-v="${i}" aria-label="第 ${i + 1} 則精選"><i></i></button>`).join('')}</div>${pauseBtn()}</div>` : ''}</section>
-  <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
+  <div class="quick">${myShortcuts().map(k => { const [, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${scIcon(k)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
   <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>${todoCard()}
   <div class="sec"><h2>你的動態</h2></div>
   <div style="padding:0 18px">${S.feed.map(f => `<button class="feed" data-a="feed" data-v="${f.action}|${f.script || ''}">${av(f.who, f.hue, 44, f.ai)}<span class="grow"><b>${esc(f.who)}</b> ${f.ai ? '<span class="badge ai">AI Twin</span> ' : ''}<span>${esc(f.text)}</span><br><span class="mute small">${esc(f.time)}</span></span>${ic('chev')}</button>`).join('')}
@@ -1077,11 +1082,11 @@ const setGroup = (t, rows) => `<section class="setgrp">${t ? `<h4>${t}</h4>` : '
 const SHEETS = {
   shortcuts: () => {
     const on = myShortcuts(), off = Object.keys(SHORTCUTS).filter(k => !on.includes(k)), full = on.length >= SC_MAX;
-    const row = (k, body) => { const [i, t, d, c] = SHORTCUTS[k]; return `<li data-k="${k}"><i class="q-${c}">${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${body}</li>`; };
+    const row = (k, body) => { const [, t, d, c] = SHORTCUTS[k]; return `<li data-k="${k}"><i class="q-${c}">${scIcon(k)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${body}</li>`; };
     const b = (a, k, i, l, dis) => `<button class="qb" data-a="${a}" data-v="${k}" aria-label="${l}${SHORTCUTS[k.split('|')[0]][1]}" ${dis ? 'disabled' : ''}>${ic(i)}</button>`;
     return `<div class="row between"><h3>自訂入口</h3><button class="qreset" data-a="scReset">恢復預設</button></div><p class="small mute">選擇 1 到 ${SC_MAX} 個入口，拖曳右側把手或用箭頭調整順序。變更會立即儲存。</p>
       <h4 class="qh">顯示在首頁（${on.length}）</h4><ul class="qlist" id="sc-on">${on.map((k, n) => row(k, b('scMove', k + '|-1', 'up', '上移', !n) + b('scMove', k + '|1', 'down', '下移', n === on.length - 1) + b('scDel', k, 'minus', '移除', on.length === 1) + `<span class="qgrip" data-drag aria-hidden="true">${ic('grip')}</span>`)).join('')}</ul>
-      ${off.length ? `<h4 class="qh">可以加入</h4>${full ? `<p class="note">已經有 ${SC_MAX} 個，先移除一個才能再加入。</p>` : ''}<ul class="qlist">${off.map(k => row(k, b('scAdd', k, 'plus', '加入', full))).join('')}</ul>` : ''}
+      ${off.length ? `<h4 class="qh">可以加入</h4>${full ? `<p class="note">已經有 ${SC_MAX} 個，先移除一個才能再加入。</p>` : ''}${SC_GROUP.map(([c, n]) => { const l = off.filter(k => SHORTCUTS[k][3] === c); return l.length ? `<h5 class="qg">${n}</h5><ul class="qlist">${l.map(k => row(k, b('scAdd', k, 'plus', '加入', full))).join('')}</ul>` : ''; }).join('')}` : ''}
       <button class="btn block" style="margin-top:16px" data-a="closeSheet">完成</button>`;
   },
   oauth: s => `<h3>${s.p === 'apple' ? 'Apple' : 'Google'} 登入還沒開放</h3><p class="small">目前是原型，尚未串接這項服務。可以先用 Email 登入，或以訪客身分逛逛。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="guest">以訪客身分逛逛</button><button class="btn line block" data-a="closeSheet">返回登入</button></div>`,
@@ -1098,7 +1103,7 @@ const SHEETS = {
       <div class="row between" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><span><b>只看我玩過的</b><br><span class="small mute">包含還沒玩完的，可以和分頁、類型一起選</span></span><button class="sw ${V.played ? 'on' : ''}" role="switch" aria-checked="${!!V.played}" aria-label="只看我玩過的" data-a="playedToggle"></button></div>
       <button class="btn block" style="margin-top:20px" data-a="closeSheet">完成</button>`;
   },
-  chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="twinSet">${ic('twin')}Twin 設定</button><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="recChat">${ic('chat')}聊天紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,
+  chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="twinSet">${ic('twin')}Twin 設定</button><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="recChat">${ic('clock')}聊天紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,
   notes: () => `<h3>通知</h3>${S.notes.map(n => `<div class="feed">${av('通', 220, 40, n.ai ? 'ai' : 'bell')}<span class="grow">${esc(n.t)}<br><span class="small mute">${esc(n.time)}</span></span></div>`).join('')}<p class="note" style="margin-top:10px">鏡伴不會用倒數或連續登入催促你回覆。</p>`,
   editField: s => {
     const f = field(s.id);
@@ -1186,8 +1191,11 @@ const SHEETS = {
  * 動作
  * ===================================================================== */
 const A = {};
-/* 從導覽列進配對頁一律先到推薦，不記住上次的分頁；入口與今日精選直接呼叫 go，再自己指定分頁 */
-A.go = r => { if (r === 'match') { V.mmain = 'rec'; V.mopen = ''; if (V.route === 'match') $('#view').scrollTop = 0; } go(r); };
+/* 從導覽列進配對頁一律先到推薦、進「我」一律先到 Persona，不記住上次的分頁；入口與今日精選直接呼叫 go，再自己指定分頁 */
+A.go = r => { if (r === 'match') { V.mmain = 'rec'; V.mopen = ''; if (V.route === 'match') $('#view').scrollTop = 0; }
+  if (r === 'persona') { if (V.route === 'persona') { $('#view').scrollTop = 0; return A.ptab('overview'); } V.ptab = 'overview'; V.idraft = null; V.iundo = null; saveUi(); }
+  go(r);
+};
 A.shortcut = k => (OPEN[k] || (() => go(k)))();
 /* 先更新畫面再儲存；連續調整時依序送出，失敗就還原成最後一次存好的內容 */
 let scSaving = Promise.resolve(), scSaved = null;
