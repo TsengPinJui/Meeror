@@ -623,7 +623,7 @@ window.MockApi = (function () {
     match: {
       async list() { await wait(200); return computeMatches(); },
       async likedMe() { await wait(120); return likedMe(); },
-      /* action：like｜pass｜flower。送花也算喜歡，只多記一個 gift，並開啟和對方的聊天室。回傳 { status: liked｜matched｜passed, flower, room_id?, match? } */
+      /* action：like｜pass｜flower。送花也算喜歡，只多記一個 gift。回傳 { status: liked｜matched｜passed, flower, match? } */
       async deck() { await wait(60); return clone(deckNow()); },
       async daily(day) { await wait(60); return clone(topNow(String(day))); },
       /* 探索：所有符合雙方必要條件、目前可以出現的人，依相容度排序。和精選、推薦可以重複 */
@@ -640,6 +640,7 @@ window.MockApi = (function () {
         const r = flowerRoom(last.id, 'me'); if (r && r.flower.sent) throw new Error('已經傳訊息給對方，不能反悔'); if (r) closeChat(r);
         db.deck.done.pop(); db.swipes = db.swipes.filter(x => x.to !== last.id); if (!db.deck.ids.includes(last.id)) db.deck.ids.unshift(last.id); save(); return { id: last.id };
       },
+      /* 送花另外開啟和對方的聊天室，回傳 room_id */
       async act(id, what, from) {
         await wait(80);
         const at = nowIso(), flower = what === 'flower', action = flower ? 'like' : what, dealt = db.deck && db.deck.done.find(x => x.id === id), was = swipeOn(id), p = D.candidates.find(c => c.id === id); let room = null;
