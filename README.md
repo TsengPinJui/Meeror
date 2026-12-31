@@ -14,6 +14,17 @@ js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
 js/motion.js          共用動效：時間、曲線、入口、光環、星點，減少動態效果時直接到最終狀態
+js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
+js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
+  schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
+  params.js           AI 敘事設定換算成每輪的具體參數
+  interview.js        AI 訪談：出題、整理、核對原話
+  story.js            每輪的提示詞、檢查與狀態更新
+  llm.js              模型接口
+  service.js          權限與流程，ROUTES 是 API 的唯一定義
+  store-browser.js    沒有伺服器時存在 localStorage
+server/               可以獨立執行的伺服器（Node 內建 SQLite、模型供應商）
+test/                 引擎與伺服器的測試
 js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
   data.js             假人物、假劇本、劇情節點、場景素材清單、聊天紀錄
@@ -52,7 +63,11 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | match.saved | GET /match/saved | 收藏的對象 `[{ user, status: none｜liked｜matched }]`，只有本人看得到，不受目前篩選影響 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
 | scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }` |
-| scripts.interview / generate / update / publish / delist / removeDraft | /scripts/interview、POST /scripts、PATCH /scripts/:id、/publish、/delist、DELETE | 創作流程：訪談題目 → AI 產生草稿 → 編輯 → 授權與發布。**授權繼承必須由後端檢查** |
+| scripts.update / publish / delist / removeDraft | PATCH /scripts/:id、/publish、/delist、DELETE | 編輯、授權與發布。**授權繼承必須由後端檢查** |
+| scripts.adopt | POST /scripts/adopt | AI 劇本正式生成後放進「我的創作」。只存劇本庫需要的資料（`engine: 'ai'`），設定與故事由 studio 保存。授權不能比上游寬 |
+| scripts.recordPlay | POST /me/stories | AI 故事結束時記錄一次完成，取得評價資格 |
+| scenes.list | GET /scenes | 共用場景圖，創作時挑封面 |
+| studio.* | 見下方「劇本創作與 AI 遊玩」 | 路徑由 `js/engine/service.js` 的 ROUTES 產生 |
 | scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
@@ -83,6 +98,46 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
 
+## 劇本創作與 AI 遊玩
+
+一部 AI 劇本拆成 8 個模組，各自一張表，修改一個模組只會寫入那張表：`scripts`（基本資料）、`script_worlds`、`script_characters`、`script_story_configs`、`script_interaction_configs`、`script_ai_configs`、`script_licenses`、`script_pricings`（收費未定案，拒絕寫入，沒有任何數值）。玩家的故事另外存在 `stories`、`story_players`、`story_states`、`story_rounds`、`event_log`、`decision_log`，不會寫回劇本。
+
+**在哪裡執行**
+
+| 情況 | 資料 | AI |
+|---|---|---|
+| 沒有設定伺服器（預設） | 這台裝置的 localStorage | 開啟者自己的 Claude（只在 claude.ai 的 Artifact 裡有效） |
+| `STUDIO_API_URL` 指向 server/ | 伺服器的 SQLite | 伺服器設定的模型 |
+
+一般網頁直接打開時沒有 AI：可以填寫和儲存設定，訪談、AI 提議、生成與遊玩會停用並說明原因。
+
+**啟動伺服器**（Node 22.13 以上）
+
+```
+cd server && npm install
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+ALLOW_ORIGIN=https://你的網站 npm start
+```
+
+其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
+
+**API**（都在 `/v1` 之下）
+
+| 方法與路徑 | 用途 |
+|---|---|
+| GET /status | AI 是否可用、能否連線遊玩 |
+| GET、POST /scripts；GET、DELETE /scripts/:id | 草稿 |
+| PATCH /scripts/:id/modules/:module | 只更新一個模組裡有送來的欄位 |
+| POST /scripts/:id/characters；PATCH、DELETE …/characters/:cid | 角色 |
+| POST /scripts/:id/assist；POST …/suggestions/:sid | AI 提議；採用或不要 |
+| GET、POST /scripts/:id/interview；…/answers、/answers/:seq、/skip、/facts、/finish、/apply | AI 訪談 |
+| POST /scripts/:id/generate、/revise；GET …/public | 正式生成、調整並重新生成、給玩家看的介紹 |
+| GET、POST /scripts/:id/stories；POST /stories/join；GET /stories/:id；POST …/choices、/advance、/end | 遊玩 |
+
+**每一輪**：先存下玩家的選擇，再由程式擲出行動結果與意外事件，把世界規則、相關角色、目前狀態、最近三輪、較早的摘要與重要事件交給模型。模型的回覆要通過檢查（規則逐條確認、視角、篇幅、三個選項、死亡與離場的角色、結局條件等）才會寫入；不合格會要求重寫一次，仍不合格就保留玩家的選擇並請玩家再試。
+
+**測試**：`cd server && npm install && npm test`。測試使用 `test/fake-model.js`，App 與伺服器都不會載入它。
+
 ## 規格書「待確認」項目，原型先採用的預設
 
 劇本匹配與劇本房間的規則以產品規格書第 11、12 章為準，原型已依已確認規則實作。以下是規格還沒定案、原型先採用的做法（暫定）：
@@ -94,7 +149,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 接替：只要求體驗授權與房主同意，不需要額外填寫角色資料。
 - 房主離開：等待中會關閉房間；公開房間開始後，玩家離開就不能再回來。玩家斷線與主動離開還沒有區分。
 - 思考時間：作者可選 30、60、90、120、180、300 秒。延長以每輪每位玩家各一次計算。沒有同意 Twin 代選時，逾時的那一輪由同伴決定。同伴離開時暫停計時，單人劇本沒有倒數。
-- 點數、每輪三個 AI 選項加自訂選項、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
+- 每輪三個 AI 選項加自訂行動已用在 AI 劇本；既有的分支劇本不變。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
@@ -103,7 +158,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 自己的 Twin：聊天頁最上方的獨立卡片，不列入其他對話的分類，不能取消置頂。
-- 劇本創作：訪談 4 至 6 題，可修改標題、簡介與每一幕文字；原型的 AI 產生內容是固定範本。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
+- 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一幕文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
 - 劇本評價：整體與四個面向都用五星（已確認）；只有整體必填。作者不能評自己的作品（已確認）。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。
 - 劇本推薦：原本的契合度，加上評價品質（則數少時往 4 星靠攏）與個人偏好（自己的評價、遊玩、收藏），權重為暫定；關閉「依劇本行為個人化推薦」時不使用個人偏好。
 - 聊天：支援文字、劇本、故事、貼圖與圖片；已讀狀態待後端定案。「故事」目前是自己玩過的劇本結局，可選擇是否附上自己的選擇，不帶出同伴。貼圖為影 Mist（檔名 `yao`）、映 Rose（檔名 `liri`）各 16 張（`assets/stickers`，344×248 去背 WebP）。Twin 之間的對話只有真人接管時能傳貼圖、圖片與故事；和自己的 Twin 只能傳文字與圖片。原型的圖片存在瀏覽器 IndexedDB。

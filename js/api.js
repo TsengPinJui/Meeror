@@ -87,8 +87,8 @@
       mine: () => req('GET', '/me/scripts'),
       get: id => req('GET', '/scripts/' + encodeURIComponent(id)),
       lineage: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/lineage'),   // { script, ancestors, derivatives }
-      interview: from => req('GET', '/scripts/interview' + (from ? '?parent=' + encodeURIComponent(from) : '')),
-      generate: (from, answers) => req('POST', '/scripts', { parent_script_id: from || null, answers }),   // AI 產生草稿
+      adopt: d => req('POST', '/scripts/adopt', d),                                 // AI 劇本正式生成後放進「我的創作」，內容由 studio 保存
+      recordPlay: d => req('POST', '/me/stories', d),                              // AI 劇本玩到結束：{ script_id, end, picks }，取得評價資格
       update: (id, d) => req('PATCH', '/scripts/' + encodeURIComponent(id), d),
       publish: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/publish'),
       delist: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/delist'),
@@ -101,6 +101,7 @@
       fav: (id, on) => req(on ? 'PUT' : 'DELETE', '/scripts/' + encodeURIComponent(id) + '/favorite')
     },
     scenes: {
+      list: () => req('GET', '/scenes'),                                           // 共用場景圖，創作時用來挑封面
       resolve: need => req('POST', '/scenes/resolve', need),                      // 回傳 { asset, fallback }
       url: asset => asset && asset.asset_uri ? (/^https?:/.test(asset.asset_uri) ? asset.asset_uri : C.ASSET_BASE_URL + asset.asset_uri) : ''
     },
@@ -187,4 +188,22 @@
 
   window.Api = C.USE_MOCK && window.MockApi ? window.MockApi : Http;
   window.Api.isMock = !!(C.USE_MOCK && window.MockApi);
+
+  /* 劇本創作與 AI 遊玩（js/engine/）。介面由 ROUTES 產生，伺服器版與瀏覽器版相同。
+   * 有 STUDIO_API_URL 或正式後端時呼叫伺服器；都沒有時，引擎直接在瀏覽器執行，資料存在這台裝置，AI 使用開啟者的 Claude */
+  const E = window.MeerorEngine, remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
+  if (!remote) {
+    const store = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } }), wipe = window.Api.persona.deleteAll;
+    window.Api.studio = svc.forUser('me'); window.Api.persona.deleteAll = async () => { store.clear(); return wipe(); };
+  } else {
+    let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
+    const session = async () => { const r = await fetch(remote + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: C.STUDIO_ACCESS_CODE || '' }) }), d = await r.json(); if (!r.ok) throw Object.assign(new Error(d.error), { user: true }); own = d.token; try { localStorage.setItem('meeror.studio.token', own); } catch (e) {} };
+    const call = async (method, path, body, again) => {
+      if (C.STUDIO_API_URL && !own) await session(); let r;
+      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined ? undefined : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
+      if (r.status === 401 && C.STUDIO_API_URL && !again) { own = null; return call(method, path, body, true); }
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status }); return d;
+    };
+    window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
+  }
 })();

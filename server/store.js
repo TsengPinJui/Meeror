@@ -1,0 +1,31 @@
+/* SQLite 儲存。資料表由 js/engine/schema.js 展開，每個模組一張表、每個欄位一欄。
+ * 之後要換成 PostgreSQL 之類的資料庫，只要提供同樣的 get、find、batch。 */
+const { DatabaseSync } = require('node:sqlite');
+const { TABLES } = require('../js/engine/schema.js');
+
+/* 依現有欄位自動補上新欄位，不會刪除資料 */
+const INDEX = { scripts: ['owner_id'], script_characters: ['script_id'], script_suggestions: ['script_id'], script_confirmations: ['script_id'], interview_messages: ['session_id'], stories: ['script_id', 'join_code'], story_players: ['story_id', 'user_id'], story_rounds: ['story_id'], event_log: ['story_id'], decision_log: ['story_id'] };
+const q = n => '"' + n + '"';
+
+module.exports = function open(file) {
+  const db = new DatabaseSync(file); db.exec('PRAGMA journal_mode = WAL'); db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL)');
+  Object.entries(TABLES).forEach(([t, d]) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS ${q(t)} (id TEXT PRIMARY KEY, ${d.cols.map(q).join(', ')})`);
+    const have = db.prepare(`PRAGMA table_info(${q(t)})`).all().map(c => c.name); d.cols.filter(c => !have.includes(c)).forEach(c => db.exec(`ALTER TABLE ${q(t)} ADD COLUMN ${q(c)}`));
+    (INDEX[t] || []).forEach(c => db.exec(`CREATE INDEX IF NOT EXISTS ${q(t + '_' + c)} ON ${q(t)} (${q(c)})`));
+  });
+  const col = (t, c) => { if (c !== 'id' && !TABLES[t].cols.includes(c)) throw new Error(`沒有欄位 ${t}.${c}`); return q(c); };
+  const out = (t, r) => { if (!r) return null; const o = { ...r }; TABLES[t].json.forEach(k => { if (o[k] != null) o[k] = JSON.parse(o[k]); }); return o; };
+  const val = (t, k, v) => v === undefined ? null : TABLES[t].json.includes(k) ? (v == null ? null : JSON.stringify(v)) : typeof v === 'boolean' ? +v : v;
+  function put(t, row) {
+    const cols = ['id'].concat(TABLES[t].cols); Object.keys(row).forEach(k => col(t, k));
+    db.prepare(`INSERT INTO ${q(t)} (${cols.map(q).join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(id) DO UPDATE SET ${cols.slice(1).map(c => `${q(c)}=excluded.${q(c)}`).join(',')}`).run(...cols.map(c => val(t, c, row[c])));
+  }
+  return {
+    async get(t, id) { return out(t, db.prepare(`SELECT * FROM ${q(t)} WHERE id = ?`).get(String(id))); },
+    async find(t, where) { const k = Object.keys(where); return db.prepare(`SELECT * FROM ${q(t)} WHERE ${k.map(x => col(t, x) + ' = ?').join(' AND ')}`).all(...k.map(x => where[x])).map(r => out(t, r)); },
+    async batch(ops) { db.exec('BEGIN IMMEDIATE'); try { ops.forEach(o => o.put ? put(o.put, o.row) : db.prepare(`DELETE FROM ${q(o.del)} WHERE id = ?`).run(o.id)); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } },
+    users: { byHash: h => db.prepare('SELECT id FROM users WHERE token_hash = ?').get(h), add: (id, h) => db.prepare('INSERT INTO users VALUES (?,?,?)').run(id, h, new Date().toISOString()) },
+    close: () => db.close()
+  };
+};

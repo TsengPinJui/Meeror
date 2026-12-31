@@ -155,10 +155,10 @@ const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" 
 const brandBar = right => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b><button class="ibtn bell" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
-const DARK = { rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
+const DARK = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
 /* 理想型是一般社交介面（規格書 3.1），所以 Persona 只有這個分頁用藍白配色 */
 /* 劇本世界有自己的視覺：紙白文字、明體標題、不用藍紫光暈 */
-const TALE = { rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, scripts: 1, room: 1, summary: 1 };
+const TALE = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, scripts: 1, room: 1, summary: 1 };
 const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && V.ptab === 'ideal');
 const NAV = [['home', '首頁', 'home'], ['persona', 'Persona', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
 let lastRoute = null, lastTab = null, shown = null;
@@ -770,10 +770,11 @@ const subTop = (t, back, extra = '') => `<div class="rtop subtop"><button class=
 const workRow = (w, attrs, tail = '') => `<div class="wrow"><button class="grow" ${attrs}><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${w.parent ? '衍生・第 ' + w.derivation_depth + ' 代' : '原始'}・${esc(w.mode)}・${esc(w.creator)}</span></span></button>${tail}</div>`;
 
 VIEWS.studio = () => `<div class="lib">${subTop('我的創作', 'data-a="go" data-v="scripts"')}
-  <div class="pad"><button class="newwork" data-a="createStart"><i>${ic('plus')}</i><span class="grow"><b>創建新劇本</b><span class="small">回答幾個問題，AI 幫你寫出第一版</span></span>${ic('chev')}</button>
+  <div class="pad"><button class="newwork" data-a="createStart"><i>${ic('plus')}</i><span class="grow"><b>創建新劇本</b><span class="small">自己填寫，或和 AI 聊聊你的想法</span></span>${ic('chev')}</button>
   <p class="note" style="margin:10px 2px 0">想從別人的故事延伸？打開劇本，選「衍生劇本」。</p>
-  ${[['draft', '草稿'], ['public', '已公開'], ['delisted', '已下架'], ['violation', '違規下架']].map(([k, t]) => { const l = S.works.filter(w => w.publication_status === k); return l.length ? `<div class="sec" style="margin:24px 0 6px"><h2>${t}</h2></div>${l.map(w => workRow(w, `data-a="manage" data-v="${w.id}"`, w.sample ? '<span class="badge dark">示範</span>' : '')).join('')}` : ''; }).join('')}
-  ${S.works.length ? '' : '<p class="empty">還沒有作品</p>'}</div></div>`;
+  ${STUDIO.drafts()}
+  ${[['draft', '還沒公開'], ['public', '已公開'], ['delisted', '已下架'], ['violation', '違規下架']].map(([k, t]) => { const l = S.works.filter(w => w.publication_status === k); return l.length ? `<div class="sec" style="margin:24px 0 6px"><h2>${t}</h2></div>${l.map(w => workRow(w, `data-a="manage" data-v="${w.id}"`, w.sample ? '<span class="badge dark">示範</span>' : '')).join('')}` : ''; }).join('')}
+  ${S.works.length || (S.drafts || []).length ? '' : '<p class="empty">還沒有作品</p>'}</div></div>`;
 
 VIEWS.derive = () => {
   const d = V.dv; if (!d) return ''; const w = d.script, can = w.rights.derive, mineOrigin = w.mine && !w.parent, others = d.derivatives.filter(x => !x.mine);
@@ -787,19 +788,6 @@ VIEWS.derive = () => {
     <div class="sec" style="margin:26px 0 6px"><h2>相關衍生作品</h2></div>
     ${d.derivatives.map(x => workRow(x, `data-a="deriveOpen" data-v="${x.id}"`, mineOrigin && !x.mine ? x.takedown === 'pending' ? '<span class="badge dark">下架審核中</span>' : `<button class="btn sm glass" data-a="tdOpen" data-v="${x.id}">申請下架</button>` : '')).join('') || '<p class="note">還沒有公開的衍生作品</p>'}
     ${mineOrigin && others.length > 1 ? `<button class="btn line block" style="margin-top:14px" data-a="tdOpen" data-v="">申請下架全部衍生作品</button>` : ''}</div></div>`;
-};
-
-/* AI 訪談：一次一題 */
-VIEWS.create = () => {
-  const c = V.cr; if (!c) return '';
-  if (c.busy) return `<div class="lib cbusy" aria-live="polite"><i class="spin"></i><b>AI 正在寫第一版</b><p class="small mute">完成後可以試玩、修改，再決定要不要發布</p></div>`;
-  const q = c.qs[c.i], a = c.ans[q.id], last = c.i === c.qs.length - 1, ok = q.type === 'text' ? true : q.type === 'many' ? (a || []).length : !!a;
-  return `<div class="lib cask">${subTop(c.from ? '衍生《' + esc(c.from.title) + '》' : '創建新劇本', 'data-a="createBack"', `<span class="small mute">${c.i + 1}/${c.qs.length}</span>`)}
-    <div class="cbar"><i style="width:${(c.i + 1) / c.qs.length * 100}%"></i></div>
-    <div class="pad grow"><h1>${esc(q.q)}</h1>${c.from && c.i === 0 ? '<p class="note">原作的核心世界觀會保留。</p>' : ''}
-    ${q.type === 'text' ? `<label class="sr" for="cr-t">${esc(q.q)}</label><textarea class="inp" id="cr-t" data-i="crText" maxlength="60" placeholder="${esc(q.placeholder || '')}">${esc(a || '')}</textarea><p class="note">可以留空，交給 AI 發揮。</p>`
-      : `<div class="copts">${q.options.map(o => { const on = q.type === 'many' ? (a || []).includes(o) : a === o; return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" data-a="crPick" data-v="${esc(o)}">${esc(o)}</button>`; }).join('')}</div>`}</div>
-    <div class="cfoot"><button class="btn block" data-a="crNext" ${ok ? '' : 'disabled'}>${last ? '產生劇本' : '下一題'}</button></div></div>`;
 };
 
 VIEWS.edit = () => {
@@ -1038,13 +1026,13 @@ const SHEETS = {
   script: s => {
     const sc = scriptById(s.id), keep = S.cont.find(c => c.script === s.id), dark = 'style="background:rgba(255,255,255,.1);color:#fff"';
     return `<div class="poster">${img(coverUrl(sc), '')}</div>
-      <h3 class="bigt">${esc(sc.title)}</h3><p class="small" style="color:#c3cbe0">${esc(sc.genres.join('・'))}・${esc(sc.mode)}・約 ${sc.mins} 分鐘・${esc(sc.stage)}</p>
+      <h3 class="bigt">${esc(sc.title)}</h3><p class="small" style="color:#c3cbe0">${esc(sc.genres.join('・'))}・${esc(sc.mode)}・${sc.engine === 'ai' ? 'AI 即時推進' : `約 ${sc.mins} 分鐘・${esc(sc.stage)}`}</p>
       <p style="margin:10px 0">${esc(sc.desc)}</p>
       <p class="small" style="color:#c3cbe0">${sc.mode === '雙人' ? '2 位玩家' : '單人體驗'}${sc.mode === '雙人' ? `・每輪思考 ${PC.secText(sc.think_seconds || 60)}` : ''}</p>
       ${workOrigin(sc)}
       ${sc.publication_status === 'draft' ? '' : `<button class="rvlink" data-a="reviewsOpen" data-v="${sc.id}">${rateTag(sc) || '還沒有評價'}<span class="small">查看評價</span>${ic('chev')}</button>`}
       <div class="stack" style="margin-top:14px">
-       ${!sc.rights.play ? '<p class="note">這部作品目前不能體驗。</p>' : keep ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player|resume">${ic('play')}接著玩（第 ${keep.step} / ${keep.total} 幕）</button><button class="btn block ghost" ${dark} data-a="startRoom" data-v="${sc.id}|player">從頭開始</button>`
+       ${!sc.rights.play ? '<p class="note">這部作品目前不能體驗。</p>' : sc.engine === 'ai' ? STUDIO.actions(sc) : keep ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player|resume">${ic('play')}接著玩（第 ${keep.step} / ${keep.total} 幕）</button><button class="btn block ghost" ${dark} data-a="startRoom" data-v="${sc.id}|player">從頭開始</button>`
          : sc.mode === '單人' ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player">${ic('play')}開始單人體驗</button>`
          : `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player">${ic('play')}${sc.mine ? '自己試玩' : '建立房間'}</button>${sc.publication_status === 'draft' ? '' : `${sc.mine ? `<button class="btn block" ${dark} data-a="roomNew" data-v="${sc.id}">${ic('plus')}建立房間</button>` : ''}<div class="tri"><button data-a="pmOpen" data-v="${sc.id}">${ic('bolt')}找玩伴</button><button data-a="sheet" data-v="shareScript" data-x="${sc.id}">${ic('send')}邀請朋友</button><button data-a="roomsOpen" data-v="${esc(sc.title)}">${ic('eye')}公開房間</button></div>`}`}
        <button class="btn block" ${dark} data-a="fav" data-v="${sc.id}">${sc.fav ? '已收藏' : '＋ 收藏'}</button>
@@ -1599,21 +1587,7 @@ SHEETS.reviewReport = () => `<h3>檢舉這則評論</h3><p class="small mute">�
 const failToast = e => { console.warn(e.message); toast(/^API /.test(e.message) ? '沒有完成，請再試一次' : e.message); };
 A.deriveOpen = async id => { try { V.dv = await API.scripts.lineage(id); S.other[id] = V.dv.script; [...V.dv.ancestors, ...V.dv.derivatives].forEach(x => { S.other[x.id] = x; }); lastRoute = null; go('derive'); } catch (e) { failToast(e); } };
 A.deriveBack = () => { const id = V.dv.script.id, mine = V.dv.script.mine; if (mine) return go('studio'); go('scripts'); A.openScript(id); };
-A.createStart = async from => {
-  try { const qs = await API.scripts.interview(from || null); V.cr = { from: from ? await ensureScript(from) : null, qs, i: 0, ans: {}, busy: false }; lastRoute = null; go('create'); } catch (e) { failToast(e); }
-};
-A.createBack = () => { const c = V.cr; if (c.i) { c.i--; return render(); } if (c.from) return A.deriveOpen(c.from.id); go('studio'); };
-A.crPick = v => {
-  const c = V.cr, q = c.qs[c.i]; if (q.type === 'one') { c.ans[q.id] = v; return render(); }
-  const l = c.ans[q.id] || []; c.ans[q.id] = l.includes(v) ? l.filter(x => x !== v) : q.max && l.length >= q.max ? [...l.slice(1), v] : [...l, v]; render();
-};
-A.crNext = async () => {
-  const c = V.cr; if (c.i < c.qs.length - 1) { c.i++; $('#view').scrollTop = 0; return render(); }
-  c.busy = true; render();
-  try { const w = await API.scripts.generate(c.from ? c.from.id : null, c.ans); await refreshScripts(); if (V.route === 'create') await A.editWork(w.id); toast('已存成草稿，只有你看得到'); }
-  catch (e) { c.busy = false; render(); failToast(e); }
-};
-A.editWork = async id => { const [w, story] = await Promise.all([API.scripts.get(id), API.scripts.story(id)]); V.ed = { w, story }; V.sheet = null; lastRoute = null; go('edit'); };
+A.editWork = async id => { if (scriptById(id).engine === 'ai') return A.stRevise(id); const [w, story] = await Promise.all([API.scripts.get(id), API.scripts.story(id)]); V.ed = { w, story }; V.sheet = null; lastRoute = null; go('edit'); };
 A.editBack = () => go('studio');
 A.manage = id => { V.sheet = { k: 'manage', id }; renderSheet(); };
 A.licOpen = id => { const w = scriptById(id); V.sheet = { k: 'license', id, lic: w.license_policy, share: w.share_permission, lim: { hide_candidates: false, hide_profiles: false, ...w.match_limits } }; renderSheet(); };
@@ -1622,11 +1596,11 @@ A.licLim = k => { V.sheet.lim[k] = !V.sheet.lim[k]; renderSheet(); };
 A.licShare = () => { V.sheet.share = !V.sheet.share; renderSheet(); };
 A.licSave = async pub => {
   const s = V.sheet;
-  try { await API.scripts.update(s.id, { license_policy: s.lic, share_permission: s.share, match_limits: s.lim }); if (pub) await API.scripts.publish(s.id); await refreshScripts(); go('studio'); toast(pub ? '已公開到劇本庫' : '已儲存設定'); } catch (e) { failToast(e); }
+  try { await API.scripts.update(s.id, { license_policy: s.lic, share_permission: s.share, match_limits: s.lim }); if (pub) await API.scripts.publish(s.id); await STUDIO.syncLicense(s.id); await refreshScripts(); go('studio'); toast(pub ? '已公開到劇本庫' : '已儲存設定'); } catch (e) { failToast(e); }
 };
-A.delist = async id => { try { await API.scripts.delist(id); await refreshScripts(); V.sheet = null; render(); toast('已從公開劇本庫下架'); } catch (e) { failToast(e); } };
-A.draftDel = async id => { try { await API.scripts.removeDraft(id); await refreshScripts(); V.sheet = null; go('studio'); toast('草稿已刪除'); } catch (e) { failToast(e); } };
-A.readScript = async (id, el, only) => { try { const w = await ensureScript(id); V.rd = { w, story: await API.scripts.story(id), from: V.route === 'studio' ? 'studio' : 'scripts', only: !!only }; lastRoute = null; go('reader'); } catch (e) { failToast(e); } };
+A.delist = async id => { try { await API.scripts.delist(id); await STUDIO.syncLicense(id); await refreshScripts(); V.sheet = null; render(); toast('已從公開劇本庫下架'); } catch (e) { failToast(e); } };
+A.draftDel = async id => { try { const ai = scriptById(id).engine === 'ai'; await API.scripts.removeDraft(id); if (ai) await STUDIO.removeWork(id); await refreshScripts(); V.sheet = null; go('studio'); toast('草稿已刪除'); } catch (e) { failToast(e); } };
+A.readScript = async (id, el, only) => { try { const w = await ensureScript(id); if (w.engine === 'ai') return STUDIO.read(w); V.rd = { w, story: await API.scripts.story(id), from: V.route === 'studio' ? 'studio' : 'scripts', only: !!only }; lastRoute = null; go('reader'); } catch (e) { failToast(e); } };
 A.readBack = () => { const r = V.rd; go(r.only ? 'home' : r.from); if (!r.only && r.from === 'scripts') A.openScript(r.w.id); };
 A.shareSheet = id => { V.sheet = { k: 'shareLink', id, links: {} }; renderSheet(); };
 A.mkLink = async type => { const s = V.sheet; try { const l = await API.scripts.shareLink(s.id, type); s.links[type] = l; renderSheet(); } catch (e) { failToast(e); } };
@@ -1651,7 +1625,7 @@ F.work = async (form, ev) => {
 const linkUrl = l => location.href.split('#')[0] + '#share=' + l.token;
 Object.assign(SHEETS, {
   manage: s => { const w = scriptById(s.id), st = w.publication_status, r = w.rights; return `<h3>${esc(w.title)}</h3><p class="small mute">${STATUS[st]}・${LICENSE[r.effective_license][0]}</p><div class="stack" style="margin-top:14px">
-    ${st === 'violation' ? '<p class="note">這部作品因違規下架，不能體驗、衍生或分享。</p>' : `<button class="btn block" data-a="editWork" data-v="${w.id}">${ic('edit')}編輯</button><button class="btn ghost block" data-a="startRoom" data-v="${w.id}|player">${ic('play')}試玩</button><button class="btn ghost block" data-a="licOpen" data-v="${w.id}">授權與發布</button>`}
+    ${st === 'violation' ? '<p class="note">這部作品因違規下架，不能體驗、衍生或分享。</p>' : `<button class="btn block" data-a="editWork" data-v="${w.id}">${ic('edit')}${w.engine === 'ai' ? '調整並重新生成' : '編輯'}</button><button class="btn ghost block" data-a="${w.engine === 'ai' ? 'openScript' : 'startRoom'}" data-v="${w.id}${w.engine === 'ai' ? '' : '|player'}">${ic('play')}試玩</button><button class="btn ghost block" data-a="licOpen" data-v="${w.id}">授權與發布</button>`}
     <button class="btn ghost block" data-a="readScript" data-v="${w.id}">${ic('book')}閱讀</button>
     ${st === 'draft' ? `<button class="btn danger block" data-a="draftDel" data-v="${w.id}">刪除草稿</button>` : `<button class="btn ghost block" data-a="reviewsOpen" data-v="${w.id}">${ic('star')}評價與回饋</button><button class="btn ghost block" data-a="deriveOpen" data-v="${w.id}">${ic('branch')}查看衍生作品</button><button class="btn ghost block" data-a="shareSheet" data-v="${w.id}" ${r.share ? '' : 'disabled'}>${ic('link')}分享</button>`}
     ${st === 'public' ? `<button class="btn line block" data-a="delist" data-v="${w.id}">從公開劇本庫下架</button><p class="note">下架後仍可閱讀、體驗與衍生，也不會影響既有的衍生作品。</p>` : ''}</div>`; },
@@ -1679,6 +1653,9 @@ async function openShare() {
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 const PC = { M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
+/* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
+Object.assign(PC, { CH, saveUi });
+const STUDIO = window.MEEROR_STUDIO(PC);
 
 /* ---------- 啟動 ---------- */
 async function loadAll() {
@@ -1686,7 +1663,7 @@ async function loadAll() {
     API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe(), API.home.shortcuts().catch(() => null), API.onboarding.get().catch(() => null), API.scripts.mine().catch(() => []), API.rooms.memories().catch(() => [])]);
   scSaved = null; V.idraft = null;
   Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb, works, memories, other: {} });
-  await PLAY.refreshMates();
+  await Promise.all([PLAY.refreshMates(), STUDIO.refresh().catch(console.warn)]);
 }
 async function start() {
   { const m = /^#share=([\w-]+)$/.exec(location.hash); if (m) V.share = m[1]; }
