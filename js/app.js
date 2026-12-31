@@ -165,7 +165,7 @@ async function refreshScripts() { S.other = {}; [S.scripts, S.works] = await Pro
 const coverUrl = s => s && s.coverAsset ? API.scenes.url(s.coverAsset) : '';
 const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" loading="lazy">` : '';
 
-/* 首頁、配對、Persona 共用的品牌列 */
+/* 首頁與「我」共用的品牌列。配對頁試著拿掉（2026-12-31），要還原就把 brandBar 加回那一頁最上面 */
 const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>`;
 /* 配對頁不放通知鈴鐺，改放在聊天頁 */
 const brandBar = (right, bell = true) => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b>${bell ? bellBtn() : ''}${right || ''}</div>`;
@@ -825,8 +825,8 @@ function matchOne() {
 const MTABS = [['top', '精選', 'sparkle'], ['rec', '推薦', 'cards'], ['likes', '喜歡我', 'heart'], ['find', '探索', 'search']];
 VIEWS.match = () => {
   const n = (S.likes || []).filter(x => x.status === 'pending').length, body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
-  return `${brandBar(`<button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定">${ic('sliders')}</button>`, false)}<h1 class="sr">配對</h1>
-    <div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>
+  return `<h1 class="sr">配對</h1>
+    <div class="mtabs"><div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div><button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定" title="理想型設定">${ic('sliders')}</button></div>
     ${V.mview ? matchOne() : body ? body() : `<div class="mrec">${matchDeck()}</div>`}`;
 };
 

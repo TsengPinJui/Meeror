@@ -451,11 +451,12 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .ideal .slider-l{color:var(--mute)}
 
 /* ---------- 配對 ---------- */
-.mmain{display:flex;margin:2px 12px 0;border-bottom:1px solid var(--line)}
+.mtabs{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:2px;padding:4px 8px 0 12px;background:var(--bg)}.mtabs::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}.mtabs .ibtn{flex:none}
+.mmain{flex:1;min-width:0;display:flex}
 .mmain button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:14px;white-space:nowrap;color:#51607a}
 .mmain svg{width:23px;height:23px}.mmain .dot{position:absolute;top:2px;left:calc(50% + 8px)}
 .mmain button.on{color:var(--blue);font-weight:700}
-.mmain button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--blue)}
+.mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--blue)}
 .mrec{display:flex;flex-direction:column;flex:1 0 auto}
 #view:has(.mrec){display:flex;flex-direction:column}
 #view:has(.mrec)>*{flex-shrink:0}
