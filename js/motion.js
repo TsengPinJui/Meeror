@@ -53,9 +53,9 @@ window.MEEROR_MOTION = (function () {
   }
 
   /* ---------- 換頁：進到更深的一層往左推進，返回往右；同層分頁只淡入 ---------- */
-  const DEPTH = { home: 0, persona: 0, match: 0, scripts: 0, chat: 0, chatroom: 1, rooms: 1, pmatch: 1, studio: 1, reviews: 2, waiting: 2, derive: 2, create: 2, edit: 3, reader: 3, summary: 3 };
+  const DEPTH = { home: 0, persona: 0, match: 0, scripts: 0, chat: 0, chatroom: 1, rooms: 1, pmatch: 1, studio: 1, reviews: 2, waiting: 2, derive: 2, create: 2, edit: 3, reader: 3, summary: 3, mcard: 4 };
   function page(view, from, to) {
-    if (beatEnd && to !== 'room' && to !== 'aistory') beatEnd(0); if (to === 'room' || to === 'intro' || from === null) return; if (from === 'room' || from === 'aistory') return leave(to === 'summary'); const a = DEPTH[from], b = DEPTH[to], d = a == null || b == null ? 0 : Math.sign(b - a);
+    if (beatEnd && to !== 'room' && to !== 'aistory') beatEnd(0); if (own || to === 'room' || to === 'intro' || from === null) return; if (from === 'room' || from === 'aistory') return leave(to === 'summary'); const a = DEPTH[from], b = DEPTH[to], d = a == null || b == null ? 0 : Math.sign(b - a);
     an(view, [{ opacity: 0, transform: d ? `translateX(${d * 28}px)` : 'none' }, { opacity: 1, transform: 'none' }], d ? { duration: 300 } : { duration: 160, easing: 'linear' });
   }
 
@@ -129,6 +129,31 @@ window.MEEROR_MOTION = (function () {
     const tap = () => end(350), end = ms => { clearTimeout(beatT); removeEventListener('pointerdown', tap, true); beatEnd = null; if (tip) tip.remove(); if (ms) beatT = setTimeout(() => root.classList.remove('beating'), ms); else root.classList.remove('beating'); };
     beatEnd = end; addEventListener('pointerdown', tap, true); beatT = setTimeout(() => end(0), 380 + n * step);
   }
+  /* 按鍵擴大成整個畫面，新的一頁再淡入；返回時整頁縮回按鍵。動畫時蓋住畫面，連點也只會執行一次。
+   * change 負責換頁，換完後 back 才去找按鍵，因為返回時按鍵所在的頁面是新畫出來的 */
+  let growing = false, own = false;
+  const shape = (r, w, h, rad) => `inset(${r.y}px ${w - r.x - r.w}px ${h - r.y - r.h}px ${r.x}px round ${rad})`, spot = (el, app) => { const a = app.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }; };
+  const rim = r => ({ x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 });   // 邊緣一圈亮線
+  const growBox = app => { const g = document.createElement('div'); g.className = 'growfx'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<i class="edge"></i><div class="fill"></div>'; app.append(g); return g; };
+  const swapPage = change => { own = true; try { change(); } finally { own = false; } };
+  async function grow(el, change) {
+    if (growing) return; if (!el || calm()) return change(); growing = true; const app = document.getElementById('app'), W = app.clientWidth, H = app.clientHeight, r = spot(el, app), rad = getComputedStyle(el).borderRadius, g = growBox(app), k = el.cloneNode(true);
+    k.removeAttribute('data-a'); k.tabIndex = -1; Object.assign(k.style, { position: 'absolute', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', margin: 0 }); g.querySelector('.fill').append(k);
+    try {
+      const o = { duration: 320, easing: 'cubic-bezier(.45,0,.1,1)', fill: 'both' }, f = [{ clipPath: shape(r, W, H, rad) }, { clipPath: shape({ x: 0, y: 0, w: W, h: H }, W, H, '0px') }];
+      an(k, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'linear', fill: 'both' }); an(g.querySelector('.edge'), [{ clipPath: shape(rim(r), W, H, rad) }, { clipPath: shape(rim({ x: 0, y: 0, w: W, h: H }), W, H, '0px') }], o); await over(an(g.querySelector('.fill'), f.map((x, i) => ({ ...x, backgroundColor: i ? '#0e0f12' : '#2a2b30' })), o)); swapPage(change);
+      await over(an(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'linear', fill: 'both' }));
+    } finally { g.remove(); growing = false; }
+  }
+  async function shrink(view, back, change) {
+    if (growing) return; if (calm()) return change(); growing = true; const app = document.getElementById('app'), W = app.clientWidth, H = app.clientHeight, g = growBox(app), k = view.cloneNode(true), p = spot(view, app), top = view.scrollTop;
+    k.removeAttribute('id'); k.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); k.inert = true; k.className = 'page'; Object.assign(k.style, { top: p.y - top + 'px', width: p.w + 'px' }); g.querySelector('.fill').append(k);
+    try {
+      swapPage(change); const el = back(); if (!el) return; const r = spot(el, app), o = { duration: 300, easing: 'cubic-bezier(.4,0,.15,1)', fill: 'both' }, f = [{ clipPath: shape({ x: 0, y: 0, w: W, h: H }, W, H, '0px') }, { clipPath: shape(r, W, H, getComputedStyle(el).borderRadius) }];
+      an(k, [{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'linear', fill: 'both' }); an(g.querySelector('.edge'), [{ clipPath: shape(rim({ x: 0, y: 0, w: W, h: H }), W, H, '0px') }, { clipPath: shape(rim(r), W, H, getComputedStyle(el).borderRadius) }], o); await over(an(g.querySelector('.fill'), f.map((x, i) => ({ ...x, backgroundColor: i ? '#2a2b30' : '#0e0f12' })), o));
+      await over(an(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'linear', fill: 'both' }));
+    } finally { g.remove(); growing = false; }
+  }
   /* 離開故事：畫面從黑裡亮起來，比進來快；到結算時慢一點，像片尾 */
   function leave(long) { if (calm()) return; const i = document.createElement('i'); i.className = 'veilfx night'; i.setAttribute('aria-hidden', 'true'); document.getElementById('app').append(i); over(an(i, [{ opacity: 1 }, { opacity: 0 }], { duration: long ? 900 : 380, easing: 'ease-out', fill: 'both' })).then(() => i.remove()); }
 
@@ -153,6 +178,6 @@ window.MEEROR_MOTION = (function () {
   const shake = el => an(el, [0, -5, 4, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
   const count = (el, a, b, ms) => { if (calm()) { el.textContent = b + '%'; return; } const t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)) + '%'; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
 
-  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, beat, skipped, ring, handoff, bubble, shake, count, onDragClose: () => {} };
+  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, grow, shrink, beat, skipped, ring, handoff, bubble, shake, count, onDragClose: () => {} };
   return api;
 })();

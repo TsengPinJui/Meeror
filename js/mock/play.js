@@ -6,7 +6,7 @@
  * 標「暫定」的是規格書還沒定案、先採用保守做法的地方，都集中在 RULES。
  * ===================================================================== */
 window.MOCK_PLAY = function (x) {
-  const { D, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf, openSession, closeSession, visibleUser, chatInvite, closingWith } = x;
+  const { friends, D, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf, openSession, closeSession, visibleUser, chatInvite, closingWith } = x;
   const db = () => x.db();
   const RULES = {
     MAX_PLAYERS: 2,                       // 已確認
@@ -227,7 +227,7 @@ window.MOCK_PLAY = function (x) {
     async finish(id, ended_by, story) {
       const l = live[id]; if (!l || l.as !== 'player') return null; const mate = l.solo ? null : l.room.seats[other(mySeat(l.room))];
       if (ended_by === 'player' && mate && !l.endOk) throw new Error('要雙方都同意才能結束');
-      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; } 
+      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; if (l.tryout) x.tryout = true; else if (x.ended_by !== 'partner_left') friends.finished(mate.user_id); save(); } 
       /* 玩完的故事先暫存，由玩家決定要不要保存。試玩也一樣 */
       if (s && story && (story.log || []).length) { db().ended[s.id] = { script: l.room.script_id, with: mate ? mate.name : '', mate_id: mate ? mate.user_id : '', log: clone(story.log), picks: clone(story.rounds || []), end: story.end || '', ended_by: x.ended_by, at: x.completed_at }; }
       delete db().progress[l.session]; drop(l.room); return s; },

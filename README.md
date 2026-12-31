@@ -26,6 +26,7 @@ js/tour.js            新手引導：在實際畫面上介紹各項功能，接�
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/profile.js          卡片編輯與查看別人的公開簡介
 js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯共用；樣式在 css/card.css
+js/friends.js          玩完後加朋友、點頭像看個人卡片、通知裡的朋友邀請；模擬後端在 js/mock/friends.js
 js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
 js/engine/persona-ai.js Persona 每日整理與理想型魔法棒的規則，瀏覽器與伺服器共用
 js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與紀錄的共用規則，瀏覽器與伺服器共用
@@ -117,6 +118,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | stories.inRoom / unsaved / peek | GET /chats/:id/stories、GET /me/unsaved-stories、POST /me/unsaved-stories/read | 聊天室裡的暫存故事、還沒保存的故事、保存前先讀 |
 | stories.list / get / save / remove | GET、POST /me/saved-stories、GET、DELETE /me/saved-stories/:id | 我的故事。保存的內容由伺服器自己產生，不採用前端送來的全文 |
 | stories.preview / setLink / chatLink / open / stopLink | POST …/preview、PUT …/link、POST …/chat-links、GET、DELETE /story-links/:id | 閱讀分享，只能讀。**劇本授權與遮蔽必須由後端檢查** |
+| friends.mate / add / respond / card | GET /play-sessions/:id/partner、POST /friends/requests、POST /friends/requests/:userId、GET /friends/:id/card | 玩完後加朋友。`status`：none｜sent｜received｜friend｜unavailable，**雙方都同意才成為朋友並開啟聊天室**。被略過時仍回傳 sent，不通知邀請的人。資格以完成紀錄檢查；封鎖或檢舉時一併取消，也不能再邀請或看卡片。卡片只含公開資料，並遵守本人與劇本作者的限制 |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
 
 理想型每項條件的格式：`{ condition_id, category, condition_type: range｜choice｜multi｜select｜tags｜shared｜text, selected_value, min_value, max_value, preference_level: must_have｜nice_to_have｜no_preference, is_public }`。畫面依 schema 產生，新增條件只要在 schema 加一筆；新增輸入類型才需要在 `js/app.js` 的 `ICTL` 加元件。`compat` 定義每個選項的可接受範圍（核心 1、可接受 0.8、邊界 0.5），對應表在 `js/mock/data.js`，為暫定值。標籤用 `aliases` 合併同義詞。無偏好、沒有內容或選「不限／都可以」的條件不參與篩選與計分。
@@ -201,6 +203,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 相容度：依理想型篩選，放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離、年薪依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里、年薪 20 萬元），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝雙方理想型 70%＋雙方公開的個人簡介 30%，一邊沒有資料就只看另一邊。雙方理想型分成「對方符合我」與「我符合對方」，各自以必要條件 2、加分條件 1 計算，再取幾何平均；未知與「不限」不列入。個人簡介比對興趣（3）、簡介文字、最近、破冰話題與「和我相處」等自填欄位（2）、個人標籤（1），兩邊都有的項目才列入。以上權重都是暫定值。**簡介目前用關鍵字、同義詞與標籤比對，沒有使用 AI，看不懂用字不同但意思相近的內容。** 不讀 Persona 私人資料；喜歡的劇本類型屬於劇本契合度，不列入。對方沒有公開的條件仍用於篩選與計分，但不會出現在推薦依據、細項或數量裡。推薦依據只寫實際算進去的項目。這套分數和劇本契合度分開，互不讀取。
 - 立體人體：即時繪製的 3D 模型，會緩慢轉動，也能左右拖曳。男藍、女紫，其他或不透露為青白。只有 AI 更新 Persona 或個人簡介更新時掃描一次（`scanBody()`）。模型由 MakeHuman 基礎人體（CC0）調整而成。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
+- 創作頁：點劇本庫的「創作」鍵，從按鍵擴大成整個畫面再淡入，返回時縮回按鍵（`js/motion.js` 的 `grow` 與 `shrink`）。從其他入口進來用一般換頁，關閉動態效果時直接切換。
 - 自動輪播：首頁今日精選與劇本頁大卡共用同一套。大卡的內容是目前分頁與篩選的結果，點封面開啟劇本詳情。暫定每 5 秒換一張，播完回到第一張；碰到、滑動、滑鼠停留、鍵盤操作或開著面板時暫停，離開頁面、切到背景、系統設定減少動態效果或只有一本時不播放。兩處都沒有暫停鍵，按住或滑動就會停。劇本庫的大卡是滿版，右側不露出下一張，底部淡入背景，短進度條疊在封面內左下角。
 - 劇本庫「依關係階段」：每個階段三張一組，中間最大、兩側稍小，左右滑動前後循環，不自動輪播。點中間的封面打開劇本，點兩側先移到中間，鍵盤用左右鍵。1 部放中間；2 部不循環也不重複。其他分區是一排封面。
 - 劇本庫篩選：分頁（為你推薦、雙人共遊、單人、收藏）、類型、我玩過三層可以同時套用，切換分頁會保留類型。類型與「我玩過」在漏斗圖示的篩選面板裡。「我玩過」包含還沒玩完的劇本。

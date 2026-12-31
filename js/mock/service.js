@@ -463,9 +463,9 @@ window.MockApi = (function () {
   }
   const line = (c, l) => l.who === 'mine' ? twinSay(c, l.t) : addRow(c, { sender_id: mateId(c), content: { text: l.t }, by_twin: true });
   const setMode = (c, mode) => { const act = R.modeAction(c.mode, mode); c.mode = mode; if (act) note(c, { action: act }); };
-  function startChat(name, hue) {
+  function startChat(name, hue, hello) {
     let c = db.chats.find(x => x.type === 'human' && x.name === name); if (c) return c;
-    const on = db.twin.autoChat !== false && !twinOff(), l = clone(D.twinOpening).map(m => Object.assign(m, { t: m.t.replace('{name}', name) })), at = new Date().toISOString();
+    const on = db.twin.autoChat !== false && !twinOff(), l = clone(D.twinOpening).map(m => Object.assign(m, { t: m.t.replace('{name}', name) })); if (hello && l[0]) l[0].t = hello; const at = new Date().toISOString();
     c = { id: 'c' + Date.now(), type: 'human', userId: personId(name), name, hue: hue || 200, mode: db.twin.autoChat !== false ? 'watch' : 'takeover', partnerTwin: true, created_at: at, read_at: at, script: on ? l : [] };
     db.chats.unshift(c); if (on) line(c, l.shift()); save(); return c;
   }
@@ -475,7 +475,8 @@ window.MockApi = (function () {
     send: (id, msg) => api.chat.send(id, msg), find: inviteOf,
     mark: (id, status, room_id) => { const x = inviteOf(id); if (!x) return; if (x.chat.closing_at && status === 'accepted') throw new Error(R.CLOSING); x.msg.status = status; if (room_id) x.msg.room_id = room_id; save(); emit('chat:' + x.chat.id, { type: 'invite', invite_id: id, status, room_id: x.msg.room_id }); }
   };
-  const play = window.MOCK_PLAY({ D, db: () => db, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need: (id, right) => { const w = need(id, right); if (w.engine === 'ai') throw new Error('AI 劇本還不支援房間大廳與找玩伴，請從劇本頁開始'); return w; }, storyOf: id => storyOf(id, work(id)), openSession, closeSession, chatInvite, closingWith: (id, name) => { const c = chatWith(id, name); return !!c && !!c.closing_at; }, listed: w => listed(w) && w.engine !== 'ai', publicProfile: R.publicProfile, visibleUser: id => !(db.blocked || []).includes(id) });
+  const friends = window.MOCK_FRIENDS({ D, db: () => db, save, clone, wait, emit, later, visible, isMatched, chatWith: (id, name) => chatWith(id, name), startChat, publicProfile: R.publicProfile, hideProfiles: id => !!((work(id) || {}).match_limits || {}).hide_profiles });
+  const play = window.MOCK_PLAY({ friends, D, db: () => db, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need: (id, right) => { const w = need(id, right); if (w.engine === 'ai') throw new Error('AI 劇本還不支援房間大廳與找玩伴，請從劇本頁開始'); return w; }, storyOf: id => storyOf(id, work(id)), openSession, closeSession, chatInvite, closingWith: (id, name) => { const c = chatWith(id, name); return !!c && !!c.closing_at; }, listed: w => listed(w) && w.engine !== 'ai', publicProfile: R.publicProfile, visibleUser: id => !(db.blocked || []).includes(id) });
 
   /* ---------- 聊天室是故事的暫存空間：退出後 72 小時關閉 ---------- */
   const T = window.MeerorEngine.stories, chatWith = (id, name) => db.chats.find(c => c.type === 'human' && (c.userId ? c.userId === id : c.name === name)), mateOf = p => p.mate_id || personId(p.with) || (p.with ? 'name:' + p.with : '');
@@ -582,7 +583,7 @@ window.MockApi = (function () {
       async get() { return clone(db.onboarding || (db.interests && db.interests.skipped ? { persona: 'done', stories: 'skipped' } : null)); },
       async save(d) { db.onboarding = clone(d); save(); return true; }
     },
-    home: { async feed() { return clone(D.feed); }, async notifications() { closeDue(); return db.chats.filter(c => c.closing_at && !(db.blocked || []).includes(c.userId)).map(c => { const n = shelfRows().filter(x => x.room_id === c.id).length; return { t: `和${c.name}的聊天室還有 ${T.leftText(c.closing_at)}關閉${n ? `，裡面有 ${n} 個暫存的故事` : ''}`, time: '關閉前可以保存或下載', chat: c.id }; }).concat(clone(D.notifications)); }, 
+    home: { async feed() { return clone(D.feed); }, async notifications() { closeDue(); return friends.received().concat(db.chats.filter(c => c.closing_at && !(db.blocked || []).includes(c.userId)).map(c => { const n = shelfRows().filter(x => x.room_id === c.id).length; return { t: `和${c.name}的聊天室還有 ${T.leftText(c.closing_at)}關閉${n ? `，裡面有 ${n} 個暫存的故事` : ''}`, time: '關閉前可以保存或下載', chat: c.id }; }), clone(D.notifications)); }, 
       /* 還沒玩完的私人故事，最近玩的在前面，round 是目前第幾輪。輪數沒有上限，不提供總數 */
       async continueStories() {
         closeDue(); return Object.entries(db.progress).sort((a, b) => a[1].at < b[1].at ? 1 : -1).map(([sid, p]) => {
@@ -798,6 +799,7 @@ window.MockApi = (function () {
       async canShare(script) { const w = work(script); return !!w && rights(w).share; },
       async member(id) { closeDue(); return db.chats.some(c => c.id === id); }
     },
+    friends: friends.api,
     safety: {
       async listBlocked() {
         await wait(100);
@@ -811,7 +813,7 @@ window.MockApi = (function () {
         await wait(120);
         db.blocked = db.blocked || [];
         if (!db.blocked.includes(userId)) db.blocked.push(userId);
-        save();
+        friends.drop(userId);
         return { ok: true };
       },
       async unblock(userId) {
@@ -824,7 +826,7 @@ window.MockApi = (function () {
         await wait(180);
         db.reports = db.reports || [];
         db.reports.push({ userId, reason, details: String(details || '').slice(0, 1000), createdAt: new Date().toISOString() });
-        save();
+        friends.drop(userId);
         return { ok: true, receipt: 'MR-' + Date.now().toString(36).toUpperCase() };
       }
     },
