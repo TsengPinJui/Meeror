@@ -181,7 +181,7 @@ window.MEEROR_PLAY = function (C) {
   };
   SHEETS.roomMenu = () => {
     const R = V.room, pub = R.type === 'public', sc = R.scene;
-    return `<h3>房間</h3><p class="small mute">${R.solo ? '單人劇本' : pub ? '公開房間：開放觀戰、投票與留言' : '私人房間：只有受邀玩家，不開放觀戰'}。</p>
+    return `<h3>故事選單</h3><p class="small mute">${R.solo ? '單人劇本' : pub ? '公開房間：開放觀戰、投票與留言' : '私人房間：只有受邀玩家，不開放觀戰'}。</p>
       ${R.solo ? '' : `<ul class="sstate">${R.seats.map((p, i) => `<li><span>玩家 ${'AB'[i]}・${p ? esc(p.name) + (p.owner ? '（房主）' : '') : '空位'}</span><b>${p ? esc(p.role) : ''}</b></li>`).join('')}</ul><p class="note">房主只負責邀請、審核接替和關閉房間。劇情由玩家 A、B 平等決定。</p>`}
       ${pub ? swRow('遮蔽觀戰留言', '兩個頻道都不顯示觀戰者的留言', R.hideComments, 'hideComments') : ''}
       ${R.as === 'player' && !R.solo && !R.tryout ? swRow('逾時由我的 Twin 代選', '只在這個房間有效。關閉時，逾時由同伴決定', R.twin, 'roomTwin') : ''}

@@ -62,3 +62,7 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 .cwrap .cover .in{padding:22px 18px 46px;background:linear-gradient(0deg,var(--deep) 3%,rgba(8,10,18,.8) 34%,rgba(8,10,18,0) 66%)}
 .cwrap .dots{position:absolute;left:18px;right:18px;bottom:18px;margin:0;gap:4px;justify-content:flex-start;pointer-events:none}
 .cwrap .dots i{flex:0 1 9px;height:4px;border-radius:2px;background:rgba(255,255,255,.32);transition:flex-basis .2s,background .2s}.cwrap .dots i.on{flex-basis:20px;background:var(--paper)}
+/* 「創作」鍵擴大成整個畫面，程式在 js/motion.js 的 grow 與 shrink */
+.growfx{position:absolute;inset:0;z-index:47;overflow:hidden;touch-action:none}.growfx .edge,.growfx .fill{position:absolute;inset:0}.growfx .edge{background:rgba(255,255,255,.3)}.growfx .fill{background:#0e0f12;transform:none}
+.growfx .page{position:absolute;left:0;overflow:hidden;color:#fff}
+.growfx .page .lib{background:none}
