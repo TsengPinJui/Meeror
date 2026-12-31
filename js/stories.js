@@ -37,7 +37,7 @@ window.MEEROR_STORIES = function (C) {
   async function reload() { if (V.route === 'chatroom') await loadChat(V.chat); if (V.route === 'mystories') await fill(); }
   const strip = c => {
     const l = c.stories || [], at = c.meta.closing_at, un = l.filter(x => x.status !== 'waiting' && (!x.record_id || x.stale));
-    return `${at ? `<div class="skclose" role="status"><p><b>${c.meta.left_by === 'me' ? '你已退出' : esc(c.meta.name) + '已退出'}，聊天室還有 ${left(at)}關閉</b><span>關閉後，聊天內容和沒保存的故事都會刪除。${un.length ? `還有 ${un.length} 個故事沒保存。` : l.length ? '故事都保存好了。' : ''}</span></p>${un.length ? '<button class="btn sm" data-a="skAll">全部保存</button>' : ''}</div>` : ''}
+    return `${at ? `<div class="skclose" role="status"><p><b>${c.meta.gone ? '對方已註銷帳號' : c.meta.left_by === 'me' ? '你已退出' : esc(c.meta.name) + '已退出'}，聊天室還有 ${left(at)}關閉</b><span>關閉後，聊天內容和沒保存的故事都會刪除。${un.length ? `還有 ${un.length} 個故事沒保存。` : l.length ? '故事都保存好了。' : ''}</span></p>${un.length ? '<button class="btn sm" data-a="skAll">全部保存</button>' : ''}</div>` : ''}
       ${l.length ? `<div class="skbar" data-keep="skbar" role="group" aria-label="這個聊天室的故事">${l.map(x => `<button data-a="skItem" data-v="${esc(x.id)}" aria-label="${esc(x.title)}，${esc(state(x))}${x.record_id && !x.stale ? '，已保存' : ''}">${th(x.script_id)}<span><b>${esc(x.title)}</b><small>${esc(state(x))}</small></span>${x.record_id && !x.stale ? `<i class="skok">${ic('starf')}</i>` : ''}</button>`).join('')}</div>` : ''}`;
   };
   A.skAll = attempt(async () => { const c = V.chat, l = c.stories.filter(x => x.status !== 'waiting' && (!x.record_id || x.stale)); for (const x of l) await save(x.kind, x.id); await loadChat(c); render(); toast(`已保存 ${l.length} 個故事`); });
@@ -57,10 +57,11 @@ window.MEEROR_STORIES = function (C) {
   A.skDrop = attempt(async () => { await X.discard(V.sheet.x.id); V.sheet = null; await reload(); render(); toast('已刪除'); });
 
   /* 退出 */
-  const leaveBtns = s => { const c = V.chat && V.chat.meta; return !c || s.blocked || c.closing_at ? '' : `<button class="btn ghost block" data-a="skLeaveAsk">${ic('back')}退出聊天室</button>${API.isMock ? '<button class="btn line block" data-a="skSimLeave">測試用：讓對方退出</button>' : ''}`; };
+  const leaveBtns = s => { const c = V.chat && V.chat.meta; return !c || s.blocked || c.closing_at ? '' : `<button class="btn ghost block" data-a="skLeaveAsk">${ic('back')}退出聊天室</button>${API.isMock ? '<button class="btn line block" data-a="skSimLeave">測試用：讓對方退出</button><button class="btn line block" data-a="skSimGone">測試用：讓對方註銷帳號</button>' : ''}`; };
   A.skLeaveAsk = attempt(async () => { await loadChat(V.chat); sheet({ k: 'skLeave', n: (V.chat.stories || []).filter(x => !x.record_id || x.stale).length }); });
   SHEETS.skLeave = s => `<h3>退出和${esc(V.chat.meta.name)}的聊天室？</h3><p class="small">退出後，雙方都不能再傳訊息或繼續一起玩。聊天室會在 ${T.CLOSE_HOURS} 小時後關閉，聊天內容和沒保存的故事都會刪除。</p>${s.n ? `<p class="small" style="margin-top:8px"><b>還有 ${s.n} 個故事沒有保存</b>，關閉前都可以保存或下載。</p>` : ''}<p class="note" style="margin-top:8px">退出後不能取消。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="skLeave">確定退出</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
   A.skLeave = attempt(async () => { await API.chat.leave(V.chat.meta.id); });
+  A.skSimGone = attempt(async () => { await API.chat.simulateGone(V.chat.meta.id); await C.PLAY.refreshMates(); });
   A.skSimLeave = attempt(async () => { await API.chat.simulateLeave(V.chat.meta.id); });
   /* 聊天室開始倒數或已經關閉。在 API 呼叫之後由推播通知，沒有推播時由列表更新 */
   async function onRoom(e) {

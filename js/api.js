@@ -58,6 +58,7 @@
       oauth: async provider => { location.href = C.API_BASE_URL + '/auth/oauth/' + provider; },     // google｜apple，導向第三方登入
       forgot: email => req('POST', '/auth/password/forgot', { email }),
       logout: async () => { setToken(null); },
+      deleteAccount: async () => { await req('DELETE', '/me'); setToken(null); },   // 註銷：帳號和所有資料都刪除，成功後才登出
       me: () => token ? req('GET', '/me') : Promise.resolve(null)
     },
     persona: {
@@ -70,7 +71,7 @@
       organize: () => Promise.resolve({ status: 'server' }),                      // 每日整理由伺服器排程執行，畫面只讀結果（get 的 learned 與 digest）
       forget: id => req('DELETE', '/persona/learned/' + encodeURIComponent(id)),  // 刪掉一則從聊天整理的內容，回傳 Persona
       deleteMemory: () => req('DELETE', '/twin/memory'),
-      deleteAll: () => req('DELETE', '/me')
+      deleteAll: () => req('DELETE', '/me/data')                                // 只清空內容，帳號保留
     },
     /* 個人簡介：給別人看的資料，和 Persona 分開。draft 是沒填時依公開 Persona 欄位代擬的內容 */
     profile: { get: () => req('GET', '/profile'), saveDraft: d => req('PUT', '/profile/draft', d), dropDraft: () => req('DELETE', '/profile/draft'), publish: () => req('POST', '/profile/publish'), compose: d => req('POST', '/profile/compose', d), preview: async () => req('GET', '/users/' + encodeURIComponent(await meId()) + '/profile'), of: id => req('GET', '/users/' + encodeURIComponent(id) + '/profile') },
@@ -220,10 +221,12 @@
 
   /* 劇本創作與 AI 遊玩（js/engine/）。介面由 ROUTES 產生，伺服器版與瀏覽器版相同。
    * 有 STUDIO_API_URL 或正式後端時呼叫伺服器；都沒有時，引擎直接在瀏覽器執行，資料存在這台裝置，AI 使用開啟者的 Claude */
+  /* 清空內容或註銷時，劇本創作與保存的故事也要一起清掉 */
+  const onWipe = clear => [['persona', 'deleteAll'], ['auth', 'deleteAccount']].forEach(([k, f]) => { const wipe = window.Api[k][f]; window.Api[k][f] = async () => { await wipe(); await clear(); return { ok: true }; }; });
   const E = window.MeerorEngine, H = E.stories; let studioStore = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
   if (!remote) {
-    const store = studioStore = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } }), wipe = window.Api.persona.deleteAll;
-    window.Api.studio = svc.forUser('me'); window.Api.persona.deleteAll = async () => { store.clear(); return wipe(); };
+    const store = studioStore = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } });
+    window.Api.studio = svc.forUser('me'); onWipe(() => store.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
     const session = async () => { const r = await fetch(remote + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: C.STUDIO_ACCESS_CODE || '' }) }), d = await r.json(); if (!r.ok) throw Object.assign(new Error(d.error), { user: true }); own = d.token; try { localStorage.setItem('meeror.studio.token', own); } catch (e) {} };
@@ -247,9 +250,9 @@
       canShare: (u, id) => shelf.canShare(id), member: (u, id) => shelf.member(id)
     } });
     window.Api.stories = { ...lib.forUser('me'), discard: id => shelf.discard(id) };
-    window.Api.realtime.subscribe('chats', e => { if (e.type === 'closed') lib.system.roomClosed(e.room_id).catch(console.error); });
+    window.Api.realtime.subscribe('chats', e => { if (e.type === 'gone') lib.system.renameMate('me', e.was, e.name).catch(console.error); if (e.type === 'closed') lib.system.roomClosed(e.room_id).catch(console.error); });
     /* 註冊新帳號時，模擬資料會重來，前一位使用者保存的故事也要一起清掉 */
     const signup = window.Api.auth.signup; window.Api.auth.signup = async d => { const r = await signup(d); for (const x of await lib.api.list('me')) await lib.api.remove('me', x.id); return r; };
-    if (!studioStore) { const wipe = window.Api.persona.deleteAll; window.Api.persona.deleteAll = async () => { store.clear(); return wipe(); }; }
+    if (!studioStore) onWipe(() => store.clear());
   }
 })();

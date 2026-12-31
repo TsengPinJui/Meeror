@@ -127,7 +127,12 @@
       }
     };
     /* 聊天室關閉時呼叫：那間聊天室的閱讀權限一起失效。已保存的故事不動 */
-    const system = { async roomClosed(room) { const l = await store.find('story_links', { room_id: room }); if (l.length) await store.batch(l.map(x => ({ del: 'story_links', id: x.id }))); return l.length; } };
+    const system = { async roomClosed(room) { const l = await store.find('story_links', { room_id: room }); if (l.length) await store.batch(l.map(x => ({ del: 'story_links', id: x.id }))); return l.length; },
+      /* 一起玩過的人註銷：自己保存的故事留著，對方的名字換掉 */
+      async renameMate(u, was, now) {
+        const swap = w => w === was ? now : String(w || '').startsWith(was + '・') ? now + w.slice(was.length) : w, l = (await store.find('story_records', { owner_id: u })).filter(r => (r.mates || []).includes(was));
+        if (l.length) await store.batch(l.map(r => put('story_records', { ...r, mates: r.mates.map(swap), content: r.content.map(c => c.who ? { ...c, who: swap(c.who) } : c) }))); return l.length;
+      } };
     return { api, system, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   }
   return { dateText, TABLES, INDEX, ROUTES, CLOSE_HOURS, closingAt, isDue, leftText, fromTree, fromAI, shareView, myPicks, endText, toText, fileName, scrub, create };
