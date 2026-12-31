@@ -559,7 +559,7 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .mstat{position:absolute;z-index:1;top:12px;left:12px;padding:3px 10px;border-radius:999px;background:rgba(10,14,32,.62);font-size:12.5px;font-weight:700}
 /* 精選：完整一張加下一張的一小部分 */
 .mtop{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 18px;scrollbar-width:none}.mtop::-webkit-scrollbar{display:none}
-.mtop .mtile{flex:none;width:calc((100% - 12px)/1.25);height:calc(var(--fh) - 30px);max-height:680px;scroll-snap-align:start}.mtop .mt-in b{font-size:26px}
+.mtop .mtile{flex:none;width:calc((100% - 12px)/1.15);height:calc(var(--fh) - 30px);max-height:680px;scroll-snap-align:start}.mtop .mt-in b{font-size:26px}
 /* 喜歡我：一個畫面 2×2 */
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mgrid .mtile{height:calc((var(--fh) - 42px)/2)}
 /* 探索：一個畫面兩個完整、第三個露出一部分 */
