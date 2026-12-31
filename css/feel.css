@@ -22,3 +22,22 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
 .mmain button.on::after,.libtabs .tabs button.on::after{transform:translateX(var(--sx,0)) scaleX(var(--sw,1));transform-origin:0 50%}
 .tabs button.mix{--off:transparent;background:color-mix(in srgb,var(--blue) var(--q),var(--off));color:color-mix(in srgb,#fff var(--q),var(--ofc,#1f2a40));transition:none}
 .plight .tabs button.mix{--off:#ecf2fe}.dark .tabs button.mix{--ofc:#cdd6ea;background:color-mix(in srgb,var(--blue) var(--q),transparent);color:color-mix(in srgb,#fff var(--q),var(--ofc))}
+
+/* 底部導覽列：換分頁時每個圖示做自己的小動作（app.js 換分頁時加上 fx-nav，500 毫秒後拿掉） */
+@media (prefers-reduced-motion:no-preference){
+#nav [data-v=home] .fx-nav{transform-origin:50% 88%;animation:navhop .44s ease-out}
+#nav [data-v=match] .fx-nav{animation:navbeat .48s ease-out}
+#nav :is([data-v=scripts],[data-v=chat],[data-v=persona]) .fx-nav{animation:none}
+#nav [data-v=scripts] .fx-nav path{transform-box:view-box;transform-origin:4px 10px;animation:navclap .42s ease-out}
+#nav [data-v=chat] .fx-nav .cut{animation:navdot .28s ease-in-out backwards}#nav [data-v=chat] .fx-nav .cut:nth-of-type(3){animation-delay:.08s}#nav [data-v=chat] .fx-nav .cut:nth-of-type(4){animation-delay:.16s}
+#nav [data-v=persona] .fx-nav circle{animation:navnod .42s ease-out}
+}
+#nav svg{overflow:visible}
+@keyframes navhop{20%{transform:scale(1.1,.84)}50%{transform:translateY(-3.5px) scale(.96,1.06)}78%{transform:scale(1.05,.94)}}
+@keyframes navclap{50%{transform:rotate(-24deg);animation-timing-function:ease-in}75%{transform:rotate(2deg)}}
+@keyframes navbeat{20%{transform:scale(1.2)}42%{transform:scale(.95)}62%{transform:scale(1.12)}}
+@keyframes navdot{40%{transform:translateY(-3px)}}
+@keyframes navnod{35%{transform:translateY(2.6px)}70%{transform:translateY(-.8px)}}
+
+/* 劇本庫分頁的光條：底下一條亮線，光往上照到選取的字 */
+.tale .libtabs .tabs button.on::after{height:36px;pointer-events:none;border-radius:3px;background:linear-gradient(var(--paper),var(--paper)) 0 100%/100% 3px no-repeat,radial-gradient(50% 100% at 50% 100%,rgba(241,238,232,.34),transparent)}

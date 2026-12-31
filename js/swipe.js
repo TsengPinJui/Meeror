@@ -24,6 +24,7 @@ window.MEEROR_SWIPE = function (C) {
   function paint(p, d) {
     if (!calm()) body(p).forEach(e => { e.style.translate = d ? d + 'px 0' : ''; });
     const a = tab(p, p.on), k = next(p, d), b = k && tab(p, k), q = b ? Math.min(1, Math.abs(d) / view.clientWidth) : 0; if (!a) return;
+    if (b && p.bar === '.libtabs') { const m = M.beam(b.offsetLeft - a.offsetLeft, a.offsetWidth, b.offsetWidth, q, a.offsetWidth); a.style.setProperty('--sx', m.x + 'px'); a.style.setProperty('--sw', m.s); return; }   // 光條，和點分頁時一樣
     if (p.line) { a.style.setProperty('--sx', b ? q * (b.offsetLeft - a.offsetLeft) + 'px' : '0px'); a.style.setProperty('--sw', b ? 1 + q * (b.offsetWidth / a.offsetWidth - 1) : 1); return; }
     p.tabs.forEach(x => { const t = tab(p, x); if (t) { t.classList.toggle('mix', !!q && (t === a || t === b)); t.style.setProperty('--q', Math.round((t === a ? 1 - q : q) * 100) + '%'); } });
   }

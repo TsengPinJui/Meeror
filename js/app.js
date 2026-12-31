@@ -20,7 +20,7 @@ const IC = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
   heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
   clap: '<rect x="3" y="10" width="18" height="11" rx="2.5"/><path d="M3.4 7.2 18.8 3.4l.8 3L4.2 10.2z"/><path class="cut" d="M8 6.2l2.4 2.4M13 5l2.4 2.4"/>',
-  chat: '<path d="M12 4c-5 0-9 3.3-9 7.6 0 2.4 1.3 4.5 3.3 5.9L5.6 21l4-2.1c.8.2 1.6.2 2.4.2 5 0 9-3.2 9-7.5S17 4 12 4z"/><path class="cut" d="M8.3 11.6h.01M12 11.6h.01M15.7 11.6h.01" stroke-width="2.4"/>',
+  chat: '<path d="M12 4c-5 0-9 3.3-9 7.6 0 2.4 1.3 4.5 3.3 5.9L5.6 21l4-2.1c.8.2 1.6.2 2.4.2 5 0 9-3.2 9-7.5S17 4 12 4z"/><path class="cut" d="M8.3 11.6h.01" stroke-width="2.4"/><path class="cut" d="M12 11.6h.01" stroke-width="2.4"/><path class="cut" d="M15.7 11.6h.01" stroke-width="2.4"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path class="cut" d="M4 7l8 6.5L20 7"/>',
   eyeoff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
   arrow: '<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>',
