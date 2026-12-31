@@ -91,7 +91,7 @@ window.MockApi = (function () {
   });
   /* 舊版的聊天內容放在 chats[].msgs，搬到獨立的 messages（ChatMessage），並補上 Twin 活動 */
   db.messages = db.messages || []; db.activity = db.activity || []; db.aiMemories = db.aiMemories || [];
-  db.chats.forEach(split);
+  db.chats.forEach(split); seedFlowers();
   db.twin = R.cleanTwin(db.twin); db.profile = db.profile || R.blankProfile((db.user || {}).name);
   /* 改版後的預設隱私比較嚴格。只收緊還停在舊預設的欄位，使用者自己調整過的不動 */
   if (had && db.privacy !== 2) {
@@ -122,6 +122,15 @@ window.MockApi = (function () {
     const log = start.lines.map(l => l.who === 'host' ? { cls: 'host', who: '主持人', t: l.t } : { cls: '', who: mate, t: l.t }).concat({ cls: 'me', who: '你・' + st.roles.me, t: texts[first] }, { cls: '', who: mate, t: texts[first] }, { cls: 'sys', t: '你們意見一致：' + texts[first] },
       st.nodes[node].lines.map(l => l.who === 'host' ? { cls: 'host', who: '主持人', t: l.t } : { cls: '', who: mate, t: l.t }));
     return { ['ps-' + script_id]: { script: script_id, with: st.partner, node, log, picks: [{ me: first, others: [{ name: st.partner, role: st.roles.partner, idx: first }], decided: first, rule: '你們意見一致', texts }], at: '2026-12-29T12:00:00Z' } };
+  }
+  /* 示範：送花給我的人先傳來的訊息。每個人只建立一次 */
+  function seedFlowers() {
+    db.likesIn.filter(l => l.kind === 'flower' && !l.seeded).forEach(l => {
+      l.seeded = true; const p = D.candidates.find(c => c.id === l.from), msgs = (D.likesReceived.find(x => x.from === l.from) || {}).msgs || [];
+      if (!p || db.matches.some(m => m.userId === p.id) || db.chats.some(c => c.type === 'human' && (c.userId === p.id || c.name === p.name))) return;
+      const t = i => new Date(Date.now() - (40 - i) * 6e4).toISOString(), c = { id: 'fl-' + p.id, type: 'human', userId: p.id, name: p.name, hue: p.hue, mode: 'takeover', partnerTwin: false, created_at: t(0), read_at: '', script: [], flower: { by: 'mate', at: t(0), sent: msgs.length } };
+      db.chats.push(c); msgs.forEach((text, i) => db.messages.push(R.message({ room_id: c.id, sender_id: p.id, content: { text }, sent_at: t(i + 1) })));
+    });
   }
   function fresh() {
     return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], digest: { day: PA.shift(PA.dayOf(Date.now()), -1), since: new Date().toISOString(), at: null, learned: [], tries: 0 }, persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
@@ -247,7 +256,7 @@ window.MockApi = (function () {
         bio: pub.bio, common, score, profile: pub,
         reasons,
         conditions: { theyFitMe: { must, nice }, iFitThem: open },
-        action: swipe ? swipe.action : null, flower: !!(swipe && swipe.gift === 'flower')
+        action: swipe ? swipe.action : null, flower: !!(swipe && swipe.gift === 'flower'), room_id: swipe && swipe.gift === 'flower' && (flowerRoom(c.id, 'me') || {}).id || null
       },
       blockedByMust: must.concat(back.must).some(x => x.status === 'no' && !x.relaxed)
     };
@@ -293,7 +302,7 @@ window.MockApi = (function () {
     let l, can, cards; const load = () => { l = computeMatches().results; can = dealable(l); const top = db.daily.ids; cards = db.deck.ids.map(id => l.find(c => c.id === id)).filter(c => c && !c.action && !isMatched(c.id) && (!top.includes(c.id) || can.some(x => x.id === c.id))); };
     load(); if (!cards.length && !db.deck.done.length && can.length) { deal(); load(); }
     const who = id => D.candidates.find(c => c.id === id); db.deck.done = db.deck.done.filter(x => who(x.id) && visible(who(x.id)));
-    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, flower: !!x.flower, status: x.status })), more: can.filter(c => !cards.some(x => x.id === c.id)).length, passed: db.swipes.filter(x => x.action === 'pass' && within(x.at)).length };
+    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, flower: !!x.flower, status: isMatched(x.id) ? 'matched' : x.status, talked: ((flowerRoom(x.id, 'me') || {}).flower || {}).sent > 0 })), more: can.filter(c => !cards.some(x => x.id === c.id)).length, passed: db.swipes.filter(x => x.action === 'pass' && within(x.at)).length };
   }
   function likedMe() {
     const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
@@ -301,7 +310,7 @@ window.MockApi = (function () {
       const c = D.candidates.find(x => x.id === id); if (!c || !visible(c)) return null;
       const m = db.matches.find(x => x.userId === id), card = profile(c).card;
       if (!m && db.swipes.some(s => s.to === id && s.action === 'pass')) return null;
-      return { user: card, status: m ? 'matched' : 'pending', kind: (db.likesIn.find(l => l.from === id) || {}).kind || 'like', at: (m || db.likesIn.find(l => l.from === id)).at };
+      return { user: card, status: m ? 'matched' : 'pending', kind: (db.likesIn.find(l => l.from === id) || {}).kind || 'like', ...(r => r && !m ? { room_id: r.id, message: rowsOf(r).length ? chatPreview(r) : '' } : {})(flowerRoom(id, 'mate')), at: (m || db.likesIn.find(l => l.from === id)).at };
     }).filter(Boolean);
   }
 
@@ -446,7 +455,25 @@ window.MockApi = (function () {
   /* Twin 代聊：旁觀與協作補充算開，真人接管與暫停算關。總設定由各聊天室推算，
      全部一致時記在 twin.autoChat，混合（自訂）時沿用上一次的全開或全關，決定新配對的預設 */
   const twinOn = c => c.mode === 'watch' || c.mode === 'assist', twinOff = () => !!(db.twin.paused || db.twin.revoked);
-  function syncAuto() { const l = db.chats.filter(c => c.type === 'human' && !c.closing_at && !(db.blocked || []).includes(c.userId)); if (l.length && l.every(twinOn)) db.twin.autoChat = true; else if (l.length && !l.some(twinOn)) db.twin.autoChat = false; }
+  /* 送花後先開的聊天室，c.flower 是 { by: me｜mate, at, sent }，配對成功就拿掉。收花的人略過後，這間聊天室在自己的列表隱藏，不告訴對方 */
+  const flowerRoom = (id, by) => db.chats.find(c => c.userId === id && c.flower && c.flower.by === by);
+  const flowerHidden = c => !!c.flower && c.flower.by === 'mate' && db.swipes.some(s => s.to === c.userId && s.action === 'pass');
+  function sendFlower(p, renew) {
+    let c = chatWith(p.id, p.name); const f = { by: 'me', at: nowIso(), sent: 0 };
+    if (c) { if (c.flower && renew) { c.flower = f; save(); } return c; } if (!renew) return null;
+    c = { id: 'c' + Date.now(), type: 'human', userId: p.id, name: p.name, hue: p.hue, mode: 'takeover', partnerTwin: false, created_at: f.at, read_at: f.at, script: [], flower: f }; db.chats.unshift(c); save(); return c;
+  }
+  /* 對方本人回應，視同配對成功 */
+  function flowerMatch(c) {
+    delete c.flower; if (!isMatched(c.userId)) db.matches.push({ id: 'm' + Date.now(), userId: c.userId, at: nowIso() }); save();
+    emit('matches', { type: 'matched', user_id: c.userId, name: c.name, room_id: c.id });
+  }
+  /* 示範：在線上的人收到兩則訊息後會回應，其他人維持等待 */
+  function flowerAnswer(c) {
+    const p = D.candidates.find(x => x.id === c.userId); if (!p || !p.online || !c.flower || c.flower.by !== 'me' || c.closing_at || !visible(p) || turnedDown(p.id)) return;
+    const row = addRow(c, { sender_id: p.id, content: { text: D.flowerReply } }); emit('chat:' + c.id, { type: 'message', msg: viewOf(c, row) }); flowerMatch(c);
+  }
+  function syncAuto() { const l = db.chats.filter(c => c.type === 'human' && !c.closing_at && !c.flower && !(db.blocked || []).includes(c.userId)); if (l.length && l.every(twinOn)) db.twin.autoChat = true; else if (l.length && !l.some(twinOn)) db.twin.autoChat = false; }
   /* 對方目前是 Twin 還是本人：看對方最後一則是誰發的，還沒有訊息時看建立時的設定 */
   const rowsOf = c => { const min = R.cutoff(); return db.messages.filter(m => m.room_id === c.id && m.sent_at >= min); }, mateId = c => c.userId || 'name:' + c.name;
   const partnerTwin = c => { if (c.type !== 'human') return false; const m = rowsOf(c).filter(x => x.sender_id !== 'me').pop(); return m ? m.by_twin : !!c.partnerTwin; };
@@ -471,7 +498,7 @@ window.MockApi = (function () {
   }
   const inviteOf = id => { const m = db.messages.find(m => m.type === 'invite' && m.content.invite_id === id), chat = m && db.chats.find(c => c.id === m.room_id); return chat ? { chat, msg: m.content, userId: m.sender_id === 'me' ? chat.userId : m.sender_id } : null; };
   const chatInvite = {
-    target: id => { const c = db.chats.find(x => x.id === id); if (c && c.closing_at) throw new Error(R.CLOSING); const userId = c && (c.type === 'group' ? personId('小米') : c.userId || personId(c.name)); if (!c || c.type.startsWith('twin') || !userId) throw new Error('不能邀請這個對象'); return { userId }; },
+    target: id => { const c = db.chats.find(x => x.id === id); if (c && c.closing_at) throw new Error(R.CLOSING); const why = c && R.flowerWhy(c.flower, (c.flower || {}).by === 'me', 'invite'); if (why) throw new Error(why); const userId = c && (c.type === 'group' ? personId('小米') : c.userId || personId(c.name)); if (!c || c.type.startsWith('twin') || !userId) throw new Error('不能邀請這個對象'); return { userId }; },
     send: (id, msg) => api.chat.send(id, msg), find: inviteOf,
     mark: (id, status, room_id) => { const x = inviteOf(id); if (!x) return; if (x.chat.closing_at && status === 'accepted') throw new Error(R.CLOSING); x.msg.status = status; if (room_id) x.msg.room_id = room_id; save(); emit('chat:' + x.chat.id, { type: 'invite', invite_id: id, status, room_id: x.msg.room_id }); }
   };
@@ -498,13 +525,13 @@ window.MockApi = (function () {
   }
   setTimeout(closeDue, 0); { const t = setInterval(closeDue, 60000); if (t && t.unref) t.unref(); }
 
-  function chatPreview(c) { const m = rowsOf(c).pop(); return m ? (c.type === 'group' && m.sender_id !== 'me' ? nameOf(m.sender_id) + '：' : '') + R.preview(m, m.type === 'invite' && (work(m.content.script) || {}).title) : ''; }
+  function chatPreview(c) { const m = rowsOf(c).pop(); return !m && c.flower ? c.flower.by === 'me' ? '你送了花，可以先傳訊息' : '送了一朵花給你' : m ? (c.type === 'group' && m.sender_id !== 'me' ? nameOf(m.sender_id) + '：' : '') + R.preview(m, m.type === 'invite' && (work(m.content.script) || {}).title) : ''; }
   const sensitive = /見面|地址|住哪|電話|承諾|答應|交往|在一起|錢|借/;
 
   const api = {
     auth: {
       async login({ email }) { await wait(); const back = db.user && db.user.email === email; if (!back) db.user = { name: R.fitName(email.split('@')[0]) || '旅人', email }; if (!back && !db.profile.own) db.profile.nickname = R.blankProfile(db.user.name).nickname; save(); return { user: db.user, token: 'mock' }; },
-      async signup({ name, email }) { await wait(); if (R.nameErr(name)) throw R.bad(R.nameErr(name)); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.profile = R.blankProfile(db.user.name); db.chats.forEach(split); db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
+      async signup({ name, email }) { await wait(); if (R.nameErr(name)) throw R.bad(R.nameErr(name)); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.profile = R.blankProfile(db.user.name); db.chats.forEach(split); seedFlowers(); db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
       async oauth() { return { unavailable: true }; },        // 原型沒有串接第三方登入
       async forgot() { await wait(); return { ok: true }; },   // 不會寄信
       async logout() { db.user = null; save(); },
@@ -543,7 +570,7 @@ window.MockApi = (function () {
       },
       async exportData() { return { profile: db.profile, profileDraft: db.profileDraft || null, persona: db.persona, fromChats: db.digest.learned, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, scriptViews: db.views, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
       async deleteMemory() { await wait(); db.aiMemories = []; db.digest.learned = []; save(); return { ok: true }; },
-      async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); db.chats.forEach(split); await clearPics(); return { ok: true }; }
+      async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); db.chats.forEach(split); seedFlowers(); await clearPics(); return { ok: true }; }
     },
     /* 個人簡介：給別人看的資料。和 Persona 分開儲存，互不覆蓋 */
     profile: {
@@ -596,7 +623,7 @@ window.MockApi = (function () {
     match: {
       async list() { await wait(200); return computeMatches(); },
       async likedMe() { await wait(120); return likedMe(); },
-      /* action：like｜pass｜flower。送花也算喜歡，只多記一個 gift。回傳 { status: liked｜matched｜passed, flower, match? } */
+      /* action：like｜pass｜flower。送花也算喜歡，只多記一個 gift，並開啟和對方的聊天室。回傳 { status: liked｜matched｜passed, flower, room_id?, match? } */
       async deck() { await wait(60); return clone(deckNow()); },
       async daily(day) { await wait(60); return clone(topNow(String(day))); },
       /* 探索：所有符合雙方必要條件、目前可以出現的人，依相容度排序。和精選、推薦可以重複 */
@@ -610,18 +637,20 @@ window.MockApi = (function () {
       async undo() {
         await wait(80); deckNow(); const last = db.deck.done[db.deck.done.length - 1]; if (!last) throw new Error('沒有可以反悔的對象');
         if (db.matches.some(m => m.userId === last.id)) throw new Error('已經配對成功，不能反悔');
+        const r = flowerRoom(last.id, 'me'); if (r && r.flower.sent) throw new Error('已經傳訊息給對方，不能反悔'); if (r) closeChat(r);
         db.deck.done.pop(); db.swipes = db.swipes.filter(x => x.to !== last.id); if (!db.deck.ids.includes(last.id)) db.deck.ids.unshift(last.id); save(); return { id: last.id };
       },
       async act(id, what, from) {
         await wait(80);
-        const at = nowIso(), flower = what === 'flower', action = flower ? 'like' : what, dealt = db.deck && db.deck.done.find(x => x.id === id);
+        const at = nowIso(), flower = what === 'flower', action = flower ? 'like' : what, dealt = db.deck && db.deck.done.find(x => x.id === id), was = swipeOn(id), p = D.candidates.find(c => c.id === id); let room = null;
         db.swipes = db.swipes.filter(x => x.to !== id); db.swipes.push({ to: id, action, at, ...(flower ? { gift: 'flower' } : {}) });
         if (flower && dealt) dealt.flower = true;
         let match = null;
-        if (action === 'like' && db.likesIn.some(l => l.from === id)) { match = db.matches.find(m => m.userId === id); if (!match) { match = { id: 'm' + Date.now(), userId: id, at }; db.matches.push(match); const p = D.candidates.find(c => c.id === id); if (p) startChat(p.name, p.hue); } }
+        if (action === 'like' && db.likesIn.some(l => l.from === id)) { match = db.matches.find(m => m.userId === id); if (!match) { match = { id: 'm' + Date.now(), userId: id, at }; db.matches.push(match); } if (p) { room = flower ? sendFlower(p, true) : startChat(p.name, p.hue); delete room.flower; } }   // 送花是本人要聊，新開的聊天室直接由本人發言
+        else if (flower && p) room = sendFlower(p, !(was && was.gift === 'flower'));   // 已經送過、還在等回應時不重新計算則數
         if (from === 'deck' && db.deck) db.deck.done.push({ id, action, flower, status: match ? 'matched' : action === 'like' ? 'liked' : 'passed' });
         save();
-        return match ? { status: 'matched', flower, match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed', flower };
+        const room_id = flower && room ? room.id : null; return match ? { status: 'matched', flower, room_id, match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed', flower, room_id };
       }
     },
     scripts: {
@@ -734,8 +763,8 @@ window.MockApi = (function () {
     chat: {
       async list() {
         closeDue(); if (purge()) save();
-        return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).map(c => { const l = rowsOf(c), last = l[l.length - 1], at = last ? last.sent_at : c.created_at;
-          return { id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, unread: l.filter(m => (m.sender_id !== 'me' || c.type === 'twin-self' && m.by_twin) && m.sent_at > (c.read_at || '')).length, last_at: at, time: R.ago(at), preview: chatPreview(c), count: l.length, mode: c.mode, partnerTwin: partnerTwin(c), closing_at: c.closing_at || null, left_by: c.left_by || '' }; }).sort((a, b) => b.pinned - a.pinned || (a.last_at < b.last_at ? 1 : -1));
+        return db.chats.filter(c => !(db.blocked || []).includes(c.userId) && !flowerHidden(c)).map(c => { const l = rowsOf(c), last = l[l.length - 1], at = last ? last.sent_at : c.created_at;
+          return { id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, unread: l.filter(m => (m.sender_id !== 'me' || c.type === 'twin-self' && m.by_twin) && m.sent_at > (c.read_at || '')).length || (c.flower && c.flower.by === 'mate' && c.flower.at > (c.read_at || '') ? 1 : 0), flower: c.flower ? { by: c.flower.by, sent: c.flower.sent } : null, last_at: at, time: R.ago(at), preview: chatPreview(c), count: l.length, mode: c.mode, partnerTwin: partnerTwin(c), closing_at: c.closing_at || null, left_by: c.left_by || '' }; }).sort((a, b) => b.pinned - a.pinned || (a.last_at < b.last_at ? 1 : -1));
       },
       async messages(id) { closeDue(); const c = db.chats.find(x => x.id === id); return c ? Promise.all(rowsOf(c).map(async m => m.type === 'image' ? Object.assign(viewOf(c, m), { url: await picUrl(m.content.image) }) : viewOf(c, m))) : []; },
       async uploadImage(id, blob) { const k = 'img' + Date.now().toString(36) + rnd(1000); pics[k] = URL.createObjectURL(blob); await idb('readwrite', o => o.put(blob, k)).catch(e => console.warn('圖片只保留到這次關閉為止', e)); return k; },
@@ -758,8 +787,10 @@ window.MockApi = (function () {
         const c = db.chats.find(x => x.id === id); if (!c) return; if (c.closing_at) throw new Error(R.CLOSING);
         const w = R.wire(msg), human = c.type === 'human', mode = human ? R.effectiveMode(c.mode, db.twin) : '';
         if (!R.canSend(c.type, mode, w.type)) throw new Error(R.whySend(c.type, mode));
+        const gift = c.flower, own = !!gift && gift.by === 'me', why = R.flowerWhy(gift, own, w.type); if (why) throw R.bad(why);
         /* 邀請的房間編號與狀態由模擬的房間服務帶入，其他類型都重新整理過 */
         const content = w.type === 'invite' ? w.content : R.cleanContent(w.type, w.content), aside = mode === 'assist' && w.type === 'text', m = addRow(c, { sender_id: 'me', type: w.type, content, visible_to: aside ? 'me' : null });
+        if (own) { gift.sent++; save(); if (!R.flowerLeft(gift)) later('chat' + id, 6000, () => flowerAnswer(c)); return viewOf(c, m); } if (gift) flowerMatch(c);
         const push = (make, ms) => later('chat' + id, ms, () => { const row = make(); if (row) emit('chat:' + id, { type: 'message', msg: viewOf(c, row) }); }), from = c.type === 'group' ? 'u1' : mateId(c), typing = ms => later('chat' + id, ms, () => emit('chat:' + id, { type: 'typing' }));
         if (c.type === 'group' || mode === 'takeover') {
           const byTwin = partnerTwin(c); typing(500);
@@ -775,7 +806,7 @@ window.MockApi = (function () {
       async leave(id) { await wait(120); return leaveChat(id, 'me'); },
       async simulateLeave(id) { return leaveChat(id, 'mate'); },   // 原型測試用：讓對方退出
       async twinMode(id, mode) {
-        const c = db.chats.find(x => x.id === id); if (!c || c.type !== 'human' || !R.MODES.includes(mode) || c.closing_at) return;
+        const c = db.chats.find(x => x.id === id); if (!c || c.type !== 'human' || !R.MODES.includes(mode) || c.closing_at || c.flower) return;
         setMode(c, mode); syncAuto(); save(); stop('twin' + id); if (twinOff()) return mode;
         if (mode === 'watch' && c.script && c.script.length) {
           c.script.slice().forEach((l, i) => later('twin' + id, 2200 * (i + 1), () => {
@@ -786,7 +817,7 @@ window.MockApi = (function () {
         return mode;
       },
       /* 全開或全關：所有個人聊天室一起套用，之後的新配對也照這個設定 */
-      async twinAll(on) { db.twin.autoChat = !!on; db.chats.forEach(c => { if (c.type === 'human' && !c.closing_at) { setMode(c, on ? 'watch' : 'takeover'); if (!on) stop('twin' + c.id); } }); save(); return { on: !!on }; }
+      async twinAll(on) { db.twin.autoChat = !!on; db.chats.forEach(c => { if (c.type === 'human' && !c.closing_at && !c.flower) { setMode(c, on ? 'watch' : 'takeover'); if (!on) stop('twin' + c.id); } }); save(); return { on: !!on }; }
     },
     /* 給 js/engine/stories.js 用：固定分支的故事由這裡保存，內容只從自己的紀錄讀 */
     shelf: {

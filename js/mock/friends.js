@@ -6,8 +6,8 @@ window.MOCK_FRIENDS = function (x) {
   const F = () => db().friends = db().friends || { list: [], sent: [], received: [] };
   const person = id => D.candidates.concat(D.players).find(p => p.id === id), now = () => new Date().toISOString(), has = (l, id) => l.some(r => r.userId === id);
   const ok = id => { const p = person(id); return !!p && visible(p); };
-  const isFriend = id => has(F().list, id) || isMatched(id) || !!chatWith(id, (person(id) || {}).name);
-  const befriend = id => { const f = F(), p = person(id); ['sent', 'received'].forEach(k => { f[k] = f[k].filter(r => r.userId !== id); }); if (!has(f.list, id)) f.list.push({ userId: id, at: now() }); startChat(p.name, p.hue, '嗨，很高興和你們一起玩完一個故事！我是 AI Twin，先代表我的主人來打招呼。'); save(); };
+  const isFriend = id => has(F().list, id) || isMatched(id) || (c => !!c && !c.flower)(chatWith(id, (person(id) || {}).name));
+  const befriend = id => { const f = F(), p = person(id); ['sent', 'received'].forEach(k => { f[k] = f[k].filter(r => r.userId !== id); }); if (!has(f.list, id)) f.list.push({ userId: id, at: now() }); delete startChat(p.name, p.hue, '嗨，很高興和你們一起玩完一個故事！我是 AI Twin，先代表我的主人來打招呼。').flower; save(); };
   /* 只認後端自己的完成紀錄，作者試玩的同伴是模擬的，不算 */
   const played = sid => db().sessions.find(s => s.id === sid && s.status === 'completed' && s.mate && !s.tryout && person(s.mate.id));
   const mate = sid => { const s = played(sid); if (!s) throw new Error('一起玩到結束後才能加朋友'); if (!ok(s.mate.id)) throw new Error('目前不能加這位玩家'); return s; };
