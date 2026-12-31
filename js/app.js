@@ -840,8 +840,37 @@ const rateTag = s => s.rating && s.rating.count ? `<span class="rt">${ic('starf'
 const inTab = s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'solo' ? s.mode === '單人' : V.stab === 'fav' ? s.fav : true;
 async function loadPlayed() { S.played = await API.rooms.played(); await Promise.all(S.played.map(p => ensureScript(p.script_id).catch(() => null))); }
 /* 劇本庫的分區都是一排可左右滑動的封面卡片，新增分區時共用這兩個 */
-const scriptCard = (s, sub) => `<button class="mini-cover" data-a="openScript" data-v="${esc(s.id)}"><span class="im">${img(coverUrl(s), '')}</span><span class="tx"><b>${esc(s.title)}</b><small>${sub || esc(s.genres.join('・'))}</small></span></button>`;
+const scriptCard = (s, sub, more) => `<button ${more || 'class="mini-cover" data-a="openScript"'} data-v="${esc(s.id)}"><span class="im">${img(coverUrl(s), '')}</span><span class="tx"><b>${esc(s.title)}</b><small>${sub || esc(s.genres.join('・'))}</small></span></button>`;
 const rail = (key, cards) => `<div class="hscroll rail" data-keep="${key}">${cards.join('')}</div>`;
+/* 三張一組的封面：中間最大、兩側稍小，左右滑動前後循環。V.fan[key] 是目前的位置，整數代表那一張在正中間。
+   少於 3 部時不循環，也不重複湊數：1 部放中間，2 部是中間和旁邊各一張 */
+const FAN = { step: 94, side: .8, ms: 320 };   // step：相鄰兩張的距離，單位是封面寬度的百分比
+const fanOff = (i, pos, n) => n < 3 ? i - pos : ((i - pos) % n + n * 1.5) % n - n / 2;
+const fanCss = o => { const d = Math.abs(o); return `transform:translateX(${(o * FAN.step).toFixed(2)}%) scale(${(1 - (1 - FAN.side) * Math.min(1, d)).toFixed(3)});opacity:${Math.max(0, Math.min(1, 3 - 2 * d)).toFixed(2)};z-index:${d < .5 ? 3 : d < 1.2 ? 2 : 1};--sub:${Math.max(0, 1 - 2 * d).toFixed(2)};${d >= 1.5 ? 'visibility:hidden;' : ''}`; };
+const fanAria = (s, o) => Math.abs(o) < .5 ? s.title : '移到中間：' + s.title;
+const fan = (key, label, l) => { const n = l.length, p = Math.round((V.fan || (V.fan = {}))[key] || 0), pos = V.fan[key] = n < 3 ? Math.min(p, n - 1) : p;
+  return `<div class="fan" role="group" aria-label="${label}，${n} 部劇本" data-fan="${key}">${l.map((s, i) => { const o = fanOff(i, pos, n); return scriptCard(s, '', `class="mini-cover" data-a="fanTap" aria-label="${esc(fanAria(s, o))}" style="${fanCss(o)}"`); }).join('')}</div>`; };
+function fanPaint(el, pos) { const c = [...el.children]; V.fan[el.dataset.fan] = pos; c.forEach((b, i) => { b.style.cssText = fanCss(fanOff(i, pos, c.length)); }); }
+/* 移到指定位置。用畫面上現在的元素畫，途中重畫頁面也會接著動 */
+function fanTo(key, to) {
+  const find = () => document.querySelector(`#view [data-fan="${key}"]`), el = find(); if (!el) return; const n = el.children.length; if (n < 3) to = Math.max(0, Math.min(n - 1, to));
+  const id = (V.fanRun || (V.fanRun = {}))[key] = {}, from = V.fan[key], t0 = performance.now();
+  const end = () => { const e = find(); V.fan[key] = n < 3 ? to : ((to % n) + n) % n; if (!e) return; fanPaint(e, V.fan[key]); [...e.children].forEach((b, i) => b.setAttribute('aria-label', fanAria(scriptById(b.dataset.v), fanOff(i, V.fan[key], n)))); };
+  if (calm() || from === to) return end();
+  const tick = t => { if (V.fanRun[key] !== id) return; const k = Math.max(0, Math.min(1, (t - t0) / FAN.ms)), e = find(); if (!e || k === 1) return end(); fanPaint(e, from + (to - from) * (1 - Math.pow(1 - k, 3))); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+}
+{ let g = null;
+  addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.fan'); if (!e.isPrimary) return; if (g && g.on) fanTo(g.k, Math.round(V.fan[g.k])); g = null; if (!el || e.button || el.children.length < 2) return; g = { el, k: el.dataset.fan, id: e.pointerId, x: e.clientX, y: e.clientY, from: V.fan[el.dataset.fan], lx: e.clientX, t: e.timeStamp, v: 0, on: false }; });
+  addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x;
+    if (!g.on) { if (Math.abs(dx) < 7) return; if (Math.abs(e.clientY - g.y) > Math.abs(dx)) { g = null; return; } g.on = true; (V.fanRun || (V.fanRun = {}))[g.k] = null; g.from = V.fan[g.k]; g.x = e.clientX; try { g.el.setPointerCapture(e.pointerId); } catch (x) { void x; } }
+    const w = g.el.children[0].offsetWidth * FAN.step / 100, n = g.el.children.length, dt = Math.max(1, e.timeStamp - g.t); g.v = .6 * (g.lx - e.clientX) / w / dt + .4 * g.v; g.lx = e.clientX; g.t = e.timeStamp;
+    let p = g.from - (e.clientX - g.x) / w; if (n < 3) p = p < 0 ? p * .3 : p > n - 1 ? n - 1 + (p - n + 1) * .3 : p; fanPaint(g.el, p);
+  });
+  const up = e => { if (!g || e.pointerId !== g.id) return; const o = g; g = null; if (!o.on) return; const p = V.fan[o.k], idle = e.timeStamp - o.t > 90, a = Math.round(o.from); fanTo(o.k, Math.max(a - 2, Math.min(a + 2, Math.round(p + (idle ? 0 : o.v * 160)))));
+    const stop = x => { x.stopPropagation(); x.preventDefault(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, true), 0); };   // 滑動後放手不算點擊
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], el = d && e.target.closest && e.target.closest('.fan'); if (!el || el.children.length < 2) return; e.preventDefault(); const k = el.dataset.fan, n = el.children.length; let to = Math.round(V.fan[k]) + d; if (n < 3) to = Math.max(0, Math.min(n - 1, to)); fanTo(k, to); el.children[((to % n) + n) % n].focus({ preventScroll: true }); }); }
 VIEWS.scripts = () => {
   const q = V.q.trim();
   const done = {}, base = V.played ? (S.played || []).map(p => { done[p.script_id] = p.done; return scriptById(p.script_id); }).filter(s => s.id) : S.scripts;
@@ -859,7 +888,7 @@ VIEWS.scripts = () => {
     <div class="sec"><h2>依你的興趣推薦</h2></div>
     ${rail('interest', S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => scriptCard(s)))}
     <div class="sec"><h2>依關係階段</h2></div>
-    ${STAGES.map(([t, d], i) => { const a = S.scripts.filter(s => s.stage === t); return `<section class="stage" aria-label="${t}"><h3>${t}</h3><p class="small mute">${d}</p>${a.length ? rail('stage' + i, a.map(s => scriptCard(s))) : '<p class="small mute stage-no">即將推出</p>'}</section>`; }).join('')}
+    ${STAGES.map(([t, d], i) => { const a = S.scripts.filter(s => s.stage === t); return `<section class="stage" aria-label="${t}"><h3>${t}</h3><p class="small mute">${d}</p>${a.length ? fan('stage' + i, t, a) : '<p class="small mute stage-no">即將推出</p>'}</section>`; }).join('')}
     ${S.memories.length ? `<div class="sec"><h2>共同回憶</h2></div>${rail('memories', S.memories.map(m => `<div class="mini-cover mem">${scriptCard({ id: m.script, title: m.title, coverAsset: m.coverAsset }, `結局：${esc(m.end)}${m.with ? '・和' + esc(m.with) : ''}`)}<button class="mx" data-a="memDel" data-v="${esc(m.id)}" aria-label="移除這段回憶：${esc(m.title)}">${ic('close')}</button></div>`))}<p class="note" style="padding:0 18px">只有你看得到，不會公開遊玩紀錄。</p>` : ''}
     ${mockLine()}</div>`;
 };
@@ -1566,6 +1595,7 @@ SHEETS.mutual = s => `<div style="text-align:center"><div class="meet" aria-hidd
 
 /* 劇本 */
 A.memDel = async id => { await API.rooms.removeMemory(id); S.memories = await API.rooms.memories(); render(); toast('已移除'); };
+A.fanTap = (id, b) => { const el = b.closest('.fan'), i = [...el.children].indexOf(b), k = el.dataset.fan, pos = Math.round(V.fan[k]), o = Math.round(fanOff(i, pos, el.children.length)); if (!o) return A.openScript(id, b); fanTo(k, pos + o); };
 A.openScript = async (id, el) => {
   const src = M.pick(el && (el.closest('.cover') || el)); if (!(await ensureScript(id)).id) return toast('這部作品目前無法查看'); V.sheet = { k: 'script', id }; renderSheet(); API.scripts.viewed(id).catch(e => console.warn(e.message));
   const p = $('#sheet .panel'), po = p && p.querySelector('.poster'); if (!src || !po) return;
