@@ -763,7 +763,7 @@ const MUSTGAP = '有必要條件不符合或未知';
 function condMark(c) {
   const l = condSets(c).flatMap(x => x[1]), y = l.filter(x => x.status === 'yes').length, must = c.conditions.theyFitMe.must, ok = must.every(x => x.status === 'yes');
   if (!l.length) return `<button class="cmark cmset" data-a="toIdeal">${ic('sliders')}設定條件</button>`;
-  return `<button class="cmark" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}" aria-label="符合你的 ${y} 項條件${!must.length ? '' : ok ? '，必要條件全部符合' : '，' + MUSTGAP}"><span class="${ok ? '' : 'gap'}">${cicon('yes')}<b>符合 ${y} 項</b>${ic('down')}</span></button>`;
+  return `<button class="cmark" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}" aria-label="符合你的 ${y} 項條件${!must.length ? '' : ok ? '，必要條件全部符合' : '，' + MUSTGAP}"><span class="${ok ? '' : 'gap'}">${cicon('yes')}<b>符合 ${y} 項</b></span></button>`;
 }
 function condPanel(c) {
   if (V.mopen !== c.id) return '';
