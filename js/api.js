@@ -15,6 +15,8 @@
  *                          { type:'takeover-request', applicant }              （只推給房主）
  *                          { type:'takeover', status:'approved', by, room, handover }
  *                          { type:'seat-filled', name, room }
+ *                          { type:'clock', clock:{ node, ends_at, total, used }, by }   （開始、延長、停止計時；停止時 clock 為 null）
+ *                          { type:'timeout', nodeId, me, twin, others, decided, rule, state }   （只推給逾時的玩家）
  *                          { type:'decided', nodeId, decided, rule, state }    （觀戰者收到玩家決定）
  * ===================================================================== */
 (function () {
@@ -112,13 +114,15 @@
       inviteByChat: (scriptId, chatId, visibility) => req('POST', '/rooms/chat-invites', { scriptId, chatId, visibility }),
       respondInvite: (inviteId, ok) => req('POST', '/room-invites/' + encodeURIComponent(inviteId), { accept: ok }),
       join: id => req('POST', '/rooms/' + id + '/join'),                                                      // 滿 2 人後拒絕
-      confirm: (id, on) => req('PUT', '/rooms/' + id + '/confirm', { on }),                                    // 雙方都確認才開始
+      confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 雙方都確認才開始
       quit: id => req('POST', '/rooms/' + id + '/quit'),
       enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: !!resume }),                  // 單人、作者試玩與接續私人進度，有進度時帶 progress
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一幕自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
       choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
+      extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
+      setTwin: (roomId, on) => req('PUT', '/rooms/' + roomId + '/twin', { on }),                              // 這個房間逾時是否由自己的 Twin 代選
       startVote: (roomId, d) => req('POST', '/rooms/' + roomId + '/votes', d),                                 // 只有玩家：{ question, options, seconds, applies: choice｜none }
       endVote: roomId => req('POST', '/rooms/' + roomId + '/votes/end'),
       vote: (roomId, voteId, idx) => req('POST', '/rooms/' + roomId + '/votes/' + voteId, { idx }),            // 只有觀戰者
@@ -127,7 +131,8 @@
       decideTakeover: (roomId, userId, ok) => req('POST', '/rooms/' + roomId + '/takeover/' + encodeURIComponent(userId), { approve: ok }),   // 只有房主
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
       history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
-      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄
+      requestEnd: roomId => req('POST', '/rooms/' + roomId + '/end-requests'), cancelEnd: roomId => req('DELETE', '/rooms/' + roomId + '/end-requests'),   // 等對方回覆後回傳 { agreed, by }
+      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄與 mate。雙人的 player 必須先經過雙方同意
       saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
       memories: () => req('GET', '/memories'),
       removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))
@@ -136,10 +141,12 @@
     playmatch: {
       settings: () => req('GET', '/playmatch/settings'), saveSettings: d => req('PUT', '/playmatch/settings', d),   // { show, profile }，預設都是 true
       scripts: () => req('GET', '/playmatch/scripts'),
+      myRecord: () => req('GET', '/playmatch/me/record'),                                                    // { completion: { rate, done, total }｜null, rating: { avg, count }｜null }
+      ratePlayer: (sessionId, stars) => req('PUT', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner-rating', { stars }),   // 1–5，只有一起玩到結束的人
       candidates: c => req('POST', '/playmatch/candidates', c),                                                // { scope: one｜many｜any, ids }
       profile: (userId, scriptId) => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '?script=' + encodeURIComponent(scriptId || '')),   // 只含公開資料
       auto: (c, skip) => req('POST', '/playmatch/auto', { ...c, skip }), cancel: () => req('DELETE', '/playmatch/auto'),
-      propose: (userId, scriptId, confirmed) => req('POST', '/playmatch/proposals', { userId, scriptId, confirmed })
+      propose: (userId, scriptId, confirmed, twin) => req('POST', '/playmatch/proposals', { userId, scriptId, confirmed, twin: !!twin })
     },
     reviews: {
       list: (id, sort) => req('GET', '/scripts/' + encodeURIComponent(id) + '/reviews?sort=' + (sort || 'new')),   // { script, summary, mine, items, can_review }

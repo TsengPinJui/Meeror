@@ -1,0 +1,129 @@
+/* =====================================================================
+ * 動效。全 App 只用這裡的節奏、曲線與三個視覺語彙：
+ *   入口（gate）：只用在走進故事，一個拱門從一條光打開
+ *   光環（ring）：狀態與連結，例如配對、權限、誰在發言
+ *   星點（spark）：人格資料有新增或更新
+ * 原則：回饋要短；離開比進來快；常用操作只給最小的回饋；不用無限循環的裝飾，
+ * 只有「正在思考、正在輸入」這種真實進行中的狀態才會持續動。
+ * 任何動畫都能點一下略過，也不會擋住操作。裝置要求減少動態時全部直接到最後的樣子。
+ * ===================================================================== */
+window.MEEROR_MOTION = (function () {
+  const T = { press: 100, state: 200, enter: 320, exit: 200, hero: 440 };
+  /* 有阻尼的彈簧，換算成 CSS linear()；瀏覽器不支援時改用相近的曲線 */
+  function spring(damping, response) {
+    const w = 2 * Math.PI / response, wd = w * Math.sqrt(1 - damping * damping), end = Math.log(400) / (damping * w), pts = [];
+    for (let i = 0; i <= 36; i++) { const t = end * i / 36; pts.push(i === 36 ? 1 : +(1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t))).toFixed(4)); }
+    return { easing: CSS.supports('transition-timing-function', 'linear(0,1)') ? `linear(${pts.join(',')})` : 'cubic-bezier(.2,.9,.25,1)', duration: Math.round(end * 1000) };
+  }
+  const E = { out: 'cubic-bezier(.05,.7,.1,1)', std: 'cubic-bezier(.2,0,0,1)', in: 'cubic-bezier(.3,0,.8,.15)' }, SP = { soft: spring(.9, .38), pop: spring(.72, .34) };
+  document.documentElement.style.setProperty('--spring', SP.soft.easing); document.documentElement.style.setProperty('--spring-t', SP.soft.duration + 'ms');
+
+  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const skips = new Set();
+  /* skip：一段演出的一部分，點一下就直接跳到最後 */
+  function an(el, frames, o = {}) {
+    if (!el || calm()) return null;
+    const a = el.animate(frames, { duration: T.enter, easing: E.out, fill: 'backwards', ...o }); if (o.skip) { skips.add(a); a.finished.catch(() => {}).then(() => skips.delete(a)); } return a;
+  }
+  addEventListener('pointerdown', () => { skips.forEach(a => { try { a.finish(); } catch (e) {} }); skips.clear(); }, { capture: true, passive: true });
+  /* 可以用點擊提早結束的等待 */
+  const wait = ms => new Promise(r => { const done = () => { clearTimeout(t); removeEventListener('pointerdown', done, true); r(); }, t = setTimeout(done, ms); addEventListener('pointerdown', done, true); });
+  const over = a => a ? a.finished.catch(() => {}) : Promise.resolve();
+  const stagger = (els, o = {}) => [...els].forEach((el, i) => an(el, [{ opacity: 0, transform: `translateY(${o.y || 10}px)` }, { opacity: 1, transform: 'none' }], { duration: o.duration || T.enter, delay: (o.delay || 0) + Math.min(i, o.max || 8) * (o.step || 40), skip: true }));
+
+  /* ---------- 分頁與切換：選取的底色或底線滑到新的位置 ---------- */
+  const GROUPS = '.tabs,.seg,.modebar';
+  const capture = root => [...root.querySelectorAll(GROUPS)].map(g => { const on = g.querySelector('.on'); if (!on) return null; const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(); return { n: g.children.length, x: b.left - a.left + g.scrollLeft, w: b.width }; });
+  function slide(root, was) {
+    if (calm() || !was) return;
+    [...root.querySelectorAll(GROUPS)].forEach((g, i) => {
+      const o = was[i], on = g.querySelector('.on'); if (!o || !on || o.n !== g.children.length) return;
+      const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(), x = b.left - a.left + g.scrollLeft; if (Math.abs(x - o.x) < 2 || !b.width) return;
+      const cs = getComputedStyle(on), t = { ...SP.soft, fill: 'none' }, from = `translateX(${o.x - x}px) scaleX(${o.w / b.width})`;
+      if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') { on.animate([{ transform: from, transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], { ...t, pseudoElement: '::after' }); return; }
+      if ([...g.children].some(x => x !== on && getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)')) return;   // 每個選項各有底色時不滑動，免得穿過別人
+      const m = document.createElement('i'); m.className = 'thumb'; m.setAttribute('aria-hidden', 'true');
+      Object.assign(m.style, { left: x + 'px', top: b.top - a.top + 'px', width: b.width + 'px', height: b.height + 'px', background: cs.backgroundColor, boxShadow: cs.boxShadow, borderRadius: cs.borderRadius }); g.classList.add('sliding'); g.append(m);
+      m.animate([{ transform: from, transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], t).finished.catch(() => {}).then(() => { m.remove(); g.classList.remove('sliding'); });
+    });
+  }
+
+  /* ---------- 換頁：進到更深的一層往左推進，返回往右；同層分頁只淡入 ---------- */
+  const DEPTH = { home: 0, persona: 0, match: 0, scripts: 0, chat: 0, chatroom: 1, rooms: 1, pmatch: 1, studio: 1, reviews: 2, waiting: 2, derive: 2, create: 2, edit: 3, reader: 3, summary: 3 };
+  function page(view, from, to) {
+    if (to === 'room' || to === 'intro' || from === null) return; const a = DEPTH[from], b = DEPTH[to], d = a == null || b == null ? 0 : Math.sign(b - a);
+    an(view, [{ opacity: 0, transform: d ? `translateX(${d * 28}px)` : 'none' }, { opacity: 1, transform: 'none' }], d ? { duration: 300 } : { duration: 160, easing: 'linear' });
+  }
+
+  /* ---------- 底部面板：滑入、滑出、可以往下拖著關 ---------- */
+  function sheetIn(box) { an(box.querySelector('.scrim'), [{ opacity: 0 }, { opacity: 1 }], { duration: T.state, easing: 'linear' }); an(box.querySelector('.panel'), [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 380 }); }
+  function sheetOut(box, from, done) {
+    const p = box.querySelector('.panel'); if (!p || calm()) return done(); box.classList.add('out');
+    an(box.querySelector('.scrim'), [{ opacity: 1 }, { opacity: 0 }], { duration: T.exit, easing: 'linear', fill: 'both' });
+    over(an(p, [{ transform: `translateY(${from || 0}px)` }, { transform: 'translateY(100%)' }], { duration: T.exit, easing: from ? 'cubic-bezier(.2,.4,.6,1)' : E.in, fill: 'both' })).then(done);
+  }
+  let drag = null;
+  addEventListener('pointerdown', e => { const g = e.target.closest('#sheet .grab'); if (!g || e.button) return; const p = g.closest('.panel'); drag = { p, y: e.clientY, d: 0, v: 0, t: e.timeStamp, id: e.pointerId }; try { g.setPointerCapture(e.pointerId); } catch (x) {} });
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return; const d = Math.max(0, e.clientY - drag.y), dt = Math.max(1, e.timeStamp - drag.t); drag.v = .6 * (d - drag.d) / dt + .4 * drag.v; drag.d = d; drag.t = e.timeStamp;
+    drag.p.style.transform = `translateY(${d}px)`; const s = drag.p.parentNode.querySelector('.scrim'); if (s) s.style.opacity = 1 - Math.min(1, d / drag.p.offsetHeight) * .8;
+  });
+  const drop = close => { if (!drag) return; const { p, d, v } = drag, s = p.parentNode.querySelector('.scrim'); drag = null; p.style.transform = ''; if (s) s.style.opacity = ''; if (close && (d > 110 || v > .55)) return api.onDragClose(d); if (d) an(p, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], SP.soft); };
+  addEventListener('pointerup', () => drop(true)); addEventListener('pointercancel', () => drop(false));
+
+  /* ---------- 封面延展：點下去的那張圖移到新的位置，其他內容再補上 ---------- */
+  const rectIn = (el, app) => { const a = app.getBoundingClientRect(), b = el.getBoundingClientRect(); return { left: b.left - a.left + 'px', top: b.top - a.top + 'px', width: b.width + 'px', height: b.height + 'px' }; };
+  function morph(src, dest, rest) {
+    if (!src || !dest || calm()) return; const app = document.getElementById('app'), a = src.rect, r = getComputedStyle(dest).borderRadius;
+    const g = document.createElement('div'); g.className = 'fxghost'; g.setAttribute('aria-hidden', 'true'); const im = new Image(); im.src = src.url; g.append(im); app.append(g); dest.style.opacity = 0;
+    const b = src.to || rectIn(dest, app); Object.assign(g.style, b);
+    const m = an(g, [{ ...a, borderRadius: src.radius }, { ...b, borderRadius: r }], { duration: T.hero, skip: true }); if (rest) stagger(rest, { delay: 50, step: 28, max: 7, y: 14 });
+    const sh = document.createElement('i'); g.append(sh); an(sh, [{ opacity: 0 }, { opacity: 1 }], { duration: T.hero, easing: 'linear' });
+    over(m).then(() => { dest.style.opacity = ''; g.remove(); });
+  }
+  const pick = el => { const im = el && (el.matches('img') ? el : el.querySelector('img')); return im && im.src ? { url: im.src, rect: rectIn(im, document.getElementById('app')), radius: getComputedStyle(im.parentNode).borderRadius } : null; };
+
+  /* ---------- 入口：封面中央打開一道光，拱門展開，故事的場景在門後 ---------- */
+  async function gate(src, enter) {
+    if (!src || calm()) return enter();
+    const app = document.getElementById('app'), W = app.clientWidth, H = app.clientHeight, n = parseFloat, cx = n(src.rect.left) + n(src.rect.width) / 2, cy = Math.min(H * .62, Math.max(H * .3, n(src.rect.top) + n(src.rect.height) / 2));
+    const g = document.createElement('div'); g.className = 'gate'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<i class="veil"></i><i class="rim"></i><div class="door"><div class="lay"><img alt=""></div></div>'; const im = g.querySelector('img'); im.src = src.url; app.append(g);
+    try { await Promise.race([im.decode(), new Promise(r => setTimeout(r, 250))]); } catch (e) {}
+    const h = Math.min(H * .42, 330), w = h * .52, arch = (ww, hh, k = 0) => `inset(${cy - hh / 2 - k}px ${W - cx - ww / 2 - k}px ${H - cy - hh / 2 - k}px ${cx - ww / 2 - k}px round ${W / 2}px ${W / 2}px 0px 0px)`, full = k => `inset(${-k}px ${-k}px ${-k}px ${-k}px round 0px 0px 0px 0px)`;
+    const o = { duration: 980, fill: 'both', skip: true, easing: 'linear' }, seq = k => [{ clipPath: arch(0, h * .72, k), easing: E.out }, { clipPath: arch(w, h, k), offset: .4, easing: 'cubic-bezier(.6,0,.1,1)' }, { clipPath: full(k) }];
+    an(g.querySelector('.veil'), [{ opacity: 0 }, { opacity: 1, offset: .35 }, { opacity: 1 }], o); an(g.querySelector('.rim'), seq(1.5), o);
+    an(im, [{ transform: 'scale(1.16)' }, { transform: 'scale(1.06)' }], { ...o, easing: E.std });
+    await over(an(g.querySelector('.door'), seq(0), o));
+    try { await enter(); } finally { over(an(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: 'linear', fill: 'both' })).then(() => g.remove()); }
+  }
+  /* 新的一幕：敘事一段一段出現，最後才是選項 */
+  function beat(root, slow) {
+    const l = root.querySelectorAll('.story .line'), c = root.querySelectorAll('.finale>*,.choices>.choice'), step = slow ? 260 : 170;
+    stagger(l, { duration: 520, step, max: 5, y: 8, delay: 120 }); stagger(c, { duration: 360, step: 60, delay: 200 + Math.min(l.length, 5) * step, y: 8 });
+    const k = root.querySelector('#r-clock'); if (k) an(k, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 320 + Math.min(l.length, 5) * step, easing: 'linear', skip: true });
+  }
+
+  /* ---------- 光環 ---------- */
+  function ring(el, kind) {
+    if (!el || calm()) return; const r = el.getBoundingClientRect(), app = document.getElementById('app'), a = app.getBoundingClientRect(), i = document.createElement('i'), s = Math.max(28, Math.min(r.width, r.height)); i.className = 'ring ' + (kind || '');
+    Object.assign(i.style, { left: r.left - a.left + r.width / 2 - s / 2 + 'px', top: r.top - a.top + r.height / 2 - s / 2 + 'px', width: s + 'px', height: s + 'px' }); app.append(i);
+    const k = kind === 'twin' ? [{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1.05)', opacity: .9, offset: .7 }, { transform: 'scale(1)', opacity: 0 }] : kind === 'private' ? [{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .45 }, { transform: 'scale(1)', opacity: 0 }] : [{ transform: 'scale(.8)', opacity: .9 }, { transform: 'scale(1.9)', opacity: 0 }];
+    over(an(i, k, { duration: 520, easing: E.out })).then(() => i.remove());
+  }
+  /* 發言權交接：光環先拉長到兩個人，再收到接手的那一個 */
+  function handoff(el, x0, w0) {
+    const x1 = el.offsetLeft, w1 = el.offsetWidth; if (x0 === x1 && w0 === w1) return; const l = Math.min(x0, x1), r = Math.max(x0 + w0, x1 + w1);
+    an(el, [{ left: x0 + 'px', width: w0 + 'px', easing: 'cubic-bezier(.4,0,.7,.4)' }, { left: l + 'px', width: r - l + 'px', offset: .42, easing: E.out }, { left: x1 + 'px', width: w1 + 'px' }], { duration: 420, easing: 'linear' });
+  }
+
+  /* ---------- 訊息：新的一則從輸入框的方向彈上來，前面的跟著往上讓 ---------- */
+  function bubble(list, el, pos, mine, at0 = 0) {
+    if (!el || calm()) return; const go = (x, f, o) => { const a = an(x, f, o); if (a && at0) a.currentTime = at0; }; const at = [...list.children].indexOf(el); [...list.children].slice(0, at).forEach((x, i) => { const d = pos && pos[i] != null ? pos[i] - x.getBoundingClientRect().top : 0; if (i > at - 15 && Math.abs(d) > 1 && Math.abs(d) < 400) go(x, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], SP.soft); });
+    go(el, [{ transform: `translateY(${mine ? 26 : 10}px) scale(${mine ? .86 : .94})`, transformOrigin: mine ? '100% 100%' : '0 100%' }, { transform: 'none', transformOrigin: mine ? '100% 100%' : '0 100%' }], mine ? SP.pop : SP.soft); go(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'linear' });
+  }
+  const shake = el => an(el, [0, -5, 4, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
+  const count = (el, a, b, ms) => { if (calm()) { el.textContent = b + '%'; return; } const t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)) + '%'; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+
+  const api = { T, E, SP, calm, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, pick, gate, beat, ring, handoff, bubble, shake, count, onDragClose: () => {} };
+  return api;
+})();

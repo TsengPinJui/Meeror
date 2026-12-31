@@ -445,6 +445,7 @@ window.MockApi = (function () {
         if (d.license_policy) w.license_policy = LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(lim.license))] || w.license_policy;
         if (d.share_permission != null) w.share_permission = !!d.share_permission && lim.share;
         if (d.match_limits) w.match_limits = { hide_candidates: !!d.match_limits.hide_candidates, hide_profiles: !!d.match_limits.hide_profiles };   // 作者對劇本匹配的限制
+        if (d.think_seconds != null && [30, 60, 90, 120, 180, 300].includes(+d.think_seconds)) w.think_seconds = +d.think_seconds;   // 每輪思考時間，由作者設定
         if (d.lines) { w.version = (w.version || 1) + 1; w.story = w.story || storyOf(id); Object.keys(d.lines).forEach(n => { const node = w.story.nodes[n], t = d.lines[n]; if (node) node.lines.forEach((l, i) => { if (typeof t[i] === 'string' && t[i].trim()) l.t = t[i].trim().slice(0, 400); }); }); }
         save(); return present(w);
       },
