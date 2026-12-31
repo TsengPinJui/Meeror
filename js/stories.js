@@ -131,7 +131,7 @@ window.MEEROR_STORIES = function (C) {
   A.srStop = attempt(async id => { await X.stopLink(id); V.sr.r = await X.get(V.sr.r.id); renderSheet(); toast('已停止分享'); });
   A.srPreview = attempt(async () => { const r = await X.preview(V.sr.r.id, { picks: V.sheet.picks }); V.sr = { mode: 'preview', r, from: V.sr.from, chat: V.sr.chat, back: V.sr }; V.sheet = null; C.freshRoute(); render(); });
   A.srChats = () => sheet({ k: 'srChats' });
-  SHEETS.srChats = () => { const l = S.chats.filter(c => c.type === 'human' && !c.closing_at); return `<h3>傳到哪個聊天室？</h3>${l.length ? `<div class="stack">${l.map(c => `<button class="srow" data-a="srTo" data-v="${esc(c.id)}" ${canRich(c) ? '' : 'disabled'}>${av(c.name, c.hue, 44)}<span class="grow"><b>${esc(c.name)}</b>${canRich(c) ? '' : '<span class="small mute">先在聊天室切換到「真人接管」</span>'}</span>${ic('chev')}</button>`).join('')}</div>` : '<p class="mute">還沒有可以傳送的聊天室。</p>'}`; };
+  SHEETS.srChats = () => { const l = S.chats.filter(c => c.type === 'human' && !c.closing_at && !c.flower); return `<h3>傳到哪個聊天室？</h3>${l.length ? `<div class="stack">${l.map(c => `<button class="srow" data-a="srTo" data-v="${esc(c.id)}" ${canRich(c) ? '' : 'disabled'}>${av(c.name, c.hue, 44)}<span class="grow"><b>${esc(c.name)}</b>${canRich(c) ? '' : '<span class="small mute">先在聊天室切換到「真人接管」</span>'}</span>${ic('chev')}</button>`).join('')}</div>` : '<p class="mute">還沒有可以傳送的聊天室。</p>'}`; };
   A.srTo = attempt(async id => { const one = pickOf(V.sr.r); V.sheet = null; await openChat(id); sheet({ k: 'storySend', one, picks: false, read: false }); });
 
   /* 聊天室「＋」裡的故事分享。保存過的可以附上全文，沒保存的只能傳卡片 */

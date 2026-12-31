@@ -24,7 +24,7 @@
     persona_field_permissions: { cols: ['user_id', 'field', 'level', 'updated_at'], json: [] },                                          // PersonaFieldPermission
     twins: { cols: ['name', 'mimic', 'style', 'told', 'updated_at'], json: ['mimic', 'style', 'told'] },                                 // Twin：名字與說話方式
     twin_authorizations: { cols: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'dailyCount', 'dailyMinutes', 'boundaries', 'memory', 'scriptPersonal', 'updated_at'], json: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'boundaries', 'memory', 'scriptPersonal'] },   // TwinAuthorization：能做什麼
-    chat_rooms: { cols: ['kind', 'pair_key', 'created_at', 'left_by', 'closing_at'], json: [] },                                                        // kind：human｜twin-self
+    chat_rooms: { cols: ['kind', 'pair_key', 'created_at', 'left_by', 'closing_at', 'flower'], json: ['flower'] },                                                        // kind：human｜twin-self
     chat_members: { cols: ['room_id', 'user_id', 'mode', 'read_at'], json: [] },                                                         // 每個人在每間聊天室各自的模式
     chat_messages: { cols: ['room_id', 'sender_id', 'type', 'content', 'sent_at', 'by_twin', 'ai_label', 'status', 'visible_to'], json: ['content', 'by_twin'] },
     twin_activity_logs: { cols: ['owner_id', 'room_id', 'partner_id', 'message_id', 'at', 'mode', 'action', 'replied', 'taken_over', 'stop_reason'], json: ['replied', 'taken_over'] },
@@ -202,6 +202,12 @@
     return mode === 'takeover' ? true : type === 'invite' ? true : mode === 'assist' && type === 'text';
   }
   const whySend = (kind, mode) => kind === 'twin-self' ? '和自己的 Twin 只能傳文字與圖片' : mode === 'assist' ? '協作補充時只能輸入文字給自己的 Twin，或分享劇本' : '切換到「真人接管」後才能傳送';
+  /* 送花後先開的聊天室，對方還沒回應。flower 是 { by, at, sent }：誰送的、什麼時候、送花的人傳了幾則，配對成功後是空的。
+     sent 另外記數，不從訊息推算，訊息到期刪除後則數也不會重來。這段期間雙方的 Twin 都不發言，只有本人回應才算配對成功 */
+  const FLOWER_MAX = 2, FLOWER_TYPES = ['text', 'sticker'], FLOWER_TWIN = '對方還沒回應送花，這段對話由本人傳送，Twin 不會代聊';
+  const flowerLeft = f => Math.max(0, FLOWER_MAX - (f.sent || 0));
+  /* 送花的人現在不能傳的原因，可以傳就是空字串。收花的人不受限制 */
+  const flowerWhy = (f, own, type) => !f || !own ? '' : !FLOWER_TYPES.includes(type) ? '對方回應前只能傳文字和貼圖' : flowerLeft(f) ? '' : `已經傳了 ${FLOWER_MAX} 則，對方回應後才能繼續聊天`;
   const id = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   /* 每則訊息的固定格式。Twin 發的一定帶 AI 標示，呼叫的人不能取消 */
   function message({ room_id, sender_id, type = 'text', content, sent_at, by_twin, status, visible_to, id: given }) {
@@ -260,5 +266,5 @@
   const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
 
   const CLOSING = '有人退出了這間聊天室，不能再傳送訊息。關閉前仍可保存或下載裡面的故事';
-  return { NAME_HINT, nameErr, fitName, shortName, CLOSING, CONTACT, wholeOk, rangeFull, rangeText, shownBasics, hiddenBasics, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+  return { FLOWER_MAX, FLOWER_TYPES, FLOWER_TWIN, flowerLeft, flowerWhy, NAME_HINT, nameErr, fitName, shortName, CLOSING, CONTACT, wholeOk, rangeFull, rangeText, shownBasics, hiddenBasics, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
 });

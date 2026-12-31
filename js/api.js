@@ -6,6 +6,7 @@
  * 方法名稱與回傳格式保持一致，畫面就不需要改。
  *
  * 即時事件（Api.realtime.subscribe）使用的頻道：
+ *   matches              → { type:'matched', user_id, name, room_id }（對方回應送花，或我回應對方的花）
  *   chat:<chatId>        → { type:'message', msg } / { type:'typing' }
  *                          { type:'invite', invite_id, status, room_id }
  *   friends              → { type:'accepted'|'received', user_id, name }               （被略過時不推播）
@@ -88,8 +89,8 @@
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {
       list: () => req('GET', '/match/recommendations'),
-      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, kind: like｜flower, at }]，flower 是送花
-      act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從推薦頁送出，之後可以反悔
+      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, kind: like｜flower, at, room_id?, message? }]，flower 是送花，room_id 與 message 是對方先開的聊天室和最後一則訊息
+      act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從推薦頁送出，之後可以反悔；送花回傳 room_id，畫面直接打開那間聊天室
       deck: () => req('GET', '/match/deck'),                                       // 目前這一組（最多 10 位）{ cards, done: [{ user, action, status }], more, passed }
       nextDeck: () => req('POST', '/match/deck'),                                  // 換一組，多回傳 { changed, left }
       daily: day => req('GET', '/match/daily?day=' + encodeURIComponent(day)),      // 精選對象，首頁與配對頁共用，最多 3 位 { day, none, items: [{ user, status: none｜liked｜matched }] }，day 是今天的日期（js/engine/day.js）

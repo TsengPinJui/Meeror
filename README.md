@@ -81,7 +81,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 新手引導 → 自己的 Twin 聊天室（可直接前往首頁） |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
 | home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS`，依類型分成交友配對、劇本、AI Twin、我、聊天、通知六組。功能改名或搬家時只改名稱與連結，代號不變，使用者選過的入口才會保留。預設為 pmatch、ideal、likes、twin。新功能適合從首頁進入時加在這裡，不改預設 |
-| match.list / act | GET /match/recommendations、POST /match/:id/:action | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜flower`，回傳 `{ status: liked｜matched｜passed, flower, match? }`。推薦結果的 `flower` 表示我送過花 |
+| match.list / act | GET /match/recommendations、POST /match/:id/:action | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜flower`，回傳 `{ status: liked｜matched｜passed, flower, room_id?, match? }`，送花時 `room_id` 是和對方的聊天室，畫面直接打開。推薦結果的 `flower` 表示我送過花，`room_id` 是還在等回應的聊天室 |
 | match.deck / nextDeck / undo | GET、POST /match/deck、POST /match/deck/undo | 一組最多 10 位：`{ cards, done: [{ user, action, flower, status }], more, passed }`，`more` 是這一組以外還有幾位。nextDeck 換一組，多回傳 `{ changed, left }`。undo 撤銷這一組的上一個動作，配對成功的要拒絕。從推薦頁送出的 act 帶 `{ from: 'deck' }` |
 | match.daily / explore | GET /match/daily?day=、GET /match/explore | 精選對象，首頁與配對頁共用，最多 3 位：`{ day, none, items: [{ user, status: none｜liked｜matched }] }`，`none` 表示沒有人選。`day` 是今天的日期，後端要用 `js/engine/day.js` 核對，不能只相信畫面送來的值。explore 回傳目前可以出現的人，依相容度排序 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, kind: like｜flower, at }]`，`user` 與推薦結果同格式 |
@@ -128,7 +128,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
-即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
+即時推播頻道（WebSocket，格式 `{ channel, data }`）：`matches`（matched，送花後對方回應）、`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
 
 ## 劇本創作與 AI 遊玩
 
@@ -205,7 +205,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 配對頁分頁：精選、推薦、喜歡我、探索，每次從導覽列進入都先到推薦，不記住上次的分頁（「我」同樣一律先到 Persona）。精選橫向滑動，一個畫面完整 1 張加下一張一部分；喜歡我是 2×2 方格；探索是直向條列，一個畫面 2 個完整加第 3 個一部分，每張只放對觀看者有吸引力的資訊：「符合 N 項」一律用綠勾、不提不符合或未知（點進完整卡片才看得到橘勾與明細），接著是符合的條件（必要在前，公開的項目直接寫內容）、共同興趣、學歷與年薪（本人公開、而且沒有不符合你的條件才放，年薪標「自填」）、其他興趣和介紹，放得下幾個就放幾個，不列關係目標，也不重複；螢幕較矮時依序省略介紹、興趣（暫定）。精選的縮圖也寫「符合 N 項」。三處都點進同一張完整卡片，再用略過、送花、喜歡選擇。
 - 精選與推薦：精選是目前沒有配對失敗的相容度前 3 名，推薦從第 4 名開始；其他人不到 10 位時，前 3 名才會補在推薦最後面。略過一位就由下一名補上；當天喜歡或配對成功的人留到當天結束並標示（暫定）。探索列出所有目前可以出現的人，依相容度排序（暫定），可以和精選、推薦重複。
 - 配對失敗：任一方按略過就算，滿 7 日可以再出現在精選、推薦或探索，再略過就重新計時。已喜歡、對方還沒回應是等待中，不算失敗。封鎖、檢舉或已註銷的人不再出現。我喜歡的人略過我時，也從對方略過起算 7 日：這段時間維持「已喜歡」，滿 7 日後那次喜歡失效，可以重新選擇。被略過不主動通知，後端也不回傳略過紀錄（模擬資料的 `passesIn`）。
-- 送花：取代個人卡片原本的收藏，「收藏對象」已取消（劇本的收藏不變）。喜歡我的 `kind`：`like` 是按喜歡，`flower` 是送花，會標示「送花給你」。暫定：送花也算喜歡，對方也喜歡你就配對成功；已經按過喜歡的人可以再補送花；在推薦送出後可以反悔。**目前不收費、不扣點，價格與次數限制待決定。**對方收到只有示範資料，正式版要由後端送達。
+- 送花：取代個人卡片原本的收藏，「收藏對象」已取消（劇本的收藏不變）。喜歡我的 `kind`：`like` 是按喜歡，`flower` 是送花，會標示「送花給你」。送花後直接進聊天室，對方回應前最多傳兩則，滿了就停用輸入；對方本人回應視同配對成功，之後不限則數。match.likedMe 另外回傳 `room_id` 與 `message`（對方送花後開的聊天室和最後一則訊息），match.deck 的 `done` 另外帶 `talked`（送花後傳過訊息，undo 要拒絕）。聊天室的 `flower` 是 `{ by: me｜mate, sent }`，配對成功後是 null；規則在 `js/engine/social.js` 的 `flowerWhy`，伺服器由 `openFlower` 開聊天室、`send` 檢查則數、`onMatch` 通知配對服務（配對服務本身還沒有伺服器版）。收花的人在「喜歡我」和聊天列表都看得到花與訊息。暫定：等待期間只能傳文字和貼圖（貼圖也算一則），雙方的 Twin 都不代聊，配對後維持本人發言；收花的人可以回覆、喜歡或略過，略過後聊天室從自己的列表隱藏，不告訴對方；則數另外記，不因訊息到期或再按一次送花而重來。原型裡只有在線上的示範人物會在第二則之後約 6 秒回應，其他人維持等待。送花也算喜歡，對方也喜歡你就配對成功；已經按過喜歡的人可以再補送花；在推薦送出後可以反悔，聊天室一起收回，傳過訊息就不能反悔。**目前不收費、不扣點，價格與次數限制待決定。**對方收到只有示範資料，正式版要由後端送達。
 - 相容度：依理想型篩選，放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離、年薪依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里、年薪 20 萬元），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝雙方理想型 70%＋雙方公開的個人簡介 30%，一邊沒有資料就只看另一邊。雙方理想型分成「對方符合我」與「我符合對方」，各自以必要條件 2、加分條件 1 計算，再取幾何平均；未知與「不限」不列入。個人簡介比對興趣（3）、簡介文字、最近、破冰話題與「和我相處」等自填欄位（2）、個人標籤（1），兩邊都有的項目才列入。以上權重都是暫定值。**簡介目前用關鍵字、同義詞與標籤比對，沒有使用 AI，看不懂用字不同但意思相近的內容。** 不讀 Persona 私人資料；喜歡的劇本類型屬於劇本契合度，不列入。對方沒有公開的條件仍用於篩選與計分，但不會出現在推薦依據、細項或數量裡。推薦依據只寫實際算進去的項目。這套分數和劇本契合度分開，互不讀取。
 - 立體人體：即時繪製的 3D 模型，會緩慢轉動，也能左右拖曳。男藍、女紫，其他或不透露為青白。只有 AI 更新 Persona 或個人簡介更新時掃描一次（`scanBody()`）。模型由 MakeHuman 基礎人體（CC0）調整而成。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
