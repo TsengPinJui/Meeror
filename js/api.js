@@ -65,6 +65,8 @@
       importParse: text => req('POST', '/persona/import/parse', { text }),       // 原始文字解析後不保存
       publicView: () => req('GET', '/persona/public-preview'),                    // 後端依權限過濾
       exportData: () => req('GET', '/persona/export'),
+      organize: () => Promise.resolve({ status: 'server' }),                      // 每日整理由伺服器排程執行，畫面只讀結果（get 的 learned 與 digest）
+      forget: id => req('DELETE', '/persona/learned/' + encodeURIComponent(id)),  // 刪掉一則從聊天整理的內容，回傳 Persona
       deleteMemory: () => req('DELETE', '/twin/memory'),
       deleteAll: () => req('DELETE', '/me')
     },
@@ -75,6 +77,7 @@
       schema: () => req('GET', '/ideal/schema'),                                    // 條件定義：分類、輸入類型、選項、範圍
       get: () => req('GET', '/ideal'),
       save: d => req('PUT', '/ideal', d),
+      compose: d => req('POST', '/ideal/compose', d),                               // 魔法棒：{ ai, items: [{ id, label, value, from, why?, had }] }，只回傳建議，不儲存
       preview: d => req('POST', '/ideal/preview', d)                               // { count }，試算符合人數，不儲存
     },
     twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },   // name?: 自訂名稱，最多 12 字，只有本人看得到

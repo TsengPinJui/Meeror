@@ -6,7 +6,7 @@
  * 接上真實後端後可整個刪除。
  * ===================================================================== */
 window.MockApi = (function () {
-  const D = window.MOCK_DATA, R = window.MeerorEngine.social;
+  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi;
   const KEY = 'meeror.mockdb.v1';
   const clone = o => JSON.parse(JSON.stringify(o));
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -96,7 +96,7 @@ window.MockApi = (function () {
     db.persona.fields.forEach(f => { const d = R.PERSONA_FIELDS.find(x => x.id === f.id); if (d && f.priv === (old[f.id] || 'public') && rank(d.priv) > rank(f.priv)) f.priv = d.priv; });
     if ((db.persona.descPriv || 'public') === 'public') db.persona.descPriv = 'twin';
   }
-  db.privacy = 2; purge(); save();
+  db.privacy = 2; db.digest = db.digest || { day: PA.shift(PA.dayOf(Date.now()), -1), since: new Date().toISOString(), at: null, learned: [], tries: 0 }; purge(); save();
   function split(c) {
     if (!c.msgs) return;
     const now = new Date(), back = { '剛剛': 1, '15 分鐘前': 15, '1 小時前': 60, '2 小時前': 120, '昨天': 1440 }[c.time] || 1, list = c.msgs, mins = t => { const m = /^(\d+):(\d+)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
@@ -121,7 +121,7 @@ window.MockApi = (function () {
     return { [script_id]: { node, log, picks: [{ me: first, others: [{ name: st.partner, role: st.roles.partner, idx: first }], decided: first, rule: '你們意見一致', texts }], at: '2026-12-29T12:00:00Z' } };
   }
   function fresh() {
-    return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
+    return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], digest: { day: PA.shift(PA.dayOf(Date.now()), -1), since: new Date().toISOString(), at: null, learned: [], tries: 0 }, persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
       works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
       interests: null, favs: ['s2'], demoFavs: ['s2'], views: {}, swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), passesIn: [], matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
@@ -448,11 +448,12 @@ window.MockApi = (function () {
   const partnerTwin = c => { if (c.type !== 'human') return false; const m = rowsOf(c).filter(x => x.sender_id !== 'me').pop(); return m ? m.by_twin : !!c.partnerTwin; };
   const nameOf = id => id.startsWith('name:') ? id.slice(5) : (D.candidates.concat(D.players).find(p => p.id === id) || {}).name || '使用者';
   const viewOf = (c, m) => R.view(clone(m), 'me', c.type, nameOf(m.sender_id));
+  const withLearned = () => Object.assign(clone(db.persona), { learned: clone(db.digest.learned), digest: { at: db.digest.at, day: db.digest.day } }); let organizing = false;
   const addRow = (c, o) => { const m = R.message(Object.assign({ room_id: c.id }, o)); db.messages.push(m); save(); return m; };
   const note = (c, o) => { db.activity.push(R.activity({ owner_id: 'me', room_id: c.id, partner_id: mateId(c), mode: c.mode, ...o })); save(); };
   /* 我的 Twin 送出訊息：先檢查承諾、話題與未公開的 Persona，通過才寫入，並留下對應的活動紀錄。check 是要檢查的原文 */
   function twinSay(c, text, check) {
-    const g = R.guard(check || text, { persona: db.persona, auth: db.twin, hidden: R.hiddenPay(db.profile, db.profileDraft) });
+    const g = R.guard(check || text, { persona: withLearned(), auth: db.twin, hidden: R.hiddenPay(db.profile, db.profileDraft) });
     if (!g.ok) { note(c, { action: 'blocked', stop_reason: g.reason }); return g.reason === 'stopped' ? null : addRow(c, { sender_id: 'me', type: 'system', content: { text: `Twin 已停止代答：${R.STOP[g.reason]}。請由你本人決定怎麼回覆。` }, visible_to: 'me' }); }
     const m = addRow(c, { sender_id: 'me', content: { text }, by_twin: true }); note(c, { action: 'reply', message_id: m.id }); return m;
   }
@@ -485,8 +486,23 @@ window.MockApi = (function () {
       async me() { return db.user; }
     },
     persona: {
-      async get() { return clone(db.persona); },
-      async save(p) { db.persona = Object.assign({ gender: db.persona.gender }, R.cleanPersona(clone(p))); save(); return clone(db.persona); },
+      async get() { return withLearned(); },
+      async save(p) { db.persona = Object.assign({ gender: db.persona.gender }, R.cleanPersona(clone(p))); save(); return withLearned(); },
+      /* 每日整理。操作版沒有伺服器排程，由打開 Persona 頁時檢查：前幾天有聊天、還沒整理才執行，使用開啟者自己的 Claude */
+      async organize() {
+        if (organizing) return { status: 'wait' }; const g = db.digest, span = PA.pendingDays(g.day, Date.now()); if (!span) return { status: 'wait' };
+        const skip = status => { g.day = span.to; g.tries = 0; save(); return { status }; }; if (!PA.allowed(db.twin)) return skip('off');
+        const rooms = db.chats.filter(c => c.type !== 'group').map(c => c.id), words = PA.ownWords(db.messages.filter(m => rooms.includes(m.room_id) && m.sent_at >= R.cutoff()), 'me', span, undefined, g.since); if (!words.length) return skip('none');
+        const tries = g.tried === span.to ? g.tries : 0; if (tries >= PA.TRIES) return { status: 'fail' }; organizing = true; const mine = db;
+        try {
+          const L = window.MeerorEngine.llm, model = L.artifact(window); if (!(await model.ready()).ready) return { status: 'noai' }; const p = withLearned();
+          let r; try { r = await PA.organize({ model, ask: L.ask }, { persona: p, learned: p.learned, words, day: span.to, now: new Date().toISOString() }); } catch (e) { g.tried = span.to; g.tries = tries + 1; save(); return { status: 'fail' }; }
+          if (db !== mine) return { status: 'wait' }; if (!PA.allowed(db.twin)) return skip('off');
+          const had = new Set(p.learned.map(x => x.id)), now = new Set(g.learned.map(x => x.id)); g.learned = r.learned.filter(x => !had.has(x.id) || now.has(x.id)); g.day = span.to; g.tries = 0; if (r.added) g.at = new Date().toISOString();
+          if (db.persona.desc === p.desc && db.persona.descPriv === p.descPriv) db.persona.desc = r.desc; save(); return { status: 'done', added: r.added };
+        } finally { organizing = false; }
+      },
+      async forget(id) { db.digest.learned = db.digest.learned.filter(x => x.id !== id); save(); return withLearned(); },
       async generate() {
         await wait(300);
         const v = id => { const f = db.persona.fields.find(x => x.id === id); return f && f.priv !== 'private' ? f.value : ''; };   // 完全私人的欄位不參與生成
@@ -500,8 +516,8 @@ window.MockApi = (function () {
         const p = db.persona;
         return { fields: p.fields.filter(f => f.priv === 'public' && f.value).map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '' };
       },
-      async exportData() { return { profile: db.profile, profileDraft: db.profileDraft || null, persona: db.persona, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, scriptViews: db.views, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
-      async deleteMemory() { await wait(); db.aiMemories = []; save(); return { ok: true }; },
+      async exportData() { return { profile: db.profile, profileDraft: db.profileDraft || null, persona: db.persona, fromChats: db.digest.learned, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, scriptViews: db.views, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
+      async deleteMemory() { await wait(); db.aiMemories = []; db.digest.learned = []; save(); return { ok: true }; },
       async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); db.chats.forEach(split); await clearPics(); return { ok: true }; }
     },
     /* 個人簡介：給別人看的資料。和 Persona 分開儲存，互不覆蓋 */
@@ -529,6 +545,8 @@ window.MockApi = (function () {
       async schema() { return Object.assign(clone(D.idealSchema), { compat: clone(D.compat) }); },
       async get() { return clone(db.ideal); },
       async save(d) { await wait(150); db.ideal = fillIdeal(clone(d)); save(); return clone(db.ideal); },
+      /* 魔法棒：由 Twin 依 Persona 列出建議，不儲存 */
+      async compose(d) { const L = window.MeerorEngine.llm; return PA.composeIdeal({ model: L.artifact(window), ask: L.ask }, { schema: D.idealSchema, ideal: fillIdeal(clone(d)), persona: withLearned(), auth: db.twin }); },
       async preview(d) { return { count: computeMatches(fillIdeal(clone(d))).results.length }; }   // 試算，不儲存
     },
     twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = R.cleanTwin(clone(d), db.twin); if (db.twin.scriptPersonal === false) db.views = {}; save(); return true; },

@@ -28,7 +28,7 @@ module.exports = function open(file) {
     async batch(ops) { db.exec('BEGIN IMMEDIATE'); try { ops.forEach(o => o.put ? put(o.put, o.row) : db.prepare(`DELETE FROM ${q(o.del)} WHERE id = ?`).run(o.id)); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } },
     /* 刪除某個時間以前的資料，回傳刪了幾筆 */
     async removeBefore(t, c, time) { return Number(db.prepare(`DELETE FROM ${q(t)} WHERE ${col(t, c)} < ?`).run(time).changes); },
-    users: { has: id => !!db.prepare('SELECT 1 FROM users WHERE id = ?').get(String(id)), byHash: h => db.prepare('SELECT id FROM users WHERE token_hash = ?').get(h), add: (id, h) => db.prepare('INSERT INTO users VALUES (?,?,?)').run(id, h, new Date().toISOString()) },
+    users: { all: () => db.prepare('SELECT id FROM users').all().map(r => r.id), has: id => !!db.prepare('SELECT 1 FROM users WHERE id = ?').get(String(id)), byHash: h => db.prepare('SELECT id FROM users WHERE token_hash = ?').get(h), add: (id, h) => db.prepare('INSERT INTO users VALUES (?,?,?)').run(id, h, new Date().toISOString()) },
     close: () => db.close()
   };
 };

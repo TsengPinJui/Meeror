@@ -28,7 +28,8 @@
     chat_members: { cols: ['room_id', 'user_id', 'mode', 'read_at'], json: [] },                                                         // 每個人在每間聊天室各自的模式
     chat_messages: { cols: ['room_id', 'sender_id', 'type', 'content', 'sent_at', 'by_twin', 'ai_label', 'status', 'visible_to'], json: ['content', 'by_twin'] },
     twin_activity_logs: { cols: ['owner_id', 'room_id', 'partner_id', 'message_id', 'at', 'mode', 'action', 'replied', 'taken_over', 'stop_reason'], json: ['replied', 'taken_over'] },
-    persona_memories: { cols: ['user_id', 'content', 'source', 'created_at'], json: [] }
+    persona_memories: { cols: ['user_id', 'content', 'source', 'created_at'], json: [] },
+    persona_digests: { cols: ['day', 'at', 'learned', 'tried', 'tries'], json: ['learned'] }                                              // 每日整理，id 是使用者：整理到哪一天、上次更新時間、從聊天認識到的內容
   };
   const INDEX = { persona_fields: ['user_id'], persona_field_permissions: ['user_id'], chat_rooms: ['pair_key'], chat_members: ['room_id', 'user_id'], chat_messages: ['room_id', 'sent_at'], twin_activity_logs: ['owner_id'], persona_memories: ['user_id'] };
 
@@ -169,7 +170,7 @@
      say 是可以對別人說的，know 只能用來理解主人 */
   function twinView(p, auth, memories) {
     if (stopped(auth)) return { say: [], know: [], memories: [] };
-    const all = p.fields.filter(f => f.value).map(f => ({ id: f.id, label: f.label, value: f.value, level: f.priv })).concat(p.desc ? [{ id: 'desc', label: '人格描述', value: p.desc, level: p.descPriv }] : []), out = l => all.filter(x => x.level === l).map(({ level, ...x }) => x);
+    const all = p.fields.filter(f => f.value).map(f => ({ id: f.id, label: f.label, value: f.value, level: f.priv })).concat(p.desc ? [{ id: 'desc', label: '人格描述', value: p.desc, level: p.descPriv }] : []).concat((auth || {}).memory === false ? [] : (p.learned || []).map(x => ({ id: 'learned', label: x.kind === 'said' ? '你在聊天說過' : 'AI 推測', value: x.content, level: 'twin' }))), out = l => all.filter(x => x.level === l).map(({ level, ...x }) => x);
     return { say: out('public'), know: out('twin'), memories: (auth || {}).memory === false ? [] : (memories || []).map(m => m.content) };
   }
 
@@ -237,6 +238,8 @@
     const topic = ((auth || {}).boundaries || []).find(x => TOPICS[x] && TOPICS[x].test(t)); if (topic) return { ok: false, reason: 'boundary', topic };
     if (PROMISE.test(t)) return { ok: false, reason: 'promise' };
     const list = persona ? persona.fields.concat(persona.desc ? [{ value: persona.desc, priv: persona.descPriv }] : []) : []; if (hidden) list.push(...hidden);
+    /* 從聊天整理出來的內容不對外說；和公開資料重疊的不算 */
+    if (persona && persona.learned) { const open = persona.fields.filter(f => f.priv === 'public' && f.value).flatMap(f => String(f.value).split(/[、，,]/).map(x => x.trim()).filter(x => x.length > 1)); list.push(...persona.learned.filter(x => !open.some(o => x.content.includes(o))).map(x => ({ value: x.content, priv: 'twin' }))); }
     return list.some(f => leaks(t, f)) ? { ok: false, reason: 'permission' } : { ok: true };
   }
   const STOP = { stopped: 'Twin 已暫停或撤銷授權', identity: '內容可能讓人誤以為是真人', boundary: '你設定不談的話題', promise: '涉及個人承諾或私人資訊', permission: '包含你沒有公開的資料' };
@@ -251,5 +254,5 @@
   const KEEP_DAYS = 90, cutoff = now => new Date((now == null ? Date.now() : +new Date(now)) - KEEP_DAYS * 864e5).toISOString();
   const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
 
-  return { wholeOk, rangeFull, rangeText, hiddenPay, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+  return { CONTACT, wholeOk, rangeFull, rangeText, hiddenPay, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
 });
