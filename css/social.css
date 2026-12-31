@@ -11,7 +11,6 @@
 #sheet .dk .pview h3{color:var(--dmute)}.dk .pview .ptags{color:#a9c4ff}
 .pbio{line-height:1.8;white-space:pre-line;overflow-wrap:anywhere}.pview p,.pbits p{overflow-wrap:anywhere}
 .pfup{position:relative;overflow:hidden;cursor:pointer}.pfup input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.pfup:focus-within{outline:3px solid var(--blue);outline-offset:2px}
-.hues{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.hues button{padding:3px;border-radius:50%;border:2px solid transparent}.hues .on{border-color:var(--blue)}
 .pfb .sw,.psoc .between .sw{flex:none}.pfb .inp{min-width:0}
 /* Persona 頁 */
 .pswcard .phead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.pswcard .use{margin-top:6px}
@@ -62,3 +61,10 @@ button.pav-b{padding:0;border-radius:50%;flex:none}
 .ptalk{margin:-8px -8px -8px 0;color:#8fb6ff}.info .lb .pen{width:15px;height:15px;color:#8fb6ff}
 @media(max-width:359px){.cstat{gap:6px;padding:8px 12px}.cstat .btn{padding-inline:11px}.cstat b{font-size:13px}.cstat small{font-size:12px}}
 .plight .ptabs .tabs{gap:6px}.plight .ptabs .tabs button{padding:0 11px;font-size:14px}
+.ced>.pstate{display:inline-block;margin-top:8px;background:#fdf0dc;color:#855200}.cid{display:block;font-size:14px;overflow-wrap:anywhere}.ulink{color:var(--blue);text-decoration:underline;min-height:28px;padding:0 3px}
+.cold{margin:0 8px 14px;padding:12px;border-radius:12px;background:#fdf3e3;color:#6d4300;font-size:14px}.cold .btn{margin-top:8px}
+.cph{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.cphi{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#eef3fb}.cphi img{width:100%;height:100%;object-fit:cover;display:block}.cphi span{position:absolute;left:8px;top:8px;padding:2px 9px;border-radius:999px;background:rgba(20,28,48,.75);color:#fff;font-size:12.5px;font-weight:700}
+.cphb{display:grid;grid-template-columns:repeat(4,1fr)}.cphb>*{position:relative;display:grid;place-items:center;min-height:44px;color:#33415e;cursor:pointer}.cphb svg{width:19px;height:19px}.cphb :disabled{opacity:.3}
+.cphb input,.cphadd input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.cphb label:focus-within,.cphadd:focus-within{outline:3px solid var(--blue);border-radius:12px}
+.cphadd{position:relative;aspect-ratio:1;display:grid;place-content:center;justify-items:center;gap:6px;border:2px dashed #a9c4f5;border-radius:14px;color:var(--blue);font-weight:700}.cphadd svg{width:26px;height:26px}
