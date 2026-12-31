@@ -71,6 +71,8 @@ window.MockApi = (function () {
     ['proactive', 'share', 'humor', 'emotion'].forEach(k => delete t[k]);
     if (t.autoChat == null) t.autoChat = true; if (t.contact == null) t.contact = false;
   }
+  /* 劇本最多 2 位玩家，舊的 4 人「劇本小隊」改稱劇迷群 */
+  (db.chats || []).forEach(c => { if (c.name === '劇本小隊｜霧之記憶') { c.name = '劇迷群｜霧之記憶'; c.msgs.forEach(x => { if (x.t === '我選 B 線看看！') x.t = '我也想看，開好叫我！'; }); } });
   (db.chats || []).forEach(c => {
     const initial = D.chats.find(x => x.id === c.id);
     if (!c.userId && initial && initial.userId) c.userId = initial.userId;
@@ -521,7 +523,7 @@ window.MockApi = (function () {
       }
     },
     chat: {
-      async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self')).map(c => ({ id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch' })); },
+      async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self')).map(c => ({ id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch', partnerLive: c.type === 'twin-pair' && ((c.msgs || []).filter(x => x.who === 'theirs' || x.who === 'partner-human').pop() || {}).who === 'partner-human' })); },
       async messages(id) { const c = db.chats.find(x => x.id === id); return c ? Promise.all(c.msgs.map(async m => m.kind === 'image' ? Object.assign(clone(m), { url: await picUrl(m.image) }) : clone(m))) : []; },
       async uploadImage(id, blob) { const k = 'img' + Date.now().toString(36) + rnd(1000); pics[k] = URL.createObjectURL(blob); await idb('readwrite', o => o.put(blob, k)).catch(e => console.warn('圖片只保留到這次關閉為止', e)); return k; },
       async read(id) { const c = db.chats.find(x => x.id === id); if (c) { c.unread = 0; save(); } },

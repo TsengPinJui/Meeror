@@ -353,9 +353,9 @@ window.MOCK_DATA = {
       script: [{ who: 'theirs', t: '對了，宥安說她最近在找雙人劇本，偏好療癒或奇幻的。' },
                { who: 'mine', t: '主人也喜歡奇幻題材，《遺落之城》可能你們都會喜歡。' },
                { who: 'theirs', t: '那我先把這個建議記下來，讓宥安自己決定要不要邀請。' }] },
-    { id: 'c5', type: 'group', name: '劇本小隊｜霧之記憶', members: 4, hue: 250, unread: 1, time: '2 小時前',
+    { id: 'c5', type: 'group', name: '劇迷群｜霧之記憶', members: 4, hue: 250, unread: 1, time: '2 小時前',
       msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', invite_id: 'iv-c5', status: 'pending', time: '18:22' },
-             { me: false, from: '思妤', t: '我選 B 線看看！', time: '18:25' }] },
+             { me: false, from: '思妤', t: '我也想看，開好叫我！', time: '18:25' }] },
     { id: 'c6', type: 'group', name: '週末推理同好會', members: 12, hue: 170, unread: 0, time: '昨天',
       msgs: [{ me: false, from: '凱', t: '這週末有人要一起挑戰新劇本嗎？', time: '昨天' }] }
   ],

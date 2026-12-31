@@ -70,9 +70,9 @@
       save: d => req('PUT', '/ideal', d),
       preview: d => req('POST', '/ideal/preview', d)                               // { count }，試算符合人數，不儲存
     },
-    twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },
+    twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },   // name?: 自訂名稱，最多 12 字，只有本人看得到
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
-    onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, tour?: done｜skipped, hidden? }；沒有紀錄回傳 null
+    onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, tour?: done｜skipped, twin?: done｜skipped, hidden? }；沒有紀錄回傳 null
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue'),
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {

@@ -24,7 +24,6 @@ const IC = {
   minus: '<path d="M5 12h14"/>',
   grip: '<path d="M5 8.5h14M5 15.5h14"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
-  pinned: '<path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
   branch: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6"/>',
   starf: '<path fill="currentColor" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
@@ -650,10 +649,10 @@ const STYLE_HELP = {
 function pTwin() {
   const t = S.twin;
   return `<div class="pad stack">
-    <div class="card"><div class="row between">${twinAv(52, twinState())}<span class="grow"><b style="font-size:18px">我的 AI Twin</b><br><span class="small mute">${t.revoked ? '授權已撤銷' : t.paused ? '已暫停，不會和任何人互動' : '運作中，只使用你授權的資料'}</span></span>
+    <div class="card"><div class="row between">${twinAv(52, twinState())}<span class="grow tnbox"><button class="tname" data-a="sheet" data-v="twinName" aria-label="修改 Twin 的名字，目前是${esc(twinName())}"><b>${esc(twinName())}</b>${ic('edit')}</button><span class="small mute"><span class="badge ai">AI Twin</span> ${t.revoked ? '授權已撤銷' : t.paused ? '已暫停，不會和任何人互動' : '運作中，只使用你授權的資料'}</span></span>
       <button class="sw ${!t.paused && !t.revoked ? 'on' : ''}" role="switch" aria-checked="${!t.paused && !t.revoked}" aria-label="Twin 運作" data-a="twinToggle" data-v="paused"></button></div>
       <p class="note" style="margin-top:10px">Twin 與別人互動時，一定會標示 AI 身分，不會冒充你，也不會替你做任何承諾。遇到敏感話題或超出授權時，會停下來請你本人回覆。</p></div>
-    <div class="card twinstyle"><b>表現風格</b><p class="note">只影響 Twin 說話的方式，不會改變它能讀取的資料或能做的事。</p>
+    <div class="card"><b>表現風格</b><p class="note">只影響 Twin 說話的方式，不會改變它能讀取的資料或能做的事。</p>
       <div class="row between" style="margin-top:14px"><span><b>模仿我的風格</b><br><span class="small mute">${mimicOn() ? '依你在 Persona 填的相處風格。關掉就能自己調整' : '目前由你自己調整'}</span></span><button class="sw ${mimicOn() ? 'on' : ''}" role="switch" aria-checked="${mimicOn()}" aria-label="模仿我的風格" data-a="twinMimic"></button></div>
       ${TWIN_STYLE.map(([k, n, opts]) => { const x = styleOf(k), at = ['low', 'mid', 'high'].indexOf(x.v);
         const head = `<div class="tsl"><span class="small" id="ts-${k}">${n}</span><button class="qm" data-a="styleHelp" data-v="${k}" aria-label="${n}的說明" aria-haspopup="dialog"><i>?</i></button>${x.field ? `<b class="mv">${opts[at]}</b>` : ''}</div>`;
@@ -669,7 +668,7 @@ function pTwin() {
       ${t.offline ? `<div class="row" style="margin-top:12px"><div class="grow"><label class="f" for="tw-c">每日次數上限</label><select class="inp" id="tw-c" data-c="twinVal" data-v="dailyCount">${[3, 5, 10, 20].map(n => `<option value="${n}" ${t.dailyCount == n ? 'selected' : ''}>${n} 次</option>`).join('')}</select></div>
         <div class="grow"><label class="f" for="tw-m">每日時間上限</label><select class="inp" id="tw-m" data-c="twinVal" data-v="dailyMinutes">${[15, 30, 60, 120].map(n => `<option value="${n}" ${t.dailyMinutes == n ? 'selected' : ''}>${n} 分鐘</option>`).join('')}</select></div></div>` : ''}</div>
     <div class="stack"><button class="btn ghost block" data-a="twinLog">${ic('clock')}查看 Twin 互動紀錄</button>
-      <button class="btn ghost block" data-a="go" data-v="chat">${ic('chat')}和我的 Twin 聊聊</button>
+      <button class="btn ghost block" data-a="go" data-v="chat">${ic('chat')}和${esc(twinName())}聊聊</button>
       <button class="btn danger block" data-a="sheet" data-v="revoke">${t.revoked ? '重新授權 Twin' : '撤銷所有 Twin 授權'}</button></div></div>`;
 }
 
@@ -880,11 +879,23 @@ VIEWS.reviews = () => {
 const CTABS = [['all', '全部'], ['human', '真人對話'], ['twin', 'Twin'], ['group', '群組']];
 /* Twin 的狀態：文字為主，光環為輔。靜止時光環不動，只有真的在想的時候才轉 */
 const twinState = busy => S.twin && S.twin.revoked ? 'off' : S.twin && S.twin.paused ? 'off' : busy ? 'think' : 'idle';
+/* 自己的 Twin 可以改名，只有本人看得到；清空就回到預設名稱。AI 標籤一律保留 */
+const TWIN_NAME = '我的 Twin', twinName = () => S.twin && S.twin.name || TWIN_NAME;
 const TWIN_T = { idle: '在線', think: '正在想怎麼回你', off: '已暫停' };
 const twinAv = (size, st, hue) => `<span class="tav ${st}" style="width:${size}px;height:${size}px"><svg class="tr" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.6"/></svg>${av('', hue || 260, size - 8, 'ai')}</span>`;
 const avKind = c => isTwin(c) ? 'ai' : c.type === 'group' ? 'group' : '';
 const isTwin = c => c.type === 'twin-self' || c.type === 'twin-pair';
+/* Twin 之間的對話：名稱、標籤、頭像與狀態都跟著模式走，聊天室和列表共用。
+   對方那一側看實際狀態：最後一則是本人發的就顯示本人，否則是對方的 Twin */
+const myTwin = () => S.twin && S.twin.name || '你的 Twin';
+const PAIR = { watch: ['ai', 'AI Twin', 'AI Twin 自主對話'], assist: ['ai', 'AI 協作', '你和 Twin 一起回覆'], takeover: ['ok', '本人', '由你本人回覆'], paused: ['', '已暫停', 'Twin 已暫停'] };
+const pairMode = c => PAIR[c.mode] ? c.mode : 'watch';
+const pairOwn = c => ({ assist: '你＋' + (S.twin && S.twin.name || 'Twin'), takeover: '你' })[c.mode] || myTwin();
+const pairMate = (c, msgs) => { const m = msgs && msgs.filter(x => x.who === 'theirs' || x.who === 'partner-human').pop(); return (msgs ? m && m.who === 'partner-human' : c.partnerLive) ? c.partner : c.partner + '的 Twin'; };
+const chatTitle = (c, msgs) => c.type === 'twin-pair' ? `<span class="ptt"><span>${esc(pairOwn(c))}</span><i>× ${esc(pairMate(c, msgs))}</i></span>` : esc(c.type === 'twin-self' ? twinName() : c.name);
+const chatAv = (c, size) => c.type === 'twin-pair' ? `<span class="pav ${pairMode(c)}">${c.mode === 'takeover' ? av('', 220, size) : av('', 260, size, 'ai')}${c.mode === 'assist' ? av('', 220, Math.round(size * .5)) : ''}</span>` : av(c.name, c.hue, size, avKind(c));
 function chatBadge(c) {
+  if (c.type === 'twin-pair') { const x = PAIR[pairMode(c)]; return `<span class="badge ${x[0]}">${x[1]}</span>`; }
   if (isTwin(c)) return '<span class="badge ai">AI Twin</span>';
   if (c.type === 'group') return `<span class="badge">群組・${c.members} 人</span>`;
   return '<span class="badge ok">真人</span>';
@@ -893,11 +904,11 @@ VIEWS.chat = () => {
   const me = S.chats.find(c => c.type === 'twin-self'), others = S.chats.filter(c => c.type !== 'twin-self');
   const l = others.filter(c => V.ctab === 'all' || (V.ctab === 'twin' ? isTwin(c) : c.type === V.ctab));
   return `<div class="top"><h1>聊天</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
-   ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<button class="mytwin" data-a="openChat" data-v="${me.id}">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>我的 Twin</b><span class="badge ai">AI Twin</span><span class="pinned" role="img" aria-label="固定在最上方">${ic('pinned')}</span></span><span class="mp">${esc(me.preview)}</span><span class="ms">${TWIN_T[twinState()]}・你的專屬 AI，只有你看得到</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ic('chev')}</button>` : ''}
+   ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<div class="mytwin">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>${esc(twinName())}</b><span class="badge ai">AI Twin</span></span><span class="mp">${esc(me.preview)}</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ''}<button class="opn" data-a="openChat" data-v="${me.id}" aria-label="和${esc(twinName())}聊天"></button><button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button></div>` : ''}
    <h2 class="cother">和其他人的對話</h2>
    <div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>
    ${V.ctab === 'twin' ? '<p class="note" style="padding:0 18px 6px">這裡的對話由 AI Twin 進行，雙方都知道對象是 AI。你可以隨時旁觀、補充或接管。</p>' : ''}
-   ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${av(c.name, c.hue, 56, avKind(c))}<span class="grow"><span class="l1"><b>${esc(c.name)}</b>${c.type === 'group' ? '' : chatBadge(c)}<time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}<p>${esc(c.preview)}</p></span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">這個分類還沒有對話</p>'}
+   ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${chatAv(c, 56)}<span class="grow"><span class="l1"><b>${chatTitle(c)}</b>${c.type === 'group' || c.type === 'twin-pair' ? '' : chatBadge(c)}<time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}${c.type === 'twin-pair' ? `<span class="pst">${chatBadge(c)}<span>${esc(c.preview)}</span></span>` : `<p>${esc(c.preview)}</p>`}</span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">這個分類還沒有對話</p>'}
    ${mockLine()}`;
 };
 const MODES = [['watch', '旁觀'], ['assist', '協作補充'], ['takeover', '真人接管'], ['paused', '暫停 Twin']];
@@ -922,10 +933,11 @@ const WHO = { watch: ['由你的 Twin 發言', '你在旁邊看，隨時可以�
 const canRich = c => c.type !== 'twin-pair' || c.mode === 'takeover';
 /* 和自己的 Twin 只能傳文字與圖片，沒有劇本、故事和貼圖 */
 const canSticker = c => c.type !== 'twin-self' && canRich(c);
+const pairHead = (c, msgs) => `<b class="pt">${chatTitle(c, msgs)}</b><span class="small mute pst">${chatBadge(c)}<span>${PAIR[pairMode(c)][2]}</span></span>`;
 VIEWS.chatroom = () => {
   const C = V.chat; if (!C) return '';
   const c = C.meta, pair = c.type === 'twin-pair', self = c.type === 'twin-self';
-  const ph = pair ? { watch: '切換到「協作補充」或「真人接管」才能輸入', assist: '補充給你的 Twin（對方看不到這段）', takeover: '以本人身分傳訊息', paused: 'Twin 已暫停' }[c.mode] : self ? '告訴你的 Twin 一些事' : '輸入訊息';
+  const ph = pair ? { watch: '切換模式才能輸入', assist: '只有 Twin 看得到', takeover: '以本人發言', paused: 'Twin 已暫停' }[c.mode] : self ? '告訴你的 Twin 一些事' : '輸入訊息';
   const mineLast = C.msgs.filter(m => m.me || m.who === 'me' || m.who === 'note').pop();
   const foot = m => m.st === 'fail' ? `<button class="retry" data-a="resend" data-v="${C.msgs.indexOf(m)}">沒有送出，點這裡重試</button>` : `<small>${m.st === 'sending' ? '<i class="sdg">傳送中</i>' : esc(m.time) + (m === mineLast && m.st === 'sent' ? '・已送出' : '')}</small>`;
   const canType = !pair || c.mode === 'assist' || c.mode === 'takeover';
@@ -938,19 +950,17 @@ VIEWS.chatroom = () => {
       if (m.who === 'me') return `<div class="bub me"><span class="from" style="color:#dfe9ff">你本人</span>${esc(m.t)}${foot(m)}</div>`;
       if (m.who === 'partner-human') return `<div class="bub"><span class="from">${esc(c.partner)}本人</span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
       const mine = m.who === 'mine';
-      return `<div class="bub twin" style="${mine ? 'align-self:flex-end' : ''}"><span class="from" style="color:#6b46d6">${mine ? '你的 Twin' : esc(c.partner) + '的 Twin'} <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
+      return `<div class="bub twin" style="${mine ? 'align-self:flex-end' : ''}"><span class="from" style="color:#6b46d6">${mine ? esc(myTwin()) : esc(c.partner) + '的 Twin'} <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
     }
-    if (self && !m.me) return `<div class="bub twin"><span class="from" style="color:#6b46d6">我的 Twin <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
+    if (self && !m.me) return `<div class="bub twin"><span class="from" style="color:#6b46d6">${esc(twinName())} <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
     return `<div class="bub ${m.me ? 'me' : ''}">${m.from && !m.me ? `<span class="from">${esc(m.from)}</span>` : ''}${esc(m.t)}${foot(m)}</div>`;
   };
-  return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${self ? twinAv(46, twinState(C.typing), c.hue) : av(c.name, c.hue, 40, avKind(c))}
-    <div class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b><span class="small mute">${pair ? 'AI Twin 自主對話' : self ? TWIN_T[twinState(C.typing)] : c.type === 'group' ? c.members + ' 位成員' : '真人對話'}</span></div>
+  return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${self ? twinAv(46, twinState(C.typing), c.hue) : chatAv(c, 40)}
+    <div class="grow">${self ? `<button class="tname" data-a="sheet" data-v="twinName" aria-label="修改 Twin 的名字，目前是${esc(twinName())}"><b>${esc(twinName())}</b>${chatBadge(c)}${ic('edit')}</button>` : pair ? pairHead(c, C.msgs) : `<b>${esc(c.name)} ${chatBadge(c)}</b>`}${pair ? '' : `<span class="small mute">${self ? TWIN_T[twinState(C.typing)] : c.type === 'group' ? c.members + ' 位成員' : '真人對話'}</span>`}</div>
     ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="檢舉或封鎖使用者">${ic('more')}</button>` : ''}
-    ${self ? '' : `<button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button>`}</div>
-   ${pair ? `<div class="banner">${ic('twin')}<span>以下是雙方 AI Twin 的對話，雙方都知道對象是 AI。Twin 不代表本人做任何承諾；遇到敏感或私人話題會停下來請本人處理。</span></div>
-     <div class="modebar" role="tablist" aria-label="Twin 模式">${MODES.map(([k, t]) => `<button class="${c.mode === k ? 'on' : ''}" data-a="twinMode" data-v="${k}" aria-pressed="${c.mode === k}">${t}</button>`).join('')}</div>
-     <div class="vox ${c.mode}" role="status"><span class="wp">${av('', 260, 34, 'ai')}${av('', 220, 34)}<i class="wr"></i></span><span class="grow"><b>${WHO[c.mode][0]}</b><small>${WHO[c.mode][1]}</small></span></div>` : ''}
-   ${self ? '<div class="banner">' + ic('twin') + '<span>這是你和自己 AI Twin 的對話。Twin 只會使用你授權的資料，你也可以在 Persona 的 Twin 設定調整。</span></div>' : ''}
+    ${self ? '<button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button>' : `<button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button>`}</div>
+   ${pair ? `<div class="modebar" role="tablist" aria-label="Twin 模式">${MODES.map(([k, t]) => `<button class="${c.mode === k ? 'on' : ''}" data-a="twinMode" data-v="${k}" aria-pressed="${c.mode === k}">${t}</button>`).join('')}</div>
+     <div class="vox ${c.mode}" role="status"><span class="wp">${av('', 260, 34, 'ai')}${av('', 220, 34)}<i class="wr"></i></span><span class="grow"><b>${esc(WHO[c.mode][0].replace('你的 Twin', myTwin()))}</b><small>${WHO[c.mode][1]}</small></span><button class="qm" data-a="sheet" data-v="pairHelp" aria-label="Twin 對話的說明" aria-haspopup="dialog"><i>?</i></button></div>` : ''}
    <div class="msgs">${C.msgs.map(bub).join('')}${C.typing ? `<span class="typing ${self ? 'tw-in' : ''}" role="status" aria-label="${self ? '你的 Twin 正在思考' : '對方正在輸入'}">${self ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>思考中' : '<i></i><i></i><i></i>'}</span>` : ''}${self && !C.typing ? quickReplies(C.msgs) : ''}</div>
    <form class="composer" data-s="send">${self ? `<label class="ibtn cpic">${ic('photo')}<input type="file" accept="image/*" data-c="chatPic" aria-label="傳送圖片"></label>` : `<button type="button" class="ibtn" data-a="sheet" data-v="attach" aria-label="傳送劇本、故事或圖片">${ic('plus')}</button>`}<input class="inp grow" id="msg-in" name="t" autocomplete="off" placeholder="${ph}" ${canType ? '' : 'disabled'} aria-label="訊息">${canSticker(c) ? `<button type="button" class="ibtn ${C.tray ? 'on' : ''}" data-a="trayToggle" aria-expanded="${!!C.tray}" aria-label="貼圖">${ic('smile')}</button>` : ''}<button class="ibtn" type="submit" style="color:var(--blue)" aria-label="送出" ${canType ? '' : 'disabled'}>${ic('send')}</button></form>${C.tray && canSticker(c) ? stickerTray() : ''}${self && C.first ? '<button class="obskip tofirst" data-a="go" data-v="home">稍後再聊，先逛首頁</button>' : ''}</div>`;
 };
@@ -1059,6 +1069,9 @@ const SHEETS = {
     if (!s.script) return `<h3>分享哪一本劇本？</h3><div class="stack">${S.scripts.map(sc => `<button class="sitem" style="box-shadow:none;border:1px solid rgba(128,140,170,.25);background:transparent;color:inherit" data-a="pickShare" data-v="${sc.id}"><span class="th" style="width:56px;height:56px">${img(coverUrl(sc), '')}</span><span class="grow"><b>${esc(sc.title)}</b><span class="small mute">${esc(sc.mode)}</span></span></button>`).join('')}</div>`;
     return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44, avKind(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
   },
+  twinHelp: () => `<h3>Twin 是什麼？</h3><p>Twin 是依照你的 Persona 建立的 AI 分身，會學你說話的方式。</p><ul class="twh"><li>你可以和它聊天，讓它更懂你。這裡的對話只有你看得到。</li><li>你允許時，它能替你和別人的 Twin 聊天，而且一定會標示自己是 AI。</li><li>它只使用你授權的資料，隨時可以暫停。</li></ul><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button><button class="btn ghost block" style="margin-top:10px" data-a="twinSet">前往 Twin 設定</button>`,
+  pairHelp: () => `<h3>Twin 之間的對話</h3><ul class="twh"><li>由雙方的 AI Twin 進行，雙方都知道對象是 AI。</li><li>Twin 不代表本人做任何承諾。</li><li>遇到敏感或私人話題，Twin 會停下來請本人處理。</li></ul><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button>`,
+  twinName: () => `<h3>幫你的 Twin 取名</h3><form data-s="twinName"><label class="f" for="tw-n">名字，最多 12 個字</label><input class="inp" id="tw-n" name="n" maxlength="12" autocomplete="off" value="${esc(S.twin.name || '')}" placeholder="${TWIN_NAME}"><p class="note" style="margin-top:8px">只有你看得到這個名字。留空會改回「${TWIN_NAME}」。</p><button class="btn block" style="margin-top:14px" type="submit">儲存</button></form>`,
   styleHelp: s => { const [, n, opts] = TWIN_STYLE.find(x => x[0] === s.id), h = STYLE_HELP[s.id], cur = ['low', 'mid', 'high'].indexOf(styleOf(s.id).v);
     return `<h3>${n}</h3><p>${h[0]}</p><dl class="sth">${opts.map((o, i) => `<div class="${i === cur ? 'on' : ''}"><dt>${o}${i === cur ? '<span class="badge dark">目前</span>' : ''}</dt><dd>${h[i + 1]}</dd></div>`).join('')}</dl><p class="note">只影響說話的方式，不會改變 Twin 能讀取的資料。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`; },
   attach: () => { const ok = V.chat && canRich(V.chat.meta); return `<h3>傳送</h3><div class="att"><button data-a="sheet" data-v="shareScript"><i>${ic('clap')}</i>劇本<small>邀請一起玩</small></button><button data-a="storyPick" ${ok ? '' : 'disabled'}><i>${ic('book')}</i>故事<small>分享玩過的</small></button><label class="${ok ? '' : 'off'}"><i>${ic('photo')}</i>圖片<small>從相簿選擇</small><input type="file" accept="image/*" data-c="chatPic" ${ok ? '' : 'disabled'} aria-label="選擇圖片"></label></div>${ok ? '' : '<p class="note">切換到「真人接管」後，才能傳故事、圖片和貼圖。</p>'}`; },
@@ -1268,6 +1281,7 @@ A.idealLeave = async v => {
 
 /* Twin */
 A.twinToggle = k => { if (k === 'paused') { if (S.twin.revoked) return A.sheet('revoke'); S.twin.paused = !S.twin.paused; } else S.twin[k] = !S.twin[k]; API.twin.save(S.twin); render(); };
+A.twinSet = () => { V.sheet = null; renderSheet(); if (V.route !== 'persona') go('persona'); A.ptab('twin'); };
 A.styleHelp = k => { V.sheet = { k: 'styleHelp', id: k }; renderSheet(); };
 A.twinMimic = () => { S.twin.mimic = !mimicOn(); API.twin.save(S.twin); render(); toast(S.twin.mimic ? 'Twin 會模仿你的風格' : '現在可以自己調整每一項'); };
 A.twinStyle = v => { const [k, x] = v.split('|'); S.twin.style[k] = x; API.twin.save(S.twin); render(); };
@@ -1430,7 +1444,7 @@ async function openChat(id) {
     if (!V.chat || V.chat.meta.id !== id) return;
     if (e.type === 'typing') V.chat.typing = true;
     if (e.type === 'invite') V.chat.msgs.forEach(m => { if (m.invite_id === e.invite_id) { m.status = e.status; m.room_id = e.room_id; } });
-    if (e.type === 'message') { V.chat.typing = false; V.chat.msgs.push(e.msg); if (V.route === 'chatroom') { paintMsg(e.msg, true); M.ring($('.chead .tav'), 'twinout'); } return; }
+    if (e.type === 'message') { V.chat.typing = false; V.chat.msgs.push(e.msg); if (V.route === 'chatroom') { const t = V.chat.meta.type === 'twin-pair' && $('.chead .grow'); if (t) t.innerHTML = pairHead(V.chat.meta, V.chat.msgs); paintMsg(e.msg, true); M.ring($('.chead .tav'), 'twinout'); } return; }
     if (V.route === 'chatroom') { render(); if (e.type === 'typing') M.an($('.typing'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200 }); }
   });
   API.chat.read(id); meta.unread = 0;
@@ -1444,7 +1458,7 @@ function closeChat() {
 }
 A.openChat = id => openChat(id);
 A.quickSend = async t => { if (!V.chat) return; return sendText(t); };
-A.twinMode = async m => { const c = V.chat.meta; if (m === 'watch' && S.twin.autoChat === false) return toast('先到 Twin 設定允許自主聊天'); if (c.mode === m) return; await API.chat.twinMode(c.id, m); const w = $('.vox .wr'), x = w && [w.offsetLeft, w.offsetWidth]; c.mode = m; render(); if (x && $('.vox .wr')) { M.handoff($('.vox .wr'), ...x); M.an($('.vox .grow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, easing: 'linear' }); } toast({ watch: '旁觀中，Twin 繼續對話', assist: '你的補充只會給自己的 Twin', takeover: '已接管，Twin 暫停', paused: 'Twin 已暫停' }[m]); };
+A.twinMode = async m => { const c = V.chat.meta; if (m === 'watch' && S.twin.autoChat === false) return toast('先到 Twin 設定允許自主聊天'); if (c.mode === m) return; await API.chat.twinMode(c.id, m); const w = $('.vox .wr'), x = w && [w.offsetLeft, w.offsetWidth]; c.mode = m; render(); if (x && $('.vox .wr')) { M.handoff($('.vox .wr'), ...x); M.an($('.vox .grow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, easing: 'linear' }); ['.chead .grow', '.chead .pav'].forEach(q => M.an($(q), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'linear' })); } toast({ watch: '旁觀中，Twin 繼續對話', assist: '你的補充只會給自己的 Twin', takeover: '已接管，Twin 暫停', paused: 'Twin 已暫停' }[m]); };
 
 /* ---------- 工具 ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1509,6 +1523,7 @@ function savedField(id, changed, priv) {
 }
 F.desc = async (form) => { S.persona.desc = form.elements.namedItem('desc').value.trim(); if (V.sheet.priv) S.persona.descPriv = V.sheet.priv; S.persona = await API.persona.save(S.persona); V.sheet = null; render(); };
 F.traits = async (form) => { S.persona.traits = form.elements.namedItem('t').value.split(/[、,，\s#]+/).map(x => x.trim()).filter(Boolean).slice(0, 12); S.persona = await API.persona.save(S.persona); V.sheet = null; render(); };
+F.twinName = async form => { S.twin.name = Array.from(form.elements.namedItem('n').value.replace(/\s+/g, ' ').trim()).slice(0, 12).join(''); await API.twin.save(S.twin); V.sheet = null; render(); toast('已改名為「' + twinName() + '」'); };
 F.report = async form => {
   const reason = form.elements.namedItem('reason').value, details = form.elements.namedItem('details').value.trim();
   if (!reason || !V.sheet || !V.sheet.userId) return;
