@@ -825,8 +825,8 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .lics button b,.lics button span{display:block}
 .lics button span{font-weight:400;color:var(--dmute)}
 .lics button[disabled]{opacity:.45}
-.lk{padding:14px 0;border-bottom:1px solid var(--dline)}
-.lk .inp{margin:10px 0;font-size:14px}
+.slk{padding:14px 0;border-bottom:1px solid var(--dline)}
+.slk .inp{margin:10px 0;font-size:14px}
 /* ---------- Twin 選項、生成畫面、置頂 ---------- */
 .tseg{margin-top:6px}
 .tseg button{min-height:44px;font-size:14px}

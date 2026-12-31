@@ -1,0 +1,54 @@
+/* 劇本世界的一致性：標題用明體、只用紙白與灰、圓角 4 與 6、說明收在「？」。
+   .tale 是劇本區的頁面與面板；放在最後載入，統一各檔案原本不同的寫法 */
+.tale{--ink2:#c6c8ce}
+.tale .subtop>b,.tale .rtop>b,.tale .rvt,.tale .dhead h1,.tale .read h1,.tale .skread h1,.tale .skend h2,.tale .skmine h2,.tale .read h2,.tale .rcard .rh{font-family:var(--serif);font-weight:500;font-synthesis:none;letter-spacing:.02em}
+.tale .subtop>b,.tale .rtop>b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tale .sec h2,.tale .skmine h2,.tale .pmh{font-size:19px}
+/* 不用藍紫色 */
+.tale .read h2{color:#fff;font-size:19px}.tale .rbars em{background:var(--paper)}.tale .rbars i{background:rgba(255,255,255,.14)}
+.tale .chain button{color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.4)}
+.tale .rvf button,.tale .origin,.tale .rvlink,.tale .rmeta,.tale .vsub,.tale .rt small,.tale .ev p,.tale .appl .small,.dmeta{color:var(--ink2)}.tale .rvf button.on{color:#fff}
+.tale .stars button{color:#7b7d85}.tale .stars button.on{color:#ffd166}.tale .btn.ghost,.panel.tale .btn.ghost{background:rgba(255,255,255,.1);color:#fff}.panel.tale .btn.danger{background:none;color:#ffb3b3}
+.tale .qh,.tale .empty,.tale .vote .note{color:var(--dmute)}.tale .setrow>i,.tale .lnk{color:var(--paper)}.tale .setgrp>div{border-radius:6px;background:rgba(255,255,255,.06)}.tale .pview .ptags{color:var(--ink2)}
+.tale .qm i{border-color:rgba(255,255,255,.45);color:var(--ink2)}#sheet .tale .grab{background:rgba(255,255,255,.32)}
+.tale :focus-visible{outline-color:var(--paper)}
+/* 圓角 */
+.tale :is(.srow,.wrow,.dhead,.recr) .th,.tale .skcover{border-radius:4px}.tale :is(.newwork,.enode,.skbox){border-radius:6px}.tale .newwork i,.tale .skic{border-radius:6px;background:rgba(255,255,255,.1)}
+/* 點按範圍：看起來不變大，手指按得到 */
+.tale .btn.sm{min-height:40px}.tale .sw::before{content:"";position:absolute;inset:-7px -4px}.tale .tl button::before,.tale .ststeps button::before{content:"";position:absolute;inset:0 -9px}.tale .seg button{min-height:40px}.tale .chip{min-height:40px}
+.tale .btn:disabled,.tale .lib .btn[disabled],#sheet .tale .btn[disabled]{opacity:1}
+.tips{margin:10px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.6}.tips li{padding:9px 0}.tips li+li{border-top:1px solid var(--dline)}
+.row.two>.btn{padding:0 10px}
+.tlink{display:block;margin:4px auto 0!important;min-height:44px;padding:0 12px;font-size:14px;color:var(--dmute);text-decoration:underline;text-underline-offset:4px}
+.empty .btn{margin-top:14px}.tale .empty{font-size:15px}
+
+/* 劇本庫的搜尋 */
+.lsearch{margin:4px 18px 6px}.lsearch .ibtn{position:absolute;right:2px;top:2px}.lsearch .ibtn svg{position:static;width:18px;height:18px}.lsearch .inp{padding-right:46px}
+.lcount{margin:0 18px 10px}.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;padding:0 18px}.cgrid .mini-cover{width:auto;min-width:0}
+/* 劇本詳情：海報矮一點，標題壓在海報下緣，收藏在標題右邊 */
+#sheet .poster{aspect-ratio:16/10;margin-bottom:0}.dtop{position:relative;z-index:1;display:flex;align-items:flex-end;gap:8px;margin-top:-34px}.dtop .bigt{flex:1;margin:0!important;font-size:28px!important;overflow-wrap:anywhere;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+.dtop .fav{margin:0 -8px -2px 0;color:#fff}.dtop .fav[aria-pressed=true]{color:#ff6b8a}.dmeta{margin-top:6px}.ddesc{margin:12px 0 8px;line-height:1.7}
+.tale .rvlink{margin-top:12px}.tale .tri.fill button{border-left:0}.tale .tri.fill button:not(:nth-child(3n+1)){border-left:1px solid var(--dline)}.tale .tri.fill button:nth-child(n+4){border-top:1px solid var(--dline)}
+
+/* 房間大廳與等待 */
+.rfind{margin:14px 0 4px}.rfind .rsearch{margin:0}.rfind .btn{padding:0 14px;font-size:15px}
+.tale .wcover{aspect-ratio:16/10}.tale .wcover h1 small{display:block;margin-top:4px;font:400 13px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;letter-spacing:0;color:var(--ink2)}
+button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.wnote{text-align:center}
+/* 劇本匹配 */
+.tale .pmc{gap:8px;padding:14px 0}.tale .prec{padding:8px 0}.prec div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}.prec b{font-size:15px}
+.pmgot h3{margin:0}.pmgot{margin-bottom:12px}.pmgot+.prec+.pparts{margin-top:8px}.onerow{margin:0 -20px}.onerow .chips{flex-wrap:nowrap;overflow-x:auto;padding:0 20px;scrollbar-width:none}.onerow .chip{flex:none}.onerow>p{padding:0 20px}
+/* 房間：投票的比例條不能吃到選項文字的內距 */
+.vote .choice{padding:12px;margin-top:8px;border:1px solid rgba(255,255,255,.2);border-radius:4px}.vote .choice>span{padding-left:0}.vote .choice .bar{padding:0;position:absolute}.vote .choice.on{width:100%;margin-inline:0;padding-inline:12px;border-color:var(--paper)}
+.rdev summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.sstate li{padding:7px 0;font-size:15px}
+.tale .sstate+.qh{margin-top:14px}
+/* 結算 */
+.talkq{margin:0;padding:0;list-style:none}.talkq li{padding:12px 0;border-top:1px solid var(--dline);line-height:1.6}.talkq li:last-child{border-bottom:1px solid var(--dline)}
+.sum .skbox+.rcard{margin-top:22px}
+/* 創作 */
+.ststeps .miss:not(.on) i{background:linear-gradient(90deg,var(--ac) 8px,transparent 8px 11px,rgba(255,255,255,.18) 11px)}.ststeps button{position:relative;min-height:44px}.ststeps{margin:-6px 0}
+.stf{margin-top:18px}.stf textarea.inp{min-height:62px}.stf textarea.inp:not([data-t=list]){field-sizing:content;max-height:40vh}
+.strev .dinfo>div,.read .dinfo>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;padding:9px 0}.strev .dinfo dd,.read .dinfo dd{margin:0;overflow-wrap:anywhere}.strev .dinfo dt,.read .dinfo dt{line-height:1.8}.strev{margin-top:24px}
+.strev .sthelp{min-height:44px;padding:0 4px}
+.tale .read .rc{border-radius:0;background:none;border-top:1px solid var(--dline);padding:10px 0;margin-top:0}.tale .read section p+.rc{margin-top:10px}.read .rc+.rc{margin-top:0!important}
+.efoot{margin:0 -18px -16px;z-index:2}.efoot .btn{padding:0 14px}
+@media (max-width:360px){.efoot .btn,.row.two>.btn{font-size:15px;padding:0 8px;gap:5px}.rfind .btn{padding:0 10px}.dtop .bigt{font-size:25px!important}}
