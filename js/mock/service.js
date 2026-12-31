@@ -53,7 +53,7 @@ window.MockApi = (function () {
   db.reports = Array.isArray(db.reports) ? db.reports : [];
   db.ideal = migrateIdeal(db.ideal);
   /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
-  db.swipes = db.swipes || []; db.saved = db.saved || []; db.skipped = db.skipped || {}; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || []; db.passesIn = db.passesIn || [];
+  db.swipes = db.swipes || []; delete db.saved; db.skipped = db.skipped || {}; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || []; db.passesIn = db.passesIn || [];
   db.works = db.works || clone(D.works); db.links = db.links || []; db.takedowns = db.takedowns || [];
   db.progress = db.progress || sampleProgress();
   /* 進行中的故事改成以每一次遊玩為單位。舊資料以劇本為單位，每部只有一份 */
@@ -126,7 +126,7 @@ window.MockApi = (function () {
   function fresh() {
     return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], digest: { day: PA.shift(PA.dayOf(Date.now()), -1), since: new Date().toISOString(), at: null, learned: [], tries: 0 }, persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
       works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), ended: {}, rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
-      interests: null, favs: ['s2'], demoFavs: ['s2'], views: {}, swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), passesIn: [], matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
+      interests: null, favs: ['s2'], demoFavs: ['s2'], views: {}, swipes: [], deck: null, skipped: {}, likesIn: clone(D.likesReceived), passesIn: [], matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
 
@@ -247,7 +247,7 @@ window.MockApi = (function () {
         bio: pub.bio, common, score, profile: pub,
         reasons,
         conditions: { theyFitMe: { must, nice }, iFitThem: open },
-        action: swipe ? swipe.action : null, saved: db.saved.includes(c.id)
+        action: swipe ? swipe.action : null, flower: !!(swipe && swipe.gift === 'flower')
       },
       blockedByMust: must.concat(back.must).some(x => x.status === 'no' && !x.relaxed)
     };
@@ -293,7 +293,7 @@ window.MockApi = (function () {
     let l, can, cards; const load = () => { l = computeMatches().results; can = dealable(l); const top = db.daily.ids; cards = db.deck.ids.map(id => l.find(c => c.id === id)).filter(c => c && !c.action && !isMatched(c.id) && (!top.includes(c.id) || can.some(x => x.id === c.id))); };
     load(); if (!cards.length && !db.deck.done.length && can.length) { deal(); load(); }
     const who = id => D.candidates.find(c => c.id === id); db.deck.done = db.deck.done.filter(x => who(x.id) && visible(who(x.id)));
-    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, status: x.status })), more: can.filter(c => !cards.some(x => x.id === c.id)).length, passed: db.swipes.filter(x => x.action === 'pass' && within(x.at)).length };
+    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, flower: !!x.flower, status: x.status })), more: can.filter(c => !cards.some(x => x.id === c.id)).length, passed: db.swipes.filter(x => x.action === 'pass' && within(x.at)).length };
   }
   function likedMe() {
     const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
@@ -595,10 +595,7 @@ window.MockApi = (function () {
     match: {
       async list() { await wait(200); return computeMatches(); },
       async likedMe() { await wait(120); return likedMe(); },
-      async saved() {
-        return db.saved.slice().reverse().map(id => D.candidates.find(c => c.id === id)).filter(c => c && visible(c)).map(c => { const card = profile(c).card; return { user: card, status: db.matches.some(m => m.userId === c.id) ? 'matched' : card.action === 'like' ? 'liked' : 'none' }; });
-      },
-      /* action：like｜pass｜save。回傳 { status: liked｜matched｜passed｜saved｜unsaved, match? } */
+      /* action：like｜pass｜flower。送花也算喜歡，只多記一個 gift。回傳 { status: liked｜matched｜passed, flower, match? } */
       async deck() { await wait(60); return clone(deckNow()); },
       async daily(day) { await wait(60); return clone(topNow(String(day))); },
       /* 探索：所有符合雙方必要條件、目前可以出現的人，依相容度排序。和精選、推薦可以重複 */
@@ -614,16 +611,16 @@ window.MockApi = (function () {
         if (db.matches.some(m => m.userId === last.id)) throw new Error('已經配對成功，不能反悔');
         db.deck.done.pop(); db.swipes = db.swipes.filter(x => x.to !== last.id); if (!db.deck.ids.includes(last.id)) db.deck.ids.unshift(last.id); save(); return { id: last.id };
       },
-      async act(id, action, from) {
+      async act(id, what, from) {
         await wait(80);
-        if (action === 'save') { const on = !db.saved.includes(id); db.saved = db.saved.filter(x => x !== id); if (on) db.saved.push(id); save(); return { status: on ? 'saved' : 'unsaved' }; }
-        const at = nowIso();
-        db.swipes = db.swipes.filter(x => x.to !== id); db.swipes.push({ to: id, action, at });
+        const at = nowIso(), flower = what === 'flower', action = flower ? 'like' : what, dealt = db.deck && db.deck.done.find(x => x.id === id);
+        db.swipes = db.swipes.filter(x => x.to !== id); db.swipes.push({ to: id, action, at, ...(flower ? { gift: 'flower' } : {}) });
+        if (flower && dealt) dealt.flower = true;
         let match = null;
         if (action === 'like' && db.likesIn.some(l => l.from === id)) { match = db.matches.find(m => m.userId === id); if (!match) { match = { id: 'm' + Date.now(), userId: id, at }; db.matches.push(match); const p = D.candidates.find(c => c.id === id); if (p) startChat(p.name, p.hue); } }
-        if (from === 'deck' && db.deck) db.deck.done.push({ id, action, status: match ? 'matched' : action === 'like' ? 'liked' : 'passed' });
+        if (from === 'deck' && db.deck) db.deck.done.push({ id, action, flower, status: match ? 'matched' : action === 'like' ? 'liked' : 'passed' });
         save();
-        return match ? { status: 'matched', match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed' };
+        return match ? { status: 'matched', flower, match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed', flower };
       }
     },
     scripts: {

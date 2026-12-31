@@ -87,8 +87,7 @@
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {
       list: () => req('GET', '/match/recommendations'),
-      saved: () => req('GET', '/match/saved'),                                      // 收藏的對象：[{ user, status: none｜liked｜matched }]，只有自己看得到
-      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, kind: like｜flower, at }]，flower 保留給送花
+      likedMe: () => req('GET', '/match/liked-me'),                                // [{ user, status: pending｜matched, kind: like｜flower, at }]，flower 是送花
       act: (id, action, from) => req('POST', '/match/' + encodeURIComponent(id) + '/' + action, from ? { from } : undefined),   // from: 'deck' 表示從推薦頁送出，之後可以反悔
       deck: () => req('GET', '/match/deck'),                                       // 目前這一組（最多 10 位）{ cards, done: [{ user, action, status }], more, passed }
       nextDeck: () => req('POST', '/match/deck'),                                  // 換一組，多回傳 { changed, left }

@@ -51,6 +51,7 @@ const IC = {
   layers: '<path d="M12 3.5l8.5 4.300L12 12 3.5 7.800zM3.5 12l8.5 4.300 8.5-4.300M3.5 16.200l8.5 4.300 8.5-4.300"/>',
   chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2.5V6M14 2.5V6M10 18v3.5M14 18v3.5M2.5 10H6M2.5 14H6M18 10h3.5M18 14h3.5"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  flower: '<path d="M6.5 4.6 9.4 7 12 2.8 14.6 7l2.9-2.4V10a5.5 5.5 0 0 1-11 0z"/><path d="M12 15.5V22M12 21.4c-.4-2.8-2.3-4.4-5.6-4.4.4 2.8 2.3 4.4 5.6 4.4zM12 21.4c.4-2.8 2.3-4.4 5.6-4.4-.4 2.8-2.3 4.4-5.6 4.4z"/>',
   sparkle: '<path d="M10 5.5c.9 4.4 2.6 6.1 7 7-4.4.9-6.1 2.6-7 7-.9-4.4-2.6-6.1-7-7 4.4-.9 6.1-2.6 7-7z"/><path d="M18.5 2.5c.4 2.1 1.2 2.9 3.3 3.3-2.1.4-2.9 1.2-3.3 3.3-.4-2.1-1.2-2.9-3.3-3.3 2.1-.4 2.9-1.2 3.3-3.3z"/>', cards: '<rect x="3.5" y="6" width="11.5" height="15" rx="2.5"/><path d="M8 3h9.5A2.5 2.5 0 0 1 20 5.5V17"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
@@ -391,7 +392,7 @@ VIEWS.onboard = () => {
    love 交友與喜歡、story 劇本、twin AI Twin、me 個人資料、talk 聊天、tool 通知與工具。開啟方式在 OPEN。使用者的選擇與順序存在 home.shortcuts。
    新功能適合從首頁直接進入時，加在這裡讓使用者自己選，不改預設 */
 const SHORTCUTS = {
-  top: ['sparkle', '精選對象', '最合的三位', 'love'], match: ['cards', '推薦對象', '認識新朋友', 'love'], likes: ['heart', '喜歡我', '誰喜歡你', 'love'], find: ['search', '探索對象', '往下慢慢看', 'love'], saved: ['star', '收藏對象', '想再看的人', 'love'], ideal: ['sliders', '理想型', '想認識的人', 'love'],
+  top: ['sparkle', '精選對象', '最合的三位', 'love'], match: ['cards', '推薦對象', '認識新朋友', 'love'], likes: ['heart', '喜歡我', '誰喜歡你', 'love'], find: ['search', '探索對象', '往下慢慢看', 'love'], ideal: ['sliders', '理想型', '想認識的人', 'love'],
   pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], rooms: ['users', '劇本房間', '加入或觀戰', 'story'], scripts: ['clap', '劇本庫', '挑一本開始', 'story'], solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['heart', '收藏劇本', '想玩的故事', 'story'], studio: ['edit', '劇本創作', '寫新的故事', 'story'], played: ['clock', '劇本紀錄', '玩過的故事', 'story'], mystories: ['book', '我的故事', '重讀與分享', 'story'],
   twinchat: ['chat', '我的 Twin', '和分身聊聊', 'twin'], twin: ['twin', 'Twin 設定', '風格與權限', 'twin'], twinlog: ['clock', 'Twin 紀錄', '分身的動態', 'twin'], memory: ['chip', 'AI 記憶', '它記得的事', 'twin'],
   persona: ['user', 'Persona', '我的人格', 'me'], profile: ['edit', '卡片編輯', '給別人看的', 'me'], detail: ['lock', '資料與權限', '誰能用資料', 'me'],
@@ -406,7 +407,7 @@ const OPEN = {
   rooms: () => A.roomsOpen(), pmatch: () => A.pmOpen(), ideal: () => A.toIdeal(), notes: () => A.notes(),
   persona: () => { V.ptab = 'overview'; saveUi(); go('persona'); }, detail: () => { V.ptab = 'detail'; saveUi(); go('persona'); }, twin: () => { V.ptab = 'twin'; saveUi(); go('persona'); },
   profile: () => A.pfOpen(), chatlog: () => A.recChat(), twinlog: () => A.twinLog(),
-  match: () => A.go('match'), top: () => { go('match'); A.mmain('top'); }, likes: () => { go('match'); A.mmain('likes'); }, find: () => { go('match'); A.mmain('find'); }, saved: () => { A.go('match'); return A.savedOpen(); },
+  match: () => A.go('match'), top: () => { go('match'); A.mmain('top'); }, likes: () => { go('match'); A.mmain('likes'); }, find: () => { go('match'); A.mmain('find'); },
   twinchat: () => A.twinChat(), memory: () => A.recMem(), played: () => A.recPlay(), mystories: () => A.myStories(), scripts: () => { V.q = ''; V.searching = false; V.stab = 'rec'; V.genre = ''; V.played = false; saveUi(); go('scripts'); },
   solo: () => { V.q = ''; V.searching = false; V.stab = 'solo'; V.genre = ''; V.played = false; saveUi(); go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'fav'; V.genre = ''; V.played = false; saveUi(); go('scripts'); }
 };
@@ -780,7 +781,7 @@ function deckHud() {
 }
 function deckActs() {
   const c = S.deck.cards[0];
-  return `<button class="pass" data-a="mswipe" data-v="pass" aria-label="略過${esc(c.name)}">${ic('close')}</button><button class="save ${c.saved ? 'on' : ''}" data-a="msave" data-v="${c.id}" aria-label="收藏" aria-pressed="${c.saved}">${ic('star')}</button><button class="like" data-a="mswipe" data-v="like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`;
+  return `<button class="pass" data-a="mswipe" data-v="pass" aria-label="略過${esc(c.name)}">${ic('close')}</button><button class="flower" data-a="mswipe" data-v="flower" aria-label="送花給${esc(c.name)}">${ic('flower')}</button><button class="like" data-a="mswipe" data-v="like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`;
 }
 function deckEnd() {
   const { done, more, passed } = S.deck, liked = done.filter(x => x.action === 'like'), l = lastDone(), undo = l && l.status !== 'matched';
@@ -795,15 +796,15 @@ function matchDeck() {
 }
 /* 精選、喜歡我、探索的縮圖都點進同一張完整卡片 */
 const cardCounts = c => { const l = c.conditions.theyFitMe, one = (t, a) => a.length ? `<span>${t} ${a.filter(x => x.status === 'yes').length}/${a.length}</span>` : ''; return l.must.length + l.nice.length ? `<span class="mcnt">${one('必要', l.must)}${one('加分', l.nice)}</span>` : ''; };
-const MSTAT = { matched: '已配對', liked: '已喜歡' }, fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
+const MSTAT = { matched: '已配對', liked: '已喜歡' }, mstat = (c, st) => st === 'liked' && c.flower ? '已送花' : MSTAT[st], fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
 function matchTop() {
   const l = (S.daily && S.daily.items) || [];
-  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${MSTAT[status] ? `<span class="mstat">${MSTAT[status]}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${cardCounts(c)}</span></button>`).join('')}</div>`
+  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${mstat(c, status) ? `<span class="mstat">${mstat(c, status)}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${cardCounts(c)}</span></button>`).join('')}</div>`
     : `<div class="empty"><b>目前沒有精選對象</b><p class="small" style="margin:6px 0 14px">可以調整理想型條件，看看更多人。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
 }
 function matchLikes() {
   const l = S.likes || [], wait = l.filter(x => x.status === 'pending'), ok = l.filter(x => x.status === 'matched');
-  const tile = ({ user: c, kind }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${kind === 'flower' ? '<span class="mstat">送花給你</span>' : ''}<span class="mt-in"><b>${esc(c.name)} <i>${c.age || ''}</i></b>${fitTag(c)}</span></button>`;
+  const tile = ({ user: c, kind }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${kind === 'flower' ? `<span class="mstat mflower">${ic('flower')}送花給你</span>` : ''}<span class="mt-in"><b>${esc(c.name)} <i>${c.age || ''}</i></b>${fitTag(c)}</span></button>`;
   return `<div class="mfill">${wait.length ? `<div class="mgrid">${wait.map(tile).join('')}</div>` : `<div class="empty"><b>目前沒有等待回覆的喜歡</b><p class="small" style="margin-top:6px">有人喜歡你時會出現在這裡。</p></div>`}
     ${ok.length ? `<h2 class="mh2">已配對</h2><div class="mgrid">${ok.map(tile).join('')}</div>` : ''}</div>`;
 }
@@ -816,12 +817,12 @@ function matchFind() {
 function matchOne() {
   const c = V.mview.c, st = V.mview.status;
   return `<div class="mrec mone"><div class="dhud"><button class="ibtn" data-a="mback" aria-label="返回">${ic('back')}</button></div>${deckCard(c)}
-    ${st === 'matched' ? `<div class="mchat"><button class="btn" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button></div>` : `<div class="acts3">${st === 'liked' ? '' : `<button class="pass" data-a="mact" data-v="${c.id}|pass" aria-label="略過${esc(c.name)}">${ic('close')}</button>`}<button class="save ${c.saved ? 'on' : ''}" data-a="msave" data-v="${c.id}" aria-label="收藏" aria-pressed="${c.saved}">${ic('star')}</button>${st === 'liked' ? '' : `<button class="like" data-a="mact" data-v="${c.id}|like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`}</div>`}</div>`;
+    ${st === 'matched' ? `<div class="mchat"><button class="btn" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button></div>` : `<div class="acts3">${st === 'liked' ? '' : `<button class="pass" data-a="mact" data-v="${c.id}|pass" aria-label="略過${esc(c.name)}">${ic('close')}</button>`}${c.flower ? `<span class="sent" role="status">${ic('flower')}已送花給${esc(c.name)}</span>` : `<button class="flower" data-a="mact" data-v="${c.id}|flower" aria-label="送花給${esc(c.name)}">${ic('flower')}</button>`}${st === 'liked' ? '' : `<button class="like" data-a="mact" data-v="${c.id}|like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`}</div>`}</div>`;
 }
 const MTABS = [['top', '精選', 'sparkle'], ['rec', '推薦', 'cards'], ['likes', '喜歡我', 'heart'], ['find', '探索', 'search']];
 VIEWS.match = () => {
   const n = (S.likes || []).filter(x => x.status === 'pending').length, body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
-  return `${brandBar(`<button class="ibtn" data-a="savedOpen" aria-label="收藏的對象">${ic('star')}</button><button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定">${ic('sliders')}</button>`, false)}<h1 class="sr">配對</h1>
+  return `${brandBar(`<button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定">${ic('sliders')}</button>`, false)}<h1 class="sr">配對</h1>
     <div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>
     ${V.mview ? matchOne() : body ? body() : `<div class="mrec">${matchDeck()}</div>`}`;
 };
@@ -1463,7 +1464,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && V.
 A.coverPause = () => { V.coverOff = !V.coverOff; render(); };
 A.htab = v => { V.htab = V.htab === v ? '' : v; render(); };
 A.dayGo = i => { const c = $('.dayc'), e = c && c.children[+i]; if (e) c.scrollTo({ left: e.offsetLeft - c.children[0].offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); };
-const mCards = () => S.match.results.concat(S.deck.cards, S.explore || [], S.likes.map(x => x.user), S.daily ? S.daily.items.map(x => x.user) : [], (S.savedPpl || []).map(x => x.user), V.mview ? [V.mview.c] : []);
+const mCards = () => S.match.results.concat(S.deck.cards, S.explore || [], S.likes.map(x => x.user), S.daily ? S.daily.items.map(x => x.user) : [], V.mview ? [V.mview.c] : []);
 A.dailyOpen = async id => { V.mmain = 'top'; V.mopen = ''; go('match'); A.mview(id); };
 A.mview = id => {
   const c = mCards().find(x => x.id === id); if (!c) return; const v = $('#view'), r = $('.mtop'), m = S.likes.concat(S.daily ? S.daily.items : []).some(x => x.user.id === id && x.status === 'matched');
@@ -1476,7 +1477,6 @@ A.mopen = id => {
   V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
   if (V.mopen && b.classList.contains('ctop')) { const v = $('#view'), d = b.getBoundingClientRect().top - v.getBoundingClientRect().top - 84; if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
 };
-A.msave = async id => { const r = await API.match.act(id, 'save'), on = r.status === 'saved'; mCards().forEach(c => { if (c.id === id) c.saved = on; }); render(); toast(r.status === 'saved' ? '已收藏' : '已取消收藏'); };
 A.mact = async v => {
   if (V.busy) return; V.busy = true;
   try {
@@ -1485,18 +1485,10 @@ A.mact = async v => {
     if (V.route !== 'match') return;
     if (r.status === 'matched') { S.chats = await API.chat.list(); V.sheet = { k: 'mutual', c }; $('#toast').classList.remove('show'); }
     render();
-    if (r.status === 'liked') toast(`已喜歡${c.name}。對方也喜歡你時就會配對成功`);
+    if (r.status === 'liked') toast(r.flower ? `已送花給${c.name}。對方會在「喜歡我」看到` : `已喜歡${c.name}。對方也喜歡你時就會配對成功`);
     if (r.status === 'passed') toast(`已略過${c.name}，7 天內不會再出現`);
   } finally { V.busy = false; }
 };
-/* 收藏的對象：不受目前篩選影響，略過的人也留著；收藏只有自己看得到 */
-A.savedOpen = async () => { S.savedPpl = await API.match.saved(); V.mopen = ''; V.sheet = { k: 'saved' }; renderSheet(); };
-A.savedDel = async id => { await A.msave(id); S.savedPpl = S.savedPpl.filter(x => x.user.id !== id); renderSheet(); };
-A.savedLike = async id => { await A.mact(id + '|like'); S.savedPpl = await API.match.saved(); renderSheet(); };
-SHEETS.saved = () => { const l = S.savedPpl || [];
-  return `<h3>收藏的對象</h3><p class="small mute">只有你看得到，對方不會收到通知。</p>${l.length ? `<div class="stack" style="margin-top:14px">${l.map(({ user: c, status }) => `<article class="lcard"><div class="lhead"><span class="lpic">${portrait(c)}</span><div class="grow"><b>${esc(c.name)} <span>${c.age || ''}</span></b><span class="loc">${ic('pin')}${esc(c.city || '未提供地區')}・相容度 ${c.score}%</span><span class="lfit"><small>對方符合你的條件</small><span><small>必要</small>${countLine(c.conditions.theyFitMe.must)}</span><span><small>加分</small>${countLine(c.conditions.theyFitMe.nice)}</span></span></div></div>
-    <p class="lsum">${esc(c.bio || '還沒有填寫簡介')}</p><button class="cmore" data-a="userOpen" data-v="${c.id}">查看個人簡介${ic('chev')}</button>
-    <div class="row" style="margin-top:14px"><button class="btn line grow" data-a="savedDel" data-v="${c.id}">取消收藏</button>${status === 'matched' ? `<button class="btn grow" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}聊天</button>` : status === 'liked' ? '<button class="btn grow" disabled>已喜歡</button>' : `<button class="btn grow" data-a="savedLike" data-v="${c.id}">${ic('heart')}喜歡</button>`}</div></article>`).join('')}</div>` : '<p class="note" style="margin-top:14px">還沒有收藏。在推薦卡片按星號，就會出現在這裡。</p>'}`; };
 /* ---------- 選擇、反悔、刷新 ----------
  * 只用按鍵選擇。按下後直接換下一位，不等伺服器回應；動作依序在背景送出，失敗時回到那一位 */
 const personEl = () => V.route === 'match' && V.mmain === 'rec' && !V.mview ? $('#view .mperson') : null;
@@ -1516,12 +1508,13 @@ let softT = 0; const soft = () => { clearTimeout(softT); softT = setTimeout(asyn
 const queue = f => (V.mq = (V.mq || Promise.resolve()).then(f, f));
 A.mswipe = act => {
   const d = S.deck; if (!personEl() || !d.cards.length || V.dealing) return;
-  const c = d.cards.shift(), x = { user: c, action: act, status: 'pending' }; d.done.push(x); V.mopen = ''; swapPerson(1);
+  const c = d.cards.shift(), x = { user: c, action: act === 'pass' ? 'pass' : 'like', flower: act === 'flower', status: 'pending' }; d.done.push(x); V.mopen = ''; swapPerson(1);
   M.an($(`#view .acts3 .${act} svg`), [{ transform: 'scale(1.35)' }, { transform: 'none' }], { ...M.SP.pop });
   queue(async () => {
     try {
       const r = await API.match.act(c.id, act, 'deck'); x.status = r.status;
       if (r.status === 'matched') { [S.chats, S.likes] = await Promise.all([API.chat.list(), API.match.likedMe()]); if (V.route === 'match' && !V.sheet) { V.sheet = { k: 'mutual', c }; $('#toast').classList.remove('show'); renderSheet(); } }
+      else if (r.flower) toast(`已送花給${c.name}。對方會在「喜歡我」看到`);
       if (personEl()) paintHud();
     } catch (e) { console.error(e); d.done = d.done.filter(y => y !== x); d.cards.unshift(c); if (V.route === 'match') render(); toast('沒有送出成功，請再試一次'); }
   });
@@ -1534,7 +1527,7 @@ const undoable = () => {
   return x;
 };
 const ACTED = { pass: '略過', like: '喜歡' };
-SHEETS.mundo = s => `<h3>回到上一位？</h3><p class="small">會回到${esc(s.x.user.name)}，並取消你剛才的「${ACTED[s.x.action] || '選擇'}」。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="mundoOk">確定反悔</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
+SHEETS.mundo = s => `<h3>回到上一位？</h3><p class="small">會回到${esc(s.x.user.name)}，並取消你剛才的「${s.x.flower ? '送花' : ACTED[s.x.action] || '選擇'}」。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="mundoOk">確定反悔</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
 SHEETS.mnext = () => `<h3>換一組新的人？</h3><p class="small">現在這一組會換掉，也不能再反悔剛才的選擇。還沒看的人之後會再出現。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="mnextOk">確定刷新</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
 const askDeck = f => async () => { await V.mq; if (V.dealing || V.sheet || V.route !== 'match') return; const s = f(); if (s) { V.sheet = s; renderSheet(); } };
 A.mundo = askDeck(() => { const x = undoable(); return x && { k: 'mundo', x }; });
@@ -1545,7 +1538,7 @@ A.mundoOk = async () => {
   shut(); if (V.dealing || !undoable()) return;
   V.dealing = true;
   try {
-    await API.match.undo(); const d = S.deck, x = d.done.pop(); d.cards.unshift(Object.assign(x.user, { action: null })); V.mopen = '';
+    await API.match.undo(); const d = S.deck, x = d.done.pop(); d.cards.unshift(Object.assign(x.user, { action: null, flower: false })); V.mopen = '';
     swapPerson(-1); soft();
   } catch (e) { console.error(e); toast(e.message && /反悔/.test(e.message) ? e.message : '沒有反悔成功，請再試一次'); await refreshMatch().catch(() => {}); if (V.route === 'match') render(); }
   finally { V.dealing = false; }

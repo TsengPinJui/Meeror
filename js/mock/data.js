@@ -244,8 +244,8 @@ window.MOCK_DATA = {
       wants: { gender: '男', age: [23, 34], city: '不限', pub: ['gender', 'age'], nice: [] } }
   ],
   /* 已經對目前使用者按下喜歡的人 */
-  /* kind 省略就是按喜歡；'flower' 保留給之後的送花，目前沒有這個功能 */
-  likesReceived: [{ from: 'u1', at: '2026-12-30T12:10:00Z' }, { from: 'u6', at: '2026-12-30T09:30:00Z' }, { from: 'u4', at: '2026-12-29T14:00:00Z' }, { from: 'u3', at: '2026-12-28T11:20:00Z' }],
+  /* kind 省略就是按喜歡；'flower' 是送花 */
+  likesReceived: [{ from: 'u1', at: '2026-12-30T12:10:00Z' }, { from: 'u6', kind: 'flower', at: '2026-12-30T09:30:00Z' }, { from: 'u4', at: '2026-12-29T14:00:00Z' }, { from: 'u3', at: '2026-12-28T11:20:00Z' }],
 
   /* 共用場景圖片庫（規格書 16.3 欄位）。asset_uri 先指向原型內建向量圖 */
   sceneLibrary: [
