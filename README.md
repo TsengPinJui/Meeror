@@ -11,6 +11,7 @@ assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clo
                       scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）。品牌名「鏡伴」是 js/app.js 裡的 SVG 外框，取自 Noto Sans TC 字重 700（SIL OFL 1.1）
                       music/（8 首背景音樂，來源與授權見 CREDITS.md）
                       logo/（正式 logo 的去背版：horizontal 橫式、word 只有英文字、icon 圖示，light／navy 用在淺底、dark／glow 用在深底；app_icon_192.png 是 favicon 與 app 圖示。_navy 結尾是把黑色部分換成深藍的試用版，由 js/app.js 的 LOGO_INK 切換。首頁、「我」、配對頁與聊天頁的 logo 是上下兩行，劇本庫是圖示加「劇本庫」；上下兩行（鏡伴大、Meeror 小），由 BRAND_LAYOUT 切換。原始檔在 source/，程式不載入）
+                      frames/（三種立體雕花鏡框的拼圖，由 source/carve.py 算出來，沒有外部素材；重算後把輸出的位置貼回 js/frames.js 的 CUT。source/ 程式不載入）
                       intro_*.webp（導覽頁插畫，取自設計稿）
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
@@ -20,7 +21,7 @@ js/body.js            立體全息人體與鏡子的繪製：第一次生成 Per
 js/swipe.js           左右滑動切換分頁：「我」、劇本庫、配對頁（精選先翻卡片，到頭尾再滑才換分頁），首頁、劇本庫、配對、聊天列表、「我」也依序相接
 js/picks.js           配對頁「精選」的換卡（跟著手指放大、傾斜）、反光，與每天第一次的抽卡；樣式在 css/picks.css
 js/mirror.js          鏡面反光、點大封面的漣漪，以及穿過鏡子走進故事（不支援 WebGL 時用 js/motion.js 的拱門）
-js/frames.js          區隔卡片的雕花鏡框：高相容度、高劇本契合度、推廣（保留，還沒啟用）；門檻與花紋都在這裡，樣式在 css/frames.css
+js/frames.js          區隔卡片的雕花鏡框：高相容度、高劇本契合度、推廣（保留，還沒啟用）；門檻與拼圖位置在這裡，樣式在 css/frames.css，圖在 assets/frames
 js/fog.js             抽卡翻開後鏡面起霧、用手指擦亮；樣式也在 css/picks.css
 js/haptics.js         震動回饋：所有震動節奏集中在這裡，畫面只呼叫 play('名稱')；哪些手機感覺得到寫在檔頭
 js/feel.js            沉浸式劇本的現場感：場景微粒、氣氛改變、選擇、揭曉、倒數與結局；樣式在 css/feel.css
