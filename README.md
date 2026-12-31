@@ -61,7 +61,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
 | persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me | 匯出與刪除 |
-| profile.get / saveDraft / dropDraft / publish / compose / preview / of | GET /profile、PUT、DELETE /profile/draft、POST /profile/publish、POST /profile/compose、GET /users/:id/profile | 個人簡介（卡片），和 Persona 分開的資料表。修改先存成草稿（`profile_drafts`），`publish` 檢查後才取代公開的版本。`pending` 是還沒公開的草稿，只回傳給本人；`/users/:id/profile`、配對與 Twin 都只讀公開的版本。`draft` 是沒填時的系統草稿。`compose` 依公開資料與風格產生整張卡片，不存檔，沒有接上 AI 時 `ai` 為 false |
+| profile.get / saveDraft / dropDraft / publish / compose / preview / of | GET /profile、PUT、DELETE /profile/draft、POST /profile/publish、POST /profile/compose、GET /users/:id/profile | 個人簡介（卡片），和 Persona 分開的資料表。修改先存成草稿（`profile_drafts`），`publish` 檢查後才取代公開的版本。`pending` 是還沒公開的草稿，只回傳給本人；`/users/:id/profile`、配對與 Twin 都只讀公開的版本。`photos` 是照片，每張縮小成不超過約 90 KB 的 JPEG，正式版應改存圖片服務。`draft` 是沒填時的系統草稿。`compose` 依公開資料與風格產生整張卡片，不存檔，沒有接上 AI 時 `ai` 為 false |
 | memory.list / add / remove | GET、POST /twin/memories、DELETE /twin/memories/:id | 使用者按「記住」才會新增的 AI 記憶 |
 | ideal.schema / get / save / preview | GET /ideal/schema、GET / PUT /ideal、POST /ideal/preview | schema 是條件定義；get / save 為 `{ version: 2, strict, conditions[] }`；preview 用未儲存的內容試算 `{ count }` |
 | twin.get / save / log | /twin/settings、/twin/log | `mimic`（預設 true）表示表現風格模仿主人，依 Persona 的相處風格推得，對應表是 `js/app.js` 的 `MIMIC`，後端產生 Twin 回覆時要用同一套規則；關閉後用 `style` 六項表現風格（low｜mid｜high）。`style.privacy` 不模仿，一律以使用者設定為準。兩者都與行為權限 `autoChat`、`contact`、`offline` 分開；另有話題界線、離線上限、暫停、撤銷。資料權限永遠優先於表現風格 |
@@ -178,9 +178,10 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 15 步，其中一步要使用者親自打開「卡片編輯」。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 群組聊天暫緩：`js/config.js` 的 `GROUP_CHAT` 為 false 時，介面不顯示群組分頁與群組聊天室，程式與示範資料保留。
 - 「我」：分頁為 Persona、卡片編輯、理想型、Twin 設定。Persona 唯讀，資訊卡與描述上的對話框圖示會打開自己的 Twin 聊天室；個人資料欄位與三層權限在 Persona 分頁的「資料與權限」（暫定位置）。
-- 卡片編輯：畫面照配對推薦，點哪一塊就在原地改。停手約半秒自動存成草稿，改回和公開版一樣時草稿會移除。按「公開」才會被別人看到，「放棄修改」回到上次公開的版本。
+- 卡片編輯：畫面照配對推薦，點哪一塊就在原地改。停手約半秒自動存成草稿，改回和公開版一樣時草稿會移除。按「公開」才會被別人看到，「放棄修改」回到上次公開的版本。照片 3 到 6 張，第 1 張是主照片與頭像；未滿 3 張可以存草稿，不能公開。以前公開過、照片較少的卡片仍可更新，只是不能再變少（`publishable`）。
+- 公開的理想型：在卡片編輯逐項打開，預設全部不公開。公開時把條件的文字存進個人簡介（`ideal`），沒公開的條件不會存進去，但仍用於配對。之後改了理想型設定，卡片編輯會提示更新。
 - Persona 與個人簡介：Persona 由 AI 整理、只能透過補充資料、匯入或重新生成更新；個人簡介由使用者自己寫，配對、候選名單與聊天對象都讀它。沒寫時顯示系統草稿（`draftProfile`），只使用公開的 Persona 欄位，是固定句型。
-- 最近與破冰話題：兩個都是公開欄位，在配對推薦中接在簡介後面，沒填就不顯示。使用者可以自己寫，也可以按卡片編輯右下角的魔法棒（`composeCard`）。素材只有卡片會公開的項目與公開的 Persona 欄位，語氣依 Twin 風格設定或公開的相處風格，不含聊天與 AI 記憶；Persona 沒有公開的項目會在草稿裡關閉；本人沒寫近況時「最近」一定留空。結果只進草稿，可以復原。配對成功後，本人接手且還沒說過話時，對方的破冰話題會出現在輸入框上方。
+- 最近與破冰話題：兩個都是公開欄位，沒填就不顯示。使用者可以自己寫，也可以按卡片編輯右下角的魔法棒（`composeCard`）。素材只有卡片會公開的項目與公開的 Persona 欄位，語氣依 Twin 風格設定或公開的相處風格，不含聊天與 AI 記憶；Persona 沒有公開的項目會在草稿裡關閉；本人沒寫近況時「最近」一定留空。結果只進草稿，可以復原。配對成功後，本人接手且還沒說過話時，對方的破冰話題會出現在輸入框上方。
 - 預設權限：公開為性別、年齡、居住地、興趣；完全私人為體重、外型與身材；其餘僅 Twin 可用。舊資料只收緊仍停在舊預設的欄位，使用者改過的不動。輸入欄位旁的用途說明由 `useNote` 產生。
 - 保存期限：只有聊天訊息保留 90 天。Persona、AI 記憶、Twin 活動、劇本紀錄不套用。Twin 活動只記訊息編號，不另存回覆內容。Twin 活動本身要保留多久待確認。
 - 個人聊天室與 Twin 代聊：每間個人聊天室都有 `mode`，群組沒有。watch、assist 算開，takeover、paused 算關；總設定（全開、全關、自訂）由各聊天室推算，一致時記在 `twin.autoChat`，新配對照它決定預設模式。`chat.twinAll(on)`（PUT /chats/twin-mode）一次套用到所有個人聊天室。名稱依雙方即時狀態顯示，`/chats` 需回傳 `mode` 與 `partnerTwin`（對方最後一則是否由 Twin 發出）。`twin.told` 表示已看過第一次代聊的說明。舊資料的 Twin 對話會併入同一個人的聊天室，原本只有真人的聊天室維持本人回覆。
