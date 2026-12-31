@@ -991,7 +991,7 @@ VIEWS.summary = () => {
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}
    <div class="sec" style="margin:24px 0 8px"><h2>可以聊聊的問題</h2></div>
    <ul class="talkq">${(R.story.questions || []).map(q => `<li>${esc(q)}</li>`).join('')}</ul>
-   <div class="stack" style="margin-top:22px">${R.partner ? `<button class="btn block" data-a="inviteFrom" data-v="${esc(R.partner)}|${R.hue}|chat">${ic('chat')}和${esc(R.partner)}繼續聊</button>` : ''}<div class="row two"><button class="btn glass grow" data-a="saveMemory">${ic('star')}收藏共同經歷</button><button class="btn glass grow" data-a="go" data-v="scripts">再玩一本</button></div></div>
+   <div class="stack" style="margin-top:22px">${R.partner ? `<button class="btn block" data-a="inviteFrom" data-v="${esc(R.partner)}|${R.hue}|chat">${ic('chat')}和${esc(R.partner)}繼續聊</button>` : ''}<div class="row pair"><button class="btn glass grow" data-a="saveMemory">${ic('star')}收藏共同經歷</button><button class="btn glass grow" data-a="go" data-v="scripts">再玩一本</button></div></div>
    <p class="note" style="margin-top:14px">遊玩紀錄預設不公開。直接離開不會被當成不喜歡，也可以在設定關閉依劇本行為的個人化推薦。</p></div></div>`;
 };
 
@@ -1165,7 +1165,7 @@ const SHEETS = {
   genre: () => {
     const all = [...new Set(S.scripts.flatMap(s => s.genres))], row = (k, t) => `<button class="chip ${V.genre === k ? 'on' : ''}" aria-pressed="${V.genre === k}" data-a="genre" data-v="${esc(k)}">${esc(t)}</button>`;
     return `<h3>篩選劇本</h3><h4 class="qh">類型</h4><div class="chips">${all.map(g => row(g, g)).join('')}</div>
-      <div class="row between" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><span><b>只看我玩過的</b><br><span class="small mute">包含還沒玩完的，可以和分頁、類型一起選</span></span><button class="sw ${V.played ? 'on' : ''}" role="switch" aria-checked="${!!V.played}" aria-label="只看我玩過的" data-a="playedToggle"></button></div>
+      <div class="row between fplay" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><span><b>只看我玩過的</b><br><span class="small mute">包含還沒玩完的，可以和分頁、類型一起選</span></span><button class="sw ${V.played ? 'on' : ''}" role="switch" aria-checked="${!!V.played}" aria-label="只看我玩過的" data-a="playedToggle"></button></div>
       <button class="btn block" style="margin-top:20px" data-a="closeSheet">完成</button>`;
   },
   chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="twinSet">${ic('twin')}Twin 設定</button><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="recChat">${ic('clock')}聊天紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,

@@ -48,7 +48,7 @@ window.MEEROR_STORIES = function (C) {
     return `<h3>${esc(x.title)}</h3><p class="small mute">${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${closing ? `・聊天室還有 ${left(x.closing_at)}關閉` : ''}</p><div class="stack" style="margin-top:14px">
       ${x.status === 'playing' && !closing ? `<button class="btn block" data-a="${x.kind === 'ai' ? 'stResume' : 'startRoom'}" data-v="${x.kind === 'ai' ? esc(x.id) : esc(x.script_id) + '|player|' + esc(x.id)}">${ic('play')}接著玩</button>` : ''}
       ${ok ? '' : `<button class="btn ${x.status === 'playing' && !closing ? 'ghost' : ''} block" data-a="skKeep" data-v="${v}">${ic('star')}${x.stale ? '更新保存的內容' : '保存到我的故事'}</button>`}
-      <div class="row two">${ok ? `<button class="btn ghost grow" data-a="srOpen" data-v="${esc(x.record_id)}">${ic('book')}閱讀與分享</button>` : `<button class="btn ghost grow" data-a="srTemp" data-v="${v}">${ic('book')}先閱讀</button>`}<button class="btn ghost grow" data-a="skDown" data-v="${v}">${ic('import')}下載</button></div>
+      <div class="row pair">${ok ? `<button class="btn ghost grow" data-a="srOpen" data-v="${esc(x.record_id)}">${ic('book')}閱讀與分享</button>` : `<button class="btn ghost grow" data-a="srTemp" data-v="${v}">${ic('book')}先閱讀</button>`}<button class="btn ghost grow" data-a="skDown" data-v="${v}">${ic('import')}下載</button></div>
       ${x.status === 'completed' && x.kind === 'tree' && !ok && X.discard ? `<button class="btn danger block" data-a="skDropAsk">刪除這個故事</button>` : ''}</div>
       ${ok ? '<p class="note" style="margin-top:10px">已保存到我的故事。</p>' : `<p class="note" style="margin-top:10px">${x.room_id ? '故事暫存在聊天室，不會自動永久保存。' : '還沒有保存到我的故事。'}</p>`}`;
   };
