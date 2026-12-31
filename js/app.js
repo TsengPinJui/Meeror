@@ -803,10 +803,19 @@ function matchDeck() {
 /* 縮圖上的條件：和個人卡片同一套寫法，只是資訊，不能展開 */
 const condSum = c => { const l = condSets(c).flatMap(x => x[1]), must = c.conditions.theyFitMe.must; return { n: l.length, yes: l.filter(x => x.status === 'yes'), ok: must.every(x => x.status === 'yes') }; };
 const condTag = c => { const s = condSum(c); return s.n ? `<span class="mcnt ${s.ok ? '' : 'gap'}">${cicon('yes')}符合 ${s.yes.length} 項${s.ok ? '' : `<span class="sr">，${MUSTGAP}</span>`}</span>` : ''; };
-/* 探索：符合的條件最多 3 個（必要在前，不列關係目標），興趣最多 3 個（共同的在前） */
+/* 探索：只放對觀看者有吸引力的資訊。一排符合的條件（必要在前，有公開的值就寫值），接著共同興趣、學歷與年薪、其他興趣，放不下的不顯示。
+   不寫不符合、未知或放寬才算進來的條件；關係目標不列；旁邊已經寫了的年齡、地點、職業不重複。完整明細在個人卡片裡 */
+const FIND_SKIP = ['gender', 'age', 'city', 'job', 'goal', 'common'];
 function findInfo(c) {
-  const y = condSum(c).yes.filter(x => x.id !== 'goal').slice(0, 3), all = c.profile.interests || [], t = all.filter(x => c.common.includes(x)).concat(all.filter(x => !c.common.includes(x))).slice(0, 3);
-  return `${condTag(c)}${y.length ? `<span class="mtags mcs">${y.map(x => `<span>${esc(x.label)}</span>`).join('')}</span>` : ''}${t.length ? `<span class="mtags mis">${t.map(x => `<span class="chip ${c.common.includes(x) ? 'same' : ''}">${ic(TRAIT_IC[x] || 'star')}${esc(x)}${c.common.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</span>` : ''}`;
+  const p = c.profile, l = condSets(c).flatMap(x => x[1]), yes = l.filter(x => x.status === 'yes'), all = p.interests || [], liked = x => /^interests/.test(x.id) && all.find(t => x.label === '喜歡' + t);
+  const val = id => { const b = (p.basics || []).find(x => x.id === id); return b ? `${id === 'income' ? '年薪 ' : ''}${b.value}${b.unit ? ' ' + b.unit : ''}` : ''; }, good = id => !l.some(x => x.id === id && (x.status !== 'yes' || x.relaxed));
+  const met = yes.filter(x => !x.relaxed && !FIND_SKIP.includes(x.id) && !liked(x)).sort((a, b) => (a.zone === 'edge') - (b.zone === 'edge'));
+  const must = c.conditions.theyFitMe.must, tags = met.filter(x => must.includes(x)).concat(met.filter(x => !must.includes(x))), self = id => id === 'income' ? '<small>自填</small>' : '';
+  const cs = tags.map(x => `<span>${esc(x.id === 'distance' ? x.detail.split('，')[0] : val(x.id) || x.label)}${self(x.id)}</span>`);
+  const chip = x => `<span class="chip ${c.common.includes(x) ? 'same' : ''}">${ic(TRAIT_IC[x] || 'star')}${esc(x)}${c.common.includes(x) ? '<small>共同</small>' : ''}</span>`, same = all.filter(x => c.common.includes(x)), rest = all.filter(x => !same.includes(x)), want = rest.filter(x => yes.some(y => liked(y) === x));
+  const pf = ['education', 'income'].filter(id => val(id) && good(id) && !tags.some(x => x.id === id)).map(id => `<span class="chip pf">${esc(val(id))}${self(id)}</span>`);
+  const is = same.concat(want).map(chip).concat(pf, rest.filter(x => !want.includes(x)).map(chip));
+  return `${yes.length ? `<span class="mcnt">${cicon('yes')}符合 ${yes.length} 項</span>` : ''}${cs.length ? `<span class="mtags mcs">${cs.join('')}</span>` : ''}${is.length ? `<span class="mtags mis">${is.join('')}</span>` : ''}`;
 }
 const MSTAT = { matched: '已配對', liked: '已喜歡' }, mstat = (c, st) => st === 'liked' && c.flower ? '已送花' : MSTAT[st], fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
 function matchTop() {

@@ -540,7 +540,7 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .mcnt{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700}.mcnt .ci{width:17px;height:17px}.mcnt.gap .ci circle{fill:#e8790c}
 /* 探索卡片的標籤：每排放不下的整個換行，超出排數的不顯示，不會切到一半。卡片矮時先收介紹，再收興趣，條件最後 */
 .mtags{display:flex;flex-wrap:wrap;gap:5px;max-width:100%;overflow:hidden}.mcs{max-height:24px}.mcs span{height:24px;padding:0 8px;border-radius:7px;background:#e7f6ee;color:#1a6a42;font-size:12.5px;line-height:24px;white-space:nowrap}
-.mis{max-height:61px}.mis span.chip{min-height:28px;height:28px;padding:0 9px;gap:4px;font-size:13px;white-space:nowrap;box-sizing:border-box}.mis .chip svg{width:15px;height:15px}.mis .chip small{margin-left:2px}
+.mis{max-height:61px}.mis span.chip{min-height:28px;height:28px;padding:0 9px;gap:4px;font-size:13px;white-space:nowrap;box-sizing:border-box}.mis .chip svg{width:15px;height:15px}.mis .chip small{margin-left:2px}.mis .pf{background:#f1f3f7;color:#33405a}.mis .pf small,.mcs small{margin-left:4px;font-size:11px;font-weight:400}
 .mstat{position:absolute;z-index:1;top:12px;left:12px;padding:3px 10px;border-radius:999px;background:rgba(10,14,32,.62);font-size:12.5px;font-weight:700}
 /* 精選：完整一張加下一張的一小部分 */
 .mtop{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 18px;scrollbar-width:none}.mtop::-webkit-scrollbar{display:none}
