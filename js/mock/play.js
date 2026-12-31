@@ -30,7 +30,6 @@ window.MOCK_PLAY = function (x) {
   const seatFor = (userId, scriptId, seat, ok) => { const p = userId === 'me' ? { name: (db().user || {}).name || '你', hue: 220 } : player(userId); return { user_id: userId, name: p.name, hue: p.hue, role: roleOf(scriptId, seat), ok: !!ok }; };
   const thinkOf = id => +(work(id) || {}).think_seconds || RULES.THINK_SECONDS;
   const twinReady = () => !!db().twin && !db().twin.paused && !db().twin.revoked;
-  const depth = (st, n) => 1 + Math.max(0, ...(st.nodes[n].choices || []).map(c => depth(st, c.next)));
 
   /* ---------- 房間資料 ---------- */
   const open = clone(D.openRooms).map(r => ({ id: r.id, script_id: r.script, visibility: 'public', owner_id: r.seats[0], status: r.seats[1] ? 'playing' : 'waiting', round: r.round || 0, spectators: r.spectators || 0,
@@ -42,8 +41,8 @@ window.MOCK_PLAY = function (x) {
   const keep = r => { if (!mineRooms().includes(r)) { const i = open.indexOf(r); if (i >= 0) open.splice(i, 1); mineRooms().unshift(r); } save(); };
   const drop = r => { db().rooms = mineRooms().filter(o => o !== r); save(); };
   function view(r) {
-    const seat = mySeat(r), n = count(r), st = storyOf(r.script_id), p = db().progress[r.script_id], cont = seat && p && p.room === r.id;
-    return { id: r.id, script: present(work(r.script_id)), visibility: r.visibility, status: r.status, round: cont ? p.picks.length + 1 : r.round, total: depth(st, st.start),
+    const seat = mySeat(r), n = count(r), p = db().progress[r.script_id], cont = seat && p && p.room === r.id;
+    return { id: r.id, script: present(work(r.script_id)), visibility: r.visibility, status: r.status, round: cont ? p.picks.length + 1 : r.round,
       players: n, max: RULES.MAX_PLAYERS, spectators: r.visibility === 'public' ? r.spectators || 0 : null, owner_id: r.owner_id, is_owner: r.owner_id === 'me', my_seat: seat, resumable: !!cont, think_seconds: thinkOf(r.script_id), twin_ready: twinReady(),
       seats: SEATS.map(s => r.seats[s] ? { seat: s, name: r.seats[s].name, hue: r.seats[s].hue, role: r.seats[s].role, ok: r.seats[s].ok, twin: !!r.seats[s].twin, me: s === seat, owner: r.seats[s].user_id === r.owner_id } : { seat: s, empty: true, role: roleOf(r.script_id, s), invited: r.invited && s !== seat ? r.invited.name : '' }),
       can: { enter: !!seat && r.status === 'playing', wait: !!seat && r.status === 'waiting', join: !seat && r.status === 'waiting' && r.visibility === 'public' && n < RULES.MAX_PLAYERS && canPlay('me', r.script_id), spectate: !seat && r.visibility === 'public' && r.status === 'playing' } };
@@ -94,7 +93,7 @@ window.MOCK_PLAY = function (x) {
     const r = l.room, seat = mySeat(r), mate = seat && r.seats[other(seat)];
     return { id: r.id, script_id: r.script_id, type: r.visibility, as: l.as, seat, role: seat ? r.seats[seat].role : '', is_owner: r.owner_id === 'me', solo: !!l.solo, tryout: !!l.tryout, twin: !!(seat && r.seats[seat].twin), clock: clockView(l),
       partner: mate ? { name: mate.name, hue: mate.hue, role: mate.role } : null, seats: SEATS.map(s => r.seats[s] && { seat: s, name: r.seats[s].name, role: r.seats[s].role, owner: r.seats[s].user_id === r.owner_id }),
-      spectators: r.spectators || 0, state: clone(l.state) };
+      spectators: r.spectators || 0, round: r.round || 1, state: clone(l.state) };
   }
   /* ---------- 每輪思考時間：兩位玩家共用同一個期限，由伺服器計時 ---------- */
   const clockView = l => l.clock ? { node: l.clock.node, ends_at: l.clock.ends_at, total: l.clock.total, used: clone(l.clock.used) } : null;
@@ -115,14 +114,14 @@ window.MOCK_PLAY = function (x) {
     const twin = !!l.room.seats[seat].twin && twinReady(), idx = twin ? rnd(storyOf(l.room.script_id).nodes[node].choices.length) : null;   // 原型隨機代選；正式版由 Twin 依 Persona 判斷
     ch(l.room, Object.assign({ type: 'timeout', nodeId: node, me: idx, twin }, decide(l, node, idx, twin)));
   }
-  /* 決定這一幕：意見一致就採用；不一致時輪流決定（暫定）。房主沒有額外的決策權，投票也不影響 */
+  /* 決定這一輪：意見一致就採用；不一致時輪流決定（暫定）。房主沒有額外的決策權，投票也不影響 */
   function decide(l, nodeId, idx, twin) {
     const r = l.room, cs = storyOf(r.script_id).nodes[nodeId].choices, mate = r.seats[other(mySeat(r))]; let others = [], decided = idx, rule = '單人劇本';
     if (mate) {
       const p = idx != null && Math.random() < .6 ? idx : rnd(cs.length); others = [{ name: mate.name, role: mate.role, idx: p }];
-      if (idx == null) { decided = p; rule = `你逾時沒有選擇，這一幕由${mate.name}決定`; }
+      if (idx == null) { decided = p; rule = `你逾時沒有選擇，這一輪由${mate.name}決定`; }
       else if (p === idx) rule = twin ? `Twin 代選後，和${mate.name}意見一致` : '你們意見一致';
-      else { l.turn++; const his = l.turn % 2; decided = his ? p : idx; rule = `意見不同，這一幕由${his ? mate.name : twin ? '你的 Twin' : '你'}決定（兩人輪流）`; }
+      else { l.turn++; const his = l.turn % 2; decided = his ? p : idx; rule = `意見不同，這一輪由${his ? mate.name : twin ? '你的 Twin' : '你'}決定（兩人輪流）`; }
     }
     stopClock(l); applyFx(l.state, cs[decided].fx); r.round = (r.round || 1) + 1; if (mineRooms().includes(r)) save(); if (l.vote && !l.vote.closed && l.vote.applies === 'choice') closeVote(l, 'player');
     return { others, decided, rule, state: clone(l.state) };
@@ -231,17 +230,17 @@ window.MOCK_PLAY = function (x) {
       if (l && l.as === 'player' && l.room.visibility === 'public') drop(l.room);              // 公開房間不能中途續玩（暫定）
       return true;
     },
-    /* 進入新的一幕。觀戰時由程式扮演兩位玩家：先發起投票，再自己做決定 */
+    /* 進入新的一輪。觀戰時由程式扮演兩位玩家：先發起投票，再自己做決定 */
     async sync(id, nodeId) {
       const l = live[id]; if (!l) return; const st = storyOf(l.room.script_id), cs = (st.nodes[nodeId] || {}).choices || []; l.node = nodeId; stop(id + ':round'); if (l.vote && !l.vote.closed && l.vote.applies === 'choice') closeVote(l, 'round'); startClock(l);
       if (l.as !== 'spectator' || !cs.length) return;
       l.rounds = (l.rounds || 0) + 1;
-      if (l.room.script_id === 's2' && l.rounds === 2) {                                           // 示範：第二幕有一位玩家離開，開放接替
+      if (l.room.script_id === 's2' && l.rounds === 2) {                                           // 示範：第二輪有一位玩家離開，開放接替
         later(id + ':round', 2500, () => leaveSeat(l, 'B'));
         later(id + ':round', 40000, () => { if (!l.vacant || l.asked) return; const seat = l.vacant, p = D.players.find(q => !SEATS.some(s => l.room.seats[s] && l.room.seats[s].user_id === q.id) && visibleUser(q.id) && canPlay(q.id, l.room.script_id)); l.vacant = null; l.room.seats[seat] = seatFor(p.id, l.room.script_id, seat, true); ch(l.room, { type: 'seat-filled', name: p.name, room: session(l) }); rooms.sync(id, nodeId); });
         return;
       }
-      later(id + ':round', 1500, () => { if (!l.vote || l.vote.closed) openVote(l, { question: '這一幕你會怎麼選？', options: cs.map(c => c.t), seconds: 30, applies: 'choice' }, l.room.seats.A.name); });
+      later(id + ':round', 1500, () => { if (!l.vote || l.vote.closed) openVote(l, { question: '這一輪你會怎麼選？', options: cs.map(c => c.t), seconds: 30, applies: 'choice' }, l.room.seats.A.name); });
       later(id + ':round', 13000, () => { if (l.vacant) return; closeVote(l, 'player'); const n = rnd(cs.length); applyFx(l.state, cs[n].fx); l.room.round++; stopClock(l); ch(l.room, { type: 'decided', nodeId, decided: n, rule: '兩位玩家已做出決定', state: clone(l.state) }); });
     },
     async choose(id, nodeId, idx) {

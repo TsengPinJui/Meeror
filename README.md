@@ -9,11 +9,14 @@ index.html            頁面骨架與載入順序
 css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖；以及 logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
                       scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）
+                      music/（8 首背景音樂，來源與授權見 CREDITS.md）
                       intro_*.webp（引導頁插畫，取自設計稿）、logo_light_400.webp（淺色背景用的 logo）
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
 js/motion.js          共用動效：時間、曲線、入口、光環、星點，減少動態效果時直接到最終狀態
+js/music.js           劇本背景音樂：依劇本類型選曲、循環、淡入淡出與開關
+js/tour.js            新手導覽：在實際畫面上指出五個主要入口
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
   schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
@@ -63,6 +66,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | match.saved | GET /match/saved | 收藏的對象 `[{ user, status: none｜liked｜matched }]`，只有本人看得到，不受目前篩選影響 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
 | scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }` |
+| scripts 的 `rounds` | 同上 | `{ finished, avg_rounds }`，平均體驗輪數，只計算玩到結束的紀錄；沒有紀錄時為 null。劇本沒有總輪數，任何介面都不要回傳總數 |
 | scripts.update / publish / delist / removeDraft | PATCH /scripts/:id、/publish、/delist、DELETE | 編輯、授權與發布。**授權繼承必須由後端檢查** |
 | scripts.adopt | POST /scripts/adopt | AI 劇本正式生成後放進「我的創作」。只存劇本庫需要的資料（`engine: 'ai'`），設定與故事由 studio 保存。授權不能比上游寬 |
 | scripts.recordPlay | POST /me/stories | AI 故事結束時記錄一次完成，取得評價資格 |
@@ -73,7 +77,9 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到 |
 | chat.twinWelcome | POST /chats/twin/welcome | 引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
-| rooms.saveProgress | PUT /rooms/:id/progress | `{ node, picks, log }`。私人房間做過選擇後，每一幕自動保存；完成後清除。`rooms.solo` 帶 `resume: true` 或 `rooms.enter` 進入有進度的房間時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, step, total }]` |
+| rooms.played | GET /me/played | 開始玩過的劇本，包含還沒玩完的 `[{ script_id, done, at }]`，最近的在前。劇本庫的「我玩過」使用 |
+| scripts.markPlayed | POST /me/played | AI 劇本開始遊玩時記一筆，內容 `{ script_id }` |
+| rooms.saveProgress | PUT /rooms/:id/progress | `{ node, picks, log }`。私人房間做過選擇後，每一輪自動保存；完成後清除。`rooms.solo` 帶 `resume: true` 或 `rooms.enter` 進入有進度的房間時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, round }]` |
 | rooms.finish | POST /rooms/:id/finish | `{ ended_by: player｜ending, end, picks }`，記錄完成體驗並取得評價資格 |
 | reviews.list / submit / remove | GET /scripts/:id/reviews、PUT / DELETE /scripts/:id/reviews/mine | 回傳 `{ summary, mine, items, can_review }`；**資格必須由後端以完成紀錄檢查**。每人每部作品一則有效評價，更新時保留 `history` |
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
@@ -149,7 +155,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 接替：只要求體驗授權與房主同意，不需要額外填寫角色資料。
 - 房主離開：等待中會關閉房間；公開房間開始後，玩家離開就不能再回來。玩家斷線與主動離開還沒有區分。
 - 思考時間：作者可選 30、60、90、120、180、300 秒。延長以每輪每位玩家各一次計算。沒有同意 Twin 代選時，逾時的那一輪由同伴決定。同伴離開時暫停計時，單人劇本沒有倒數。
-- 每輪三個 AI 選項加自訂行動已用在 AI 劇本；既有的分支劇本不變。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
+- 每輪三個 AI 選項加自訂行動已用在 AI 劇本；既有的分支劇本是預先寫好的，走到劇情結局就會結束，同樣用「第 N 輪」顯示，不顯示總數。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
@@ -157,8 +163,11 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 配對：推薦只有一份清單，依理想型設定篩選與排序，沒有次分類；放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（各項權重相同，未知不列入計算）＋人格、關係、興趣各 20%，不含「你符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
 - 全息人體：男性藍、女性紫，非二元或不透露用藍紫漸層。
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
+- 劇本庫篩選：分頁（為你推薦、雙人共遊、單人、收藏）、類型、我玩過三層可以同時套用，切換分頁會保留類型。「我玩過」包含還沒玩完的劇本。
+- 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
+- 新手導覽：訪客與新帳號第一次進入主要頁面時出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 自己的 Twin：聊天頁最上方的獨立卡片，不列入其他對話的分類，不能取消置頂。
-- 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一幕文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
+- 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一輪文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
 - 劇本評價：整體與四個面向都用五星（已確認）；只有整體必填。作者不能評自己的作品（已確認）。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。
 - 劇本推薦：原本的契合度，加上評價品質（則數少時往 4 星靠攏）與個人偏好（自己的評價、遊玩、收藏），權重為暫定；關閉「依劇本行為個人化推薦」時不使用個人偏好。
 - 聊天：支援文字、劇本、故事、貼圖與圖片；已讀狀態待後端定案。「故事」目前是自己玩過的劇本結局，可選擇是否附上自己的選擇，不帶出同伴。貼圖為影 Mist（檔名 `yao`）、映 Rose（檔名 `liri`）各 16 張（`assets/stickers`，344×248 去背 WebP）。Twin 之間的對話只有真人接管時能傳貼圖、圖片與故事；和自己的 Twin 只能傳文字與圖片。原型的圖片存在瀏覽器 IndexedDB。

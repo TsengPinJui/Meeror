@@ -154,7 +154,9 @@ const coverUrl = s => s && s.coverAsset ? API.scenes.url(s.coverAsset) : '';
 const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" loading="lazy">` : '';
 
 /* 首頁、配對、Persona 共用的品牌列 */
-const brandBar = right => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b><button class="ibtn bell" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>${right || ''}</div>`;
+const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>`;
+/* 配對頁不放通知鈴鐺，改放在聊天頁 */
+const brandBar = (right, bell = true) => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
 const DARK = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
@@ -390,7 +392,7 @@ VIEWS.home = () => {
   <p class="note" style="margin-top:8px">動態只顯示你和對方都授權分享的內容。</p></div>
   <div class="sec"><h2>找人一起玩</h2><button data-a="pmOpen">更多</button></div>
   <div class="hscroll">${(S.mates || []).slice(0, 5).map(c => `<div class="pcard">${av(c.name, c.hue, 64)}<b>${esc(c.name)}</b><p class="mute small">劇本契合度 ${c.score}%</p><button class="btn sm ghost" style="margin-top:8px;width:100%" data-a="pmAsk" data-v="${esc(c.id)}">邀請一起玩</button></div>`).join('') || '<p class="mute small" style="padding:0 18px">目前沒有可以推薦的玩伴</p>'}</div>
-  ${S.cont.length ? `<div class="sec"><h2>繼續你們的故事</h2></div><div style="padding:0 18px" class="stack">${S.cont.map(c => { const s = scriptById(c.script); return `<button class="sitem" data-a="startRoom" data-v="${s.id}|player|resume"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${c.with ? '和' + esc(c.with) + '・' : ''}第 ${c.step} / ${c.total} 幕</span><span class="prog"><i style="width:${c.step / c.total * 100}%"></i></span></span>${ic('play')}</button>`; }).join('')}</div>` : ''}
+  ${S.cont.length ? `<div class="sec"><h2>繼續你們的故事</h2></div><div style="padding:0 18px" class="stack">${S.cont.map(c => { const s = scriptById(c.script); return `<button class="sitem" data-a="startRoom" data-v="${s.id}|player|resume"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${c.with ? '和' + esc(c.with) + '・' : ''}第 ${c.round} 輪</span></span>${ic('play')}</button>`; }).join('')}</div>` : ''}
   ${mockLine()}`;
 };
 const mockLine = () => API.isMock ? '<p class="mockline">目前為原型，人物、劇本、配對結果皆為示範資料</p>' : '';
@@ -737,7 +739,7 @@ function matchLikes() {
 }
 VIEWS.match = () => {
   const n = (S.likes || []).filter(x => x.status === 'pending').length;
-  return `${brandBar(`<button class="ibtn" data-a="savedOpen" aria-label="收藏的對象">${ic('star')}</button><button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定">${ic('sliders')}</button>`)}<h1 class="ptitle">配對・遇見</h1>
+  return `${brandBar(`<button class="ibtn" data-a="savedOpen" aria-label="收藏的對象">${ic('star')}</button><button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定">${ic('sliders')}</button>`, false)}<h1 class="sr">配對</h1>
     <div class="mmain" role="tablist" aria-label="配對分頁">${[['rec', '推薦'], ['likes', '喜歡我']].map(([k, t]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${t}${k === 'likes' && n ? `<span class="dot" aria-label="${n} 位">${n}</span>` : ''}</button>`).join('')}</div>
     ${V.mmain === 'likes' ? matchLikes() : matchDeck()}`;
 };
@@ -810,16 +812,16 @@ VIEWS.edit = () => {
     <div><p class="f">類型與人數</p><p>${esc(w.genres.join('・'))}・${esc(w.mode)}</p></div>
     ${w.mode === '雙人' ? `<div><label class="f" for="wk-s">每輪思考時間</label><select class="inp" id="wk-s" name="think">${[30, 60, 90, 120, 180, 300].map(n => `<option value="${n}" ${n === (w.think_seconds || 60) ? 'selected' : ''}>${PC.secText(n)}${n === 60 ? '（預設）' : ''}</option>`).join('')}</select><p class="note">兩位玩家每次選擇前可以思考的時間。玩家每輪可以各延長一次 60 秒。</p></div>` : ''}
     <h2 class="etitle">劇情</h2>
-    ${nodes.map((n, i) => `<details class="enode" ${i ? '' : 'open'}><summary>${n.node.end ? '結局：' + esc(n.node.end) : '第 ' + (i + 1) + ' 幕'}${ic('down')}</summary>
+    ${nodes.map((n, i) => `<details class="enode" ${i ? '' : 'open'}><summary>${n.node.end ? '結局：' + esc(n.node.end) : n.label}${ic('down')}</summary>
       ${n.node.lines.map((l, k) => `<label class="f" for="ln-${n.id}-${k}">${l.who === 'partner' ? '同伴' : '主持人'}</label><textarea class="inp" id="ln-${n.id}-${k}" name="${n.id}.${k}" maxlength="400">${esc(l.t)}</textarea>`).join('')}
       ${(n.node.choices || []).length ? `<p class="note">選項：${n.node.choices.map(c => esc(c.t)).join('／')}</p>` : ''}</details>`).join('')}
     <button class="btn block" type="submit">${w.publication_status === 'draft' ? '儲存草稿' : '儲存修改'}</button>
     <div class="row"><button class="btn glass grow" type="submit" name="then" value="play">${ic('play')}試玩</button><button class="btn glass grow" type="submit" name="then" value="publish">授權與發布</button></div></form></div>`;
 };
-/* 依閱讀順序列出劇情節點 */
-function storyOrder(st) { const out = [], q = [st.start], seen = {}; while (q.length) { const id = q.shift(), node = st.nodes[id]; if (seen[id] || !node) continue; seen[id] = 1; out.push({ id, node }); (node.choices || []).forEach(c => q.push(c.next)); } return out.sort((a, b) => !!a.node.end - !!b.node.end); }
+/* 依閱讀順序列出劇情節點，標題是走到那裡時的輪次；同一輪有多段劇情時加上分支代號 */
+function storyOrder(st) { const out = [], q = [[st.start, 1]], seen = {}, by = {}; while (q.length) { const [id, round] = q.shift(), node = st.nodes[id]; if (seen[id] || !node) continue; seen[id] = 1; const n = { id, node, round }; out.push(n); if (!node.end) (by[round] = by[round] || []).push(n); (node.choices || []).forEach(c => q.push([c.next, round + 1])); } Object.values(by).forEach(l => l.forEach((n, i) => { n.label = `第 ${n.round} 輪${l.length > 1 ? '・分支 ' + String.fromCharCode(65 + i) : ''}`; })); return out.sort((a, b) => !!a.node.end - !!b.node.end); }
 VIEWS.reader = () => {
-  const r = V.rd; if (!r) return ''; const l = storyOrder(r.story), no = {}; l.forEach((n, i) => { no[n.id] = n.node.end ? '結局' : '第 ' + (i + 1) + ' 幕'; });
+  const r = V.rd; if (!r) return ''; const l = storyOrder(r.story), no = {}; l.forEach(n => { no[n.id] = n.node.end ? '結局' : n.label; });
   const who = x => x === 'host' ? '' : x === 'partner' ? '同伴' : x.replace(/^[np]:/, '');
   return `<div class="lib">${subTop('閱讀劇本', 'data-a="readBack"')}<article class="pad read"><h1>${esc(r.w.title)}</h1>${workOrigin(r.w)}<p class="note">內容包含所有分支與結局。${r.only ? '這是閱讀連結，不包含體驗或衍生權限。' : ''}</p>
     ${l.map(n => `<section><h2>${n.node.end ? '結局：' + esc(n.node.end) : no[n.id]}</h2>${n.node.lines.map(x => `<p>${who(x.who) ? `<b>${esc(who(x.who))}：</b>` : ''}${esc(x.t)}</p>`).join('')}${(n.node.choices || []).map(c => `<p class="rc">${esc(c.t)}<small>${no[c.next] || ''}</small></p>`).join('')}</section>`).join('')}</article></div>`;
@@ -833,11 +835,11 @@ VIEWS.summary = () => {
   const duo = R.picks.some(p => p.others.length);
   return `<div class="lib"><div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b></div>
   <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
-   ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次共做了 ${R.picks.length} 個決定，其中 <b style="color:#fff">${same}</b> 次意見一致。</p>` : ''}
+   ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次共玩了 ${R.picks.length} 輪，其中 <b style="color:#fff">${same}</b> 次意見一致。</p>` : ''}
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
    ${R.mate ? `<div class="rcard" id="mrate">${mateForm()}</div>` : ''}
    ${R.picks.length ? '<div class="sec" style="margin:22px 0 6px"><h2>你們的選擇</h2></div>' : ''}
-   ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 個決定</p><div class="cmp">
+   ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 輪</p><div class="cmp">
       <div class="${p.others.length && p.others.every(o => o.idx === p.me) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? '逾時，沒有選擇' : esc(p.texts[p.me])}</div>
       ${p.others.slice(0, 1).map(o => `<div class="${o.idx === p.me ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}</span><br>${esc(p.texts[o.idx])}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}
@@ -890,7 +892,7 @@ function chatBadge(c) {
 VIEWS.chat = () => {
   const me = S.chats.find(c => c.type === 'twin-self'), others = S.chats.filter(c => c.type !== 'twin-self');
   const l = others.filter(c => V.ctab === 'all' || (V.ctab === 'twin' ? isTwin(c) : c.type === V.ctab));
-  return `<div class="top"><h1>聊天</h1><button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
+  return `<div class="top"><h1>聊天</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
    ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<button class="mytwin" data-a="openChat" data-v="${me.id}">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>我的 Twin</b><span class="badge ai">AI Twin</span><span class="pinned" role="img" aria-label="固定在最上方">${ic('pinned')}</span></span><span class="mp">${esc(me.preview)}</span><span class="ms">${TWIN_T[twinState()]}・你的專屬 AI，只有你看得到</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ic('chev')}</button>` : ''}
    <h2 class="cother">和其他人的對話</h2>
    <div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>
@@ -1042,11 +1044,11 @@ const SHEETS = {
     return `<div class="poster">${img(coverUrl(sc), '')}</div>
       <h3 class="bigt">${esc(sc.title)}</h3><p class="small" style="color:#c3cbe0">${esc(sc.genres.join('・'))}・${esc(sc.mode)}・${sc.engine === 'ai' ? 'AI 即時推進' : `約 ${sc.mins} 分鐘・${esc(sc.stage)}`}</p>
       <p style="margin:10px 0">${esc(sc.desc)}</p>
-      <p class="small" style="color:#c3cbe0">${sc.mode === '雙人' ? '2 位玩家' : '單人體驗'}${sc.mode === '雙人' ? `・每輪思考 ${PC.secText(sc.think_seconds || 60)}` : ''}</p>
+      <p class="small" style="color:#c3cbe0">${sc.mode === '雙人' ? '2 位玩家' : '單人體驗'}${sc.mode === '雙人' ? `・每輪思考 ${PC.secText(sc.think_seconds || 60)}` : ''}${sc.rounds ? `・${sc.rounds.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${sc.rounds.avg_rounds} 輪`}` : ''}</p>
       ${workOrigin(sc)}
       ${sc.publication_status === 'draft' ? '' : `<button class="rvlink" data-a="reviewsOpen" data-v="${sc.id}">${rateTag(sc) || '還沒有評價'}<span class="small">查看評價</span>${ic('chev')}</button>`}
       <div class="stack" style="margin-top:14px">
-       ${!sc.rights.play ? '<p class="note">這部作品目前不能體驗。</p>' : sc.engine === 'ai' ? STUDIO.actions(sc) : keep ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player|resume">${ic('play')}接著玩（第 ${keep.step} / ${keep.total} 幕）</button><button class="btn block ghost" ${dark} data-a="startRoom" data-v="${sc.id}|player">從頭開始</button>`
+       ${!sc.rights.play ? '<p class="note">這部作品目前不能體驗。</p>' : sc.engine === 'ai' ? STUDIO.actions(sc) : keep ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player|resume">${ic('play')}接著玩（第 ${keep.round} 輪）</button><button class="btn block ghost" ${dark} data-a="startRoom" data-v="${sc.id}|player">從頭開始</button>`
          : sc.mode === '單人' ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player">${ic('play')}開始單人體驗</button>`
          : `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player">${ic('play')}${sc.mine ? '自己試玩' : '建立房間'}</button>${sc.publication_status === 'draft' ? '' : `${sc.mine ? `<button class="btn block" ${dark} data-a="roomNew" data-v="${sc.id}">${ic('plus')}建立房間</button>` : ''}<div class="tri"><button data-a="pmOpen" data-v="${sc.id}">${ic('bolt')}找玩伴</button><button data-a="sheet" data-v="shareScript" data-x="${sc.id}">${ic('send')}邀請朋友</button><button data-a="roomsOpen" data-v="${esc(sc.title)}">${ic('eye')}公開房間</button></div>`}`}
        <button class="btn block" ${dark} data-a="fav" data-v="${sc.id}">${sc.fav ? '已收藏' : '＋ 收藏'}</button>

@@ -237,7 +237,14 @@ window.MockApi = (function () {
     const brief = x => x && { id: x.id, title: x.title, creator: creatorName(x.creator_user_id) };
     const { answers, story, ...pub } = clone(w);
     return Object.assign(pub, { fav: db.favs.includes(w.id), coverAsset: clone(D.sceneLibrary.find(a => a.scene_asset_id === w.cover)), creator: creatorName(w.creator_user_id), mine: w.creator_user_id === 'me',
-      derivation_type: w.parent_script_id ? 'derivative' : 'original', origin_creator_user_id: o ? o.creator_user_id : null, parent: brief(p) || null, origin: brief(o) || null, rights: rights(w) }, recommend(w));
+      derivation_type: w.parent_script_id ? 'derivative' : 'original', origin_creator_user_id: o ? o.creator_user_id : null, parent: brief(p) || null, origin: brief(o) || null, rights: rights(w), rounds: roundStats(w) }, recommend(w));
+  }
+  /* 平均體驗輪數：只算玩到結束、至少一輪的紀錄。示範評價的玩家沒有遊玩紀錄，以那部劇本各條路線的平均長度代替；AI 劇本的紀錄在 js/engine */
+  function roundStats(w) {
+    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && (x.picks || []).length).map(x => x.picks.length), st = D.stories[w.id] || w.story;
+    const len = id => { const c = st.nodes[id].choices || []; return c.length ? 1 + c.reduce((a, x) => a + len(x.next), 0) / c.length : 0; };
+    if (st) sampleReviews.filter(r => r.script_id === w.id).forEach(() => n.push(len(st.start)));
+    return { finished: n.length, avg_rounds: r1(mean(n)) };
   }
   /* ---------- 評價與推薦（規格書 28） ---------- */
   const ASPECTS = ['worldbuilding', 'character', 'story', 'interaction'];
@@ -380,13 +387,12 @@ window.MockApi = (function () {
       async save(d) { db.onboarding = clone(d); save(); return true; }
     },
     home: { async feed() { return clone(D.feed); }, async notifications() { return clone(D.notifications); }, 
-      /* 還沒玩完的私人故事，最近玩的在前面。total 是最長路線的幕數 */
+      /* 還沒玩完的私人故事，最近玩的在前面，round 是目前第幾輪。輪數沒有上限，不提供總數 */
       async continueStories() {
         return Object.entries(db.progress).sort((a, b) => a[1].at < b[1].at ? 1 : -1).map(([id, p]) => {
           const w = work(id), st = w && rights(w).play && storyOf(id, w); if (!st || !st.nodes[p.node]) return null;
           const mate = p.with || st.partner || '', c = D.candidates.concat(D.players).find(x => x.name === mate); if (c && !visible(c)) return null;
-          const deep = n => 1 + Math.max(0, ...(st.nodes[n].choices || []).map(x => deep(x.next)));
-          return { script: id, with: mate, step: p.picks.length + 1, total: p.picks.length + deep(p.node) };
+          return { script: id, with: mate, round: p.picks.length + 1 };
         }).filter(Boolean);
       },
       async shortcuts() { return clone(db.shortcuts || null); }, async saveShortcuts(list) { db.shortcuts = clone(list); save(); return true; } },

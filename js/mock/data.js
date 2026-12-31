@@ -323,7 +323,7 @@ window.MOCK_DATA = {
   spectatorComments: ['時鐘一定有問題！', '我投書房', '偵探快看窗戶', '這劇本好有氛圍', '管家好可疑…', '霧字是線索吧', '我也想玩這本', '投鐘樓！'],
 
   /* 繼續你們的故事 */
-  /* 示範：一部玩到第 2 幕的故事 */
+  /* 示範：一部玩到第 2 輪的故事 */
   storyProgress: { script_id: 's1', node: 'a2', first: 0 },
 
   notifications: [
