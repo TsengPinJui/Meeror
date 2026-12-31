@@ -1183,7 +1183,8 @@ const SHEETS = {
  * 動作
  * ===================================================================== */
 const A = {};
-A.go = r => go(r);
+/* 從導覽列進配對頁一律先到推薦，不記住上次的分頁；入口與今日精選直接呼叫 go，再自己指定分頁 */
+A.go = r => { if (r === 'match') { V.mmain = 'rec'; V.mopen = ''; if (V.route === 'match') $('#view').scrollTop = 0; } go(r); };
 A.shortcut = k => (OPEN[k] || (() => go(k)))();
 /* 先更新畫面再儲存；連續調整時依序送出，失敗就還原成最後一次存好的內容 */
 let scSaving = Promise.resolve(), scSaved = null;
