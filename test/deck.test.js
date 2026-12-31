@@ -50,7 +50,7 @@ test('對方沒公開的加分條件會計分，但不出現在任何回傳內�
   assert.ok(hi && lo); assert.ok(hi.score > lo.score); assert.deepEqual({ ...hi, score: 0 }, { ...lo, score: 0 }); assert.ok(!/積極上進|closed|未公開/.test(raw(hi.reasons) + raw(hi.conditions) + raw(hi.profile.ideal)));
 });
 test('今日精選：三位相容度最高、當天固定、隔天不重複、人不夠才再出現', async () => {
-  const { match, ideal } = boot(), who = d => d.items.map(x => x.user.id), top = (await match.list()).results.map(c => c.id);
+  const { match, ideal } = boot(), who = d => Array.from(d.items, x => x.user.id), top = Array.from((await match.list()).results, c => c.id);
   const a = await match.daily('2027-01-01'); assert.deepEqual(who(a), top.slice(0, 3)); assert.deepEqual(who(await match.daily('2027-01-01')), who(a));
   await match.act(top[1], 'pass'); await match.act(top[2], 'like'); const b = await match.daily('2027-01-01'); assert.deepEqual(who(b), [top[0], top[2]]); assert.notEqual(b.items[1].status, 'none');
   assert.deepEqual(who(await match.daily('2027-01-02')), top.slice(3, 6)); const got = new Set(who(a)); let day = 2, back = 0;

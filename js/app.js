@@ -133,7 +133,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (!['rec', 'duo', 'solo', 'fav'].includes(V.stab)) V.stab = 'rec'; if (!['all', 'human', 'group'].includes(V.ctab)) V.ctab = 'all'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -209,11 +209,11 @@ function afterRender() {
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
   mountBody();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
-  const car = $('.covers'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
+  const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
 }
 /* 劇本大封面的頁點 */
 function paintDots() {
-  const car = $('.covers'), dots = document.querySelectorAll('.dots i'); if (!car || !dots.length) return;
+  const car = $('.covers, .dayc'), dots = document.querySelectorAll('.dots i'); if (!car || !dots.length) return;
   const max = car.scrollWidth - car.clientWidth, n = max > 0 ? Math.round(car.scrollLeft / max * (dots.length - 1)) : 0;
   dots.forEach((d, i) => d.classList.toggle('on', i === n));
 }
@@ -379,19 +379,19 @@ const todoCard = () => {
   return !l.length ? '' : `<section class="todo" aria-label="還沒完成的設定"><div class="row between"><b>還有 ${l.length} 個設定可以補完</b><button class="ibtn" data-a="todoHide" aria-label="不再提醒">${ic('close')}</button></div>
     ${l.map(([k, i, t, d]) => `<button class="todoi" data-a="obStart" data-v="${k}"><i>${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${ic('chev')}</button>`).join('')}</section>`;
 };
+/* 今日精選輪播：精選對象在前，精選劇本在後。劇本沿用劇本庫推薦順序的前 3 本 */
+const daySlides = () => ((S.daily && S.daily.items) || []).map(({ user: c, status }) => `<button class="day man" style="--h:${+c.hue || 220}" data-a="dailyOpen" data-v="${c.id}"><span class="dpic">${portrait(c)}</span><span class="din"><span class="dtag">${status === 'none' ? '精選對象' : status === 'matched' ? '精選對象・已配對' : '精選對象・已喜歡'}</span><b>${esc(c.name)} ${c.age || ''}</b><span class="small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="dfit">${ic('heart')}相容度 ${c.score}%</span></span></button>`)
+  .concat(S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din"><span class="dtag">精選劇本</span><b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
 VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
-  const feat = S.scripts.find(s => s.featured) || S.scripts[0];
-  const recS = S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 1), recP = (S.daily && S.daily.items) || [];
+  const n = daySlides().length;
   return `${brandBar()}
   <div class="hello"><h1>${hi}，${esc((S.profile || {}).nickname || S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
-  <button class="hero" data-a="openScript" data-v="${feat.id}"><span class="in"><b>為你推薦</b><b>劇本 × 對象 × 共同體驗</b><span class="small">《${esc(feat.title)}》・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
+  ${n ? `<section class="dayw" aria-label="今日精選"><h2>今日精選</h2>
+    <div class="hscroll dayc" data-keep="day-${(S.daily || {}).day}">${daySlides().join('')}</div>
+    ${n > 1 ? `<div class="dots">${Array.from({ length: n }, (x, i) => `<button data-a="dayGo" data-v="${i}" aria-label="第 ${i + 1} 則精選"><i></i></button>`).join('')}</div>` : ''}</section>` : ''}
   <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
   <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>${todoCard()}
-  <div class="sec"><h2>今日精選</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
-  <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">精選劇本</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">精選對象</button></div>
-  <div class="stack" style="margin-top:12px">${V.htab === 's' ? recS.map(s => `<button class="sitem rec" data-a="openScript" data-v="${s.id}"><span class="th">${img(coverUrl(s), '')}</span><span class="grow"><b>${esc(s.title)}</b><span class="mute small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="small">${esc((s.match_reasons || [])[0] || '符合你的興趣偏好')}</span><span class="fit">${ic('heart')}${s.match}%</span></span><span class="playc sm" aria-hidden="true">${ic('play')}</span></button>`).join('')
-    : recP.length ? recP.map(({ user: c, status }) => `<button class="sitem rec day" data-a="dailyOpen" data-v="${c.id}"><span class="th">${portrait(c)}</span><span class="grow"><b>${esc(c.name)} ${c.age || ''}</b><span class="mute small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span>${c.common.length ? `<span class="small">共同興趣：${esc(c.common.join('、'))}</span>` : ''}<span class="fit">${ic('heart')}相容度 ${c.score}%${status === 'none' ? '' : `<span class="badge ok">${status === 'matched' ? '已配對' : '已喜歡'}</span>`}</span></span>${ic('chev')}</button>`).join('') : `<p class="empty">${S.daily && S.daily.none ? '目前沒有符合必要條件的新對象，可以到理想型放寬條件。' : '今天的精選看完了，明天會換一批。'}</p>`}</div></div>
   <div class="sec"><h2>你的動態</h2></div>
   <div style="padding:0 18px">${S.feed.map(f => `<button class="feed" data-a="feed" data-v="${f.action}|${f.script || ''}">${av(f.who, f.hue, 44, f.ai)}<span class="grow"><b>${esc(f.who)}</b> ${f.ai ? '<span class="badge ai">AI Twin</span> ' : ''}<span>${esc(f.text)}</span><br><span class="mute small">${esc(f.time)}</span></span>${ic('chev')}</button>`).join('')}
   <p class="note" style="margin-top:8px">動態只顯示你和對方都授權分享的內容。</p></div>
@@ -1168,7 +1168,6 @@ A.oauth = async p => { const r = await API.auth.oauth(p); if (r && r.unavailable
 A.forgot = () => { V.sheet = { k: 'forgot', email: ($('#au-email') || {}).value || '' }; renderSheet(); };
 A.guest = async () => { V.sheet = null; const r = await API.auth.signup({ name: '訪客', email: 'guest@local' }); S.user = r.user; await loadAll(); startOb(0); };
 A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
-A.htab = v => { V.htab = v; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
 A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab = v; V.idraft = null; V.isaved = false; saveUi(); $('#view').scrollTop = 0; render(); if (v === 'card') PROFILE.enter(); TOUR.did('ptab', v); };
 /* 再點一次同一個類型就取消；面板留著，方便接著開「我玩過」 */
@@ -1359,6 +1358,7 @@ const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth(
 async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
 async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && V.route === 'home') freshDaily(); });
+A.dayGo = i => { const c = $('.dayc'), e = c && c.children[+i]; if (e) c.scrollTo({ left: e.offsetLeft - c.children[0].offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); };
 A.dailyOpen = async id => {
   const x = S.daily.items.find(i => i.user.id === id); if (!x) return; if (x.status !== 'none') return A.userOpen(id);
   try { await V.mq; S.deck = await API.match.focus(id); V.mmain = 'rec'; V.mopen = ''; go('match'); $('#view').scrollTop = 0; } catch (e) { failToast(e); await refreshMatch().catch(() => {}); if (V.route === 'home') render(); }
