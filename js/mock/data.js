@@ -45,7 +45,7 @@ window.MOCK_DATA = {
   },
 
   /* 理想型條件定義（畫面依 condition_type 決定輸入元件；新增條件只要在這裡加一筆）
-   * range  雙端範圍（min、max、step、unit、slack＝條件彈性最寬時可放寬的數值）
+   * range  雙端範圍（min、max、step、unit、slack＝條件彈性最寬時可放寬的數值、over＝拉到最大值代表「以上」、open＝只用對方公開的值）
    * choice 2–4 個文字選項單選（any＝選了等於不限制）
    * compat 選項的可接受範圍，見下方 compat 說明；沒有 compat 的分類條件（性別、MBTI 等）才用完全相同判斷
    * multi  多選　select 下拉單選（rank＝由低到高，選了代表「以上」）
@@ -58,7 +58,7 @@ window.MOCK_DATA = {
       { id: 'relation', label: '關係期待', hint: '想建立什麼樣的關係' },
       { id: 'personality', label: '性格與價值觀', hint: '相處的感覺與生活態度' },
       { id: 'lifestyle', label: '興趣與生活習慣', hint: '可以一起做的事' },
-      { id: 'background', label: '背景', hint: 'MBTI、星座、學歷與職業' },
+      { id: 'background', label: '背景', hint: 'MBTI、星座、學歷、職業與年薪' },
       { id: 'other', label: '其他補充', hint: '用自己的話描述' }
     ],
     conditions: [
@@ -86,6 +86,7 @@ window.MOCK_DATA = {
       { condition_id: 'zodiac', category: 'background', condition_type: 'multi', label: '星座', field: 'zodiac', options: ['牡羊座', '金牛座', '雙子座', '巨蟹座', '獅子座', '處女座', '天秤座', '天蠍座', '射手座', '摩羯座', '水瓶座', '雙魚座'] },
       { condition_id: 'education', category: 'background', condition_type: 'select', label: '學歷', field: 'education', options: ['高中職', '大學', '碩士', '博士'], rank: true },
       { condition_id: 'job', category: 'background', condition_type: 'multi', label: '職業類型', field: 'jobType', options: ['學生', '科技', '設計創意', '醫療', '教育', '商業行銷', '服務業', '公職'] },
+      { condition_id: 'income', category: 'background', condition_type: 'range', label: '年薪', field: 'income', min: 0, max: 300, step: 10, unit: '萬元', slack: 20, over: true, open: true, hint: '以新台幣計算，由對方自行填寫、未經驗證。沒填或沒公開的人顯示為「未知」，不會因此被排除。' },
       { condition_id: 'note', category: 'other', condition_type: 'text', label: '補充說明', placeholder: '例如：希望對方有自己的目標，能夠理性溝通，也願意一起探索新事物。', maxLength: 300 }
     ]
   },
@@ -143,7 +144,7 @@ window.MOCK_DATA = {
       priv: {}, traits: { height: 168, distance: 165, education: '碩士', jobType: '商業行銷', attitude: '積極上進', communication: '直接坦率', interests: ['科技', '旅行'], habits: {} },
       common: ['科技', '旅行'], genres: ['科幻', '懸疑'], style: '競爭型、喜歡解謎',
       bio: '喜歡有計畫的人生，也喜歡偶爾的意外。', persona: { summary: '目標明確，喜歡直接溝通。', traits: ['有規劃', '果斷'] },
-      wants: { gender: '男', age: [27, 36], city: '不限', pub: ['age'], nice: [] } },
+      wants: { gender: '男', age: [27, 36], city: '不限', pub: ['age'], nice: [{ label: '年薪 60 萬元以上', field: 'income', from: 60 }] } },
     { id: 'u6', name: '沐恩', age: 22, gender: '女', city: '台中', job: '學生', goal: '曖昧探索', mbti: 'ENFP', hue: 190, isNew: true,
       priv: {}, traits: { height: 157, distance: 12, zodiac: '射手座', education: '大學', jobType: '學生', emotion: '外顯', extraversion: '外向', humor: '喜歡幽默', maturity: '活潑有趣', interests: ['推理', '桌遊'], habits: {} },
       common: ['推理', '桌遊'], genres: ['推理', '冒險'], style: '喜歡分工挑戰',
@@ -456,9 +457,11 @@ window.MOCK_DATA = {
     u4: n('上週第一次看到雲海，腿還在痠。', '第一座爬完的山', '在家放空都看什麼劇'), u5: n('在準備一趟自己規劃的北歐旅行。', '最近好用的新工具', '計畫被打亂時怎麼辦'), u6: n('新買的合作桌遊卡在第三關。', '推薦一款兩個人玩的桌遊', '解謎時你負責哪一種工作'),
     u7: n('開始存裝備，準備明年走南二段。', '新手適合哪條步道'), u8: n('手上這本書稿讓我哭了兩次。', '抄過最喜歡的一句話', '看完會想推薦給朋友的電影', '安靜的週末怎麼過'), u9: n('報名了人生第一場半馬。', '跑完最想吃什麼宵夜', '怎麼養成運動習慣'), u10: n('', '聽過最冷的笑話', '小時候最怕哪一科'), u11: n('剛組好一把聲音很小的鍵盤。', '最喜歡的桌遊機制', '最近在研究的小東西'), u12: n('這週在拍夜市的攤販。', '底片和手機拍照的差別', '臨時起意去過最遠的地方')
   };
+  const INCOME = { u2: 72, u4: 85, u5: 130, u9: 78, u11: 110, u14: 95, u17: 160, u20: 88 };   // 示範年薪，沒列出的人沒有填
   D.candidates.forEach((c, i) => {
-    const { height, zodiac, education } = c.traits || {};
-    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
+    if (INCOME[c.id]) { c.traits.income = INCOME[c.id]; if (c.id === 'u11') c.priv = { ...c.priv, income: 'private' }; }   // u11 填了但沒有公開
+    const { height, zodiac, education, income } = c.traits || {};
+    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education, income }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
     /* 示範照片 3 到 6 張，都是插畫：主照片、換角度、以興趣為主題 */
     c.card.photos = [{ kind: 'art', hue: c.hue }, { kind: 'art', hue: c.hue, v: 1 }].concat(c.card.interests.slice(0, 1 + i % 4).map((t, n) => ({ kind: 'art', hue: (c.hue + 50 * (n + 1)) % 360, t })));
     /* 對方設為公開的理想型。沒有公開的條件不放進來 */

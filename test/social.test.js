@@ -136,3 +136,13 @@ test('推算劇本類型：行為紀錄夠就用行為，不夠才用公開的�
   assert.deepEqual(await run(me(), [], ai(['奇幻'])), [['奇幻'], 'persona']); assert.deepEqual(await run(me(), acts, ai(['奇幻'])), [['科幻', '療癒'], 'act']); await run(me(), [], ai(['亂填']));
   const p = R.publicProfile('a', R.cleanProfile({ ...d, genresFrom: 'act' })); assert.ok(!('genresFrom' in p));
 });
+test('年薪：選填、可到 4 位數、公開才看得到；魔法棒不用不填；Twin 不能帶出未公開的數字', async () => {
+  const store = openStore(':memory:'); ['a', 'b'].forEach(u => store.users.add(u, 'h' + u)); let seen = '', reply = { bio: '喜歡登山', recent: '', topics: ['第一座山'] };
+  const { api, system } = Social.create({ store, model: { ready: async () => ({ ready: true }), complete: async o => { seen += o.prompt; return JSON.stringify(reply); } } }), card = (value, show) => ({ nickname: '阿曾', bio: '你好', basics: { income: { value, show } } }), see = async () => (await api.profileOf('b', 'a')).basics.find(x => x.id === 'income');
+  await api.savePersona('a', fill(FULL)); await api.saveProfile('a', card('', true)); assert.equal(await see(), undefined);
+  await api.saveProfile('a', card('１２００', true)); assert.deepEqual([(await see()).value, (await see()).unit], ['1200', '萬元']); for (const v of ['0', '-5', '12.5', '很多', '12345']) await assert.rejects(api.saveProfile('a', card(v, true)), v);
+  const w = await api.compose('a', card('1200', true)); assert.ok(!/1200|年薪/.test(seen)); assert.equal(w.card.basics.income.value, '1200'); assert.equal((await api.compose('a', card('', false))).card.basics.income.value, ''); reply.bio = '我年薪很高'; await assert.rejects(api.compose('a', card('', false)), e => e.ai);
+  const id = await system.openRoom('a', 'b'), twin = await api.twin('a'); await api.saveTwin('a', { boundaries: [] }); const say = async t => (await system.twinPost('a', id, t)).reason || 'sent';
+  assert.equal(await say('大約 1200 萬'), 'sent'); await api.saveProfile('a', card('1200', false)); assert.equal(await see(), undefined); assert.equal(await say('大約 1200 萬'), 'permission'); assert.equal(await say('年薪是 1200'), 'permission'); assert.equal(await say('那座山有 1200 公尺'), 'sent');
+  await api.saveDraft('a', card('950', true)); assert.equal(await say('大約 950萬'), 'permission'); assert.ok(!/1200|950/.test(JSON.stringify(await system.twinContext('a')))); assert.ok(twin);
+});

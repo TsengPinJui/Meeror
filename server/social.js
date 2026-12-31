@@ -109,9 +109,9 @@ function create({ store, model, clock = Date.now }) {
     /* Twin 送出訊息。模式、授權、話題與未公開資料都在寫入前檢查；被擋下時記錄原因，不保存被擋的內容 */
     async twinPost(u, room, text) {
       return lock(room, async () => {
-        const s = await seat(u, room), [persona, auth] = await Promise.all([loadPersona(u), loadTwin(u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch';
+        const s = await seat(u, room), [persona, auth, card, draft] = await Promise.all([loadPersona(u), loadTwin(u), store.get('user_profiles', u), store.get('profile_drafts', u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch';
         if (human && mode !== 'watch' && mode !== 'assist') return { sent: false, reason: mode === 'takeover' ? 'takeover' : 'stopped' };
-        const g = human ? R.guard(text, { persona, auth }) : { ok: !R.stopped(auth), reason: 'stopped' };
+        const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenPay(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
         if (!g.ok) { if (human) await store.batch([log(s, u, { mode, action: 'blocked', stop_reason: g.reason })]); return { sent: false, reason: g.reason }; }
         const m = R.message({ room_id: room, sender_id: u, content: R.cleanContent('text', { text }), sent_at: at(), by_twin: true }); await store.batch([put('chat_messages', m)].concat(human ? [log(s, u, { mode, action: 'reply', message_id: m.id })] : [])); return { sent: true, message: m };
       });

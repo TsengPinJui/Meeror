@@ -82,6 +82,8 @@ const PRIV = { public: { t: '公開', i: 'eye' }, twin: { t: '僅 Twin 可用', 
 const pvNow = p => `<p class="pvnow ${p}">${ic(PRIV[p].i)}${{ public: '可用於配對，Twin 也可以對別人說', twin: '只給你的 Twin 了解你，不會對外說', private: '只有你看得到，配對和 Twin 都不使用' }[p]}</p>`;
 /* 輸入資料的地方，用淺色小字寫出這個欄位目前的權限與用途；內容由共用規則產生，和實際行為一致 */
 const useOf = (id, id2, priv) => `<p class="use"${id2 ? ` id="${id2}"` : ''}>${ic(PRIV[priv || field(id).priv].i)}${useNote(id, priv || field(id).priv)}</p>`, useNote = window.MeerorEngine.social.useNote;
+/* 範圍條件的文字與「不限」判斷，和後端共用 */
+const RANGE = window.MeerorEngine.social;
 const USE_LATER = '每項資料的權限，之後都可以在「設定 › 隱私權限」變更。';
 const pv = p => `<span class="pv ${p}">${ic(PRIV[p].i)}${PRIV[p].t}</span>`;
 
@@ -547,12 +549,12 @@ const icond = id => idraft().conditions.find(c => c.condition_id === id);
 const idef = id => S.ischema.conditions.find(d => d.condition_id === id);
 const idirty = () => !!V.idraft && JSON.stringify(V.idraft) !== JSON.stringify(S.ideal);
 const isMany = d => d.condition_type === 'multi' || d.condition_type === 'tags';
-const hasValue = (d, c) => d.condition_type === 'shared' ? true : d.condition_type === 'range' ? c.min_value != null || c.max_value != null : isMany(d) ? c.selected_value.length > 0 : !!String(c.selected_value || '').trim();
+const hasValue = (d, c) => d.condition_type === 'shared' ? true : d.condition_type === 'range' ? (c.min_value != null || c.max_value != null) && !RANGE.rangeFull(d, c.min_value, c.max_value) : isMany(d) ? c.selected_value.length > 0 : !!String(c.selected_value || '').trim();
 /* 條件目前內容的一行摘要 */
 function isum(d, c) {
   if (!hasValue(d, c)) return d.condition_type === 'range' ? '不限' : '尚未設定';
   if (d.condition_type === 'shared') return '至少 1 項相同';
-  if (d.condition_type === 'range') return `${c.min_value}–${c.max_value} ${d.unit}`;
+  if (d.condition_type === 'range') return RANGE.rangeText(d, c.min_value, c.max_value);
   if (isMany(d)) return c.selected_value.slice(0, 3).join('、') + (c.selected_value.length > 3 ? ` 等 ${c.selected_value.length} 項` : '');
   if (d.rank) return c.selected_value + '以上';
   return c.selected_value;
@@ -574,12 +576,15 @@ function tagList(d, c) {
   const rest = all.filter(o => !c.selected_value.includes(o) && (!q || o.toLowerCase().includes(q.toLowerCase())));
   return `${c.selected_value.map(o => optBtn(d, o, true, true)).join('')}${rest.map(o => optBtn(d, o, false, true)).join('')}${q && !all.some(o => o.toLowerCase() === q.toLowerCase()) ? `<button class="iopt add" data-a="idealTagAdd" data-v="${d.condition_id}">${ic('plus')}新增「${esc(q)}」</button>` : ''}`;
 }
+const rangeAt = (d, v) => `${v} ${d.unit}${d.over && +v >= d.max ? '以上' : ''}`;
+/* 拉桿或數字改了之後更新「不限」：over 的條件兩端都拉滿就等於不限 */
+const paintAny = (d, c, wrap) => { const on = !hasValue(d, c), b = wrap.querySelector('.inum .iopt'); wrap.querySelector('.dual').classList.toggle('any', on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
 const ICTL = {
   range: (d, c) => {
     const any = !hasValue(d, c), a = any ? d.min : c.min_value, b = any ? d.max : c.max_value, id = d.condition_id;
     const num = (k, v, t) => `<label><span>${t}</span><input class="inp" type="number" inputmode="numeric" min="${d.min}" max="${d.max}" step="${d.step}" value="${any ? '' : v}" placeholder="${k ? d.max : d.min}" data-c="idealNum" data-v="${id}|${k}" aria-label="${d.label}${t}"></label>`;
-    return `<div class="dual ${any ? 'any' : ''}" data-id="${id}"><span class="track"></span><span class="fill"></span>${[a, b].map((v, k) => `<input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}" data-i="idealRange" data-v="${id}|${k}" aria-label="${k ? '最大' : '最小'}${d.label}" aria-valuetext="${v} ${d.unit}">`).join('')}</div>
-      <div class="inum">${num(0, a, '最小')}<i>–</i>${num(1, b, '最大')}<span class="unit">${d.unit}</span><button class="iopt ${any ? 'on' : ''}" aria-pressed="${any}" data-a="idealAny" data-v="${id}">不限</button></div>`;
+    return `<div class="dual ${any ? 'any' : ''}" data-id="${id}"><span class="track"></span><span class="fill"></span>${[a, b].map((v, k) => `<input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}" data-i="idealRange" data-v="${id}|${k}" aria-label="${k ? '最大' : '最小'}${d.label}" aria-valuetext="${rangeAt(d, v)}">`).join('')}</div>
+      <div class="inum">${num(0, a, '最小')}<i>–</i>${num(1, b, '最大')}<span class="unit">${d.unit}</span><button class="iopt ${any ? 'on' : ''}" aria-pressed="${any}" data-a="idealAny" data-v="${id}">不限</button></div>${d.over ? `<p class="note">拉到最右邊代表 ${d.max} ${d.unit}以上。</p>` : ''}${d.hint ? `<p class="note">${d.hint}</p>` : ''}`;
   },
   choice: (d, c) => `<div class="iopts eq" role="radiogroup" aria-label="${d.label}">${d.options.map(o => optBtn(d, o, c.selected_value === o, false)).join('')}</div>${d.any && c.selected_value === d.any ? `<p class="note">選「${d.any}」時，這項不會影響配對。</p>` : rangeNote(d, c.selected_value)}`,
   multi: (d, c) => `<div class="iopts" role="group" aria-label="${d.label}，可複選">${d.options.map(o => optBtn(d, o, c.selected_value.includes(o), true)).join('')}</div><p class="note">可複選，符合其中一項就算符合。</p>`,
@@ -608,7 +613,7 @@ function pIdeal() {
     <div class="ifilter2"><button class="${f === 'all' ? 'on' : ''}" aria-pressed="${f === 'all'}" data-a="idealFilter" data-v="all">全部條件</button><button class="${f === 'no_preference' ? 'on' : ''}" aria-pressed="${f === 'no_preference'}" data-a="idealFilter" data-v="no_preference">無偏好 ${n('no_preference')}</button><button class="rst" data-a="sheet" data-v="idealReset">全部重設</button></div>
     <p class="note">${{ all: '必要條件不符合的人不會出現在推薦；加分條件只影響排序；無偏好完全不影響。', must_have: '不符合的人不會出現在推薦。對方沒有公開的資料會標為未知，不會因此排除。', nice_to_have: '不會排除任何人，符合越多排越前面。', no_preference: '這些條件不影響推薦結果。' }[f]}</p>
     ${cats || `<p class="empty">目前沒有${LEVELS.find(l => l[0] === f)[1]}</p>`}
-    ${f === 'all' || f === 'must_have' ? `<section class="icat"><div class="icond"><div class="ihead"><b>必要條件的彈性</b></div><p class="note">調低後，年齡、身高、體重和距離會放寬一些，居住地也可能放寬。這時不完全符合的人仍會出現，卡片會標示不符合的項目。</p><input type="range" min="0" max="100" step="5" value="${I0.strict}" data-i="idealStrict" aria-label="必要條件的嚴格程度"><div class="slider-l"><span>寬鬆</span><span>嚴格</span></div></div></section>` : ''}
+    ${f === 'all' || f === 'must_have' ? `<section class="icat"><div class="icond"><div class="ihead"><b>必要條件的彈性</b></div><p class="note">調低後，年齡、身高、體重、距離和年薪會放寬一些，居住地也可能放寬。這時不完全符合的人仍會出現，卡片會標示不符合的項目。</p><input type="range" min="0" max="100" step="5" value="${I0.strict}" data-i="idealStrict" aria-label="必要條件的嚴格程度"><div class="slider-l"><span>寬鬆</span><span>嚴格</span></div></div></section>` : ''}
     <div class="isave">${isaveBar()}</div></div>`;
 }
 function isaveBar() {
@@ -1682,9 +1687,9 @@ const I = {
   q: el => { V.q = el.value; const pos = el.selectionStart; render(); const n = $('#s-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } },
   idealRange: el => {
     const [id, k] = cut(el.dataset.v), c = icond(id), d = idef(id), box = el.closest('.dual'), two = box.querySelectorAll('input'); let v = +el.value;
-    v = k === '0' ? Math.min(v, +two[1].value) : Math.max(v, +two[0].value); el.value = v; el.setAttribute('aria-valuetext', `${v} ${d.unit}`);
-    c.min_value = +two[0].value; c.max_value = +two[1].value; box.classList.remove('any');
-    const nums = el.closest('.ictl').querySelectorAll('.inum input'), any = el.closest('.ictl').querySelector('.inum .iopt'); nums[0].value = c.min_value; nums[1].value = c.max_value; any.classList.remove('on'); any.setAttribute('aria-pressed', 'false');
+    v = k === '0' ? Math.min(v, +two[1].value) : Math.max(v, +two[0].value); el.value = v; el.setAttribute('aria-valuetext', rangeAt(d, v));
+    c.min_value = +two[0].value; c.max_value = +two[1].value;
+    const nums = el.closest('.ictl').querySelectorAll('.inum input'); nums[0].value = c.min_value; nums[1].value = c.max_value; paintAny(d, c, el.closest('.ictl'));
     paintDual(box); touchIdeal(id);
   },
   idealSearch: el => { const id = el.dataset.v; V.iq[id] = el.value; $('#tags-' + id).innerHTML = tagList(idef(id), icond(id)); },
@@ -1705,8 +1710,8 @@ const CH = {
     else if (!hasValue(d, c)) return;
     else if (k === '0') a = d.min; else b = d.max;
     two[0].step = two[1].step = 1; two[0].value = a; two[1].value = b; c.min_value = a; c.max_value = b;
-    const nums = wrap.querySelectorAll('.inum input'), any = wrap.querySelector('.inum .iopt'); nums[0].value = a; nums[1].value = b; any.classList.remove('on'); any.setAttribute('aria-pressed', 'false');
-    const box = wrap.querySelector('.dual'); box.classList.remove('any'); paintDual(box); touchIdeal(id);
+    const nums = wrap.querySelectorAll('.inum input'); nums[0].value = a; nums[1].value = b; paintAny(d, c, wrap);
+    const box = wrap.querySelector('.dual'); paintDual(box); touchIdeal(id);
   },
   idealSelect: el => { icond(el.dataset.v).selected_value = el.value; touchIdeal(el.dataset.v); },
   twinVal: el => { const k = el.dataset.v; S.twin[k] = +el.value; API.twin.save(S.twin); render(); },

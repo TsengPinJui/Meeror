@@ -166,13 +166,13 @@ window.MockApi = (function () {
   function checkMine(x, c, strict) {
     const d = DEF[x.condition_id], sel = x.selected_value, id = x.condition_id;
     if (!d || x.preference_level === 'no_preference') return [];
-    const v = d.field && theirs(c, d.field);
+    let v = d.field && theirs(c, d.field); if (d.open && !shown(c, d.field)) v = undefined;   // open：只用對方公開的值，沒公開就是未知，不能從結果推出來
     if (d.condition_type === 'shared') { const l = sharedInterests(c); return [item(id, d.label, l && l.length > 0, l && l.length ? '你們都喜歡' + l.join('、') : l ? '目前沒有相同的興趣' : mine('interests') ? '' : '你還沒有公開自己的興趣', { shared: l || [] })]; }
     if (d.condition_type === 'range') {
-      const a = x.min_value, b = x.max_value; if (a == null && b == null) return [];
-      const lo = a == null ? -Infinity : a, hi = b == null ? Infinity : b, slack = Math.round(d.slack * (100 - strict) / 100), ok = v === undefined ? undefined : v >= lo && v <= hi;
+      const a = x.min_value, b = x.max_value; if (a == null && b == null || R.rangeFull(d, a, b)) return [];
+      const lo = a == null ? -Infinity : a, hi = b == null || d.over && b >= d.max ? Infinity : b, slack = Math.round(d.slack * (100 - strict) / 100), ok = v === undefined ? undefined : v >= lo && v <= hi;
       if (v !== undefined && id !== 'distance' && !shown(c, d.field)) return [item(id, d.label, ok, '對方沒有把這項放在個人簡介', { relaxed: ok === false && v >= lo - slack && v <= hi + slack })];
-      return [item(id, d.label, ok, v === undefined ? '' : `${id === 'distance' ? '相距' : '對方'} ${v} ${d.unit}，你設定 ${a}–${b} ${d.unit}`, { relaxed: ok === false && v >= lo - slack && v <= hi + slack })];
+      return [item(id, d.label, ok, v === undefined ? '' : `${id === 'distance' ? '相距' : '對方'} ${v} ${d.unit}，你設定 ${R.rangeText(d, a, b)}`, { relaxed: ok === false && v >= lo - slack && v <= hi + slack })];
     }
     if (d.condition_type === 'text') return String(sel || '').trim() ? [item(id, d.label, undefined, '自由文字不會自動比對，可以在聊天時了解', { why: 'unclear' })] : [];
     if (d.condition_type === 'tags') {
@@ -196,6 +196,7 @@ window.MockApi = (function () {
       item('city', '居住地', w.city === '不限' ? true : city && city === w.city, w.city === '不限' ? '對方沒有限制' : `對方設定${w.city}`, { any: w.city === '不限' })
     ].map(x => Object.assign(x, { shown: w.pub.includes(x.id) }));
     const nice = w.nice.map(n => {
+      if (n.from) { const x = (db.profile.basics || {}).income || {}; return item(n.id, n.label, x.show && x.value ? +x.value >= n.from : undefined, ''); }   // 只看我公開在卡片上的年薪
       if (n.want) { const g = grade(n.field, [n.want], mine(n.field)); return item(n.id, n.label, g && g.zone !== 'out', '', { zone: g && g.zone, degree: g && g.degree }); }
       const v = n.field && mine(n.field), hit = v && String(v).includes(n.has);
       if (v && !hit && n.field !== 'mbti') return item(n.id, n.label, undefined, '你的公開資料沒有提到', { why: 'unclear' });
@@ -451,7 +452,7 @@ window.MockApi = (function () {
   const note = (c, o) => { db.activity.push(R.activity({ owner_id: 'me', room_id: c.id, partner_id: mateId(c), mode: c.mode, ...o })); save(); };
   /* 我的 Twin 送出訊息：先檢查承諾、話題與未公開的 Persona，通過才寫入，並留下對應的活動紀錄。check 是要檢查的原文 */
   function twinSay(c, text, check) {
-    const g = R.guard(check || text, { persona: db.persona, auth: db.twin });
+    const g = R.guard(check || text, { persona: db.persona, auth: db.twin, hidden: R.hiddenPay(db.profile, db.profileDraft) });
     if (!g.ok) { note(c, { action: 'blocked', stop_reason: g.reason }); return g.reason === 'stopped' ? null : addRow(c, { sender_id: 'me', type: 'system', content: { text: `Twin 已停止代答：${R.STOP[g.reason]}。請由你本人決定怎麼回覆。` }, visible_to: 'me' }); }
     const m = addRow(c, { sender_id: 'me', content: { text }, by_twin: true }); note(c, { action: 'reply', message_id: m.id }); return m;
   }

@@ -87,3 +87,11 @@ test('劇本瀏覽紀錄：打開三部才推算，預設收藏不算，關閉�
   for (const s of l.slice(0, 2)) await A.scripts.viewed(s.id); assert.notEqual((await wand()).genresFrom, 'act'); await A.scripts.viewed(l[2].id); const c = await wand(); assert.equal(c.genresFrom, 'act'); assert.ok(c.genres.includes('療癒'));
   await A.twin.save({ ...await A.twin.get(), scriptPersonal: false }); assert.deepEqual({ ...(await A.persona.exportData()).scriptViews }, {}); assert.equal((await A.scripts.viewed(l[0].id)).ok, false); assert.notEqual((await wand()).genresFrom, 'act');
 });
+test('年薪條件：最右邊是以上、兩端拉滿是不限、沒填或沒公開是未知且不排除', async () => {
+  const api = boot(), run = async (min_value, max_value, preference_level = 'must_have') => { await setIdeal(api, { income: { preference_level, min_value, max_value } }); return (await api.match.list()).results.map(c => ({ id: c.id, x: c.conditions.theyFitMe.must.concat(c.conditions.theyFitMe.nice).find(i => i.id === 'income'), pay: c.profile.basics.find(b => b.id === 'income') })); };
+  const all = await run(0, 300); all.forEach(r => assert.equal(r.x, undefined)); assert.ok(all.some(r => r.pay) && all.some(r => !r.pay));
+  let l = await run(100, 300); all.forEach(r => assert.equal(l.some(z => z.id === r.id), !r.pay || +r.pay.value >= 100, r.id));
+  l.forEach(r => { assert.equal(r.x.status, r.pay ? 'yes' : 'unknown'); if (r.pay) assert.match(r.x.detail, /100 萬元以上/); else assert.ok(!/\d/.test(r.x.detail)); });
+  l = await run(0, 80, 'nice_to_have'); assert.equal(l.length, all.length); l.filter(r => r.pay).forEach(r => { assert.equal(r.x.status, +r.pay.value <= 80 ? 'yes' : 'no'); assert.match(r.x.detail, /80 萬元以下/); });
+  const u11 = l.find(r => r.id === 'u11'); if (u11) assert.deepEqual([u11.pay, u11.x.status], [undefined, 'unknown']);
+});
