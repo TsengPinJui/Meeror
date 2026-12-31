@@ -55,7 +55,7 @@ button.pav-b{padding:0;border-radius:50%;flex:none}
 .ced h3 .pstate{margin-left:8px;font-weight:500;background:#fdf0dc;color:#855200}
 .cphold{padding:12px 14px;margin:6px 8px 14px!important}.cphold .use{margin-top:2px}
 .cwand{position:sticky;bottom:14px;z-index:4;display:flex;justify-content:flex-end;align-items:center;gap:10px;width:fit-content;margin:-76px 16px 14px auto}
-.wandb{width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;box-shadow:0 8px 22px rgba(20,28,48,.3)}.wandb svg{width:28px;height:28px}.wandb:active{transform:scale(.94)}
+.wandb{width:62px;height:62px;flex:none;border-radius:16px;display:grid;place-items:center;color:var(--blue)}.wandb svg{width:40px;height:40px;overflow:visible;stroke-width:1.35}.wandb .wh{stroke:#fff;stroke-width:3.8}.wandb:active{transform:scale(.94)}
 .wandb[aria-busy] svg{animation:wand 1s ease-in-out infinite alternate}@keyframes wand{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 .wundo{background:#fff;color:#25304a;border:1px solid rgba(27,36,51,.14);box-shadow:0 6px 18px rgba(20,28,48,.2)}
 .ptalk{margin:-8px -8px -8px 0;color:#8fb6ff}.info .lb .pen{width:15px;height:15px;color:#8fb6ff}
