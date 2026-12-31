@@ -302,15 +302,18 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .quick{row-gap:16px}
 /* 入口依功能類型配色：淡底配深一階的圖示，圖示對比都在 3:1 以上 */
 .q-love{background:#fdecf2;color:#e0356b}.q-story{background:#ffefdc;color:#c26100}.q-twin{background:#f1ecff;color:#7a4be0}.q-me{background:#e8f1ff;color:#2878f0}.q-talk{background:#e6f5eb;color:#1f8a4c}.q-tool{background:#edf1f6;color:#4f6079}
-.qedit{flex:none;display:grid;place-items:center;width:calc((100vw - 60px)/4);width:calc((100cqw - 60px)/4);height:44px;color:var(--mute)}.dayw{container-type:inline-size}
-.qedit svg{width:21px;height:21px}
+/* 圖示的右緣對齊下方最後一個入口的色塊：格寬減 64px 的一半，再扣掉圖示右側 2.7px 的留白 */
+.qedit{flex:none;display:grid;place-items:center end;width:calc((100vw - 60px)/4);width:calc((100cqw - 60px)/4);height:44px;color:var(--mute)}.dayw{container-type:inline-size}
+.qedit svg{width:21px;height:21px;margin-right:calc((100vw - 60px)/8 - 34.7px);margin-right:calc((100cqw - 60px)/8 - 34.7px)}
 .qreset{min-height:44px;font-size:14px;color:var(--blue)}
+/* 左側是進入功能的按鍵，和右側的調整鍵分開 */
+.qgo{flex:1;min-width:0;display:flex;align-items:center;min-height:44px;margin:0 6px 0 -6px;padding:4px 6px;border-radius:14px;text-align:left;font-weight:inherit;color:inherit;transition:background .15s}.qgo:active{background:#eaf1ff}@media (hover:hover){.qgo:hover{background:#f3f7ff}}
 .qh{margin:16px 0 4px;font-size:14px;color:var(--mute)}
 .qlist{list-style:none;margin:0;padding:0}
-.qlist li{display:flex;align-items:center;gap:2px;padding:7px 0;background:#fff;border-bottom:1px solid var(--line)}
-.qlist li>i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;margin-right:10px}
-.qlist li>i svg{width:22px;height:22px;fill:currentColor}
-.qlist .cut{stroke:#fff}.quick i svg.ln,.qlist li>i svg.ln{fill:none;stroke-width:2.1}.qg{margin:14px 0 2px;font-size:15px;font-weight:700}
+.qlist li{display:flex;align-items:center;gap:2px;padding:3px 0;background:#fff;border-bottom:1px solid var(--line)}
+.qlist i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;margin-right:10px}
+.qlist i svg{width:22px;height:22px;fill:currentColor}
+.qlist .cut{stroke:#fff}.quick i svg.ln,.qlist i svg.ln{fill:none;stroke-width:2.1}.qg{margin:14px 0 2px;font-size:15px;font-weight:700}
 .qlist b{display:block;font-size:15px;line-height:1.35;white-space:nowrap}
 @media (max-width:350px){.quick button{font-size:13px}.qlist .qb,.qlist .qgrip{width:33px}}
 .qlist .small{display:block}
@@ -856,7 +859,7 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .tallbtn span{display:flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;background:#f3f1fd;font-size:13px;color:#51607a;white-space:nowrap}.tallbtn svg{width:15px;height:15px;color:var(--violet)}.tallbtn b{color:var(--ink)}
 .tallset .v{flex:none;font-weight:700}.tallset>svg{width:16px;height:16px;flex:none;color:#8a94a7}
 .tallset{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;min-height:44px;text-align:left;color:inherit}
-.tback{display:inline-flex;align-items:center;gap:6px;min-height:44px;justify-self:start;align-self:flex-start;color:#9cc0ff;font-weight:700}.tback svg{width:18px;height:18px}.ideal .tback{color:var(--blue)}
+.tback{display:inline-flex;align-items:center;gap:6px;min-height:44px;justify-self:start;align-self:flex-start;color:#9cc0ff;font-weight:700}.tback svg{width:18px;height:18px}.ideal .tback{color:var(--blue)}.scback{display:flex;padding:0 18px;font-size:14px}#app:not(.dark) .scback{color:var(--blue)}.tale .scback{color:var(--paper)}
 .tlist{display:grid;gap:14px;margin:14px 0}.tlist .row{gap:12px}.tlist small{display:block;font-size:13px;color:var(--mute)}.tlist .grow{min-width:0}
 .told{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f3f1fd;font-size:14px;line-height:1.5}.told p{flex:1}.told b{display:block}.told .btn{flex:none}
 @media (max-width:374px){.chead:has(.pt){gap:5px;padding:8px 6px}.citem .l1 b:has(.ptt){font-size:14px;letter-spacing:-.02em}.chead .grow b.pt{font-size:14px;letter-spacing:-.02em}.chead .pst{font-size:12px;gap:4px}.pt .ptt{gap:2px}}

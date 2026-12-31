@@ -197,7 +197,7 @@ function render() {
   $('#app').className = (isDark() ? 'dark' : '') + (TALE[V.route] ? ' tale' : '') + (V.route === 'room' ? ' inroom' : '');
   const fn = VIEWS[V.route] || VIEWS.home;
   const draft = same && $('#msg-in'), dv = draft ? draft.value : '', df = draft && document.activeElement === draft, tray = same && $('.stk-grid') ? $('.stk-grid').scrollTop : 0;
-  const was = same && M.capture(view); view.innerHTML = fn(); if (same) M.slide(view, was);
+  const was = same && M.capture(view); view.innerHTML = fn(); scMark(view); if (same) M.slide(view, was);
   if (dv || df) { const n = $('#msg-in'); if (n && !n.disabled) { n.value = dv; if (df) n.focus({ preventScroll: true }); } }
   if (tray && $('.stk-grid')) $('.stk-grid').scrollTop = tray;
   const prev = shown; shown = V.route;
@@ -1154,9 +1154,9 @@ const setGroup = (t, rows) => `<section class="setgrp">${t ? `<h4>${t}</h4>` : '
 const SHEETS = {
   shortcuts: () => {
     const on = myShortcuts(), off = Object.keys(SHORTCUTS).filter(k => !on.includes(k)), full = on.length >= SC_MAX;
-    const row = (k, body) => { const [, t, d, c] = SHORTCUTS[k]; return `<li data-k="${k}"><i class="q-${c}">${scIcon(k)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${body}</li>`; };
+    const row = (k, body) => { const [, t, d, c] = SHORTCUTS[k]; return `<li data-k="${k}"><button class="qgo" data-a="scEnter" data-v="${k}" aria-label="進入${t}"><i class="q-${c}">${scIcon(k)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span></button>${body}</li>`; };
     const b = (a, k, i, l, dis) => `<button class="qb" data-a="${a}" data-v="${k}" aria-label="${l}${SHORTCUTS[k.split('|')[0]][1]}" ${dis ? 'disabled' : ''}>${ic(i)}</button>`;
-    return `<div class="row between"><h3>自訂入口</h3><button class="qreset" data-a="scReset">恢復預設</button></div><p class="small mute">選擇 1 到 ${SC_MAX} 個入口，拖曳右側把手或用箭頭調整順序。變更會立即儲存。</p>
+    return `<div class="row between"><h3>自訂入口</h3><button class="qreset" data-a="scReset">恢復預設</button></div><p class="small mute">選擇 1 到 ${SC_MAX} 個入口，拖曳右側把手或用箭頭調整順序，變更會立即儲存。點左側的圖示或名稱可以直接進入。</p>
       <h4 class="qh">顯示在首頁（${on.length}）</h4><ul class="qlist" id="sc-on">${on.map((k, n) => row(k, b('scMove', k + '|-1', 'up', '上移', !n) + b('scMove', k + '|1', 'down', '下移', n === on.length - 1) + b('scDel', k, 'minus', '移除', on.length === 1) + `<span class="qgrip" data-drag aria-hidden="true">${ic('grip')}</span>`)).join('')}</ul>
       ${off.length ? `<h4 class="qh">可以加入</h4>${full ? `<p class="note">已經有 ${SC_MAX} 個，先移除一個才能再加入。</p>` : ''}${SC_GROUP.map(([c, n]) => { const l = off.filter(k => SHORTCUTS[k][3] === c); return l.length ? `<h5 class="qg">${n}</h5><ul class="qlist">${l.map(k => row(k, b('scAdd', k, 'plus', '加入', full))).join('')}</ul>` : ''; }).join('')}` : ''}
       <button class="btn block" style="margin-top:16px" data-a="closeSheet">完成</button>`;
@@ -1269,6 +1269,24 @@ A.go = (r, el) => { if (r === 'studio' && el && el.classList.contains('mk')) ret
   go(r);
 };
 A.shortcut = k => (OPEN[k] || (() => go(k)))();
+/* 從自訂入口設定直接進入功能。返回時回到設定清單原本的位置：頁面自己有返回鍵就用它，沒有的在最上方加一個「返回自訂入口」。
+   離開這一頁後就恢復一般的返回方式 */
+let scNext = false;
+A.scEnter = async k => {
+  V.scTop = $('#sheet .panel').scrollTop; V.scKey = k;
+  if (k === 'notes') { A.notes(); V.sheet.sc = true; return; }
+  V.sheet = null; renderSheet(); scNext = true; try { await A.shortcut(k); } finally { scNext = false; }
+};
+A.scBack = () => { if (holdIdeal(A.scBack)) return; V.fromSc = ''; go('home'); scReopen(); };
+function scReopen() {
+  V.sheet = { k: 'shortcuts' }; renderSheet(); const p = $('#sheet .panel'); p.scrollTop = V.scTop || 0;
+  const el = p.querySelector(`[data-a=scEnter][data-v="${V.scKey}"]`); if (el) el.focus({ preventScroll: true });
+}
+const scOwnBack = '.subtop [aria-label^="返回"],.chead [aria-label^="返回"]';
+function scMark(view) {
+  if (scNext && V.route !== 'home') { V.fromSc = V.route; scNext = false; } else if (V.fromSc && V.fromSc !== V.route) V.fromSc = '';
+  if (V.fromSc && !view.querySelector(scOwnBack)) view.insertAdjacentHTML('afterbegin', `<button class="tback scback" data-a="scBack">${ic('back')}返回自訂入口</button>`);
+}
 /* 先更新畫面再儲存；連續調整時依序送出，失敗就還原成最後一次存好的內容 */
 let scSaving = Promise.resolve(), scSaved = null;
 function setShortcuts(list, focus) {
@@ -1300,7 +1318,7 @@ A.scReset = () => { setShortcuts(SC_DEFAULT.slice()); toast('已恢復預設入�
   });
   document.addEventListener('pointerup', () => end(true)); document.addEventListener('pointercancel', () => end(false));
 }
-A.closeSheet = () => { V.sheet = null; if (V.route === 'room') return render(); renderSheet(); };
+A.closeSheet = () => { if (V.sheet && V.sheet.sc) { sheetDrag = 0; return scReopen(); } V.sheet = null; if (V.route === 'room') return render(); renderSheet(); };
 A.sheet = (k, el) => {
   if (k === 'shareScript') { V.sheet = { k, script: (el && el.dataset.x) || (V.chat ? null : null) }; return renderSheet(); }
   V.sheet = { k }; renderSheet();
@@ -1844,7 +1862,8 @@ const CH = {
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
-  const f = A[el.dataset.a]; if (!f) return;
+  if (el.closest('#nav')) V.fromSc = '';
+  const f = V.fromSc && el.matches(scOwnBack) ? A.scBack : A[el.dataset.a]; if (!f) return;
   e.preventDefault(); Promise.resolve(f(el.dataset.v, el)).catch(er => { console.error(er); toast('發生錯誤，請再試一次'); });
 });
 document.addEventListener('submit', e => {
