@@ -273,7 +273,7 @@ function go(r) {
   if (V.route === 'waiting' && r !== 'waiting') PLAY.leaveWaiting();
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
   if (r === 'match' && V.route !== 'match' && !TOUR.active()) V.mfrom = V.route;   // 配對頁左上角的返回鍵用
-  V.route = r; V.fromChat = false; V.fromCard = null; V.sheet = null; V.mview = null; V.iundo = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter(); if (r === 'persona' && V.ptab === 'overview') checkDigest();
+  V.route = r; V.hub = false; V.fromChat = false; V.fromCard = null; V.sheet = null; V.mview = null; V.iundo = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter(); if (r === 'persona' && V.ptab === 'overview') checkDigest();
   if (['rchat', 'rtwin', 'rmem', 'rplay', 'user'].includes(r)) $('#view').scrollTop = 0;
   if (r === 'scripts' && V.played) loadPlayed().then(() => { if (V.route === 'scripts') render(); }).catch(e => console.warn(e.message));
   if (location.hash.slice(1) !== r && NAV.some(n => n[0] === r)) { try { history.replaceState(null, '', '#' + r); } catch (e) {} }
@@ -857,10 +857,15 @@ function matchOne() {
     ${st === 'matched' ? `<div class="mchat"><button class="btn" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button></div>` : `<div class="acts3">${st === 'liked' ? '' : `<button class="pass" data-a="mact" data-v="${c.id}|pass" aria-label="略過${esc(c.name)}">${ic('close')}</button>`}${c.flower ? `<span class="sent" role="status">${ic('flower')}已送花給${esc(c.name)}</span>` : `<button class="flower" data-a="mact" data-v="${c.id}|flower" aria-label="送花給${esc(c.name)}">${ic('flower')}</button>`}${st === 'liked' ? '' : `<button class="like" data-a="mact" data-v="${c.id}|like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`}</div>`}</div>`;
 }
 const MTABS = [['top', '精選', 'sparkle'], ['rec', '推薦', 'cards'], ['likes', '喜歡我', 'heart'], ['find', '探索', 'search']];
+/* 推薦和喜歡我中間的圓形首頁鍵：點一下跳出首頁、劇本、聊天、我的四個氣泡，再點一次、點旁邊或按 Esc 關閉。
+   展開時整個內容區蓋上一層，略過、送花、喜歡暫時收起，不會誤按 */
+const HUBT = on => on ? '關閉前往其他頁面' : '前往首頁、劇本、聊天或我的';
 /* 配對頁的分頁放在畫面底部，取代全站的導覽列；離開配對頁用左上角的返回鍵 */
 function matchTabs() {
   const n = (S.likes || []).filter(x => x.status === 'pending').length;
-  return `<div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>
+    <div class="hub ${V.hub ? 'open' : ''}"><div class="hubdim" data-a="hub"></div><div class="hubs" id="hubs" role="group" aria-label="前往其他頁面">${NAV.filter(x => x[0] !== 'match').map(([r, t, i]) => `<button data-a="go" data-v="${r}">${ic(i)}<span>${r === 'persona' ? '我的' : t}</span></button>`).join('')}</div>
+    <button class="hubkey" data-a="hub" aria-controls="hubs" aria-expanded="${!!V.hub}" aria-label="${HUBT(V.hub)}">${ic('home')}${ic('close')}</button></div>`;
 }
 VIEWS.match = () => {
   const body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
@@ -1574,11 +1579,12 @@ A.mview = id => {
   const c = mCards().find(x => x.id === id); if (!c) return; const v = $('#view'), r = $('.mtop'), m = S.likes.concat(S.daily ? S.daily.items : []).some(x => x.user.id === id && x.status === 'matched');
   V.mopen = ''; V.mview = { c, status: m ? 'matched' : c.action === 'like' ? 'liked' : 'none', top: v.scrollTop, left: r ? r.scrollLeft : 0 }; render(); v.scrollTop = 0; M.an($('.mperson'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 240 }); $('[data-a=mback]').focus({ preventScroll: true });
 };
+A.hub = () => { V.hub = !V.hub; const h = $('#nav .hub'), k = $('#nav .hubkey'); if (!h) return; h.classList.toggle('open', V.hub); k.setAttribute('aria-expanded', V.hub); k.setAttribute('aria-label', HUBT(V.hub)); if (V.hub) H.play('tick'); };
 /* 離開配對頁，回到進來之前的主要頁面。從聊天室進來回聊天列表，其他沒有導覽列的頁面和重新整理後回首頁 */
 A.matchBack = () => { const r = V.mfrom === 'chatroom' ? 'chat' : V.mfrom; go(r !== 'match' && NAV.some(n => n[0] === r) ? r : 'home'); };
 /* 回到剛才的位置 */
 A.mback = () => { const o = V.mview; if (!o) return; V.mview = null; V.mopen = ''; render(); $('#view').scrollTop = o.top; const r = $('.mtop'); if (r) r.scrollLeft = o.left; const b = $(`#view [data-a=mview][data-v="${o.c.id}"]`); if (b) b.focus({ preventScroll: true }); };
-A.mmain = async v => { V.mmain = v; V.mopen = ''; V.mview = null; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match' && V.mmain === v && !V.mview) render(); };
+A.mmain = async v => { V.hub = false; V.mmain = v; V.mopen = ''; V.mview = null; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match' && V.mmain === v && !V.mview) render(); };
 A.mopen = id => {
   V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
   /* 明細在照片下方展開，被懸浮按鍵擋住時才往下捲，但留著照片上的展開鍵 */
@@ -1881,7 +1887,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => { const el = e.target.closest('[data-i]'); if (el && I[el.dataset.i]) I[el.dataset.i](el); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-c]'); if (el && CH[el.dataset.c]) CH[el.dataset.c](el); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset && e.target.dataset.i === 'idealSearch') { e.preventDefault(); A.idealTagAdd(e.target.dataset.v); }
-  if (e.key === 'Escape' && V.sheet) A.closeSheet(); });
+  if (e.key === 'Escape' && V.sheet) A.closeSheet(); else if (e.key === 'Escape' && V.hub) { A.hub(); $('#nav .hubkey').focus(); } });
 addEventListener('hashchange', () => { if (/^#(share|story)=/.test(location.hash)) return openShare(); const h = location.hash.slice(1); if (S.user && NAV.some(n => n[0] === h) && h !== V.route) go(h); });
 
 A.genSkip = () => { V.pg.skip = true; };

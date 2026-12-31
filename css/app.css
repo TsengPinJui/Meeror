@@ -471,6 +471,24 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 #nav .mmain button{min-width:0;justify-content:center;white-space:nowrap;color:#51607a}#nav .mmain button.on{color:var(--blue)}
 #nav .mmain svg,#nav .mmain button.on svg{fill:none}.mmain .dot{position:absolute;top:3px;left:calc(50% + 8px)}
 .mmain button.on::after{content:"";position:absolute;z-index:1;left:0;right:0;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
+/* 圓形首頁鍵站在四個分頁正中間，寬度和一個分頁相同；氣泡沿弧線排在它上方 */
+#nav:has(.hub){position:relative;z-index:6}
+.mmain button:nth-child(3){margin-left:20%}
+.hub{position:absolute;left:50%;top:0;width:0;height:56px}
+#nav .hub button{flex:none;min-height:0;padding:0;justify-content:center}
+#nav .hubkey{position:absolute;left:-23px;top:5px;width:46px;height:46px;border-radius:50%;background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(40,120,240,.35);transition:background-color .2s,transform .12s}
+#nav .hubkey:active{transform:scale(.94)}
+#nav .hubkey svg{position:absolute;width:24px;height:24px;transition:opacity .18s,transform .22s}
+#nav .hubkey svg+svg,#nav .hub.open .hubkey svg{opacity:0;transform:rotate(-45deg)}
+#nav .hub.open .hubkey{background:#22304f}#nav .hub.open .hubkey svg+svg{opacity:1;transform:none}
+.hubdim{position:absolute;left:-50vw;width:100vw;bottom:57px;height:100vh;background:rgba(8,10,18,.5);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#nav .hubs button{position:absolute;left:-33px;top:-33px;width:66px;height:66px;border-radius:50%;background:#fff;color:#1b2a4a;font-size:12.5px;font-weight:700;box-shadow:0 8px 22px rgba(8,10,18,.3);opacity:0;visibility:hidden;transform:translateY(28px) scale(.3);transition:transform .2s ease-in,opacity .15s,visibility .2s}
+#nav .hubs button svg{color:var(--blue)}
+#nav .hubs button:nth-child(1){--x:-112px;--y:-54px}#nav .hubs button:nth-child(2){--x:-41px;--y:-104px;--d:30ms}#nav .hubs button:nth-child(3){--x:41px;--y:-104px;--d:60ms}#nav .hubs button:nth-child(4){--x:112px;--y:-54px;--d:90ms}
+#app:has(.hub.open) .acts3{opacity:0;visibility:hidden}.acts3{transition:opacity .15s,visibility .15s}
+.hub.open .hubdim{opacity:1;visibility:visible}
+#nav .hub.open .hubs button{opacity:1;visibility:visible;transform:translate(var(--x),var(--y));transition:transform var(--spring-t,.35s) var(--spring,ease-out) var(--d,0s),opacity .15s var(--d,0s),visibility 0s}
+#nav .hub.open .hubs button:active{transform:translate(var(--x),var(--y)) scale(.94);transition:transform .1s}
 .mrec{display:flex;flex-direction:column;flex:1 0 auto}
 #view:has(.mrec){display:flex;flex-direction:column}
 #view:has(.mrec)>*{flex-shrink:0}
