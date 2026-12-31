@@ -463,7 +463,7 @@ window.MOCK_DATA = {
     /* 對方設為公開的理想型。沒有公開的條件不放進來 */
     const w = c.wants, say = { gender: ['性別', w.gender], age: ['年齡', `${w.age[0]}–${w.age[1]} 歲`], city: ['居住地', w.city] };
     let k0 = 0; w.nice.forEach(n => { n.id = n.pub === false ? 'closed' : 'w' + k0++; });
-    c.card.ideal = w.pub.map(k => ({ id: k, label: say[k][0], value: say[k][1], level: 'must' })).concat(w.nice.filter(n => n.pub !== false).map(n => ({ id: n.id, label: n.label, value: '', level: 'nice' })));
+    c.card.ideal = w.pub.map(k => ({ id: k, label: say[k][0], value: say[k][1], level: 'must' })).concat(w.nice.filter(n => n.pub !== false).map(n => ({ id: n.id, label: (D.idealSchema.conditions.find(d => d.field === n.field && n.field) || { label: '生活習慣' }).label, value: n.label, level: 'nice' })));
     Object.assign(c.card, NOW[c.id]); delete c.persona; delete c.bio;
   });
   const about = { p1: ['推理', '細心'], p2: ['入戲', '感性'], p3: ['步調慢'], p4: ['慢熟', '好聊'], p6: ['愛討論', '穩重'] };
