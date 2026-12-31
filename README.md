@@ -29,6 +29,7 @@ js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）�
 js/profile.js          卡片編輯與查看別人的公開簡介
 js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯共用；樣式在 css/card.css
 js/friends.js          玩完後加朋友、點頭像看個人卡片、通知裡的朋友邀請；模擬後端在 js/mock/friends.js
+js/account.js          刪除 AI 記憶、刪除我的所有資料、註銷帳號：三種範圍與確認步驟
 js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
 js/engine/day.js       換日：全 app 唯一判斷「今天」的地方，時區只改這裡的 ZONE，瀏覽器與伺服器共用
 js/engine/persona-ai.js Persona 每日整理與理想型魔法棒的規則，瀏覽器與伺服器共用
@@ -72,7 +73,8 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | persona.generate | POST /persona/generate | 回傳 `{ desc, traits }` |
 | persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
-| persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me | 匯出與刪除 |
+| persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me/data | 匯出與刪除。deleteAll 只清空內容，帳號、封鎖名單與檢舉紀錄保留，不登出 |
+| auth.deleteAccount | DELETE /me | 註銷：帳號和所有資料都刪除，成功後才登出。規則見「註銷帳號」 |
 | profile.get / saveDraft / dropDraft / publish / compose / preview / of | GET /profile、PUT、DELETE /profile/draft、POST /profile/publish、POST /profile/compose、GET /users/:id/profile | 個人簡介（卡片），和 Persona 分開的資料表。修改先存成草稿（`profile_drafts`），`publish` 檢查後才取代公開的版本。`pending` 是還沒公開的草稿，只回傳給本人；`/users/:id/profile`、配對與 Twin 都只讀公開的版本。`photos` 是照片，每張縮小成不超過約 90 KB 的 JPEG，正式版應改存圖片服務。`draft` 是沒填時的系統草稿。`compose` 依公開資料與風格產生整張卡片，不存檔，沒有接上 AI 時 `ai` 為 false |
 | memory.list / add / remove | GET、POST /twin/memories、DELETE /twin/memories/:id | 使用者按「記住」才會新增的 AI 記憶 |
 | ideal.schema / get / save / preview | GET /ideal/schema、GET / PUT /ideal、POST /ideal/preview | schema 是條件定義；get / save 為 `{ version: 2, strict, conditions[] }`；preview 用未儲存的內容試算 `{ count }` |
@@ -189,6 +191,9 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 續玩：單人與雙人的私人房間會保留進度，每次遊玩各自一份；重玩同一部劇本是全新的故事，不會覆蓋原本的進度。公開房間有其他玩家，不能中途續玩。
 - 故事機制：選擇與分支只記在當次故事，不寫回劇本。聊天室是暫存空間，可以有多個故事、隨時切換。任一方退出後 72 小時關閉，刪除聊天內容與沒保存的故事；存進「我的故事」的不受影響。單人故事不套用這個期限。
 - 退出的細節（暫定）：退出後不能取消，雙方都不能再傳訊息或繼續一起玩，仍可讀、保存與下載。單人未保存的故事沒有期限。
+- 註銷帳號（暫定）：設定最下面，分兩步確認，不限制註銷的條件。訪客也能用，文字改成「結束訪客並刪除資料」。註銷後不再出現在任何名單，發布的劇本下架，別人已經衍生的作品保留並顯示「已註銷的作者」；聊天室等同退出，對方看到「已註銷的使用者」，72 小時後刪除。對方已保存的故事留著，名字換掉。
+- 註銷帳號還沒做的：原型只刪除這台裝置上的資料。`server/` 沒有 `DELETE /me` 與 `DELETE /me/data`，上線前要補：刪除帳號與每一張表的個人資料、圖片、備份與第三方的副本，讓所有登入失效，寄出完成通知；用 Apple 登入的要撤銷權杖；有自動續訂時先提醒去取消；因安全或法規保留的紀錄（例如檢舉）要列出項目與期限。
+- 上架要求（2026-12 查證）：Google Play 要求 App 內和網頁都能申請刪除帳號，網址要填在 Play Console；App Store 要求 App 內能開始刪除，只提供停用不夠，自動建立的訪客帳號也要能刪除。申請刪除的網頁還沒有。
 - 故事分享：故事卡片（封面、名稱、摘要、結局）與劇本體驗邀請是兩種訊息。閱讀連結預設關閉，只能讀，可以停止。可以附上自己的選擇，絕不附同伴的名字與選擇；和結果不同的選擇不顯示，避免反推。AI 雙人故事的內文會寫到同伴的行動，所以閱讀分享只放開場（暫定）。劇本授權不允許分享內容時不能開閱讀分享，故事卡片仍可傳（暫定）。公開與限制分享的完整權限待確認。
 - 首頁自訂入口：設定清單點左側的圖示或名稱直接進入功能，右側維持排序與增減。返回時回到清單原本的位置：頁面有返回鍵就用它，沒有的在最上方顯示「返回自訂入口」（`js/app.js` 的 `scEnter`、`scBack`）。
 - 品牌標示：會被傳出去的內容結尾放橫式 logo（圖上的英文字）與「鏡伴」（`brandMark`），包含故事卡片、劇本邀請、故事閱讀連結、劇本的閱讀與體驗連結；下載的故事檔以文字「由鏡伴 Meeror 保存」結尾。首頁與「我」頂端有橫幅；聊天頁標題是圖示加「鏡伴」，劇本庫標題左邊放白色圖示；配對頁只放圖示，在四個分頁左邊。

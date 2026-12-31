@@ -135,6 +135,7 @@ const bustBg = h => `<defs><linearGradient id="bg${h}" x1="0" y1="0" x2="1" y2="
 /* kind：空值＝真人；true 或 'ai'＝AI Twin；'group'＝群組；'bell'＝系統通知 */
 function av(name, hue, size = 48, kind) {
   const h = hue || 220, box = inner => `<div class="av" style="width:${size}px;height:${size}px">${inner}</div>`;
+  if (kind === 'gone') return box('<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="#c3cad8"/><g fill="#fff"><circle cx="24" cy="19" r="8"/><path d="M8 48c0-10 7-16 16-16s16 6 16 16z"/></g></svg>');
   if (kind === 'group' || kind === 'bell') return box(`<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="${kind === 'group' ? '#2b3f8f' : '#2878F0'}"/><g transform="translate(11 11) scale(1.08)" fill="#fff" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${kind === 'group' ? IC.users : IC.bell}</g></svg>`);
   if (kind) return box(`<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="#101a4f"/><circle cx="24" cy="22" r="19" fill="#2878F0" opacity=".28"/><g fill="#2878F0" fill-opacity=".35" stroke="#8fc0ff" stroke-width="1.1" stroke-linejoin="round"><path d="M7 48c1-9 7-12 13-13.5V30h8v4.5C34 36 40 39 41 48z"/><path d="M24 9c-6 0-9 4.5-9 10.5S19 32 24 32s9-6.5 9-12.5S30 9 24 9z"/></g><path d="M24 9v23M15.5 17h17M16 23h16M19 11l-3 9 8 12 8-12-3-9M20 35l4 6 4-6M10 41l14 0 14 0" fill="none" stroke="#8fc0ff" stroke-width=".5" opacity=".8"/></svg>`);
   return box(`<svg viewBox="92 62 216 216">${bustBg(h)}${bust(h)}</svg>`);
@@ -1068,14 +1069,15 @@ const duoOn = c => c.mode === 'watch' || c.mode === 'assist';
 const gave = c => !!c.flower && c.flower.by === 'me', giftLeft = c => gave(c) ? RANGE.flowerLeft(c.flower) : 0, giftFull = c => gave(c) && !giftLeft(c);
 const duoMode = c => c.flower ? 'takeover' : twinStopped() && duoOn(c) ? 'paused' : c.mode || 'takeover';
 const mateTwin = (c, msgs) => { const m = msgs && msgs.filter(x => x.who ? x.who === 'theirs' || x.who === 'partner-human' : !x.me).pop(); return m ? m.who === 'theirs' : !!c.partnerTwin; };
-const duoState = (c, msgs) => { if (c.flower) return gave(c) ? ['fl', '已送花', '等待對方回應'] : ['fl', '送花給你', '回應就會配對成功']; const m = duoMode(c), t = mateTwin(c, msgs); return m === 'watch' ? ['ai', 'AI Twin', t ? '雙方 Twin 正在聊' : '由你的 Twin 回覆'] : m === 'assist' ? ['ai', 'AI 協作', '你和 Twin 一起回覆'] : m === 'paused' ? ['', '已暫停', 'Twin 已暫停'] : t ? ['ai', 'AI Twin', '對方由 Twin 回覆'] : ['ok', '真人', '真人對話']; };
+const duoState = (c, msgs) => { if (c.gone) return ['', '已註銷', '不能再傳訊息']; if (c.flower) return gave(c) ? ['fl', '已送花', '等待對方回應'] : ['fl', '送花給你', '回應就會配對成功']; const m = duoMode(c), t = mateTwin(c, msgs); return m === 'watch' ? ['ai', 'AI Twin', t ? '雙方 Twin 正在聊' : '由你的 Twin 回覆'] : m === 'assist' ? ['ai', 'AI 協作', '你和 Twin 一起回覆'] : m === 'paused' ? ['', '已暫停', 'Twin 已暫停'] : t ? ['ai', 'AI Twin', '對方由 Twin 回覆'] : ['ok', '真人', '真人對話']; };
 const chatTitle = (c, msgs) => {
+  if (c.gone) return esc(c.name);
   if (!isDuo(c)) return esc(isTwin(c) ? twinName() : c.name);
   const m = duoMode(c), t = mateTwin(c, msgs), own = { assist: '你＋' + (S.twin && S.twin.name || 'Twin'), takeover: '你' }[m] || myTwin();
   return m === 'takeover' && !t ? esc(c.name) : `<span class="ptt"><span>${esc(own)}</span><i>× ${esc(c.name)}${t ? '的 Twin' : ''}</i></span>`;
 };
 /* 頭像固定是對方，右下角的小圖示表示現在有沒有 Twin 在對話裡 */
-const chatAv = (c, size, msgs) => isDuo(c) ? `<span class="pav ${duoMode(c)}">${av('', c.hue, size)}${duoMode(c) !== 'takeover' || mateTwin(c, msgs) ? av('', 260, Math.round(size * .44), 'ai') : ''}</span>` : av(c.name, c.hue, size, avKind(c));
+const chatAv = (c, size, msgs) => c.gone ? av('', 0, size, 'gone') : isDuo(c) ? `<span class="pav ${duoMode(c)}">${av('', c.hue, size)}${duoMode(c) !== 'takeover' || mateTwin(c, msgs) ? av('', 260, Math.round(size * .44), 'ai') : ''}</span>` : av(c.name, c.hue, size, avKind(c));
 /* Twin 代聊總設定，由各聊天室推算：on 全開、off 全關、mix 自訂。還沒有聊天室時看上一次的選擇 */
 const duoRooms = () => S.chats.filter(c => isDuo(c) && !c.flower);
 const twinAllState = () => { const l = duoRooms(), n = l.filter(duoOn).length; return !l.length ? S.twin.autoChat === false ? 'off' : 'on' : n === l.length ? 'on' : n ? 'mix' : 'off'; };
@@ -1128,7 +1130,7 @@ const iceBar = (C, md) => md === 'takeover' && (C.topics || []).length && !C.msg
 VIEWS.chatroom = () => {
   const C = V.chat; if (!C) return '';
   const c = C.meta, pair = isDuo(c), md = pair ? duoMode(c) : '', self = c.type === 'twin-self';
-  const ph = c.closing_at ? '有人退出，不能再傳訊息' : giftFull(c) ? '等對方回應後才能繼續' : pair ? { watch: '切換模式才能輸入', assist: '只有 Twin 看得到', takeover: '以本人發言', paused: 'Twin 已暫停' }[md] : self ? '告訴你的 Twin 一些事' : '輸入訊息';
+  const ph = c.closing_at ? c.gone ? '對方已註銷，不能再傳訊息' : '有人退出，不能再傳訊息' : giftFull(c) ? '等對方回應後才能繼續' : pair ? { watch: '切換模式才能輸入', assist: '只有 Twin 看得到', takeover: '以本人發言', paused: 'Twin 已暫停' }[md] : self ? '告訴你的 Twin 一些事' : '輸入訊息';
   const mineLast = C.msgs.filter(m => m.me || m.who === 'me' || m.who === 'note').pop();
   const foot = m => m.st === 'fail' ? `<button class="retry" data-a="resend" data-v="${C.msgs.indexOf(m)}">沒有送出，點這裡重試</button>` : `<small>${m.st === 'sending' ? '<i class="sdg">傳送中</i>' : esc(m.time) + (m === mineLast && m.st === 'sent' ? '・已送出' : '')}</small>`;
   const canType = c.closing_at || giftFull(c) ? false : !pair || md === 'assist' || md === 'takeover', mixed = pair && C.msgs.some(m => m.who === 'mine' || m.who === 'theirs');
@@ -1232,15 +1234,13 @@ const SHEETS = {
       ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
       ${setGroup('隱私與安全', setRow('shield', '封鎖、檢舉與安全', 'sheet', 'safety') + setRow('import', '匯出我的人格資料', 'exportData'))}
       ${setGroup('刪除資料', setRow('chip', '刪除 AI 記憶', 'sheet', 'delMem') + setRow('minus', '刪除我的所有資料', 'sheet', 'delAll', '', 'warn'))}
-      <button class="btn line block" style="margin-top:20px" data-a="logout">登出</button>`; },
-  exportData: s => `<h3>匯出人格資料</h3><p class="note">包含個人簡介、Persona、理想型、Twin 設定與紀錄，以及你送出的聊天訊息。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>`,
+      <button class="btn line block" style="margin-top:20px" data-a="logout">登出</button>${ACCT.entry()}`; },
+  exportData: s => `<h3>匯出人格資料</h3><p class="note">包含個人簡介、Persona、理想型、Twin 設定與紀錄，以及你送出的聊天訊息。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>${s.back ? `<button class="btn line block" style="margin-top:12px" data-a="sheet" data-v="${s.back}">返回</button>` : ''}`,
   safety: () => `<h3>封鎖、檢舉與安全</h3><div class="stack small"><p>在真人聊天室中可封鎖或檢舉對方。封鎖後，對方會從你的推薦與聊天列表中隱藏。</p><button class="btn ghost block" data-a="blockedList">${ic('lock')}管理已封鎖的使用者</button><p class="note">原型只會在本機記錄封鎖與檢舉，不會通知審核團隊，也不會阻止伺服器端聯絡。正式流程需由後端與營運審核系統接手。</p></div>`,
-  userSafety: s => `<h3>${esc(s.name)}</h3><div class="stack" style="margin-top:12px">${s.userId && !s.blocked ? `<button class="btn ghost block" data-a="userOpen" data-v="${esc(s.userId)}">${ic('user')}查看個人簡介</button>` : ''}<button class="btn ghost block" data-a="recThis">${ic('clock')}這段聊天紀錄</button>${STORIES.leaveBtns(s)}<button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">檢舉與封鎖是前端原型操作，紀錄只存在本機。</p>`,
+  userSafety: s => `<h3>${esc(s.name)}</h3><div class="stack" style="margin-top:12px">${s.userId && !s.blocked && !s.gone ? `<button class="btn ghost block" data-a="userOpen" data-v="${esc(s.userId)}">${ic('user')}查看個人簡介</button>` : ''}<button class="btn ghost block" data-a="recThis">${ic('clock')}這段聊天紀錄</button>${STORIES.leaveBtns(s)}<button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.gone ? '' : s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">檢舉與封鎖是前端原型操作，紀錄只存在本機。</p>`,
   blockConfirm: s => `<h3>封鎖${esc(s.name)}？</h3><p class="small">封鎖後，對方會從你的聊天列表與配對推薦中隱藏。原型不會通知對方；正式版本需由後端執行封鎖規則。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="blockUser">確認封鎖</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   report: s => `<h3>檢舉${esc(s.name)}</h3><p class="small mute">請選擇最符合的原因。不要在補充欄位填入密碼或其他敏感資料。${s.card ? '送出後，對方不會再出現在配對頁。' : ''}</p><form data-s="report" class="stack" style="margin-top:12px"><label class="f" for="report-reason">檢舉原因</label><select class="inp" id="report-reason" name="reason" required><option value="">請選擇</option><option>騷擾或霸凌</option><option>不當或暴力內容</option><option>疑似未成年人</option><option>冒充他人或 AI 身分不明</option><option>詐騙或索取個資</option><option>其他</option></select><label class="f" for="report-details">補充說明（選填）</label><textarea class="inp" id="report-details" name="details" maxlength="1000" placeholder="描述發生的事情，最多 1000 字"></textarea><button class="btn block" type="submit">送出檢舉</button><p class="note">原型會把紀錄保存在本機，不會送到審核團隊。</p></form>`,
   blockedList: s => `<h3>已封鎖的使用者</h3>${s.items && s.items.length ? `<div class="stack" style="margin-top:12px">${s.items.map(x => `<div class="row between"><span>${esc(x.name)}</span><button class="mini" data-a="unblockUser" data-v="${esc(x.userId)}">解除封鎖</button></div>`).join('')}</div>` : '<p class="note" style="margin-top:12px">目前沒有封鎖任何人。</p>'}<p class="note" style="margin-top:12px">封鎖清單只存在這台裝置，不會同步到其他裝置。</p>`,
-  delMem: () => `<h3>刪除 AI 記憶？</h3><p class="small">Twin 會忘記你同意它記住的內容，以及從聊天整理出來的內容。Persona 的描述和聊天紀錄不受影響。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="delMem">刪除 AI 記憶</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
-  delAll: () => `<h3>刪除所有資料？</h3><p class="small">個人簡介、Persona、理想型、Twin 設定與所有紀錄都會刪除，無法復原。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="delAll">確定刪除</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   revoke: () => S.twin.revoked ? `<h3>重新授權 Twin？</h3><p class="small">Twin 會依照目前的權限設定恢復運作。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="revoke">重新授權</button><button class="btn line block" data-a="closeSheet">取消</button></div>`
     : `<h3>撤銷所有 Twin 授權？</h3><p class="small">Twin 會立刻停止所有對話，也無法再讀取你的 Persona。之後可以重新授權。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="revoke">撤銷授權</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   script: s => {
@@ -1557,13 +1557,11 @@ A.scriptPersonal = () => { S.twin.scriptPersonal = S.twin.scriptPersonal === fal
 A.exportData = async () => { const d = await API.persona.exportData(); V.sheet = { k: 'exportData', json: JSON.stringify(d, null, 2) }; renderSheet(); };
 A.copyPrompt = () => copy(IMPORT_PROMPT);
 A.copyExport = () => copy(V.sheet.json);
-A.delMem = async () => { await API.persona.deleteMemory(); await REC.load(); S.persona = await API.persona.get(); V.sheet = null; render(); toast('AI 記憶已刪除'); };
-A.delAll = async () => { V.idraft = null; await API.persona.deleteAll(); await API.auth.logout(); S.user = null; V.played = false; V.genre = ''; V.stab = 'rec'; V.sheet = null; go('auth'); toast('資料已刪除'); };
 A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth.logout(); S.user = null; V.played = false; V.genre = ''; V.stab = 'rec'; V.sheet = null; go('auth'); };
 A.userSafety = async () => {
   if (!V.chat || V.chat.meta.type !== 'human') return;
   const c = V.chat.meta, userId = c.userId || c.id, blocked = (await API.safety.listBlocked()).some(x => x.userId === userId);
-  V.sheet = { k: 'userSafety', userId, name: c.name, blocked };
+  V.sheet = { k: 'userSafety', userId, name: c.name, blocked, gone: !!c.gone };
   renderSheet();
 };
 A.reportUser = () => { if (!V.sheet) return; V.sheet = { k: 'report', userId: V.sheet.userId, name: V.sheet.name }; renderSheet(); };
@@ -2059,7 +2057,7 @@ A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pre
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
 const PC = { READ, readBtn, TIPS, qm, H, FEEL, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
-const PLAY = window.MEEROR_PLAY(PC);
+const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
@@ -2067,6 +2065,7 @@ const STUDIO = window.MEEROR_STUDIO(PC);
 const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
+const ACCT = window.MEEROR_ACCOUNT(Object.assign(PC, { REC, loadAll })); PC.ACCT = ACCT;
 const CARD = window.MEEROR_CARD(Object.assign(PC, { cicon, traitIcon: t => TRAIT_IC[t] || 'star' })); PC.CARD = CARD;
 const FRIENDS = window.MEEROR_FRIENDS(PC); PC.FRIENDS = FRIENDS;
 const TOUR = window.MEEROR_TOUR(PC);
