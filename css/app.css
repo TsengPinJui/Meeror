@@ -467,6 +467,9 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .dhud .ibtn::before{content:"";position:absolute;inset:5px;border-radius:50%;background:rgba(30,38,60,.5);border:1px solid rgba(255,255,255,.45)}
 .dhud .ibtn svg{position:relative;width:18px;height:18px;filter:drop-shadow(0 0 2px rgba(8,10,18,.7))}
 .mperson{flex:1 0 auto}
+/* 離開與回來的卡片複本：在懸浮按鍵和分頁下面，點不到 */
+.pfly{position:absolute;left:0;right:0;z-index:3;overflow:hidden;pointer-events:none}.pfly.back{background:var(--bg)}
+.pghost{position:absolute;background:var(--bg);box-shadow:0 10px 40px rgba(20,28,48,.22);border-radius:20px;will-change:transform}
 .dend{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:440px}
 .dend>b{font-size:20px;color:var(--ink)}.dend .stack{width:100%;max-width:300px;margin-top:10px}
 .dico{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:#e8f1ff;color:var(--blue);margin-bottom:8px}.dico svg{width:32px;height:32px}

@@ -1487,22 +1487,24 @@ A.mact = async v => {
   if (V.busy) return; V.busy = true;
   try {
     const [id, act] = v.split('|'), c = mCards().find(x => x.id === id), r = await API.match.act(id, act);
-    await refreshMatch(); if (V.mview && V.mview.c.id === id) A.mback(); V.mopen = '';
+    await refreshMatch(); const one = V.mview && V.mview.c.id === id && $('#view .mrec > .mperson'), leave = one && V.route === 'match' ? M.toss($('#view'), one, act === 'pass' ? -1 : 1) : null; if (V.mview && V.mview.c.id === id) A.mback(); V.mopen = '';
     if (V.route !== 'match') return;
     if (r.status === 'matched') { S.chats = await API.chat.list(); V.sheet = { k: 'mutual', c }; $('#toast').classList.remove('show'); }
-    render();
+    render(); if (leave) leave();
     if (r.status === 'liked') toast(r.flower ? `已送花給${c.name}。對方會在「喜歡我」看到` : `已喜歡${c.name}。對方也喜歡你時就會配對成功`);
     if (r.status === 'passed') toast(`已略過${c.name}，7 天內不會再出現`);
   } finally { V.busy = false; }
 };
 /* ---------- 選擇、反悔、刷新 ----------
  * 只用按鍵選擇。按下後直接換下一位，不等伺服器回應；動作依序在背景送出，失敗時回到那一位 */
-const personEl = () => V.route === 'match' && V.mmain === 'rec' && !V.mview ? $('#view .mperson') : null;
-/* 換人：回到最上面，新的內容淡入。dir 是進場方向，1 從右、-1 從左、0 從下 */
-function swapPerson(dir) {
-  const el = personEl(); if (!el || !S.deck.cards.length) { if (V.route === 'match') { render(); $('#view').scrollTop = 0; if (V.mmain === 'rec') M.stagger(document.querySelectorAll('.dend>*'), { step: 40 }); } return; }
+const personEl = () => V.route === 'match' && V.mmain === 'rec' && !V.mview ? $('#view .mrec > .mperson') : null;
+/* 換人：回到最上面。out 是選完後卡片離開的方向，back 是反悔時回來的方向（-1 左、1 右），都沒有就是刷新 */
+function swapPerson({ out, back } = {}) {
+  const v = $('#view'), el = personEl(), leave = el && out ? M.toss(v, el, out) : null, was = el && back ? M.lift(v, el) : null; if (out || back) V.hold = performance.now() + M.DECK;
+  const after = () => { if (leave) leave(); const n = back && personEl(); if (n) M.comeback(v, was, n, back); };
+  if (!el || !S.deck.cards.length) { if (V.route === 'match') { render(); $('#view').scrollTop = 0; if (V.mmain === 'rec') M.stagger(document.querySelectorAll('.dend>*'), { step: 40 }); after(); } return; }
   const t = document.createElement('template'); t.innerHTML = deckCard(S.deck.cards[0]); const n = t.content.firstElementChild; el.replaceWith(n); $('#view').scrollTop = 0; paintHud();
-  M.an(n, [{ opacity: 0, transform: dir ? `translateX(${dir * 24}px)` : 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 240 });
+  after(); if (!back) M.an(n, [out ? { transform: 'scale(.96)' } : { opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: out ? M.DECK : 240 });
 }
 function paintHud() {
   const h = $('#view .dhud'), a = $('#view .acts3'); if (h && S.deck.cards.length) h.innerHTML = deckHud();
@@ -1513,8 +1515,8 @@ function paintHud() {
 let softT = 0; const soft = () => { clearTimeout(softT); softT = setTimeout(async () => { await V.mq; const [m, l] = await Promise.all([API.match.list(), API.match.likedMe()]).catch(() => []); if (!m) return; S.match = m; S.likes = l; if (personEl()) paintHud(); }, 400); };
 const queue = f => (V.mq = (V.mq || Promise.resolve()).then(f, f));
 A.mswipe = act => {
-  const d = S.deck; if (!personEl() || !d.cards.length || V.dealing) return;
-  const c = d.cards.shift(), x = { user: c, action: act === 'pass' ? 'pass' : 'like', flower: act === 'flower', status: 'pending' }; d.done.push(x); V.mopen = ''; swapPerson(1);
+  const d = S.deck; if (!personEl() || !d.cards.length || V.dealing || performance.now() < (V.hold || 0)) return;   // 卡片還在離開時不收下一次，免得連按誤略過下一位
+  const c = d.cards.shift(), x = { user: c, action: act === 'pass' ? 'pass' : 'like', flower: act === 'flower', status: 'pending' }; d.done.push(x); V.mopen = ''; swapPerson({ out: act === 'pass' ? -1 : 1 });
   M.an($(`#view .acts3 .${act} svg`), [{ transform: 'scale(1.35)' }, { transform: 'none' }], { ...M.SP.pop });
   queue(async () => {
     try {
@@ -1545,7 +1547,7 @@ A.mundoOk = async () => {
   V.dealing = true;
   try {
     await API.match.undo(); const d = S.deck, x = d.done.pop(); d.cards.unshift(Object.assign(x.user, { action: null, flower: false })); V.mopen = '';
-    swapPerson(-1); soft();
+    swapPerson({ back: x.action === 'pass' ? -1 : 1 }); soft();
   } catch (e) { console.error(e); toast(e.message && /反悔/.test(e.message) ? e.message : '沒有反悔成功，請再試一次'); await refreshMatch().catch(() => {}); if (V.route === 'match') render(); }
   finally { V.dealing = false; }
 };
@@ -1554,7 +1556,7 @@ A.mnextOk = async () => {
   shut(); if (V.dealing) return; V.dealing = true;
   try {
     await V.mq; const r = await API.match.nextDeck(); if (!r.changed) return toast('目前沒有其他符合條件的人可以換');
-    S.deck = r; V.mopen = ''; if (V.route !== 'match') return; swapPerson(0);
+    S.deck = r; V.mopen = ''; if (V.route !== 'match') return; swapPerson();
     if (r.left) toast('換了新的一組，還沒看的人之後會再出現');
   } catch (e) { console.error(e); if (V.route === 'match') render(); toast('沒有換組成功，請再試一次'); }
   finally { V.dealing = false; }
