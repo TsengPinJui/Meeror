@@ -756,19 +756,21 @@ function condFull(c) {
   const dir = (t, d, l, who) => `<section class="cdir"><h4>${t}</h4><p class="note">${d}</p><h5>必要條件 Must-have ${countLine(l.must)}</h5>${condRows(l.must, true, who)}<h5>加分條件 Nice-to-have ${countLine(l.nice)}</h5>${condRows(l.nice, false, who)}</section>`;
   return dir(`${esc(c.name)}符合你的條件`, '依你在理想型的設定，比對對方授權配對使用的資料。', a, '對方') + dir(`你符合${esc(c.name)}的條件`, '只列出對方公開的條件，並且只用你公開的資料比對。', b, '你');
 }
-/* 配對頁的條件：先只顯示符合幾項，未知另外標出，點開才看每一項 */
-function condBlock(c) {
-  const open = V.mopen === c.id, l = c.conditions.theyFitMe;
-  if (!l.must.length && !l.nice.length) return `<section class="cond" aria-label="條件符合度"><div class="cbox cnone"><p>你還沒有設定理想型條件。設定後，這裡會顯示對方符合幾項。</p><button class="btn sm" data-a="toIdeal">${ic('sliders')}去設定理想型</button></div></section>`;
-  const sets = [['必要條件', l.must], ['加分條件', l.nice]].filter(x => x[1].length);
-  const sum = ([t, a]) => { const [y, , u] = condCount(a).map(x => x[1]); return `<span class="csum"><span>${t}</span><b aria-label="${a.length} 項符合 ${y} 項">${y}<i>/${a.length}</i></b>${u ? `<small>${u} 項未知</small>` : ''}</span>`; };
-  return `<section class="cond" aria-label="條件符合度"><button class="ctop" data-a="mopen" data-v="${c.id}" aria-expanded="${open}"><span class="csums">${sets.map(sum).join('')}</span>${ic('down')}</button>
-    ${open ? `<div class="copen">${sets.map(([t, a]) => `<h4>${t}</h4>${condGrid(a)}`).join('')}</div>` : ''}</section>`;
+/* 配對頁的條件：疊在照片 1 右下角，只顯示綠勾和「符合數/總數」，必要與加分合計。未知算在總數、不算符合，展開後才分開列 */
+const condSets = c => [['必要條件', c.conditions.theyFitMe.must], ['加分條件', c.conditions.theyFitMe.nice]].filter(x => x[1].length);
+function condMark(c) {
+  const l = condSets(c).flatMap(x => x[1]), y = l.filter(x => x.status === 'yes').length, u = l.filter(x => x.status === 'unknown').length;
+  if (!l.length) return `<button class="cmark cmset" data-a="toIdeal">${ic('sliders')}設定條件</button>`;
+  return `<button class="cmark" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}" aria-label="條件：${l.length} 項符合 ${y} 項${u ? `，${u} 項未知` : ''}"><span>${cicon('yes')}<b>${y}/${l.length}</b></span>${ic('down')}</button>`;
+}
+function condPanel(c) {
+  if (V.mopen !== c.id) return '';
+  return `<div class="cond copen" role="region" aria-label="條件明細">${condSets(c).map(([t, a]) => { const [y, , u] = condCount(a).map(x => x[1]); return `<h4>${t}<small>${y}/${a.length}${u ? `，${u} 項未知` : ''}</small></h4>${condGrid(a)}`; }).join('')}</div>`;
 }
 /* 一次一個人的完整版面，內容跟著整頁往下捲。每組最多 10 位。順序由 js/card.js 決定，和卡片編輯共用 */
 function deckCard(c) {
   const ex = S.match ? S.match.excludedCount : 0, me = c.conditions.iFitThem;
-  return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, genres: S.profile.genres || [], cond: condBlock(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
+  return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, genres: S.profile.genres || [], mark: condMark(c), cond: condPanel(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
     badge: `<span class="compat">${ic('twin')}相容度 ${c.score}%</span>`,
     foot: `<section class="csec"><h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <p class="note" style="margin-top:10px">相容度同時看對方符合你多少、你符合對方多少，再加上兩人公開的個人簡介。簡介目前用關鍵字和標籤比對，沒有使用 AI。必要條件的影響比加分條件大，未知的不列入計算。任何人沒公開的條件也會計入，但不會說明內容。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</section>` });
@@ -1475,7 +1477,8 @@ A.mback = () => { const o = V.mview; if (!o) return; V.mview = null; V.mopen = '
 A.mmain = async v => { V.mmain = v; V.mopen = ''; V.mview = null; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match' && V.mmain === v && !V.mview) render(); };
 A.mopen = id => {
   V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
-  if (V.mopen && b.classList.contains('ctop')) { const v = $('#view'), d = b.getBoundingClientRect().top - v.getBoundingClientRect().top - 84; if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+  /* 明細在照片下方展開，被懸浮按鍵擋住時才往下捲，但留著照片上的展開鍵 */
+  const p = V.mopen && $('#view .copen'); if (p) { const v = $('#view'), r = v.getBoundingClientRect(), d = Math.min(p.getBoundingClientRect().bottom - r.bottom + 100, b.getBoundingClientRect().top - r.top - 150); if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
 };
 A.mact = async v => {
   if (V.busy) return; V.busy = true;
