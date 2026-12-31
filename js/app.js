@@ -175,7 +175,10 @@ const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" ar
 /* 配對頁不放通知鈴鐺，改放在聊天頁 */
 /* 橫式 logo 加「鏡伴」。中文的大小與位置依圖上英文的大寫字高與基線換算，比例在 css 的 .hlogo */
 const hLogo = dark => `<span class="hlogo${dark ? ' dk' : ''}"><img src="${dark ? LOGO.horizontal_dark : LOGO.horizontal_light}" alt="Meeror"><b>鏡伴</b></span>`;
-const brandBar = (right, bell = true) => `<div class="brand">${hLogo(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
+// 橫幅的排法：'stack' 上面鏡伴、下面 Meeror（試用中）或 'row' 原本的橫式一行。改這一個字就能換回來，分享內容的 logo 不受影響
+const BRAND_LAYOUT = 'stack';
+const sLogo = dark => `<span class="slogo${dark ? ' dk' : ''}"><img src="${dark ? LOGO.icon_dark : LOGO.icon_light}" alt=""><span><b>鏡伴</b><img src="${dark ? LOGO.word_dark : LOGO.word_light}" alt="Meeror"></span></span>`;
+const brandBar = (right, bell = true) => `<div class="brand">${(BRAND_LAYOUT === 'stack' ? sLogo : hLogo)(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
 const DARK = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
