@@ -265,7 +265,10 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 @media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand img{width:32px;height:32px}.brand b{font-size:18px;margin-left:4px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
-.dayw{margin-top:16px}.dayw h2{padding:0 18px;margin-bottom:10px;font-size:19px;font-weight:900}
+.dayw{margin-top:16px}.dayh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px;margin-bottom:10px}.dayw h2{font-size:19px;font-weight:900;white-space:nowrap}
+.dayt{display:flex;gap:6px}.dayt button{min-height:38px;padding:0 11px;border-radius:999px;font-size:14px;color:#51607a;white-space:nowrap}.dayt button{border:1px solid #cfdcf0;background:#fff}.dayt .on{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:700}
+.dayw .cpause{color:#66728a}
+.dayno{display:grid;place-items:center;min-height:148px;margin:0 18px;padding:18px;border-radius:20px;background:#f1f6ff;color:#51607a;text-align:center;font-size:15px}
 .day{position:relative;width:calc(100% - 28px);max-width:420px;aspect-ratio:2.1/1;border-radius:20px;overflow:hidden;color:#fff;text-align:left;background:#26306b;transition:transform .12s var(--ease)}
 .day{min-height:148px}.din>*{flex:none}
 .day.man{background:hsl(var(--h) 38% 30%)}
@@ -579,6 +582,8 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .cover{position:relative;border-radius:6px;overflow:hidden;width:100%;aspect-ratio:4/5;background:#17181c;color:#fff;text-align:left;display:block;scroll-snap-align:center!important}
 .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cover .in{position:absolute;inset:0;padding:22px 20px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(0deg,rgba(8,9,11,.94) 8%,rgba(8,9,11,.74) 34%,rgba(8,9,11,0) 64%)}
+.cover .cgo{position:absolute;inset:0;width:100%;height:100%}.cover .in{pointer-events:none}.cover .in .btn{pointer-events:auto}
+.drow{position:relative;display:flex;justify-content:center;align-items:center;min-height:44px}.drow .dots{margin:0}.cpause{position:absolute;right:10px;width:44px;height:44px;display:grid;place-items:center;color:#aeb4c2}.cpause svg{width:18px;height:18px}
 .cover h2{font-size:30px;line-height:1.3}
 .cover .kick{font-size:13px;color:var(--ac);margin-bottom:4px}
 .cover .btn{min-height:46px}
