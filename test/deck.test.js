@@ -70,11 +70,12 @@ test('封鎖與檢舉的人過了 7 日也不出現', async () => {
   const api = boot(), { match, safety } = api, all = await order(match); await safety.block(all[0]); await safety.report(all[1], '騷擾'); api.later(30);
   const l = (await order(match)).concat(Array.from(await match.explore(), c => c.id), ids(await match.deck()), top3(await match.daily('2027-02-01')), Array.from(await match.likedMe(), x => x.user.id)); assert.ok(!l.includes(all[0]) && !l.includes(all[1]));
 });
-test('對方略過我：不再發給我，畫面資料看不出來；喜歡後沒有回應是等待中', async () => {
-  const a = boot(), all = await order(a.match); await a.match.act(all[4], 'like'); const key = Object.keys(a.ls).find(k => /passesIn/.test(a.ls[k])); assert.ok(key); const db = JSON.parse(a.ls[key]), at = new Date().toISOString(); db.passesIn = [{ from: all[0], at }, { from: all[4], at }]; db.deck = null; db.daily = null;
+test('對方略過我：滿 7 日才再出現，我先前的喜歡同時失效；沒有回應的喜歡是等待中', async () => {
+  const a = boot(), all = await order(a.match); await a.match.act(all[4], 'like'); await a.match.act(all[5], 'like'); const key = Object.keys(a.ls).find(k => /passesIn/.test(a.ls[k])); assert.ok(key); const db = JSON.parse(a.ls[key]), at = new Date().toISOString(); db.passesIn = [{ from: all[0], at }, { from: all[4], at }]; db.deck = null; db.daily = null;
   const b = boot({ [key]: JSON.stringify(db) }); const raw = JSON.stringify([await b.match.list(), await b.match.deck(), await b.match.explore(), await b.match.daily('2027-01-01')]); assert.ok(!/passesIn|turned/.test(raw));
   const vis = async () => Array.from(await b.match.explore(), c => c.id); assert.ok(!(await vis()).includes(all[0])); assert.equal((await b.match.list()).results.find(c => c.id === all[4]).action, 'like');
-  b.later(8); assert.ok((await vis()).includes(all[0])); assert.ok(!(await vis()).includes(all[4]), '已喜歡的人不會因對方略過而再出現');
+  b.later(8); assert.ok((await vis()).includes(all[0])); assert.ok((await vis()).includes(all[4])); assert.ok(!(await vis()).includes(all[5]), '沒有回應是等待中，不會再出現');
+  await b.match.act(all[4], 'like'); assert.ok(!(await vis()).includes(all[4]), '重新按的喜歡有效'); assert.equal((await b.match.list()).results.find(c => c.id === all[4]).action, 'like');
 });
 test('相容度的簡介部分只看公開的個人簡介', async () => {
   const api = boot(); await setIdeal(api, {}); const of = async id => (await api.match.list()).results.find(c => c.id === id), a = await of('u1'); assert.ok(!/人格相容|關係相容/.test(a.reasons.join()));
