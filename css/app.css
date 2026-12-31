@@ -269,10 +269,10 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .hlogo img{height:var(--h);width:auto;display:block}
 .hlogo .cn{display:block;overflow:visible;flex:none;height:calc(var(--h)*.4);width:auto;margin:calc(var(--h)*.234) 0 0 calc(var(--h)*.175)}
 .hlogo.dk{color:#fff}.hlogo.dk .cn{height:calc(var(--h)*.375);margin-top:calc(var(--h)*.259)}
-/* 上下兩行：鏡伴大、Meeror 小。中文比英文窄一成，左右各內縮一樣多（圖高的 0.05 倍） */
+/* 上下兩行：鏡伴大、Meeror 小。中英文左右同寬，中文是自然字距 */
 .slogo{--h:44px;display:inline-flex;align-items:center;gap:calc(var(--h)*.2);flex:none;height:var(--h);color:var(--logo-ink,#000)}.slogo.dk{color:#fff}
-.slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.16)}
-.slogo .cn{display:block;width:calc(var(--h)*1.06);height:auto;margin-left:calc(var(--h)*.05);overflow:visible}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.12)}
+.slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.1)}
+.slogo .cn{display:block;width:100%;height:auto;overflow:visible}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.12)}
 @media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo{--h:40px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
