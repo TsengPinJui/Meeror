@@ -347,12 +347,13 @@ VIEWS.onboard = () => {
 };
 
 /* ---------- 首頁 ---------- */
-/* 首頁快捷入口：代號對應 [圖示, 名稱, 說明]，顏色是 app.css 的 .q-代號，開啟方式在 OPEN。使用者的選擇與順序存在 home.shortcuts。
+/* 首頁快捷入口：代號對應 [圖示, 名稱, 說明, 類型]，同類型用同一個顏色（app.css 的 .q-類型）：
+   love 交友與喜歡、story 劇本、twin AI Twin、me 個人資料、talk 聊天、tool 通知與工具。開啟方式在 OPEN。使用者的選擇與順序存在 home.shortcuts。
    新功能適合從首頁直接進入時，加在這裡讓使用者自己選，不改預設 */
 const SHORTCUTS = {
-  pmatch: ['bolt', '劇本匹配', '找人一起玩'], ideal: ['heart', '理想型', '想認識的人'], likes: ['mail', '喜歡我', '誰喜歡你'], twin: ['twin', 'Twin 設定', '你的分身'],
-  persona: ['user', 'Persona', '我的人格'], match: ['hearts', '配對', '遇見對的人'], scripts: ['clap', '劇本', '一起體驗'], chat: ['chat', '聊天', '繼續對話'], detail: ['edit', '詳細資料', '編輯資料'],
-  solo: ['book', '單人劇本', '自己先玩'], fav: ['star', '收藏劇本', '想玩的故事'], notes: ['bell', '通知', '最新消息'], rooms: ['users', '劇本房間', '加入或觀戰']
+  pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], ideal: ['heart', '理想型', '想認識的人', 'love'], likes: ['mail', '喜歡我', '誰喜歡你', 'love'], twin: ['twin', 'Twin 設定', '你的分身', 'twin'],
+  persona: ['user', 'Persona', '我的人格', 'me'], match: ['hearts', '配對', '遇見對的人', 'love'], scripts: ['clap', '劇本', '一起體驗', 'story'], chat: ['chat', '聊天', '繼續對話', 'talk'], detail: ['edit', '詳細資料', '編輯資料', 'me'],
+  solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['star', '收藏劇本', '想玩的故事', 'story'], notes: ['bell', '通知', '最新消息', 'tool'], rooms: ['users', '劇本房間', '加入或觀戰', 'story']
 };
 const SC_DEFAULT = ['pmatch', 'ideal', 'likes', 'twin'], SC_MAX = 8;
 const myShortcuts = () => { const l = [...new Set(S.shortcuts || [])].filter(k => Object.hasOwn(SHORTCUTS, k)).slice(0, SC_MAX); return l.length ? l : SC_DEFAULT; };
@@ -377,7 +378,7 @@ VIEWS.home = () => {
   return `${brandBar()}
   <div class="hello"><h1>${hi}，${esc(S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <button class="hero" data-a="openScript" data-v="${feat.id}"><span class="in"><b>為你推薦</b><b>劇本 × 對象 × 共同體驗</b><span class="small">《${esc(feat.title)}》・${esc(feat.mode)}・約 ${feat.mins} 分鐘</span></span><span class="playc" aria-hidden="true">${ic('play')}</span></button>
-  <div class="quick">${myShortcuts().map(k => { const [i, t, d] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${k}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
+  <div class="quick">${myShortcuts().map(k => { const [i, t, d, c] = SHORTCUTS[k]; return `<button data-a="shortcut" data-v="${k}"><i class="q-${c}">${ic(i)}</i>${t}<small>${d}</small></button>`; }).join('')}</div>
   <button class="qedit" data-a="sheet" data-v="shortcuts">${ic('sliders')}自訂入口</button>${todoCard()}
   <div class="sec"><h2>今日推薦</h2><button data-a="go" data-v="${V.htab === 's' ? 'scripts' : 'match'}">更多</button></div>
   <div style="padding:0 18px"><div class="tabs" role="tablist"><button role="tab" aria-selected="${V.htab === 's'}" class="${V.htab === 's' ? 'on' : ''}" data-a="htab" data-v="s">劇本推薦</button><button role="tab" aria-selected="${V.htab === 'p'}" class="${V.htab === 'p' ? 'on' : ''}" data-a="htab" data-v="p">對象推薦</button></div>
@@ -995,7 +996,7 @@ const setGroup = (t, rows) => `<section class="setgrp">${t ? `<h4>${t}</h4>` : '
 const SHEETS = {
   shortcuts: () => {
     const on = myShortcuts(), off = Object.keys(SHORTCUTS).filter(k => !on.includes(k)), full = on.length >= SC_MAX;
-    const row = (k, body) => { const [i, t, d] = SHORTCUTS[k]; return `<li data-k="${k}"><i class="q-${k}">${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${body}</li>`; };
+    const row = (k, body) => { const [i, t, d, c] = SHORTCUTS[k]; return `<li data-k="${k}"><i class="q-${c}">${ic(i)}</i><span class="grow"><b>${t}</b><span class="mute small">${d}</span></span>${body}</li>`; };
     const b = (a, k, i, l, dis) => `<button class="qb" data-a="${a}" data-v="${k}" aria-label="${l}${SHORTCUTS[k.split('|')[0]][1]}" ${dis ? 'disabled' : ''}>${ic(i)}</button>`;
     return `<div class="row between"><h3>自訂入口</h3><button class="qreset" data-a="scReset">恢復預設</button></div><p class="small mute">選擇 1 到 ${SC_MAX} 個入口，拖曳右側把手或用箭頭調整順序。變更會立即儲存。</p>
       <h4 class="qh">顯示在首頁（${on.length}）</h4><ul class="qlist" id="sc-on">${on.map((k, n) => row(k, b('scMove', k + '|-1', 'up', '上移', !n) + b('scMove', k + '|1', 'down', '下移', n === on.length - 1) + b('scDel', k, 'minus', '移除', on.length === 1) + `<span class="qgrip" data-drag aria-hidden="true">${ic('grip')}</span>`)).join('')}</ul>

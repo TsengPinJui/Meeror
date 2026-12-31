@@ -277,20 +277,8 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .quick button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;font-weight:700}
 .quick i{width:64px;height:64px;border-radius:18px;display:grid;place-items:center}
 .quick{row-gap:16px}
-/* 每個入口一個顏色：淡底配深一階的圖示，圖示對比都在 3:1 以上 */
-.q-pmatch{background:#ffefdc;color:#c26100}
-.q-ideal{background:#fdecf2;color:#e0356b}
-.q-likes{background:#e8f1ff;color:#2878f0}
-.q-twin{background:#f1ecff;color:#7a4be0}
-.q-persona{background:#eceefc;color:#4453c9}
-.q-match{background:#fdede8;color:#d2452a}
-.q-scripts{background:#e1f3f4;color:#0e7c86}
-.q-chat{background:#e6f5eb;color:#1f8a4c}
-.q-detail{background:#edf1f6;color:#4f6079}
-.q-solo{background:#f6eee8;color:#8a5a3c}
-.q-fav{background:#faf4d6;color:#8f7400}
-.q-notes{background:#faeaf7;color:#b0389e}
-.q-rooms{background:#eff5df;color:#5b7a12}
+/* 入口依功能類型配色：淡底配深一階的圖示，圖示對比都在 3:1 以上 */
+.q-love{background:#fdecf2;color:#e0356b}.q-story{background:#ffefdc;color:#c26100}.q-twin{background:#f1ecff;color:#7a4be0}.q-me{background:#e8f1ff;color:#2878f0}.q-talk{background:#e6f5eb;color:#1f8a4c}.q-tool{background:#edf1f6;color:#4f6079}
 .qedit{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:6px auto -14px;padding:0 14px;font-size:14px;color:var(--mute)}
 .qedit svg{width:17px;height:17px}
 .qreset{min-height:44px;font-size:14px;color:var(--blue)}
