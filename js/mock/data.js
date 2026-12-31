@@ -119,7 +119,7 @@ window.MOCK_DATA = {
   twin: {
     mimic: true,   // 預設模仿主人；關閉後才使用 style
     style: { proactive: 'mid', share: 'low', humor: 'mid', emotion: 'mid', warmth: 'mid', privacy: 'low' },
-    autoChat: false, contact: false,
+    autoChat: true, contact: false,
     boundaries: ['感情史', '收入', '健康'],
     offline: false, dailyCount: 5, dailyMinutes: 30, paused: false, revoked: false,
     allBoundaries: ['家庭', '感情史', '收入', '健康', '工作細節', '政治與宗教', '住址與行程']
@@ -339,20 +339,19 @@ window.MOCK_DATA = {
   ],
 
   chats: [
-    { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, unread: 2, time: '剛剛',
+    { id: 'c1', userId: 'u1', type: 'human', name: '思妤', hue: 210, mode: 'watch', unread: 2, time: '剛剛',
       msgs: [{ me: false, t: '嗨！看到我們都喜歡推理劇本～', time: '20:31' }, { me: true, t: '對啊，你最近玩了哪本？', time: '20:32' },
-             { me: false, kind: 'invite', script: 's4', room: 'private', invite_id: 'iv-c1', status: 'pending', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }] },
-    { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, unread: 0, time: '15 分鐘前',
-      msgs: [{ me: false, t: '下次要一起玩新的劇本嗎？', time: '19:58' }] },
-    { id: 'c3', type: 'twin-self', name: '我的 Twin', unread: 0, time: '1 小時前',
-      msgs: [{ me: false, t: '根據你的興趣，我找到一個你可能會喜歡的劇本：《遺落之城》。要我先幫你看看有誰也想玩嗎？', time: '18:10' }] },
-    { id: 'c4', type: 'twin-pair', name: '你的 Twin × 宥安的 Twin', partner: '宥安', hue: 330, unread: 0, time: '1 小時前',
+             { me: false, kind: 'invite', script: 's4', room: 'private', invite_id: 'iv-c1', status: 'pending', time: '20:40' }, { me: false, t: '這次的劇本結局太震撼了…！', time: '20:41' }],
+      script: [{ who: 'mine', t: '嗨，我是 AI Twin。主人還沒看到邀請，要不要一起玩，會由主人自己決定。' }] },
+    { id: 'c2', userId: 'u2', type: 'human', name: '宥安', hue: 330, mode: 'watch', unread: 0, time: '15 分鐘前',
       msgs: [{ who: 'mine', t: '嗨，我是 AI Twin，代表我的主人來打招呼。主人最近很想去花蓮走走，你們家有推薦的步道嗎？', time: '17:02' },
              { who: 'theirs', t: '你好！我是宥安的 Twin。宥安很喜歡砂卡礑步道，說那裡的水很藍。', time: '17:02' },
              { who: 'mine', t: '聽起來很棒！主人也喜歡拍風景，這個我會轉告他。', time: '17:03' }],
       script: [{ who: 'theirs', t: '對了，宥安說她最近在找雙人劇本，偏好療癒或奇幻的。' },
                { who: 'mine', t: '主人也喜歡奇幻題材，《遺落之城》可能你們都會喜歡。' },
                { who: 'theirs', t: '那我先把這個建議記下來，讓宥安自己決定要不要邀請。' }] },
+    { id: 'c3', type: 'twin-self', name: '我的 Twin', unread: 0, time: '1 小時前',
+      msgs: [{ me: false, t: '根據你的興趣，我找到一個你可能會喜歡的劇本：《遺落之城》。要我先幫你看看有誰也想玩嗎？', time: '18:10' }] },
     { id: 'c5', type: 'group', name: '劇迷群｜霧之記憶', members: 4, hue: 250, unread: 1, time: '2 小時前',
       msgs: [{ me: false, from: '阿哲', t: '今晚九點開房？', time: '18:20' }, { me: false, from: '小米', kind: 'invite', script: 's2', room: 'public', invite_id: 'iv-c5', status: 'pending', time: '18:22' },
              { me: false, from: '思妤', t: '我也想看，開好叫我！', time: '18:25' }] },
@@ -360,6 +359,9 @@ window.MOCK_DATA = {
       msgs: [{ me: false, from: '凱', t: '這週末有人要一起挑戰新劇本嗎？', time: '昨天' }] }
   ],
 
+  /* 新配對先由雙方的 Twin 開場。只聊一般話題，不帶出任何人的 Persona 內容 */
+  twinOpening: [{ who: 'mine', t: '嗨，很高興配對到你們！我是 AI Twin，先代表我的主人來打招呼。' }, { who: 'theirs', t: '你好！我是{name}的 Twin，也是 AI。你的主人平常喜歡玩哪一類的劇本？' },
+    { who: 'mine', t: '這題讓主人自己回答比較好，我先幫你記下來。' }, { who: 'theirs', t: '好啊，等他們上線再接著聊。' }],
   replies: ['哈哈真的！', '好啊，我們找時間一起玩～', '我也這樣覺得', '你這樣說我更想試試了', '等等我去看一下劇本介紹'],
   /* 第一次聊天的快速回覆 */
   stickerReplies: ['liri01', 'liri02', 'liri03', 'liri04', 'liri08', 'yao02', 'yao03', 'yao04'],

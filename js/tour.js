@@ -19,7 +19,7 @@ window.MEEROR_TOUR = function (C) {
   const TWIN = [
     ['chatroom', '.composer', '和你的 Twin 對話', '想到什麼都可以告訴它。不知道聊什麼，就點它給的回覆。'],
     ['chatroom', '.msgs', '它會記錄你的畫像', '聊到的喜好和想法，會讓它越來越懂你。沒有你的授權，它不會說給別人聽。'],
-    ['chatroom', '.chead', '它可以替你聊天', '要不要讓 Twin 和別人的 Twin 聊天，由你選擇。你能隨時旁觀、補充，或換你本人接手。'],
+    ['chatroom', '.chead', '它可以替你聊天', '剛配對到新對象時，它會先幫你開場。每間聊天室都能換你接手，也可以全部關閉，由你選擇。'],
     ['chatroom', '.chead .tname', '風格和權限都能調整', '到 Persona 的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
   ];
   const PARTS = [['home', '首頁'], ['persona', 'Persona'], ['match', '配對'], ['scripts', '劇本'], ['chatroom', 'Twin']];

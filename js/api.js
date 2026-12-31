@@ -169,7 +169,8 @@
         if (!res.ok) throw new Error('API ' + res.status + ' images'); return (await res.json()).id;
       },
       read: id => req('POST', '/chats/' + id + '/read'),
-      twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused
+      twinMode: (id, mode) => req('PUT', '/chats/' + id + '/twin-mode', { mode }),  // watch | assist | takeover | paused，只有個人聊天室有
+      twinAll: on => req('PUT', '/chats/twin-mode', { on }),                         // 所有個人聊天室一起改成 watch 或 takeover
       twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 新手引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
     },
