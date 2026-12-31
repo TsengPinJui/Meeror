@@ -69,7 +69,7 @@
       deleteAll: () => req('DELETE', '/me')
     },
     /* 個人簡介：給別人看的資料，和 Persona 分開。draft 是沒填時依公開 Persona 欄位代擬的內容 */
-    profile: { get: () => req('GET', '/profile'), save: d => req('PUT', '/profile', d), write: d => req('POST', '/profile/write', d), preview: async () => req('GET', '/users/' + encodeURIComponent(await meId()) + '/profile'), of: id => req('GET', '/users/' + encodeURIComponent(id) + '/profile') },
+    profile: { get: () => req('GET', '/profile'), saveDraft: d => req('PUT', '/profile/draft', d), dropDraft: () => req('DELETE', '/profile/draft'), publish: () => req('POST', '/profile/publish'), compose: d => req('POST', '/profile/compose', d), preview: async () => req('GET', '/users/' + encodeURIComponent(await meId()) + '/profile'), of: id => req('GET', '/users/' + encodeURIComponent(id) + '/profile') },
     memory: { list: () => req('GET', '/twin/memories'), add: content => req('POST', '/twin/memories', { content }), remove: id => req('DELETE', '/twin/memories/' + encodeURIComponent(id)) },
     ideal: {
       schema: () => req('GET', '/ideal/schema'),                                    // 條件定義：分類、輸入類型、選項、範圍

@@ -89,12 +89,22 @@ test('最近與破冰話題：可編輯、公開、沒填不顯示；草稿只�
   await api.saveProfile('a', { nickname: '阿曾', interests: ['咖啡'] }); p = await api.profileOf('b', 'a'); assert.ok(p.topics.length && !/登山/.test(p.topics.join()), '自己存過的，不會再帶出 Persona 的興趣');
   await api.saveProfile('a', { nickname: '阿曾', interests: ['咖啡'], autoBio: false }); assert.deepEqual((await api.profileOf('b', 'a')).topics, []);
 });
-test('AI 一起寫：只送公開內容、不存檔、不編近況、擋下聯絡方式', async () => {
+test('卡片草稿：公開前只有本人看得到，公開時才檢查並取代', async () => {
+  const { api, system, store } = setup(); await api.savePersona('a', fill(FULL)); await api.saveProfile('a', { nickname: '阿曾', bio: '舊的' });
+  await api.saveDraft('a', { nickname: '', bio: '祕密草稿', basics: { age: { value: '二十', show: true } } }); const own = await api.profile('a'); assert.deepEqual([own.bio, own.pending.bio], ['舊的', '祕密草稿']);
+  assert.ok(!JSON.stringify([await api.profileOf('b', 'a'), await api.profileOf('a', 'a'), await system.twinContext('a')]).includes('祕密草稿')); assert.equal((await api.profile('b')).pending, null);
+  await assert.rejects(api.publish('a'), /暱稱/); assert.equal((await api.profileOf('b', 'a')).bio, '舊的'); await api.saveDraft('a', { nickname: '阿曾', bio: '新的' });
+  const p = await api.publish('a'); assert.deepEqual([p.bio, p.pending], ['新的', null]); assert.equal((await api.profileOf('b', 'a')).bio, '新的'); assert.equal(await store.get('profile_drafts', 'a'), null); await assert.rejects(api.publish('a'), /沒有還沒公開/);
+  await api.saveDraft('a', { nickname: '阿曾', bio: '不要了' }); await api.dropDraft('a'); assert.deepEqual([(await api.profile('a')).bio, (await api.profile('a')).pending], ['新的', null]);
+});
+test('魔法棒：只送公開內容、不存檔、不編近況、照權限關閉項目', async () => {
   const store = openStore(':memory:'); store.users.add('a', 'h'); let reply = { bio: '我住台中，喜歡登山。', recent: '最近去了冰島', topics: ['第一座山'] }, seen = '', ready = true;
-  const { api } = Social.create({ store, model: { ready: async () => ({ ready }), complete: async o => { seen += o.prompt; return JSON.stringify(reply); } } });
-  await api.savePersona('a', fill(FULL)); await api.addMemory('a', { content: '祕密記憶' }); const f = { nickname: '阿曾', bio: '', interests: ['登山'], basics: { job: { value: '護理師', show: false } } };
-  let w = await api.writeProfile('a', f); assert.deepEqual([w.ai, w.recent, w.topics], [true, '', ['第一座山']]); assert.ok(!/西屯|hiker|INTJ|休學|68|護理師|祕密|阿曾/.test(seen)); assert.equal((await api.profile('a')).own, false);
-  assert.equal((await api.writeProfile('a', { ...f, recent: '爬山' })).recent, '最近去了冰島'); reply = { ...reply, bio: '加我 line id abc' }; await assert.rejects(api.writeProfile('a', f), e => e.ai);
-  ready = false; w = await api.writeProfile('a', f); assert.equal(w.ai, false); assert.match(w.topics.join(), /登山/); store.close && store.close();
-  await assert.rejects(R.writeProfile({ model: {} }, { interests: [] }, { fields: [] }), /先填/);
+  const { api } = Social.create({ store, model: { ready: async () => ({ ready }), complete: async o => { seen += o.prompt; return JSON.stringify(reply); } } }), P = (o = {}) => fill({ ...FULL, communication: '直接坦率', humor: '喜歡幽默' }, o);
+  await api.savePersona('a', P({ humor: 'public' })); await api.addMemory('a', { content: '祕密記憶' }); const f = { nickname: '阿曾', bio: '', tags: ['前端工程師'], basics: { job: { value: '護理師', show: false }, mbti: { value: 'INTJ', show: true }, gender: { value: '男', show: false } } };
+  let w = await api.compose('a', f); assert.deepEqual([w.ai, w.card.recent, w.card.topics], [true, '', ['第一座山']]); assert.ok(!/西屯|hiker|INTJ|休學|68|護理師|祕密|阿曾|工程師|坦率/.test(seen), seen); assert.match(seen, /喜歡幽默/);
+  assert.deepEqual(['mbti', 'gender', 'age', 'city', 'job'].map(k => w.card.basics[k].show), [false, false, true, true, false]); const p = await api.profile('a'); assert.deepEqual([p.own, p.pending], [false, null]);
+  assert.equal((await api.compose('a', { ...f, recent: '爬山' })).card.recent, '最近去了冰島'); reply = { ...reply, bio: '加我 line id abc' }; await assert.rejects(api.compose('a', f), e => e.ai); reply.bio = '我是前端工程師'; await assert.rejects(api.compose('a', f), e => e.ai);
+  await api.savePersona('a', P({ city: 'private', interests: 'twin' })); reply = { bio: '你好', recent: '', topics: ['x'] }; seen = ''; w = await api.compose('a', { ...f, bio: '住在台中，平常喜歡登山。', interests: ['登山', '咖啡'], basics: { city: { value: '台中市', show: true } } }); assert.ok(!/台中|登山/.test(seen), seen); assert.deepEqual([w.card.interests, w.card.basics.city.show], [['咖啡'], false]);
+  await api.savePersona('a', P()); ready = false; w = await api.compose('a', { ...f, bio: '我自己寫的' }); assert.deepEqual([w.ai, w.card.bio], [false, '我自己寫的']); assert.match(w.card.topics.join(), /登山/);
+  await assert.rejects(R.composeCard({ model: {} }, {}, { fields: [] }), /公開/);
 });

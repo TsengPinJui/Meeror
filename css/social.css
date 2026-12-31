@@ -13,11 +13,7 @@
 .pfup{position:relative;overflow:hidden;cursor:pointer}.pfup input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.pfup:focus-within{outline:3px solid var(--blue);outline-offset:2px}
 .hues{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.hues button{padding:3px;border-radius:50%;border:2px solid transparent}.hues .on{border-color:var(--blue)}
 .pfb .sw,.psoc .between .sw{flex:none}.pfb .inp{min-width:0}
-.pdraft{margin-top:12px;padding:14px;border-radius:14px;background:#f3f7ff;border:1px dashed #a9c4f5}.pdraft[hidden]{display:none}.pdraft p{margin-top:4px;line-height:1.7}.pdraft .btn{margin-top:10px}
-/* Persona 頁：同一個欄位切換 Persona 與個人簡介 */
-.pswap{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#0d1122}
-.pswap button{min-height:44px;border-radius:11px;color:#a9b3cc;font-size:15px}
-.pswap .on{background:#2c3866;color:#fff;font-weight:700}
+/* Persona 頁 */
 .pswcard .phead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.pswcard .use{margin-top:6px}
 .pswcard .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .pstate{font-size:12px;padding:4px 9px;border-radius:999px;background:#3a3012;color:#ffd98a;white-space:nowrap}.pstate.ok{background:rgba(40,120,240,.18);color:#8fb6ff}
@@ -43,5 +39,26 @@ button.pav-b{padding:0;border-radius:50%;flex:none}
 .ptop{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .ptop li{padding:7px 12px;border-radius:4px 14px 14px 14px;background:#eef3ff;color:#2b4aa0;font-size:14px;line-height:1.45;overflow-wrap:anywhere;max-width:100%}
 .pswcard .ptop li,.dk .ptop li{background:#26305a;color:#c6d6ff}.pswcard .pnow{margin:16px 0 4px;font-size:15px}
-.pshort{min-height:76px}.pwrite .btn{margin-top:10px}.pwr{padding:12px 0;border-bottom:1px solid var(--line)}.pwr p{margin-top:4px;line-height:1.7;overflow-wrap:anywhere}
 .ice{padding:8px 14px 0}.ice small{display:block;margin-bottom:6px;color:var(--mute);font-size:13px}.ice .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.ice .chip{flex:none;max-width:80vw;min-height:44px}
+/* 卡片編輯：版面沿用配對頁的 .mperson，加上可以點的區塊 */
+.cstat{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;min-height:62px;margin-top:12px;padding:8px 18px;background:var(--bg);border-block:1px solid var(--line)}
+.cstat .grow{min-width:0}.cstat b,.cstat small{display:block}.cstat b{font-size:14px}.cstat b.new{color:#9a5b00}.cstat b.new::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#e8952a}
+.cstat small{color:#66728a;font-size:12.5px}.cstat small button{color:var(--blue);text-decoration:underline;min-height:28px}.cstat .btn{flex:none}
+.cardme{transition:opacity .2s}.cardme.busy{opacity:.5}
+.cardme .in{padding:10px 12px 96px}.cardme .in h3{margin:0 0 6px;padding-right:34px}
+.cardme .pic .ov{display:block;width:100%;text-align:left}.cardme .ov h2 svg{width:17px;height:17px;margin-left:8px;opacity:.85}
+.cpick{position:absolute;top:12px;right:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(30,38,60,.68);border:1px solid rgba(255,255,255,.55);color:#fff;font-size:14px;font-weight:700}.cpick svg{width:18px;height:18px}
+.ced{position:relative;margin-bottom:6px;padding:8px;border-radius:14px;border:1px dashed transparent}.ced:hover{border-color:#b6caee}
+.ced.on{padding:14px;border:1px solid var(--blue);background:#fff}
+.cedb{position:absolute;inset:0;border-radius:14px;display:block}.cedb svg{position:absolute;top:10px;right:10px;width:17px;height:17px;color:#6f7f9d}
+.ced .inp{width:100%}.ced textarea.inp{min-height:88px;field-sizing:content}.ced .row .inp{width:auto}.ced .pfb{margin-top:12px}.pfx{margin-top:12px}.pfx>.inp{margin-top:8px}.ced .btn.block{margin-top:12px}
+.cempty{color:#66728a;font-size:15px}.cdone{display:flex;justify-content:flex-end;margin-top:10px}.cauto{margin-top:12px;gap:10px}.use.bad{color:#b3261e}
+.ced h3 .pstate{margin-left:8px;font-weight:500;background:#fdf0dc;color:#855200}
+.cphold{padding:12px 14px;margin:6px 8px 14px!important}.cphold .use{margin-top:2px}
+.cwand{position:sticky;bottom:14px;z-index:4;display:flex;justify-content:flex-end;align-items:center;gap:10px;width:fit-content;margin:-76px 16px 14px auto}
+.wandb{width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;box-shadow:0 8px 22px rgba(20,28,48,.3)}.wandb svg{width:28px;height:28px}.wandb:active{transform:scale(.94)}
+.wandb[aria-busy] svg{animation:wand 1s ease-in-out infinite alternate}@keyframes wand{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.wundo{background:#fff;color:#25304a;border:1px solid rgba(27,36,51,.14);box-shadow:0 6px 18px rgba(20,28,48,.2)}
+.ptalk{margin:-8px -8px -8px 0;color:#8fb6ff}.info .lb .pen{width:15px;height:15px;color:#8fb6ff}
+@media(max-width:359px){.cstat{gap:6px;padding:8px 12px}.cstat .btn{padding-inline:11px}.cstat b{font-size:13px}.cstat small{font-size:12px}}
+.plight .ptabs .tabs{gap:6px}.plight .ptabs .tabs button{padding:0 11px;font-size:14px}

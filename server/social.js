@@ -8,7 +8,7 @@ const R = require('../js/engine/social.js'), { UserError } = require('../js/engi
 const no = (m, s) => { throw new UserError(m, s); }, now = () => new Date().toISOString(), put = (t, row) => ({ put: t, row });
 
 const ROUTES = [
-  ['GET', '/profile', 'profile'], ['PUT', '/profile', 'saveProfile'], ['POST', '/profile/write', 'writeProfile'], ['GET', '/users/:id/profile', 'profileOf'],
+  ['GET', '/profile', 'profile'], ['PUT', '/profile/draft', 'saveDraft'], ['DELETE', '/profile/draft', 'dropDraft'], ['POST', '/profile/publish', 'publish'], ['POST', '/profile/compose', 'compose'], ['GET', '/users/:id/profile', 'profileOf'],
   ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['GET', '/persona/public-preview', 'personaPublic'],
   ['GET', '/twin/settings', 'twin'], ['PUT', '/twin/settings', 'saveTwin'], ['GET', '/twin/log', 'twinLog'],
   ['GET', '/twin/memories', 'memories'], ['POST', '/twin/memories', 'addMemory'], ['DELETE', '/twin/memories/:id', 'removeMemory'], ['DELETE', '/twin/memory', 'clearMemory'],
@@ -35,10 +35,14 @@ function create({ store, model, clock = Date.now }) {
     const act = R.modeAction(s.me.mode, mode); await store.batch([put('chat_members', { ...s.me, mode })].concat(act ? [log(s, u, { mode, action: act })] : [])); return { mode };
   }
   const api = {
-    async profile(u) { const p = await loadProfile(u); return Object.assign(p, { draft: R.draftProfile(await loadPersona(u)) }); },
+    async profile(u) { const p = await loadProfile(u); const mine = await store.get('profile_drafts', u); return Object.assign(p, { draft: R.draftProfile(await loadPersona(u)), pending: mine ? mine.content : null }); },
+    /* 卡片草稿另存一張表，profileOf 不讀它，所以別人和別人的 Twin 都拿不到。按公開才寫進 user_profiles */
+    async saveDraft(u, d) { await store.batch([put('profile_drafts', { id: u, content: R.cleanProfile(d, true), updated_at: at() })]); return { ok: true }; },
+    async dropDraft(u) { await store.batch([{ del: 'profile_drafts', id: u }]); return api.profile(u); },
+    async publish(u) { const x = await store.get('profile_drafts', u); if (!x) no('沒有還沒公開的修改'); const p = Object.assign({ id: u }, R.cleanProfile(x.content), { updated_at: at() }); await store.batch([put('user_profiles', p), { del: 'profile_drafts', id: u }]); return api.profile(u); },
     async saveProfile(u, d) { const p = Object.assign({ id: u }, R.cleanProfile(d), { updated_at: at() }); await store.batch([put('user_profiles', p)]); return api.profile(u); },
-    /* AI 一起寫：只回傳建議，不存檔 */
-    async writeProfile(u, d) { return R.writeProfile({ model, ask }, d, await loadPersona(u)); },
+    /* 魔法棒：只回傳生成的卡片，由畫面存進草稿 */
+    async compose(u, d) { return R.composeCard({ model, ask }, d, await loadPersona(u), await loadTwin(u)); },
     /* 只回傳公開的個人簡介。沒存過的人用公開的 Persona 欄位代擬，其他權限的欄位不會進到這裡 */
     async profileOf(u, id) { if (!store.users.has(id)) no('找不到這位使用者', 404); return R.publicProfile(id, await loadProfile(id), await loadPersona(id)); },
 

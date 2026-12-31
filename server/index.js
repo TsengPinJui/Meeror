@@ -12,7 +12,7 @@ function createServer({ env = process.env, model, file, random } = {}) {
   model = model || provider(env);
   const store = openStore(file || env.DB_FILE || 'meeror.db'), svc = Service.create({ store, model, random, options: { online: true, mode: 'server' } }), social = Social.create({ store, model });
   const allow = String(env.ALLOW_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean), sha = s => createHash('sha256').update(s).digest('hex'), perMin = +env.AI_PER_MINUTE || 12;
-  const AI = new Set(['assist', 'startInterview', 'answer', 'editAnswer', 'finishInterview', 'generate', 'advance', 'social.writeProfile']), hits = new Map();
+  const AI = new Set(['assist', 'startInterview', 'answer', 'editAnswer', 'finishInterview', 'generate', 'advance', 'social.compose']), hits = new Map();
   const over = (key, max) => { const t = Date.now(), l = (hits.get(key) || []).filter(x => t - x < 60000); if (l.length >= max) return true; l.push(t); hits.set(key, l); return false; };
   const sweep = setInterval(() => { const t = Date.now(); hits.forEach((l, k) => { if (l.every(x => t - x > 60000)) hits.delete(k); }); }, 60000); sweep.unref();
   /* 聊天訊息只留 90 天：啟動時清一次，之後每小時檢查。讀取時也會濾掉到期的訊息 */
@@ -21,7 +21,7 @@ function createServer({ env = process.env, model, file, random } = {}) {
   const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
   const identify = req => { const t = /^Bearer (.+)$/.exec(req.headers.authorization || ''); const u = t && store.users.byHash(sha(t[1])); return u && u.id; };
   const codeOk = c => { if (!env.ACCESS_CODE) return true; const a = Buffer.from(sha(String(c || ''))), b = Buffer.from(sha(env.ACCESS_CODE)); return timingSafeEqual(a, b); };
-  const body = req => new Promise((ok, no) => { let s = '', n = 0; req.on('data', c => { n += c.length; if (n > 65536) { no(new Service.UserError('內容太長', 413)); req.destroy(); } else s += c; }); req.on('end', () => { if (!s) return ok({}); try { const v = JSON.parse(s); ok(v && typeof v === 'object' ? v : {}); } catch (e) { no(new Service.UserError('格式不正確')); } }); req.on('error', no); });
+  const body = req => new Promise((ok, no) => { let s = '', n = 0; req.on('data', c => { n += c.length; if (n > 262144) { no(new Service.UserError('內容太長', 413)); req.destroy(); } else s += c; }); req.on('end', () => { if (!s) return ok({}); try { const v = JSON.parse(s); ok(v && typeof v === 'object' ? v : {}); } catch (e) { no(new Service.UserError('格式不正確')); } }); req.on('error', no); });
 
   const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin, send = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(origin && allow.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}) }); res.end(JSON.stringify(v)); };

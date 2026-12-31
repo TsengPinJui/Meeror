@@ -450,16 +450,19 @@ window.MockApi = (function () {
         const p = db.persona;
         return { fields: p.fields.filter(f => f.priv === 'public' && f.value).map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '' };
       },
-      async exportData() { return { profile: db.profile, persona: db.persona, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
+      async exportData() { return { profile: db.profile, profileDraft: db.profileDraft || null, persona: db.persona, aiMemories: db.aiMemories, twin: R.pick(db.twin, R.TWIN_KEYS), twinAuthorization: R.pick(db.twin, R.AUTH_KEYS), twinActivity: db.activity, chatMessages: db.messages.filter(m => m.sender_id === 'me'), ideal: db.ideal, interests: db.interests, works: db.works.filter(w => w.creator_user_id === 'me'), memories: db.memories, playSessions: db.sessions, storyProgress: db.progress, reviews: db.reviews, exportedAt: new Date().toString() }; },
       async deleteMemory() { await wait(); db.aiMemories = []; save(); return { ok: true }; },
       async deleteAll() { try { localStorage.removeItem(KEY); } catch (e) {} db = fresh(); db.chats.forEach(split); await clearPics(); return { ok: true }; }
     },
     /* 個人簡介：給別人看的資料。和 Persona 分開儲存，互不覆蓋 */
     profile: {
-      async get() { return Object.assign(clone(db.profile), { draft: R.draftProfile(db.persona) }); },
-      async save(d) { await wait(120); db.profile = R.cleanProfile(clone(d)); save(); return api.profile.get(); },
-      /* AI 一起寫：操作版用開啟者自己的 Claude，沒有接上時回傳固定句型 */
-      async write(d) { const L = window.MeerorEngine.llm; return R.writeProfile({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona); },
+      async get() { return Object.assign(clone(db.profile), { draft: R.draftProfile(db.persona), pending: clone(db.profileDraft || null) }); },
+      /* 草稿和公開的簡介分開存放，按公開才會覆蓋 */
+      async saveDraft(d) { await wait(120); db.profileDraft = R.cleanProfile(clone(d), true); save(); return { ok: true }; },
+      async dropDraft() { await wait(120); db.profileDraft = null; save(); return api.profile.get(); },
+      async publish() { await wait(120); if (!db.profileDraft) throw new Error('沒有還沒公開的修改'); db.profile = R.cleanProfile(clone(db.profileDraft)); db.profileDraft = null; save(); return api.profile.get(); },
+      /* 魔法棒：操作版用開啟者自己的 Claude，沒有接上時用固定句型補空白 */
+      async compose(d) { const L = window.MeerorEngine.llm; return R.composeCard({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona, db.twin); },
       async preview() { return R.publicProfile('me', clone(db.profile), db.persona); },
       async of(id) {
         const p = D.candidates.concat(D.players).find(x => x.id === id); if (!p || !visible(p)) throw new Error('找不到這位使用者'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介');

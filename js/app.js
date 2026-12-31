@@ -51,7 +51,7 @@ const IC = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
-  undo: '<path d="M8.5 4.5L4 9l4.5 4.5M4.4 9H14a5.5 5.5 0 0 1 0 11h-3.5"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 3.6v4.2h-4.2"/>',
+  wand: '<path d="M4 20L14.5 9.5M12.6 7.6l3.8 3.8"/><path d="M17.5 3v4M15.5 5h4M20 11v3M18.5 12.5h3M8.5 4v3M7 5.5h3"/>', undo: '<path d="M8.5 4.5L4 9l4.5 4.5M4.4 9H14a5.5 5.5 0 0 1 0 11h-3.5"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 3.6v4.2h-4.2"/>',
   funnel: '<path d="M4 5h16l-6.2 7.4V19l-3.6-2v-4.6z"/>',
   gear: '<path d="M10.2 5.2L10.4 2.4L13.6 2.4L13.8 5.2L15.6 6.0L17.6 4.1L19.9 6.4L18.0 8.4L18.8 10.2L21.6 10.4L21.6 13.6L18.8 13.8L18.0 15.6L19.9 17.6L17.6 19.9L15.6 18.0L13.8 18.8L13.6 21.6L10.4 21.6L10.2 18.8L8.4 18.0L6.4 19.9L4.1 17.6L6.0 15.6L5.2 13.8L2.4 13.6L2.4 10.4L5.2 10.2L6.0 8.4L4.1 6.4L6.4 4.1L8.4 6.0z"/><circle cx="12" cy="12" r="3"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -133,7 +133,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
-let V = { pside: 'persona', route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', htab: 's', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (!['rec', 'duo', 'solo', 'fav'].includes(V.stab)) V.stab = 'rec'; if (!['all', 'human', 'group'].includes(V.ctab)) V.ctab = 'all'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -164,11 +164,11 @@ const brandBar = (right, bell = true) => `<div class="brand"><img src="${LOGO_FL
 
 /* ---------- 版面 ---------- */
 const DARK = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
-/* 理想型是一般社交介面（規格書 3.1），所以 Persona 只有這個分頁用藍白配色 */
+/* 理想型是一般社交介面（規格書 3.1），卡片編輯照配對頁的樣子，所以「我」的這兩個分頁用藍白配色 */
 /* 劇本世界有自己的視覺：紙白文字、明體標題、不用藍紫光暈 */
 const TALE = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, scripts: 1, room: 1, summary: 1 };
-const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && V.ptab === 'ideal');
-const NAV = [['home', '首頁', 'home'], ['persona', 'Persona', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
+const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && ['ideal', 'card'].includes(V.ptab));
+const NAV = [['home', '首頁', 'home'], ['persona', '我', 'user'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat']];
 let lastRoute = null, lastTab = null, shown = null;
 function render() {
   const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
@@ -218,12 +218,12 @@ function paintDots() {
   dots.forEach((d, i) => d.classList.toggle('on', i === n));
 }
 function go(r) {
-  if (r !== 'persona' && holdIdeal(() => go(r)) || r !== 'profile' && PROFILE.hold(() => go(r))) return;
+  if (r !== 'persona' && holdIdeal(() => go(r))) return;
   if (V.route === 'room' && r !== 'room' && r !== 'summary') PLAY.leaveRoom();
   if (V.route === 'waiting' && r !== 'waiting') PLAY.leaveWaiting();
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
-  V.route = r; V.fromChat = false; V.sheet = null; render();
-  if (['rchat', 'rtwin', 'rmem', 'rplay', 'profile', 'user'].includes(r)) $('#view').scrollTop = 0;
+  V.route = r; V.fromChat = false; V.sheet = null; render(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter();
+  if (['rchat', 'rtwin', 'rmem', 'rplay', 'user'].includes(r)) $('#view').scrollTop = 0;
   if (r === 'scripts' && V.played) loadPlayed().then(() => { if (V.route === 'scripts') render(); }).catch(e => console.warn(e.message));
   if (location.hash.slice(1) !== r && NAV.some(n => n[0] === r)) { try { history.replaceState(null, '', '#' + r); } catch (e) {} }
 }
@@ -329,7 +329,7 @@ VIEWS.onboard = () => {
         <p class="note">原始文字只用來解析，不會被長期保存；只保留你確認過的資料。</p></div>
       ${p ? `<div class="obcard"><b>3. 確認解析結果</b>
         ${bucket('facts', '已知事實', true)}${bucket('confirmed', '你確認的推論', true)}${bucket('unconfirmed', '尚未確認的推論', false, '勾選才會加入 Persona')}
-        <div class="bucket"><h4>未知</h4><p class="note">${p.unknown.map(esc).join('、')}：之後可以在詳細資料補上</p></div>${useOf('extra')}<p class="use">確認的內容會存進「性格補充」。${USE_LATER}</p></div>` : ''}`,
+        <div class="bucket"><h4>未知</h4><p class="note">${p.unknown.map(esc).join('、')}：之後可以在「資料與權限」補上</p></div>${useOf('extra')}<p class="use">確認的內容會存進「性格補充」。${USE_LATER}</p></div>` : ''}`,
       foot: p ? `<button class="ibig" data-a="obImportOk">確認加入 Persona${ic('tick')}</button>` : `<button class="ibig" data-a="obParse" ${o.parsing ? 'disabled' : ''}>${o.parsing ? '解析中…' : '解析'}</button>` });
   }
   if (o.step === 1) {
@@ -359,8 +359,8 @@ VIEWS.onboard = () => {
    新功能適合從首頁直接進入時，加在這裡讓使用者自己選，不改預設 */
 const SHORTCUTS = {
   pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], ideal: ['heart', '理想型', '想認識的人', 'love'], likes: ['mail', '喜歡我', '誰喜歡你', 'love'], twin: ['twin', 'Twin 設定', '你的分身', 'twin'],
-  persona: ['user', 'Persona', '我的人格', 'me'], match: ['hearts', '配對', '遇見對的人', 'love'], scripts: ['clap', '劇本', '一起體驗', 'story'], chat: ['chat', '聊天', '繼續對話', 'talk'], detail: ['edit', '詳細資料', '編輯資料', 'me'],
-  profile: ['user', '個人簡介', '別人看到的你', 'me'], chatlog: ['clock', '聊天紀錄', '回顧對話', 'talk'], twinlog: ['twin', 'Twin 紀錄', '分身做了什麼', 'twin'],
+  persona: ['user', 'Persona', '我的人格', 'me'], match: ['hearts', '配對', '遇見對的人', 'love'], scripts: ['clap', '劇本', '一起體驗', 'story'], chat: ['chat', '聊天', '繼續對話', 'talk'], detail: ['lock', '資料與權限', '誰能用哪些資料', 'me'],
+  profile: ['edit', '卡片編輯', '別人看到的你', 'me'], chatlog: ['clock', '聊天紀錄', '回顧對話', 'talk'], twinlog: ['twin', 'Twin 紀錄', '分身做了什麼', 'twin'],
   solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['star', '收藏劇本', '想玩的故事', 'story'], notes: ['bell', '通知', '最新消息', 'tool'], rooms: ['users', '劇本房間', '加入或觀戰', 'story']
 };
 const SC_DEFAULT = ['pmatch', 'ideal', 'likes', 'twin'], SC_MAX = 8;
@@ -413,7 +413,7 @@ function bodyFill() {
   const has = f => !!String(f.value || '').trim(), all = S.persona.fields, n = all.filter(has).length;
   return { done: Object.fromEntries(all.map(f => [f.id, has(f)])), pct: Math.round(n / all.length * 100) };
 }
-/* 和上次看到概要時相比，新補完的部位亮起來，完成度從舊的數字長到新的 */
+/* 和上次看到 Persona 分頁時相比，新補完的部位亮起來，完成度從舊的數字長到新的 */
 function lightBody() {
   const now = bodyFill(), was = V.bodySeen; V.bodySeen = now; if (!was) return;
   const fresh = Object.keys(now.done).filter(id => now.done[id] && !was.done[id]); if (!fresh.length || calm()) return;
@@ -443,7 +443,7 @@ function mountBody() {
   const el = $('#view .hcv'); if (!el) return; const has = bodyFill().done;
   B3.mount(el, { sex: field('gender').value, fill: Object.fromEntries(Object.entries(PARTS).map(([k, ids]) => [k, ids.filter(id => has[id]).length / ids.length])) }).then(() => { if (V.scanDue && el.isConnected && !V.gen) playScan(); });
 }
-/* 只有 AI 更新 Persona 或個人簡介更新時掃一次，掃完停下。人不在概要頁時先記著，下次打開概要再補掃 */
+/* 只有 AI 更新 Persona 或個人簡介更新時掃一次，掃完停下。人不在 Persona 分頁時先記著，下次打開再補掃 */
 function playScan(note = true) {
   V.scanDue = false; if (B3.scan()) return true; if (!note) return false;
   const b = $('#view .hbody'); if (!b || b.querySelector('.hnote')) return;   // 減少動態效果或不支援立體畫面：改用文字提示
@@ -451,16 +451,16 @@ function playScan(note = true) {
 }
 function scanBody() { V.scanDue = true; if (V.route === 'persona' && V.ptab === 'overview' && !V.gen && $('#view .hcv')) playScan(); }
 VIEWS.persona = () => {
-  const tabs = [['overview', '概要'], ['detail', '詳細資料'], ['ideal', '理想型'], ['twin', 'Twin 設定']];
-  const body = { overview: pOverview, detail: pDetail, ideal: pIdeal, twin: pTwin }[V.ptab]();
-  return `<div class="${isDark() ? 'persona' : 'plight'}">${brandBar(`<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`)}<h1 class="ptitle">我的 Persona</h1>
-    <div class="ptabs"><div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${V.ptab === k}" class="${V.ptab === k ? 'on' : ''}" data-a="ptab" data-v="${k}">${t}</button>`).join('')}</div></div>
+  const tabs = [['overview', 'Persona'], ['card', '卡片編輯'], ['ideal', '理想型'], ['twin', 'Twin 設定']], at = V.ptab === 'detail' ? 'overview' : V.ptab;   // 資料與權限是 Persona 裡的一頁
+  const body = { card: PROFILE.view, overview: pOverview, detail: pDetail, ideal: pIdeal, twin: pTwin }[V.ptab]();
+  return `<div class="${isDark() ? 'persona' : 'plight'}">${brandBar(`<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`)}<h1 class="sr">我</h1>
+    <div class="ptabs"><div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" id="pt-${k}" aria-selected="${at === k}" class="${at === k ? 'on' : ''}" data-a="ptab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${body}${isDark() ? '<div style="height:24px"></div>' : ''}</div>`;
 };
 function infoCard(id) {
   const f = field(id); if (!f.id) return '';
   const icon = { age: 'cake', height: 'ruler', weight: 'scale', mbti: 'layers', zodiac: 'star', gender: f.value === '女' ? 'female' : f.value === '男' ? 'male' : 'user' }[f.id] || 'user';
-  return `<button class="info" data-a="editField" data-v="${f.id}" aria-label="編輯${esc(f.label)}，目前${esc(f.value || '未填寫')}，${PRIV[f.priv].t}"><span class="lb">${ic(icon)}${esc(f.label)}${ic('edit', 'pen')}</span><b>${esc(f.value || '—')}${f.unit && f.value ? `<small> ${esc(f.unit)}</small>` : ''}${f.priv === 'public' ? '' : ic(PRIV[f.priv].i, 'pi')}</b></button>`;
+  return `<button class="info" data-a="twinChat" data-v="${f.id}" aria-label="${esc(f.label)}，${esc(f.value || '未填寫')}，${PRIV[f.priv].t}。和我的 Twin 聊聊"><span class="lb">${ic(icon)}${esc(f.label)}${ic('chat', 'pen')}</span><b>${esc(f.value || '—')}${f.unit && f.value ? `<small> ${esc(f.unit)}</small>` : ''}${f.priv === 'public' ? '' : ic(PRIV[f.priv].i, 'pi')}</b></button>`;
 }
 function pOverview() {
   const p = S.persona, g = V.gen;
@@ -472,21 +472,17 @@ function pOverview() {
     <div class="hdone"><span>資料完成度</span><span class="track"><i style="width:${bodyFill().pct}%"></i></span><b>${bodyFill().pct}%</b></div>
     <p class="note" style="text-align:center;padding:0 24px">人體與掃描只是視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
     ${g ? `<div class="gen" aria-live="polite"><b>Persona 生成中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
-    ${pSwap(g, text)}
-    ${g || V.pside === 'persona' ? `<div class="pdesc two"><div><p class="hd ro"><b>核心特質</b></p><div class="tags">${p.traits.map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">還沒有整理</small>'}</div></div>
-      <div><button class="hd" data-a="editField" data-v="interests" aria-label="編輯興趣領域"><b>興趣領域</b>${ic('edit')}</button><div class="tags">${String(field('interests').value || '').split(/[、,，]/).map(t => t.trim()).filter(Boolean).map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">尚未填寫</small>'}</div></div></div>` : ''}
-    <div class="pdesc row" style="gap:10px"><button class="btn ghost grow" data-a="sheet" data-v="import">${ic('import')}匯入 Persona</button><button class="btn ghost grow" data-a="userOpen" data-v="me">${ic('eye')}別人看到的你</button></div>`;
+    ${pDesc(g, text)}
+    <div class="pdesc two"><div><p class="hd ro"><b>核心特質</b></p><div class="tags">${p.traits.map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">還沒有整理</small>'}</div></div>
+      <div><button class="hd" data-a="twinChat" aria-label="興趣領域。和我的 Twin 聊聊"><b>興趣領域</b>${ic('chat')}</button><div class="tags">${String(field('interests').value || '').split(/[、,，]/).map(t => t.trim()).filter(Boolean).map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">尚未填寫</small>'}</div></div></div>
+    <div class="pdesc row" style="gap:10px"><button class="btn ghost grow" data-a="sheet" data-v="import">${ic('import')}匯入 Persona</button><button class="btn ghost grow" data-a="privOpen">${ic('lock')}資料與權限</button></div>`;
 }
-/* 同一個欄位切換 Persona（AI 整理，唯讀）與個人簡介（自己寫，給別人看）。生成中固定停在 Persona */
-function pSwap(g, text) {
-  const p = S.persona, side = g ? 'persona' : V.pside, tab = (k, t) => `<button role="tab" id="ps-${k}" aria-selected="${side === k}" aria-controls="ps-panel" class="${side === k ? 'on' : ''}" data-a="pside" data-v="${k}" ${g ? 'disabled' : ''}>${t}</button>`, me = PROFILE.mine();
-  const persona = `<div class="phead"><span class="use" style="margin:0">AI 對你的理解，全文只有你看得到</span><button class="pv ${p.descPriv || 'twin'}" data-a="descPriv" aria-label="描述的權限，目前是${PRIV[p.descPriv || 'twin'].t}" ${g ? 'disabled' : ''}>${ic(PRIV[p.descPriv || 'twin'].i)}${PRIV[p.descPriv || 'twin'].t}</button></div>
-      <p id="pdesc-t" class="${g && g.typing ? 'caret' : ''}" style="margin-top:8px">${esc(text)}</p><p class="use">不能直接修改。補充資料、匯入或重新生成後會更新。</p>
-      <div class="btns"><button class="btn ghost sm" data-a="regen" ${g ? 'disabled' : ''}>${ic('twin')}依目前資料重新生成</button></div>`;
-  const mine = `<div class="phead"><span class="use" style="margin:0">給別人看的介紹，由你自己寫</span><span class="pstate ${me.bio && !me.bio_draft ? 'ok' : ''}">${me.bio_draft ? '系統草稿' : me.bio ? '公開中' : '還沒填寫'}</span></div>
-      <p style="margin-top:8px;white-space:pre-line">${esc(me.bio || '寫幾句話，讓別人認識你。')}</p>${me.bio_draft ? '<p class="use">你還沒寫簡介，別人目前看到這段草稿。它只用你設為公開的資料，以固定句型整理。你寫好後就會換成你的版本。</p>' : ''}${PROFILE.now(me)}${me.recent ? '' : '<p class="use">還沒寫「最近」，寫了會顯示在配對推薦。</p>'}
-      <div class="btns"><button class="btn sm" data-a="pfOpen">${ic('edit')}${me.bio_draft ? '改寫簡介' : '編輯個人簡介'}</button><button class="btn ghost sm" data-a="userOpen" data-v="me">${ic('eye')}預覽</button></div>`;
-  return `<div class="pdesc card pswcard"><div class="pswap" role="tablist" aria-label="Persona 與個人簡介">${tab('persona', 'Persona')}${tab('profile', '個人簡介')}</div><div id="ps-panel" role="tabpanel" aria-labelledby="ps-${side}">${side === 'persona' ? persona : mine}</div></div>`;
+/* Persona 的描述：AI 整理，唯讀。想補充就用對話框圖示去找 Twin */
+function pDesc(g, text) {
+  const p = S.persona, lv = p.descPriv || 'twin';
+  return `<div class="pdesc card pswcard"><div class="phead"><b>Persona</b><button class="ibtn ptalk" data-a="twinChat" aria-label="和我的 Twin 聊聊" title="和我的 Twin 聊聊" ${g ? 'disabled' : ''}>${ic('chat')}</button></div>
+      <p id="pdesc-t" class="${g && g.typing ? 'caret' : ''}">${esc(text)}</p><p class="use">AI 對你的理解，全文只有你看得到，不能直接修改。補充資料、匯入或重新生成後會更新。</p>
+      <div class="btns"><button class="btn ghost sm" data-a="regen" ${g ? 'disabled' : ''}>${ic('twin')}依目前資料重新生成</button><button class="pv ${lv}" data-a="descPriv" aria-label="描述的權限，目前是${PRIV[lv].t}" ${g ? 'disabled' : ''}>${ic(PRIV[lv].i)}${PRIV[lv].t}</button></div></div>`;
 }
 /* 建立 Persona 時的生成畫面：沿用黑底全息人體，可以略過 */
 const GEN_STAGES = ['初始化數位輪廓', '全身掃描', '人格解析', '人格建構', '生成完成'];
@@ -502,11 +498,11 @@ async function playGen(desc) {
 }
 function pDetail() {
   const groups = ['基本資料', '背景資料', '相處風格'];
-  return `<div class="pad"><div class="card"><b>三層隱私權限</b><div class="legend" style="margin-top:8px">
+  return `<div class="pad"><button class="tback" data-a="ptab" data-v="overview">${ic('back')}返回 Persona</button><div class="card"><b>三層隱私權限</b><div class="legend" style="margin-top:8px">
       <div>${pv('public')}<span>用來和別人的條件配對，Twin 也可以對別人說</span></div>
       <div>${pv('twin')}<span>只給你的 Twin 了解你，不會對外說</span></div>
       <div>${pv('private')}<span>只有你看得到，配對和 Twin 都不使用</span></div></div>
-      <p class="note" style="margin-top:8px">這裡的資料是給 AI 用的。別人看到的是你的個人簡介，兩邊分開設定。權限變更後立即生效。</p><button class="btn sm ghost" style="margin-top:10px" data-a="pfOpen">${ic('edit')}編輯個人簡介</button></div>
+      <p class="note" style="margin-top:8px">這裡是你自己填的資料，給 AI 用。別人看到的是你的卡片，兩邊分開設定。權限變更後立即生效。</p><button class="btn sm ghost" style="margin-top:10px" data-a="pfOpen">${ic('edit')}前往卡片編輯</button></div>
     ${groups.map(g => `<div class="sec" style="margin:22px 0 4px"><h2>${g}</h2></div>${g === '相處風格' ? '<p class="note">選填。設為公開後，才能判斷你是否符合對方的條件；沒填或沒公開只會顯示「未知」。</p>' : ''}${S.persona.fields.filter(f => f.group === g).map(f => `<button class="frow" data-a="editField" data-v="${f.id}"><span class="grow"><small>${esc(f.label)}</small><b>${esc(f.value || '未填寫')}${f.unit && f.value ? ' ' + esc(f.unit) : ''}</b><span class="use">${useNote(f.id, f.priv).split('：')[1].trim()}</span></span>${pv(f.priv)}</button>`).join('')}`).join('')}
     <div class="stack" style="margin-top:18px"><button class="btn ghost block" data-a="publicView">${ic('twin')}查看 Twin 可以對別人說的資料</button><button class="btn ghost block" data-a="sheet" data-v="import">${ic('import')}匯入 Persona</button></div>
     <p class="note" style="margin-top:12px">所有資料都是自願填寫，可以留空。</p></div>`;
@@ -863,7 +859,7 @@ VIEWS.summary = () => {
    <div class="stack" style="margin-top:22px"><button class="btn block" data-a="saveMemory">${ic('star')}收藏這段共同經歷</button>
      ${R.partner ? `<button class="btn ghost block" data-a="inviteFrom" data-v="${esc(R.partner)}|${R.hue}|chat">${ic('chat')}和${esc(R.partner)}繼續聊</button>` : ''}
      <button class="btn ghost block" data-a="go" data-v="scripts">再玩一本推薦劇本</button></div>
-   <p class="note" style="margin-top:14px">遊玩紀錄預設不公開。直接離開不會被當成不喜歡，也可以在 Persona 設定關閉依劇本行為的個人化推薦。</p></div></div>`;
+   <p class="note" style="margin-top:14px">遊玩紀錄預設不公開。直接離開不會被當成不喜歡，也可以在設定關閉依劇本行為的個人化推薦。</p></div></div>`;
 };
 
 /* ---------- 評價（規格書 28） ---------- */
@@ -1060,7 +1056,7 @@ const SHEETS = {
   /* 依用途分組的清單：常用在上，刪除與登出在最下面 */
   settings: () => { const on = S.twin.scriptPersonal !== false;
     return `<h3>設定與資料</h3>
-      ${setGroup('我的資料', setRow('user', '個人簡介', 'pfOpen', '', '給別人看的頭像、介紹與資料') + setRow('lock', '隱私權限', 'privOpen', '', 'Persona 每項資料的用途') + setRow('twin', 'Twin 設定', 'twinSet', '', '授權、風格與不談的話題'))}
+      ${setGroup('我的資料', setRow('edit', '卡片編輯', 'pfOpen', '', '別人看到的照片、介紹與資料') + setRow('lock', '資料與隱私權限', 'privOpen', '', 'Persona 每項資料的用途') + setRow('twin', 'Twin 設定', 'twinSet', '', '授權、風格與不談的話題'))}
       ${setGroup('我的紀錄', setRow('chat', '聊天紀錄', 'recChat', '', '依對象和日期查看，保留 90 天') + setRow('clock', 'Twin 互動紀錄', 'twinLog', '', '替你回覆、接管與停止的紀錄') + setRow('chip', 'AI 記憶', 'recMem', '', '你同意 Twin 記住的內容') + setRow('clap', '劇本紀錄', 'recPlay', '', '進度、選擇、結局與回憶'))}
       ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用點擊、收藏、選擇等行為調整推薦</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>` + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
       ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
@@ -1180,7 +1176,7 @@ A.guest = async () => { V.sheet = null; const r = await API.auth.signup({ name: 
 A.notes = () => { V.notesSeen = true; V.sheet = { k: 'notes' }; render(); };
 A.htab = v => { V.htab = v; render(); };
 A.toIdeal = () => { V.ptab = 'ideal'; $('#view').scrollTop = 0; saveUi(); go('persona'); };
-A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab = v; V.idraft = null; V.isaved = false; saveUi(); $('#view').scrollTop = 0; render(); };
+A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab = v; V.idraft = null; V.isaved = false; saveUi(); $('#view').scrollTop = 0; render(); if (v === 'card') PROFILE.enter(); TOUR.did('ptab', v); };
 /* 再點一次同一個類型就取消；面板留著，方便接著開「我玩過」 */
 A.genre = v => { V.genre = V.genre === v ? '' : v; render(); };
 A.filterClear = () => { V.genre = ''; V.played = false; render(); };
@@ -1215,7 +1211,7 @@ A.obBack = () => V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step 
 A.obSkipStory = () => { if (V.ob.replay) return go('home'); V.ob.picks = {}; V.ob.custom = []; return A.obDone(); };
 A.obSkipPersona = () => personaStep('skipped');
 A.obStart = k => { if (holdIdeal(() => A.obStart(k))) return; startOb(k === 'persona' ? 0 : 2, k); };
-A.todoHide = async () => { await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從 Persona 和設定補上'); };
+A.todoHide = async () => { await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從「我」和設定補上'); };
 A.obParse = async () => {
   const t = ($('#ob-paste') || {}).value || '';
   if (!t.trim()) return toast('先把 AI 的回答貼上來');
@@ -1250,15 +1246,14 @@ async function meetTwin() {
 /* Persona */
 A.editField = id => { V.sheet = { k: 'editField', id }; renderSheet(); };
 A.setPriv = v => { const was = V.sheet.priv; V.sheet.priv = v; renderSheet(); if (was !== v) M.ring($('#sheet .pvnow svg'), v); };
-/* 切換 Persona 與個人簡介 */
-A.pside = v => { V.pside = v; render(); const b = $('#ps-' + v); if (b && !TOUR.active()) b.focus({ preventScroll: true }); TOUR.did('pside', v); };
+/* Persona 不能直接修改，圖示帶使用者去自己的 Twin 聊天室 */
+A.twinChat = () => { const me = S.chats.find(c => c.type === 'twin-self'); return me ? openChat(me.id) : toast('還沒有 Twin 聊天室'); };
 A.descPriv = () => { V.sheet = { k: 'descPriv' }; renderSheet(); };
 A.descPrivSet = async v => { const was = S.persona.descPriv; S.persona.descPriv = v; render(); try { S.persona = await API.persona.save(S.persona); } catch (e) { S.persona.descPriv = was; render(); failToast(e); } };
 A.privOpen = () => { if (holdIdeal(() => A.privOpen())) return; V.sheet = null; V.ptab = 'detail'; saveUi(); go('persona'); $('#view').scrollTop = 0; };
 A.recThis = async () => { const id = V.chat && V.chat.meta.id; await A.recChat(); if (V.route === 'rchat' && id) await A.recRoom(id); };
 A.publicView = async () => { V.sheet = { k: 'publicView' }; renderSheet(); const d = await API.persona.publicView(); if (V.sheet && V.sheet.k === 'publicView') { V.sheet.data = d; renderSheet(); } };
 A.regen = async () => {
-  V.pside = 'persona';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   V.gen = { stage: 0, text: '', typing: false }; render();
   let scanned = false;
@@ -1773,7 +1768,7 @@ const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背�
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
-const PC = { scanBody, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { scanBody, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC);
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
