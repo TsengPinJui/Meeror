@@ -1,6 +1,6 @@
 # 鏡伴 Meeror｜Phase 1 前端原型
 
-依《鏡伴 Meeror 產品規格書》（目前為 V2.2）製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
+依《鏡伴 Meeror 產品規格書》（目前為 V2.3）製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
 
 ## 檔案結構
 
@@ -61,7 +61,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | interests.get / save | /interests | Onboarding 偏好 |
 | onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 新手引導 → 自己的 Twin 聊天室（可直接前往首頁） |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
-| home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS` |
+| home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS`，預設為 pmatch、ideal、likes、twin。新功能適合從首頁進入時加在這裡，不改預設 |
 | match.list / act / resetPasses | GET /match/recommendations、POST /match/:id/:action、DELETE /match/passes | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
 | match.saved | GET /match/saved | 收藏的對象 `[{ user, status: none｜liked｜matched }]`，只有本人看得到，不受目前篩選影響 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, at }]`，`user` 與推薦結果同格式 |
