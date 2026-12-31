@@ -1,29 +1,30 @@
 /* =====================================================================
- * 左右滑動切換同一頁裡的分頁：「我」，以及配對頁的「喜歡我」與「探索」。
+ * 左右滑動切換同一頁裡的分頁：「我」、劇本庫，以及配對頁的「喜歡我」與「探索」。
  * 手指往左滑到右邊的分頁，往右滑到左邊的分頁。切換一律呼叫原本點分頁的動作，
  * 所以未儲存的提醒、重新讀取都和點分頁相同。
- * 聊天（使用者說先不用）、精選、推薦、首頁和劇本庫不加。
+ * 聊天（使用者說先不用）、精選、推薦和首頁不加。
  * 不觸發的地方：螢幕左右邊緣（留給 Android 返回手勢）、拉桿、輸入框、可拖曳的項目、
- * 可以左右捲動的列、立體人體。上下捲動優先。
+ * 橫向卡片列（大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
  * ===================================================================== */
 window.MEEROR_SWIPE = function (C) {
-  const { V, A, M, H, $, calm } = C, EDGE = 28, START = 10, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,[data-drag]';
+  const { V, A, M, H, $, calm } = C, EDGE = 28, START = 10, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,.cwrap,.hscroll,[data-drag]';
   /* tabs：這一頁的分頁順序；on：現在在哪一個；to：切換的動作；ok：可不可以從這裡滑過去 */
   const PAGES = {
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs' }),
-    match: () => !V.mview && ['likes', 'find'].includes(V.mmain) ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs' } : null
+    scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true }),
+    match: () => !V.mview && ['likes', 'find'].includes(V.mmain) ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };
   const view = $('#view'), next = (p, d) => p.tabs[p.tabs.indexOf(p.on) - Math.sign(d)] || '';
   let g = null, raf = 0, moving = false, enter = null, mute = 0;
 
-  /* 內容與分頁標示都由位移決定：配對頁的底線移過去，膠囊分頁兩邊互換顏色 */
+  /* 內容與分頁標示都由位移決定：配對頁與劇本庫的底線移過去，膠囊分頁兩邊互換顏色 */
   const body = p => { const l = [], b = view.querySelector(p.bar); for (let e = b && b.nextElementSibling; e; e = e.nextElementSibling) l.push(e); return l; };
   const tab = (p, k) => view.querySelector(`${p.bar} [role=tab][data-v="${k}"]`);
   function paint(p, d) {
     if (!calm()) body(p).forEach(e => { e.style.translate = d ? d + 'px 0' : ''; });
     const a = tab(p, p.on), k = next(p, d), b = k && tab(p, k), q = b ? Math.min(1, Math.abs(d) / view.clientWidth) : 0; if (!a) return;
-    if (p.bar === '.mtabs') { a.style.setProperty('--sx', b ? q * (b.offsetLeft - a.offsetLeft) + 'px' : '0px'); return; }
+    if (p.line) { a.style.setProperty('--sx', b ? q * (b.offsetLeft - a.offsetLeft) + 'px' : '0px'); a.style.setProperty('--sw', b ? 1 + q * (b.offsetWidth / a.offsetWidth - 1) : 1); return; }
     p.tabs.forEach(x => { const t = tab(p, x); if (t) { t.classList.toggle('mix', !!q && (t === a || t === b)); t.style.setProperty('--q', Math.round((t === a ? 1 - q : q) * 100) + '%'); } });
   }
   function glide(p, from, to, ms, done) {
@@ -44,6 +45,7 @@ window.MEEROR_SWIPE = function (C) {
   /* 新的分頁從另一邊接著進來。中途重畫（例如讀到新資料）會從原本的進度接下去 */
   function sync() {
     const p = page(); view.classList.toggle('swipe', !!p); if (!p) { enter = null; if (g) g = null; return; }
+    view.querySelectorAll(`${p.bar},${p.bar} .tabs`).forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) e.style.touchAction = 'pan-y pinch-zoom'; });   // 分頁列放得下時，在上面滑也算
     if (g && g.on) return g.p.on === p.on ? paint(g.p, g.d) : void (g = null); if (!enter) return;
     const at = performance.now() - enter.t; if (at > 240) { enter = null; return; }
     body(p).forEach(e => { const a = M.an(e, [{ translate: `${-enter.s * view.clientWidth * .4}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240 }); if (a) a.currentTime = at; });
