@@ -5,7 +5,7 @@
  *   星點（spark）：人格資料有新增或更新
  * 原則：回饋要短；離開比進來快；常用操作只給最小的回饋；不用無限循環的裝飾，
  * 只有「正在思考、正在輸入」這種真實進行中的狀態才會持續動。
- * 任何動畫都能點一下略過，也不會擋住操作。裝置要求減少動態時全部直接到最後的樣子。
+ * 任何動畫都能點一下略過，也不會擋住操作。裝置要求減少動態時直接到最後的樣子，只有個人卡片換人改用淡出。
  * ===================================================================== */
 window.MEEROR_MOTION = (function () {
   const T = { press: 100, state: 200, enter: 320, exit: 200, hero: 440 };
@@ -83,6 +83,23 @@ window.MEEROR_MOTION = (function () {
   }
   const pick = el => { const im = el && (el.matches('img') ? el : el.querySelector('img')); return im && im.src ? { url: im.src, rect: rectIn(im, document.getElementById('app')), radius: getComputedStyle(im.parentNode).borderRadius } : null; };
 
+  /* ---------- 個人卡片：略過往左離開、喜歡往右離開，反悔從原本的方向回來 ----------
+   * 畫面先換成下一個內容，動的是疊在上面的複本，所以不擋操作也不影響捲動。減少動態效果時改成淡出、淡入。 */
+  const DECK = 300, far = d => `translateX(${d * 112}%) rotate(${d * 4}deg)`;
+  function lift(view, el) {
+    const v = view.getBoundingClientRect(), r = el.getBoundingClientRect(), g = el.cloneNode(true); g.classList.add('pghost');
+    Object.assign(g.style, { left: r.left - v.left + 'px', top: r.top - v.top + 'px', width: r.width + 'px', height: r.height + 'px', transformOrigin: `50% ${v.top - r.top + v.height / 2}px` }); return g;
+  }
+  function deckBox(view, one) {
+    view.querySelectorAll('.pfly').forEach(x => x.remove()); const b = document.createElement('div'); b.className = 'pfly' + (one ? ' mone' : ''); b.setAttribute('aria-hidden', 'true'); b.inert = true;
+    Object.assign(b.style, { top: view.scrollTop + 'px', height: view.clientHeight + 'px' }); view.append(b); return b;
+  }
+  const deckRun = (box, g, frames, o) => over(g.animate(calm() ? frames.map(f => ({ opacity: f.off ? 0 : 1 })) : frames.map(f => ({ transform: f.off ? far(f.off) : 'none' })), { duration: calm() ? 160 : DECK, easing: calm() ? 'linear' : o, fill: 'both' })).then(() => box.remove());
+  /* 換內容之前先呼叫 toss 留下複本，換好後執行它回傳的函式。dir：-1 往左、1 往右 */
+  function toss(view, el, dir) { const g = lift(view, el), one = !!el.closest('.mone'); return () => { const b = deckBox(view, one); b.append(g); deckRun(b, g, [{}, { off: dir }], 'cubic-bezier(.35,.1,.6,.6)'); }; }
+  /* was：換掉之前那張的複本，沒有就留空白；el：回來的那一張 */
+  function comeback(view, was, el, dir) { const g = lift(view, el), b = deckBox(view); b.classList.add('back'); if (was) b.append(was); b.append(g); deckRun(b, g, [{ off: dir }, {}], E.out); }
+
   /* ---------- 入口：封面中央打開一道光，拱門展開，故事的場景在門後 ---------- */
   async function gate(src, enter) {
     if (!src || calm()) return enter();
@@ -124,6 +141,6 @@ window.MEEROR_MOTION = (function () {
   const shake = el => an(el, [0, -5, 4, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
   const count = (el, a, b, ms) => { if (calm()) { el.textContent = b + '%'; return; } const t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)) + '%'; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
 
-  const api = { T, E, SP, calm, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, pick, gate, beat, ring, handoff, bubble, shake, count, onDragClose: () => {} };
+  const api = { T, E, SP, calm, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, beat, ring, handoff, bubble, shake, count, onDragClose: () => {} };
   return api;
 })();

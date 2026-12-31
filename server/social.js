@@ -41,7 +41,7 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE, onLeave = asyn
     async saveDraft(u, d) { await store.batch([put('profile_drafts', { id: u, content: R.cleanProfile(d, true), updated_at: at() })]); return { ok: true }; },
     async dropDraft(u) { await store.batch([{ del: 'profile_drafts', id: u }]); return api.profile(u); },
     async publish(u) { const x = await store.get('profile_drafts', u); if (!x) no('沒有還沒公開的修改'); const p = Object.assign({ id: u }, R.publishable(x.content, await store.get('user_profiles', u)), { updated_at: at() }); await store.batch([put('user_profiles', p), { del: 'profile_drafts', id: u }]); return api.profile(u); },
-    async saveProfile(u, d) { const p = Object.assign({ id: u }, R.cleanProfile(d), { updated_at: at() }); await store.batch([put('user_profiles', p)]); return api.profile(u); },
+    async saveProfile(u, d) { const p = Object.assign({ id: u }, R.cleanProfile(d, false, ((await store.get('user_profiles', u)) || {}).nickname), { updated_at: at() }); await store.batch([put('user_profiles', p)]); return api.profile(u); },
     /* 魔法棒：只回傳生成的卡片，由畫面存進草稿 */
     async compose(u, d) { return R.composeCard({ model, ask }, d, await loadPersona(u), await loadTwin(u)); },
     /* 只回傳公開的個人簡介。沒存過的人用公開的 Persona 欄位代擬，其他權限的欄位不會進到這裡 */
@@ -66,7 +66,7 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE, onLeave = asyn
     /* 自己的 Twin 做過的事。回覆內容從聊天訊息讀，訊息到期後 content 是 null */
     async twinLog(u) {
       const min = R.cutoff(clock()), l = (await store.find('twin_activity_logs', { owner_id: u })).sort((a, b) => a.at < b.at ? 1 : -1);
-      return Promise.all(l.map(async x => { const m = x.message_id && await store.get('chat_messages', x.message_id), ok = m && m.sent_at >= min, p = x.partner_id && await loadProfile(x.partner_id); return { ...x, partner: p ? p.nickname : '', content: ok ? m.content.text || '' : null, expired: !!x.message_id && !ok }; }));
+      return Promise.all(l.map(async x => { const m = x.message_id && await store.get('chat_messages', x.message_id), ok = m && m.sent_at >= min, p = x.partner_id && await loadProfile(x.partner_id); return { ...x, partner: p ? R.shortName(p.nickname) : '', content: ok ? m.content.text || '' : null, expired: !!x.message_id && !ok }; }));
     },
     async memories(u) { return (await store.find('persona_memories', { user_id: u })).sort((a, b) => a.created_at < b.created_at ? 1 : -1); },
     async addMemory(u, d) {
@@ -133,7 +133,7 @@ function create({ store, model, clock = Date.now, zone = PA.ZONE, onLeave = asyn
       return lock(room, async () => {
         const s = await seat(u, room), [persona, auth, card, draft] = await Promise.all([loadPersona(u), loadTwin(u), store.get('user_profiles', u), store.get('profile_drafts', u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch'; if (s.room.closing_at) return { sent: false, reason: 'stopped' };
         if (human && mode !== 'watch' && mode !== 'assist') return { sent: false, reason: mode === 'takeover' ? 'takeover' : 'stopped' };
-        const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenPay(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
+        const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenBasics(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
         if (!g.ok) { if (human) await store.batch([log(s, u, { mode, action: 'blocked', stop_reason: g.reason })]); return { sent: false, reason: g.reason }; }
         const m = R.message({ room_id: room, sender_id: u, content: R.cleanContent('text', { text }), sent_at: at(), by_twin: true }); await store.batch([put('chat_messages', m)].concat(human ? [log(s, u, { mode, action: 'reply', message_id: m.id })] : [])); return { sent: true, message: m };
       });

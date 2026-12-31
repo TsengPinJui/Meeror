@@ -87,3 +87,9 @@ test('沒有總輪數限制：第 200 輪仍照常推進，提示詞不要求收
   Object.assign(s.story, { opening: 'o', player_a: 'a', goal: 'g' }); const text = T.prompt({ script: s, blueprint: null, story: { mode: 'solo', round: 199 }, state: { ...T.init(s), summary: '' }, rounds: [], events: [], decisions: [], dice: {}, params: P.build(s.ai, { duo: false }) });
   assert.match(text, /第 200 輪/); assert.match(text, /沒有總輪數限制/); assert.doesNotMatch(text, /[第每]\s*\d*\s*幕/);
 });
+
+test('故事裡的玩家名字和暱稱用同一條長度規則', async () => {
+  const { u, v } = mk(), id = await script(u, { interaction: { mode: 'duo', decision: 'both' } });
+  await assert.rejects(u.startStory(id, { link: 'local', name: '六個中文字喔' }), /名字太長/); await assert.rejects(u.startStory(id, { link: 'local', name: '甲', name_b: 'abcdefghijk' }), /名字太長/);
+  const st = await u.startStory(id, { link: 'online', name: '五個中文字' }); assert.equal(st.players[0].name, '五個中文字'); await assert.rejects(v.join({ code: st.join_code, name: '六個中文字喔' }), /名字太長/); assert.equal((await v.join({ code: st.join_code, name: '' })).players[1].name, '第二位玩家');
+});

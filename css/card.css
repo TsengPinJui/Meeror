@@ -1,13 +1,24 @@
 /* 個人卡片（js/card.js）：配對頁與卡片編輯共用 */
 .csec+.csec{margin-top:16px}
-.mperson .in .csec h3,.mperson .in .csec .pnow{margin:0 0 6px;font-size:18px;font-weight:900;color:var(--ink)}
+.mperson .in .csec h3,.mperson .in .csec .pnow{margin:0 0 6px;font-size:16.5px;font-weight:900;color:var(--ink)}
 .mperson .in .csec p+h3{margin-top:16px}
 .mperson .csec .cond{margin-top:0}
-.pmore{display:grid;gap:4px;margin:0 -20px}
-.pic2{position:relative;aspect-ratio:6/5;max-height:560px;width:100%;overflow:hidden;background:#e6edf8}
-.pic2>img,.pic2>svg,.pturn,.pturn svg,.ptheme{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pmore{display:grid;gap:12px;margin:0 calc(2.5% - 3.8px)}.pmore .pic2{margin:0}.cardme .pmore{margin:0 calc(2.5% - 4.75px)}
+.pic2:not(:has(>img)){aspect-ratio:4/3}
+.pic2>svg,.pturn,.pturn svg,.ptheme{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pturn svg{transform:scaleX(-1)}
 .ptheme{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 70% 25%,hsl(var(--h) 70% 96%),hsl(var(--h) 42% 80%) 60%,hsl(calc(var(--h) + 25) 38% 68%));color:hsl(var(--h) 45% 30%);font-size:17px;font-weight:700}
 .ptheme svg{width:92px;height:92px;stroke-width:1.2}
 .pideal{margin-top:8px;padding:12px 14px;border-radius:16px;background:#f1f6ff}
-.pideal h4{margin:0;font-size:14px;font-weight:700}.pideal ul+h4{margin-top:10px}
+.pideal h4{margin:0;font-size:13px;font-weight:700}.pideal ul+h4{margin-top:10px}
+/* 照片以下的介紹比一般內文小一級。原本 12.5px 以下的灰字和輸入欄位不再縮 */
+.mperson .in :is(.csec,.ced)>p:not([class]),.mperson .in .pbio{font-size:14.5px}
+.mperson .in :is(dd,.cgrid li,ul.reasons li,.cempty){font-size:14px}
+.mperson .in :is(dt,.copen h4 small,p.note){font-size:12.5px}
+.mperson .in .copen h4{font-size:13px}
+.mperson .in span.chip{min-height:32px;padding:0 12px;font-size:13px}.mperson .in span.chip svg{width:16px;height:16px}
+.mperson .in :is(.ptop li,.ptags){font-size:13px}.mperson .in .ptop li{padding:6px 11px}
+.mperson .in .cphold b{font-size:14.5px}
+.cardme.mperson .in .ced h3{font-size:16.5px}
+.cdhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:-8px}.cdhead b{font-size:14.5px}
+.cdhead button{display:inline-flex;align-items:center;gap:5px;min-height:44px;margin-right:-6px;padding:0 6px;color:var(--blue);font-size:13px;font-weight:700}.cdhead svg{width:17px;height:17px}

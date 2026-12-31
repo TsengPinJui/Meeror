@@ -9,7 +9,7 @@ window.MEEROR_PROFILE = function (C) {
   /* 頭像：插畫或自己上傳的照片。照片只接受後端檢查過的 data: 圖片 */
   const face = (a, name, size) => a && a.kind === 'photo' ? `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(a.photo)}" alt="${esc(name || '')}的頭像"></div>` : av(name || '', (a || {}).hue, size);
   const chips = l => `<div class="ptags">${l.map(t => `<span>#${esc(t)}</span>`).join('')}</div>`;
-  const basicsOf = p => p.basics.length ? `<dl class="pfields">${p.basics.map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
+  const basicsOf = p => p.basics.length ? `<dl class="pfields">${R.shownBasics(p.basics).map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
   /* 簡介的主要內容，配對推薦、聊天對象與候選名單共用 */
   const body = (p, { bio = true, interests = true, recent = true } = {}) => `${bio ? `<p class="pbio">${esc(p.bio || '還沒有填寫簡介')}</p>` : ''}${recent ? now(p) : ''}${basicsOf(p)}${interests && p.interests.length ? `<h3>興趣</h3>${chips(p.interests)}` : ''}${(p.genres || []).length ? `<h3>喜歡的劇本類型</h3>${chips(p.genres)}` : ''}${p.tags.length ? `<h3>個人標籤</h3>${chips(p.tags)}` : ''}${p.extras.map(x => `<h3>${esc(x.label)}</h3><p>${esc(x.value)}</p>`).join('')}`;
   /* 眼睛看向右邊的微笑表情 */
@@ -77,7 +77,7 @@ window.MEEROR_PROFILE = function (C) {
   const liked = () => { const l = ((S.interests || {}).picks || []).flatMap(k => R.STORY_GENRES[k] || []); return R.GENRES.filter(x => l.includes(x)); };
   const swBtn = (on, name, a, v) => `<button type="button" class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${name}" data-a="${a}" ${v ? `data-v="${v}"` : ''}></button>`;
   const card = () => {
-    const c = V.pc, d = c.d, p = R.publicProfile('me', { ...tidy(d), own: true }, S.persona), n = d.photos.length, v = k => (p.basics.find(b => b.id === k) || {}).value;
+    const c = V.pc, d = c.d, p = R.publicProfile('me', { ...tidy(d), own: true }, S.persona), n = d.photos.length;
     const wrap = (k, html) => {
       if (k === 'cond') return html; const [name, none, edit] = EDIT[k], drafted = k === 'bio' && p.bio_draft || k === 'topics' && p.topics_draft;
       if (c.open === k && edit) return `<section class="ced on" aria-label="編輯${name}">${edit(d)}${done}</section>`;
@@ -86,9 +86,10 @@ window.MEEROR_PROFILE = function (C) {
     };
     return `<div class="cstat">${bar()}</div>
     ${C.CARD.view(p, { wrap, cls: 'cardme' + (c.busy ? ' busy' : ''), label: '你的卡片',
-      cond: '<div class="cond cphold"><b>符合幾項條件</b><p class="use">示意區塊。對方會在這裡看到你符合幾項，依對方的理想型計算，不能編輯。</p></div>',
+      mark: `<span class="cmark" aria-hidden="true"><span>${C.cicon('yes')}<b>符合幾項</b></span></span>`,
+      cond: '<div class="cond cphold"><b>符合幾項條件</b><p class="use">對方會在照片右下角看到你符合幾項，點開看明細。依對方的理想型計算，不能編輯。</p></div>',
       foot: '<div class="cond cphold"><b>推薦依據</b><p class="use">示意區塊。對方會在這裡看到為什麼推薦你，由系統依雙方的理想型計算，不能編輯。</p></div>',
-      over: `<button class="cpick" data-a="cePhoto" aria-label="編輯照片與暱稱，目前 ${n} 張照片">${ic('photo')}照片 ${n}/${L.photos}</button><button class="ov" data-a="cePhoto" aria-label="編輯暱稱與照片"><h2>${esc(p.nickname || '還沒填暱稱')} <span>${esc(v('age') || '')}</span>${ic('edit')}</h2><span class="loc">${ic('pin')}${esc([v('city'), v('job')].filter(Boolean).join('・') || '未提供地區')}</span></button>` })}
+      over: `<button class="cpick" data-a="cePhoto" aria-label="編輯照片與暱稱，目前 ${n} 張照片">${ic('photo')}照片 ${n}/${L.photos}</button><button class="ov" data-a="cePhoto" aria-label="編輯暱稱與照片"><h2><span class="nm">${esc(p.nickname || '還沒填暱稱')}</span>${ic('edit')}</h2></button>` })}
     ${c.open ? '' : `<div class="cwand">${c.undo ? `<button class="btn sm wundo" data-a="ceUndo">${ic('undo')}復原生成前</button>` : ''}<button class="wandb" data-a="ceWand" aria-label="一鍵生成卡片" title="一鍵生成" ${c.busy ? 'disabled aria-busy="true"' : ''}>${ic('wand')}</button></div>`}`;
   };
   const view = () => { if (!V.pc) fresh(); return card(); };
@@ -111,21 +112,59 @@ window.MEEROR_PROFILE = function (C) {
   A.cePhoto = () => { if (V.pc.busy) return; V.sheet = { k: 'cePhoto' }; renderSheet(); };
   /* 照片：第 1 張是主照片。可以一次選多張，也能逐張更換、刪除、調整順序 */
   SHEETS.cePhoto = () => { const l = V.pc.d.photos, n = l.length, b = (a, i, icon, t, off) => `<button type="button" data-a="${a}" data-v="${i}" aria-label="${t}" title="${t}" ${off ? 'disabled' : ''}>${ic(icon)}</button>`;
-    return `<h3>照片與暱稱</h3><div class="stack" style="margin-top:12px"><div><label class="f" for="ce-name">暱稱</label><input class="inp" id="ce-name" maxlength="${L.nickname}" value="${esc(V.pc.d.nickname)}" data-i="ceName" aria-describedby="ce-name-u">${use(USE, 'ce-name-u')}</div>
-    <div><div class="row between"><b>照片</b><span class="use" role="status">${n} / ${L.photos} 張</span></div>${use(n < L.photosMin ? `公開卡片需要 ${L.photosMin} 到 ${L.photos} 張，還差 ${L.photosMin - n} 張。草稿會先幫你存著。` : USE)}
-      <ul class="cph">${l.map((x, i) => `<li><div class="cphi"><img src="${esc(x.photo)}" alt="第 ${i + 1} 張照片">${i ? '' : '<span>主照片</span>'}</div><div class="cphb">${b('cePhMove', `${i}|-1`, 'back', `第 ${i + 1} 張往前移`, !i)}${b('cePhMove', `${i}|1`, 'chev', `第 ${i + 1} 張往後移`, i === n - 1)}<label title="更換">${ic('refresh')}<input type="file" accept="image/*" data-c="cePhoto" data-v="${i}" aria-label="更換第 ${i + 1} 張照片"></label>${b('cePhDel', i, 'close', `刪除第 ${i + 1} 張照片`)}</div></li>`).join('')}
+    return `<h3>照片與暱稱</h3><div class="stack" style="margin-top:12px"><div><label class="f" for="ce-name">暱稱</label><input class="inp" id="ce-name" maxlength="${L.nickname}" value="${esc(V.pc.d.nickname)}" data-i="ceName" aria-describedby="ce-name-u" aria-invalid="${nameNote(V.pc.d.nickname)[1]}"><p class="use${nameNote(V.pc.d.nickname)[1] ? ' bad' : ''}" id="ce-name-u" role="status">${esc(nameNote(V.pc.d.nickname)[0])}</p></div>
+    <div><div class="row between"><b>照片</b><span class="use" role="status">${n} / ${L.photos} 張</span></div>${use(n < L.photosMin ? `公開卡片需要 ${L.photosMin} 到 ${L.photos} 張，還差 ${L.photosMin - n} 張。草稿會先幫你存著。` : USE)}${use('比例在直式 3:4 到橫式 4:3 之間，超出的部分會置中裁掉，可以按「裁剪」調整。')}
+      <ul class="cph">${l.map((x, i) => `<li><div class="cphi"><img src="${esc(x.photo)}" alt="第 ${i + 1} 張照片">${i ? '' : '<span>主照片</span>'}<button type="button" class="cphc" data-a="ceCrop" data-v="${i}" aria-label="裁剪第 ${i + 1} 張照片">${ic('crop')}裁剪</button></div><div class="cphb">${b('cePhMove', `${i}|-1`, 'back', `第 ${i + 1} 張往前移`, !i)}${b('cePhMove', `${i}|1`, 'chev', `第 ${i + 1} 張往後移`, i === n - 1)}<label title="更換">${ic('refresh')}<input type="file" accept="image/*" data-c="cePhoto" data-v="${i}" aria-label="更換第 ${i + 1} 張照片"></label>${b('cePhDel', i, 'close', `刪除第 ${i + 1} 張照片`)}</div></li>`).join('')}
         ${n < L.photos ? `<li><label class="cphadd">${ic('plus')}新增照片<input type="file" accept="image/*" multiple data-c="cePhoto" aria-label="新增照片"></label></li>` : ''}</ul></div>
     <p class="note">年齡、地區和職業在卡片的「基本資訊」修改。</p><button class="btn block" data-a="closeSheet">完成</button></div>`; };
-  I.ceName = el => { V.pc.d.nickname = el.value; const u = $('#ce-name-u'); u.textContent = el.value.trim() ? USE : '暱稱不能空白，填好才能公開'; u.classList.toggle('bad', !el.value.trim()); touch(); const h = $('.cardme .ov h2'); if (h && h.firstChild) h.firstChild.textContent = el.value.trim() + ' '; };
+  /* 暱稱欄位下方的說明：[文字, 是否要修正]。以前取的長名字可以留著，別人看到的是截短的樣子 */
+  const nameNote = v => { v = v.replace(/\s+/g, ' ').trim(); return !v ? ['暱稱不能空白，填好才能公開', true] : !R.nameErr(v) ? [`${R.NAME_HINT}。${USE}`, false] : v === S.profile.nickname ? [`這個名字比較長，畫面上會顯示成「${R.shortName(v)}」。改名時${R.NAME_HINT}。`, false] : [R.nameErr(v) + '。改短才能公開', true]; };
+  I.ceName = el => { V.pc.d.nickname = el.value; const u = $('#ce-name-u'), [t, bad] = nameNote(el.value); if (u.textContent !== t) u.textContent = t; u.classList.toggle('bad', bad); el.setAttribute('aria-invalid', bad); touch(); const h = $('.cardme .ov .nm'); if (h) h.textContent = R.shortName(el.value.trim()) || '還沒填暱稱'; };
   A.cePhMove = v => { const [i, k] = v.split('|').map(Number), l = V.pc.d.photos; if (!l[i + k]) return; [l[i], l[i + k]] = [l[i + k], l[i]]; touch(); render(); const b = $(`[data-a=cePhMove][data-v="${i + k}|${k}"]`); if (b && !b.disabled) b.focus(); };
   A.cePhDel = i => { V.pc.d.photos.splice(+i, 1); touch(); render(); };
-  /* 裁成正方形並縮小，重新編碼時會去掉拍攝地點等資訊 */
-  async function shrink(file) {
-    const url = URL.createObjectURL(file);
-    try { const im = new Image(); im.src = url; await im.decode(); const n = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); let photo = '';
-      for (const [size, q] of [[720, .8], [600, .75], [480, .7], [360, .6], [200, .5]]) { c.width = c.height = size; c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, size, size); photo = c.toDataURL('image/jpeg', q); if (photo.length <= 90000) break; }
-      return { kind: 'photo', photo }; } finally { URL.revokeObjectURL(url); }
+  /* 照片比例在直式 3:4 到橫式 4:3 之間，超出的部分裁掉。沒有調整就置中裁剪。
+     存下來和公開的只有裁剪後的圖，重新編碼時會去掉拍攝地點等資訊；原圖只留在這次開啟的頁面裡，方便再調整 */
+  const RMIN = 3 / 4, RMAX = 4 / 3, SHAPES = [['直式 3:4', RMIN], ['方形', 1], ['橫式 4:3', RMAX]], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), origin = new Map();
+  const pic = async src => { const im = new Image(); im.src = src; await im.decode(); if (!im.naturalWidth || !im.naturalHeight) throw new Error('empty'); return im; };
+  const natural = im => clamp(im.naturalWidth / im.naturalHeight, RMIN, RMAX);
+  /* 裁剪框：r 比例、z 放大倍數、x 與 y 是中心在原圖的位置（0 到 1）。順便把中心限制在圖片內 */
+  function cropBox(c) {
+    const W = c.im.naturalWidth, H = c.im.naturalHeight, w = Math.min(W, H * c.r) / c.z, h = w / c.r;
+    c.x = clamp(c.x, w / 2 / W, 1 - w / 2 / W); c.y = clamp(c.y, h / 2 / H, 1 - h / 2 / H); return { x: c.x * W - w / 2, y: c.y * H - h / 2, w, h, W, H };
   }
+  function bake(c) {
+    const a = cropBox(c), cv = document.createElement('canvas'), long = Math.max(a.w, a.h); let photo = '';
+    for (const [size, q] of [[960, .8], [800, .78], [720, .75], [600, .72], [480, .68], [360, .6], [200, .5]]) { const k = Math.min(1, size / long); cv.width = Math.max(1, Math.round(a.w * k)); cv.height = Math.max(1, Math.round(a.h * k)); cv.getContext('2d').drawImage(c.im, a.x, a.y, a.w, a.h, 0, 0, cv.width, cv.height); photo = cv.toDataURL('image/jpeg', q); if (photo.length <= 90000) break; }
+    origin.set(photo, { im: c.im, r: c.r, z: c.z, x: c.x, y: c.y }); return { kind: 'photo', photo };
+  }
+  async function shrink(file) { const url = URL.createObjectURL(file); try { const im = await pic(url); return bake({ im, r: natural(im), z: 1, x: .5, y: .5 }); } catch (e) { URL.revokeObjectURL(url); throw e; } }
+  /* 調整裁剪範圍：拖曳移動，兩指或拉桿縮放，方向鍵也能移動 */
+  A.ceCrop = async i => {
+    const p = V.pc.d.photos[+i]; if (!p) return; let c = origin.get(p.photo);
+    try { if (!c) { const im = await pic(p.photo); c = { im, r: natural(im), z: 1, x: .5, y: .5, only: true }; } } catch (e) { return toast('這張圖片無法使用，請換一張'); }
+    V.sheet = { k: 'ceCrop', i: +i, was: p.photo, c: { ...c } }; renderSheet(); const f = $('.ccrop'); if (f) f.focus({ preventScroll: true });
+  };
+  const cropCss = c => { const a = cropBox(c); return `width:${a.W / a.w * 100}%;height:${a.H / a.h * 100}%;left:${-a.x / a.w * 100}%;top:${-a.y / a.h * 100}%`; };
+  const paintCrop = () => { const s = V.sheet, im = $('.ccrop img'); if (!s || s.k !== 'ceCrop' || !im) return; im.style.cssText = cropCss(s.c); const z = $('#ce-zoom'); if (z) z.value = s.c.z; };
+  SHEETS.ceCrop = s => { const c = s.c, n = natural(c.im), l = SHAPES.some(x => Math.abs(x[1] - n) < .01) ? SHAPES : [['原比例', n]].concat(SHAPES);
+    return `<h3>調整裁剪範圍</h3><p class="small mute">拖曳照片移動位置，用兩指或拉桿放大。框內就是別人看到的樣子。</p>
+    <div class="ccwrap"><div class="ccrop" tabindex="0" role="group" aria-label="裁剪範圍，用方向鍵移動" style="aspect-ratio:${c.r};width:min(100%,calc(42vh*${c.r}))"><img src="${esc(c.im.src)}" alt="第 ${s.i + 1} 張照片" draggable="false" style="${cropCss(c)}"></div></div>
+    <div class="chips ccs" role="group" aria-label="照片比例">${l.map(([t, r]) => `<button class="chip ${Math.abs(r - c.r) < .01 ? 'on' : ''}" aria-pressed="${Math.abs(r - c.r) < .01}" data-a="ceShape" data-v="${r}">${t}</button>`).join('')}</div>
+    <label class="f" for="ce-zoom">放大</label><input type="range" id="ce-zoom" min="1" max="4" step="0.01" value="${c.z}" data-i="ceZoom">
+    ${c.only ? '<p class="note">原圖沒有保存，只能在目前的範圍內再裁。想看到更大的範圍，請重新選照片。</p>' : ''}
+    <div class="row" style="margin-top:12px"><button class="btn line grow" data-a="cePhoto">取消</button><button class="btn grow" data-a="ceCropOk">套用</button></div>`; };
+  A.ceShape = r => { V.sheet.c.r = +r; renderSheet(); const b = $(`[data-a=ceShape][data-v="${r}"]`); if (b) b.focus(); };
+  I.ceZoom = el => { V.sheet.c.z = clamp(+el.value || 1, 1, 4); paintCrop(); };
+  A.ceCropOk = () => { const s = V.sheet, l = V.pc.d.photos, i = l[s.i] && l[s.i].photo === s.was ? s.i : l.findIndex(x => x.photo === s.was); if (i >= 0) { l[i] = bake(s.c); touch(); } A.cePhoto(); render(); };
+  const crop = () => V.sheet && V.sheet.k === 'ceCrop' ? V.sheet.c : null, move = (dx, dy) => { const c = crop(), b = $('.ccrop').getBoundingClientRect(), a = cropBox(c); c.x -= dx / b.width * a.w / a.W; c.y -= dy / b.height * a.h / a.H; paintCrop(); };
+  const touches = new Map(), span = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  document.addEventListener('pointerdown', e => { const f = e.target.closest && e.target.closest('.ccrop'); if (!f || !crop() || e.button) return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { f.setPointerCapture(e.pointerId); } catch (x) {} });
+  document.addEventListener('pointermove', e => {
+    const t = touches.get(e.pointerId), c = crop(); if (!t || !c) return; const n = touches.size, was = n === 2 ? span() : 0, dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY;
+    if (was > 0) c.z = clamp(c.z * span() / was, 1, 4); move(dx / n, dy / n);
+  });
+  ['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, e => touches.delete(e.pointerId)));
+  document.addEventListener('keydown', e => { const d = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key]; if (!d || !crop() || !e.target.classList.contains('ccrop')) return; e.preventDefault(); move(...d); });
   CH.cePhoto = async el => {
     const pc = V.pc, at = el.dataset.v, files = [...el.files], room = L.photos - pc.d.photos.length, take = at != null ? files.slice(0, 1) : files.slice(0, room); let bad = 0;
     const got = (await Promise.all(take.map(f => shrink(f).catch(() => { bad++; return null; })))).filter(Boolean); if (V.pc !== pc) return;

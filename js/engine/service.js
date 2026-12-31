@@ -67,6 +67,7 @@
 
     /* ---------- 遊玩 ---------- */
     const needed = st => st.mode === 'solo' ? ['A'] : st.decision === 'one' ? [st.decider || 'A'] : ['A', 'B'];
+    const nameOf = (v, blank) => { const n = S.text(v, S.NAME_RAW).replace(/\s+/g, ' '), e = S.nameErr(n); if (e) no(e); return n || blank; };
     const seatsOf = (players, u) => players.filter(p => p.user_id === u).map(p => p.seat);
     async function openStory(u, stid) { const st = await store.get('stories', stid); if (!st) no('找不到這個故事', 404); const players = (await store.find('story_players', { story_id: stid })).sort((a, b) => a.seat < b.seat ? -1 : 1), mine = seatsOf(players, u); if (!mine.length) no('你沒有參與這個故事', 403); return { st, players, mine }; }
     /* 玩家看到的內容。不包含隱藏內容、角色秘密、結局條件與對方還沒結算的選擇 */
@@ -243,13 +244,13 @@
       async startStory(u, sid, d) {
         const s = await load(sid); if (s.status !== 'generated') no('正式生成之後才能遊玩'); if (s.owner_id !== u && s.license.publication !== 'public') no('你沒有這部劇本的體驗授權', 403); const duo = S.isDuo(s), online = duo && d && d.link === 'online'; if (online && !opt.online) no('雙人連線需要接上伺服器');
         const room = d && d.room_id ? String(d.room_id) : null; if (room) { if (!online) no('聊天室裡的故事要用連線方式一起玩'); await mustRoom(u, room); } await mustAI();
-        const stid = id('st'), at = now(), name = S.text(d && d.name, 20) || '第一位玩家';
+        const stid = id('st'), at = now(), name = nameOf(d && d.name, '第一位玩家');
         const st = { id: stid, script_id: sid, title: s.basic.title, owner_id: u, mode: duo ? 'duo' : 'solo', decision: duo ? s.interaction.decision : '', decider: duo ? s.interaction.decider : 'A', link: online ? 'online' : 'local', join_code: online ? id('', 8).toUpperCase() : '', status: 'playing', phase: online ? 'waiting' : 'settling', round: 0, ended_by: '', created_at: at, updated_at: at, room_id: room }, seat = (x, uid, nm) => put('story_players', { id: stid + ':' + x, story_id: stid, seat: x, user_id: uid, name: nm, wants_end: 0 });
-        await store.batch([put('stories', st), put('story_states', { id: stid, story_id: stid, ...T.init(s), updated_at: at }), seat('A', u, name), ...(duo && !online ? [seat('B', u, S.text(d && d.name_b, 20) || '第二位玩家')] : [])]); return viewStory(u, stid);
+        await store.batch([put('stories', st), put('story_states', { id: stid, story_id: stid, ...T.init(s), updated_at: at }), seat('A', u, name), ...(duo && !online ? [seat('B', u, nameOf(d && d.name_b, '第二位玩家'))] : [])]); return viewStory(u, stid);
       },
       async join(u, d) {
         const code = S.text(d && d.code, 12).toUpperCase(), st = code && (await store.find('stories', { join_code: code }))[0]; if (!st || st.status !== 'playing') no('找不到這個邀請碼', 404); if (st.room_id) await mustRoom(u, st.room_id);
-        return lock('join:' + st.id, async () => { const ps = await store.find('story_players', { story_id: st.id }); if (ps.some(p => p.user_id === u)) return viewStory(u, st.id); if (ps.length > 1) no('這個故事已經有兩位玩家了', 409); await store.batch([put('story_players', { id: st.id + ':B', story_id: st.id, seat: 'B', user_id: u, name: S.text(d.name, 20) || '第二位玩家', wants_end: 0 }), put('stories', { ...st, phase: 'settling', updated_at: now() })]); return viewStory(u, st.id); });
+        return lock('join:' + st.id, async () => { const ps = await store.find('story_players', { story_id: st.id }); if (ps.some(p => p.user_id === u)) return viewStory(u, st.id); if (ps.length > 1) no('這個故事已經有兩位玩家了', 409); await store.batch([put('story_players', { id: st.id + ':B', story_id: st.id, seat: 'B', user_id: u, name: nameOf(d.name, '第二位玩家'), wants_end: 0 }), put('stories', { ...st, phase: 'settling', updated_at: now() })]); return viewStory(u, st.id); });
       },
       async story(u, stid) { return viewStory(u, stid); },
       /* d：{ seat?, index } 選 AI 的選項，或 { seat?, text } 自訂行動。指定玩家都選完才會進入結算 */
