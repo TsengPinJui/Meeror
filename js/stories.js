@@ -6,7 +6,7 @@
  *   故事分享（story）和劇本邀請（invite）是兩種訊息：前者只能閱讀，後者接受後是全新的故事。
  * ===================================================================== */
 window.MEEROR_STORIES = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, storyCard, canRich } = C, T = window.MeerorEngine.stories, X = API.stories;
+  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich } = C, T = window.MeerorEngine.stories, X = API.stories;
   const kept = {}, load = l => Promise.all([...new Set(l.map(x => x.script_id))].map(id => ensureScript(id))), th = id => `<span class="th">${img(coverUrl(scriptById(id)), '')}</span>`;
   const day = iso => { const d = new Date(iso); return iso && !isNaN(d) ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : ''; }, left = at => `<b data-close="${esc(at)}">${T.leftText(at)}</b>`;
   const state = x => x.status === 'waiting' ? '等待加入' : x.status === 'playing' ? `第 ${x.kind === 'tree' ? x.round + 1 : x.round} 輪` : x.end ? '結局：' + x.end : '已經結束';
@@ -104,7 +104,7 @@ window.MEEROR_STORIES = function (C) {
       ${r.cut ? '<p class="stnote">之後的劇情是回應兩個人的選擇寫成的，為了不透露同伴做了什麼，這裡只放開場。</p>' : ''}
       ${shared && r.picks && r.cut && r.picks.length ? `<h4 class="skround">分享者的選擇</h4><ol class="spk">${r.picks.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
       <div class="skend"><span>${r.status === 'playing' ? '' : '結局'}</span><h2>${esc(r.ending || T.endText(r))}</h2>${r.ending_note ? para(r.ending_note) : ''}</div>
-      ${d.mode === 'shared' ? `<button class="btn block" data-a="openScript" data-v="${esc(r.script_id)}">看這部劇本</button><p class="note" style="margin-top:8px">這裡只能閱讀。想玩的話，會從頭開始一個屬於你的故事。</p>` : ''}</article></div>`;
+      ${d.mode === 'shared' ? `<button class="btn block" data-a="openScript" data-v="${esc(r.script_id)}">看這部劇本</button><p class="note" style="margin-top:8px">這裡只能閱讀。想玩的話，會從頭開始一個屬於你的故事。</p>` : ''}${shared ? brandMark() : ''}</article></div>`;
   };
   A.srMore = () => sheet({ k: 'srMore' });
   SHEETS.srMore = () => `<h3>${esc(V.sr.r.title)}</h3><div class="stack" style="margin-top:12px"><button class="btn danger block" data-a="sheet" data-v="srDel">從我的故事刪除</button></div>`;

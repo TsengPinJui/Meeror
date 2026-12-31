@@ -241,13 +241,13 @@ window.MEEROR_STUDIO = function (C) {
     return `<p class="small" style="color:#c3cbe0">${!x ? '正在讀取遊玩紀錄' : x.stats.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${x.stats.avg_rounds} 輪・${x.stats.finished} 次完成`}</p>${ai.ai.ready ? '' : '<p class="note">這裡還沒有接上 AI，暫時不能開始新的一輪。</p>'}
       ${going.slice(0, 3).map(i => `<button class="btn block" data-a="stResume" data-v="${i.id}">${ic('play')}接著玩（第 ${i.round} 輪）</button>`).join('')}<button class="btn block" ${going.length ? dark : ''} data-a="stPlayAsk" data-v="${w.id}">${going.length ? '開始新的故事' : `${ic('play')}${duo ? '開始雙人體驗' : '開始單人體驗'}`}</button>${duo && ai.online ? `<button class="btn block" ${dark} data-a="stJoinAsk">輸入邀請碼加入</button>` : ''}`;
   }
-  async function readAI(w) { V.rd = { ai: await X.publicView(w.id), w, from: V.route === 'studio' ? 'studio' : 'scripts' }; open('reader'); }
+  async function readAI(w, only) { V.rd = { ai: await X.publicView(w.id), w, only: !!only, from: V.route === 'studio' ? 'studio' : 'scripts' }; open('reader'); }
   const readOld = VIEWS.reader;
   VIEWS.reader = () => {
     if (!V.rd || !V.rd.ai) return readOld(); const r = V.rd.ai, w = V.rd.w, dl = l => l.length ? `<dl class="dinfo">${l.map(x => `<div><dt>${esc(x.label)}</dt><dd>${nl(x.text)}</dd></div>`).join('')}</dl>` : '<p>作者沒有補充</p>';
     return `<div class="lib">${subTop('劇本介紹', 'data-a="readBack"')}<article class="pad read"><h1>${esc(w.title)}</h1><p class="note">這部劇本由 AI 依玩家的選擇即時推進，沒有固定的分支。角色秘密、隱藏內容和結局條件不會顯示。</p>${para(r.intro)}
       ${r.canon ? `<section><h2>原作的核心世界觀</h2>${para(r.canon)}</section>` : ''}<section><h2>世界觀</h2>${dl(r.world)}</section>${r.characters.length ? `<section><h2>角色</h2>${r.characters.map(c => `<p><b>${esc(c.name)}</b>${c.identity ? '・' + esc(c.identity) : ''}<br>${esc([c.appearance, c.personality].filter(Boolean).join('　'))}</p>`).join('')}</section>` : ''}
-      <section><h2>開場</h2>${para(r.opening)}<p><b>你要做的事：</b>${esc(r.goal)}</p>${r.players.map((p, i) => `<p><b>${r.players.length > 1 ? `第${'一二'[i]}位玩家` : '你的身分'}：</b>${esc(p)}</p>`).join('')}</section><section><h2>互動與 AI 敘事</h2>${dl(r.interaction.concat(r.ai))}</section></article></div>`;
+      <section><h2>開場</h2>${para(r.opening)}<p><b>你要做的事：</b>${esc(r.goal)}</p>${r.players.map((p, i) => `<p><b>${r.players.length > 1 ? `第${'一二'[i]}位玩家` : '你的身分'}：</b>${esc(p)}</p>`).join('')}</section><section><h2>互動與 AI 敘事</h2>${dl(r.interaction.concat(r.ai))}</section>${V.rd.only ? C.brandMark() : ''}</article></div>`;
   };
 
   /* =====================================================================

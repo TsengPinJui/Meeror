@@ -9,7 +9,7 @@ const tree = o => T.fromTree({ id: 'p1', script_id: 's1', title: '星海彼端',
 
 test('保存的完整故事：劇情、雙方選擇與結局都在，也能轉成文字檔', () => {
   const r = tree(); assert.deepEqual(r.content.map(c => c.k), ['note', 'narr', 'mate_say', 'mine', 'mate', 'rule', 'npc', 'mine', 'mate', 'rule', 'narr']); assert.equal(r.rounds, 2); assert.equal(r.content.at(-1).r, 3);
-  const t = T.toText(r); for (const x of ['思妤的選擇】離開', '你的選擇】留下', '船長：「進來。」', '結局：回家']) assert.ok(t.includes(x), x);
+  const t = T.toText(r); for (const x of ['思妤的選擇】離開', '你的選擇】留下', '船長：「進來。」', '結局：回家', '由鏡伴 Meeror 保存']) assert.ok(t.includes(x), x);
 });
 test('分享版本：不含同伴名字與選擇，附上自己的選擇時也推不出來', () => {
   const r = tree(), a = T.shareView(r, {}), b = T.shareView(r, { picks: true });
