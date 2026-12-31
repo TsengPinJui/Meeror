@@ -231,8 +231,8 @@ window.MockApi = (function () {
     const loose = c => c.conditions.theyFitMe.must.some(x => x.relaxed) ? 1 : 0;   // 放寬條件後才出現的人排在完全符合的人後面
     return { results: ok.map(x => x.card).sort((a, b) => loose(a) - loose(b) || b.score - a.score), excludedCount: all.length - ok.length };
   }
-  /* 滑卡一次一組，最多 10 張。沒看完就換組的人記在 skipped，下次排到後面再出現；滑過的人不再出現。
-   * done 是這一組滑過的紀錄，依順序，反悔時從最後一筆往回退 */
+  /* 推薦一次一組，最多 10 位。沒看完就換組的人記在 skipped，下次排到後面再出現；選過的人不再出現。
+   * done 是這一組選過的紀錄，依順序，反悔時從最後一筆往回退 */
   const DECK = 10, deckSig = () => JSON.stringify([db.ideal.conditions, db.ideal.strict]);
   const freeCards = l => l.filter(c => !c.action);
   function deal() {
@@ -510,7 +510,7 @@ window.MockApi = (function () {
       },
       /* 反悔這一組的上一張，連同喜歡或略過一起撤銷。已經配對成功的不能撤銷 */
       async undo() {
-        await wait(80); deckNow(); const last = db.deck.done[db.deck.done.length - 1]; if (!last) throw new Error('沒有可以反悔的卡片');
+        await wait(80); deckNow(); const last = db.deck.done[db.deck.done.length - 1]; if (!last) throw new Error('沒有可以反悔的對象');
         if (db.matches.some(m => m.userId === last.id)) throw new Error('已經配對成功，不能反悔');
         db.deck.done.pop(); db.swipes = db.swipes.filter(x => x.to !== last.id); if (!db.deck.ids.includes(last.id)) db.deck.ids.unshift(last.id); save(); return { id: last.id };
       },
