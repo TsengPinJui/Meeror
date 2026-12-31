@@ -12,7 +12,7 @@ window.MEEROR_TOUR = function (C) {
     ['scripts', '.pgate', '一起走進故事', '開房間找朋友，或用劇本匹配找玩伴。想一個人玩，往下就有單人劇本。'],
     ['chat', '.mytwin', '你的 Twin 一直在這裡', '它固定在聊天最上方，隨時可以聊。和朋友的對話在下面。']
   ];
-  let box = null, i = 0, wait = 0, back = null, busy = false;
+  let from = 'home', box = null, i = 0, wait = 0, back = null, busy = false;
   const guest = () => S.user && S.user.email === 'guest@local', flag = v => { try { if (v === '') localStorage.removeItem(KEY); else if (v) localStorage.setItem(KEY, v); return localStorage.getItem(KEY); } catch (e) { return null; } };
   const seen = () => !!(S.onb && S.onb.tour), ready = () => S.user && !(S.user.isNew && !S.interests) && ['home', 'persona', 'match', 'scripts', 'chat'].includes(V.route);
   async function mark(v) { S.onb = Object.assign({}, S.onb || { persona: 'done', stories: 'done' }, { tour: v }); if (guest()) flag('guest'); try { await API.onboarding.save(S.onb); } catch (e) { console.warn(e.message); } }
@@ -23,7 +23,7 @@ window.MEEROR_TOUR = function (C) {
     if (!guest() && flag() === 'guest') { flag(''); mark('done'); return; }
     wait = setTimeout(() => { if (!box && ready() && !seen() && !V.sheet && !V.share) open(); }, 700);
   }
-  function open() {
+  function open() { from = V.route;
     clearTimeout(wait); V.sheet = null; back = document.activeElement; box = document.createElement('div'); box.className = 'tour'; box.innerHTML = '<div class="tspot" aria-hidden="true"></div><section class="tcard" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1"></section>';
     $('#app').append(box); ['#view', '#nav', '#sheet'].forEach(q => { $(q).inert = true; }); i = 0; show(0);
     box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || busy) return; const v = b.dataset.t; if (v === 'skip') end('skipped'); else if (v === 'next' && i === STEPS.length - 1) end('done'); else show(i + (v === 'next' ? 1 : -1)); });
@@ -31,7 +31,8 @@ window.MEEROR_TOUR = function (C) {
   }
   function close() { if (!box) return; const b = box; box = null; busy = false; ['#view', '#nav', '#sheet'].forEach(q => { $(q).inert = false; }); const a = M.an(b, [{ opacity: 1 }, { opacity: 0 }], { duration: M.T.exit, easing: 'linear', fill: 'forwards' }); M.over(a).then(() => b.remove()); if (back && back.isConnected) back.focus({ preventScroll: true }); }
   /* 略過就留在目前的頁面；看完回到首頁 */
-  function end(v) { close(); mark(v); if (v === 'done') { go('home'); $('#view').scrollTop = 0; } }
+  /* 看完回首頁；中途略過就回到導覽開始前的頁面 */
+  function end(v) { close(); mark(v); const r = v === 'done' ? 'home' : from; if (V.route !== r) go(r); if (v === 'done') $('#view').scrollTop = 0; }
   async function show(n) {
     const first = n === 0 && i === 0, r = STEPS[n][0]; i = n; busy = true;
     if (r === 'persona') V.ptab = 'overview'; if (r === 'match') V.mmain = 'match'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = false; V.searching = false; V.q = ''; } if (r === 'chat') V.ctab = 'all';
