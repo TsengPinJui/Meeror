@@ -854,8 +854,10 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .ptt{display:flex;gap:4px;min-width:0;white-space:nowrap}.ptt span{min-width:0;overflow:hidden;text-overflow:ellipsis}.ptt i{flex:none;font-style:normal}
 .chead .grow{min-width:0}.chead .grow b.pt{display:block;font-size:15.5px}.pst{display:flex;align-items:center;gap:6px;margin-top:2px;white-space:nowrap}.pst>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.pst .badge{flex:none}
 .pav{position:relative;display:block;flex:none}.pav .av+.av{position:absolute;right:-4px;bottom:-3px;border:2px solid #fff;box-sizing:content-box}.dk .pav .av+.av{border-color:var(--dsurf)}.pav.assist .av+.av{box-shadow:0 0 0 2px var(--blue)}.pav.paused .av+.av{filter:saturate(.1);opacity:.85}
-.cohead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:18px}.tallbtn{flex:none;display:flex;align-items:center;min-height:44px;margin-top:10px}
-.tallbtn span{display:flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;background:#f3f1fd;font-size:13px;color:#51607a;white-space:nowrap}.tallbtn svg{width:15px;height:15px;color:var(--violet)}.tallbtn b{color:var(--ink)}
+/* 聊天頁最上列的代聊總設定。寬度不夠（小螢幕或系統字體放大）時，星星圖示會折到看不見的那一行，只留文字 */
+.top:has(.tallbtn){gap:8px}.top:has(.tallbtn) .blogo{flex:1 0 auto;padding-right:6px}.tallbtn{flex:0 1 auto;height:44px}
+.tallbtn span{display:flex;flex-wrap:wrap-reverse;align-content:flex-end;justify-content:center;gap:0 4px;height:32px;padding:0 10px;border-radius:999px;background:#f3f1fd;font-size:13px;color:#51607a;white-space:nowrap;overflow:hidden}.tallbtn em{flex:none;display:flex;align-items:center;gap:4px;height:32px;font-style:normal}.tallbtn svg{width:15px;height:32px;color:var(--violet)}.tallbtn b{color:var(--ink)}
+@media (max-width:360px){.top:has(.tallbtn){gap:5px}.tallbtn span{padding:0 8px}}
 .tallset .v{flex:none;font-weight:700}.tallset>svg{width:16px;height:16px;flex:none;color:#8a94a7}
 .tallset{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;min-height:44px;text-align:left;color:inherit}
 .tback{display:inline-flex;align-items:center;gap:6px;min-height:44px;justify-self:start;align-self:flex-start;color:#9cc0ff;font-weight:700}.tback svg{width:18px;height:18px}.ideal .tback{color:var(--blue)}.scback{display:flex;padding:0 18px;font-size:14px}#app:not(.dark) .scback{color:var(--blue)}.tale .scback{color:var(--paper)}
@@ -870,7 +872,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .mytwin .l1 b{font-size:18px}
 .mytwin .mp,.mytwin .mp{font-size:15px;color:#e4eaff;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .mytwin:active{transform:scale(.98)}
-.cother{padding:16px 18px 2px;font-size:16px;font-weight:700}
 .selfroom{background:#f0eff8}
 .selfroom .chead{background:#1b2348;color:#fff;border-bottom:0}
 .selfroom .chead .small{color:#c8d2f5}
