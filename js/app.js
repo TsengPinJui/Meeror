@@ -230,7 +230,7 @@ function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
-  mountBody(); fitMatch(); SWIPE.sync();
+  mountBody(); fitMatch(); SWIPE.sync(); PICKS.sync();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
   autoCovers();
@@ -835,7 +835,7 @@ function findInfo(c) {
 const MSTAT = { matched: '已配對', liked: '已喜歡' }, mstat = (c, st) => st === 'liked' && c.flower ? '已送花' : MSTAT[st], fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
 function matchTop() {
   const l = (S.daily && S.daily.items) || [];
-  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${mstat(c, status) ? `<span class="mstat">${mstat(c, status)}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${condTag(c)}</span></button>`).join('')}</div>`
+  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<div class="mcell"><button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${mstat(c, status) ? `<span class="mstat">${mstat(c, status)}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${condTag(c)}</span><i class="mdim" aria-hidden="true"></i></button></div>`).join('')}</div>`
     : `<div class="empty"><b>目前沒有精選對象</b><p class="small" style="margin:6px 0 14px">可以調整理想型條件，看看更多人。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
 }
 function matchLikes() {
@@ -1994,6 +1994,8 @@ const FRIENDS = window.MEEROR_FRIENDS(PC); PC.FRIENDS = FRIENDS;
 const TOUR = window.MEEROR_TOUR(PC);
 /* ---------- 左右滑動切換分頁（js/swipe.js） ---------- */
 const SWIPE = window.MEEROR_SWIPE(PC);
+/* ---------- 精選的換卡與抽卡動效（js/picks.js） ---------- */
+const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 
 /* ---------- 啟動 ---------- */
 async function loadAll() {
