@@ -233,7 +233,7 @@ function afterRender() {
   mountBody(); fitMatch(); SWIPE.sync(); PICKS.sync();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
-  autoCovers();
+  autoCovers(); MIRROR.sync();
 }
 /* 劇本大封面的頁點 */
 function paintDots() {
@@ -1571,7 +1571,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
  * 正在看的完整卡片、聊天室、劇本和開著的面板都不動，只在背後換好資料；正在推薦看的那一位留著，下一位才是新的一組。
  * 回傳 false 表示現在不適合，DAY.watch 會稍後再試 */
 async function newDay() {
-  if (!S.user || !S.scripts) return; const busy = () => document.hidden || !!V.sheet || V.busy || V.dealing || !!V.draw || performance.now() < (V.hold || 0) || !!$('.dayc[data-hold="1"], .tour'); if (busy()) return false;
+  if (!S.user || !S.scripts) return; const busy = () => document.hidden || !!V.sheet || V.busy || V.dealing || !!V.draw || !!V.fog || performance.now() < (V.hold || 0) || !!$('.dayc[data-hold="1"], .tour'); if (busy()) return false;
   await V.mq; const q = V.mq, user = S.user, daily = await API.match.daily(DAY.today());   // 先取精選，推薦才知道要排除誰
   const [match, likes, deck, explore, scripts, works, feed, cont, chats] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), API.match.explore(), API.scripts.list(), API.scripts.mine(), API.home.feed(), API.home.continueStories(), API.chat.list(), PLAY.refreshMates()]);
   if (S.user !== user) return; if (V.mq !== q || busy()) return false;   // 讀取期間又做了選擇或打開面板，重新讀一次
@@ -1696,6 +1696,7 @@ SHEETS.mutual = s => `<div style="text-align:center"><div class="meet" aria-hidd
 A.memDel = async id => { await API.rooms.removeMemory(id); S.memories = await API.rooms.memories(); render(); toast('已移除'); };
 A.fanTap = (id, b) => { const el = b.closest('.fan'), i = [...el.children].indexOf(b), k = el.dataset.fan, pos = Math.round(V.fan[k]), o = Math.round(fanOff(i, pos, el.children.length)); if (!o) return A.openScript(id, b); fanTo(k, pos + o); };
 A.openScript = async (id, el) => {
+  const big = el && el.closest('.cwrap .cover'), was = V.route; if (big && (!(await MIRROR.ripple(big)) || V.route !== was || V.sheet)) return;   // 點大封面先起漣漪
   const src = M.pick(el && (el.closest('.cover') || el)); if (!(await ensureScript(id)).id) return toast('這部作品目前無法查看'); V.sheet = { k: 'script', id }; renderSheet(); API.scripts.viewed(id).catch(e => console.warn(e.message));
   const p = $('#sheet .panel'), po = p && p.querySelector('.poster'); if (!src || !po) return;
   const a = $('#app').getBoundingClientRect(), t = $('#app').clientHeight - p.offsetHeight; void a; src.to = { left: po.offsetLeft + 'px', top: t + po.offsetTop + 'px', width: po.offsetWidth + 'px', height: po.offsetHeight + 'px' };
@@ -2040,7 +2041,9 @@ const FRIENDS = window.MEEROR_FRIENDS(PC); PC.FRIENDS = FRIENDS;
 const TOUR = window.MEEROR_TOUR(PC);
 /* ---------- 左右滑動切換分頁（js/swipe.js） ---------- */
 const SWIPE = window.MEEROR_SWIPE(PC);
-/* ---------- 精選的換卡與抽卡動效（js/picks.js） ---------- */
+/* ---------- 鏡面反光、漣漪與穿過鏡子（js/mirror.js） ---------- */
+const MIRROR = window.MEEROR_MIRROR(PC); PC.MIRROR = MIRROR;
+/* ---------- 精選的換卡、抽卡與起霧（js/picks.js、js/fog.js） ---------- */
 const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 
 /* ---------- 啟動 ---------- */

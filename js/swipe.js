@@ -8,7 +8,7 @@
  * 從「推薦」滑回來時停在最後一位，從「收藏」進來時停在第一位。
  * 聊天列表自己的分頁（全部、個人）和聊天室不加。
  * 不觸發的地方：螢幕左右邊緣（留給 Android 返回手勢）、拉桿、輸入框、可拖曳的項目、
- * 橫向卡片列（今日精選、大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
+ * 精選正在翻牌或起霧時的卡片（手指在擦霧）、橫向卡片列（今日精選、大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
  * ===================================================================== */
 window.MEEROR_SWIPE = function (C) {
   const { V, A, M, H, $, calm, go, ic } = C, EDGE = 28, START = 8, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,.cwrap,.hscroll,[data-drag]';
@@ -92,7 +92,7 @@ window.MEEROR_SWIPE = function (C) {
 
   const free = el => { for (let e = el; e && e !== view; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return false; return !el.closest(BUSY); };
   view.addEventListener('pointerdown', e => {
-    if (!e.isPrimary) { if (g) stop(false); return; } g = null; if (moving || V.sheet || performance.now() < (V.hold || 0) || e.pointerType === 'mouse' || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
+    if (!e.isPrimary) { if (g) stop(false); return; } g = null; if (moving || V.sheet || V.draw || (V.fog && e.target.closest('.mtop')) || performance.now() < (V.hold || 0) || e.pointerType === 'mouse' || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
     const p = page(); const row = p && p.row && e.target.closest(p.row); if (!p || !(row ? atEnd(row) || atStart(row) : free(e.target))) return; p.route = V.route; g = { p, row, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, t: e.timeStamp, v: 0, d: 0, on: false };
   });
   addEventListener('pointermove', e => {
