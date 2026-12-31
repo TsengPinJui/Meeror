@@ -1,8 +1,9 @@
 /* =====================================================================
- * 左右滑動切換同一頁裡的分頁：「我」、劇本庫，以及配對頁的「喜歡我」與「探索」。
+ * 左右滑動切換同一頁裡的分頁：「我」、劇本庫，以及配對頁的「推薦」、「喜歡我」與「探索」。
  * 手指往左滑到右邊的分頁，往右滑到左邊的分頁。切換一律呼叫原本點分頁的動作，
  * 所以未儲存的提醒、重新讀取都和點分頁相同。
- * 聊天（使用者說先不用）、精選、推薦和首頁不加。
+ * 在「推薦」滑動是整頁平移換分頁，不會略過或喜歡，那兩個動作只能用按鍵。
+ * 聊天（使用者說先不用）、精選和首頁不加。
  * 不觸發的地方：螢幕左右邊緣（留給 Android 返回手勢）、拉桿、輸入框、可拖曳的項目、
  * 橫向卡片列（大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
  * ===================================================================== */
@@ -12,7 +13,7 @@ window.MEEROR_SWIPE = function (C) {
   const PAGES = {
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs' }),
     scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true }),
-    match: () => !V.mview && ['likes', 'find'].includes(V.mmain) ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true } : null
+    match: () => !V.mview && V.mmain !== 'top' ? { tabs: ['rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };
   const view = $('#view'), next = (p, d) => p.tabs[p.tabs.indexOf(p.on) - Math.sign(d)] || '';
@@ -55,7 +56,7 @@ window.MEEROR_SWIPE = function (C) {
 
   const free = el => { for (let e = el; e && e !== view; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return false; return !el.closest(BUSY); };
   view.addEventListener('pointerdown', e => {
-    if (!e.isPrimary) { if (g) stop(false); return; } g = null; if (moving || V.sheet || e.pointerType === 'mouse' || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
+    if (!e.isPrimary) { if (g) stop(false); return; } g = null; if (moving || V.sheet || performance.now() < (V.hold || 0) || e.pointerType === 'mouse' || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
     const p = page(); if (!p || !free(e.target)) return; p.route = V.route; g = { p, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, t: e.timeStamp, v: 0, d: 0, on: false };
   });
   addEventListener('pointermove', e => {
