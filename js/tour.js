@@ -1,6 +1,6 @@
 /* =====================================================================
  * 新手引導。接在導覽頁（歡迎、打造 Persona、展開故事）後面，在真的畫面上逐一指出功能。
- * 主段：首頁、Persona（是什麼、匯入、個人資料、隱私）、配對、劇本。結束後到自己的 Twin。
+ * 主段：照導覽列順序，首頁、配對、劇本、我（Persona 是什麼、匯入、個人資料、隱私、卡片編輯）。結束後到自己的 Twin。
  * Twin 段：第一次進入自己的 Twin 聊天室時出現。主段被略過的那一次不接著播，下次進聊天室才出現。
  * 兩段各記在帳號的 onboarding.tour 與 onboarding.twin；訪客看過後註冊，不再自動播一次。
  * ===================================================================== */
@@ -9,6 +9,8 @@ window.MEEROR_TOUR = function (C) {
   /* [頁面, 目標, 標題, 說明, 「我」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
   const MAIN = [
     ['home', '.quick', '從首頁開始', '今日精選和常用功能都在這裡。這排入口可以自己換，也能調整順序。'],
+    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方的卡片和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。上方還有精選、喜歡我和探索。'],
+    ['scripts', '.pgate', '一起走進故事', '用劇本匹配找玩伴，或開房間找朋友。想一個人玩，上面有單人劇本。'],
     ['persona', '.holo', 'Persona 和 Twin', 'Persona 是 AI 對你的理解，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
     ['persona', '.pswcard', 'Persona 只給 AI 用', '這段由 AI 整理，全文只有你看得到，不能直接修改。想補充時，點對話框圖示去和 Twin 聊聊，或匯入更多資料。', 'overview'],
     ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],
@@ -16,9 +18,7 @@ window.MEEROR_TOUR = function (C) {
     ['persona', '.legend', '隱私權限', '每一項都能設為公開、僅 Twin 可用或完全私人。一開始只公開最基本的資料，隨時可以改。', 'detail'],
     ['persona', '#pt-card', '換你打開看看', '點亮起來的「卡片編輯」，看看別人眼中的你。', 'overview', { tap: 'card', label: '打開卡片編輯' }],
     ['persona', '.cardme .pic', '這是別人看到的你', '卡片裡是你的照片和個人簡介。點一下就能改，修改會先存成草稿，按「公開」後別人才看得到。', 'card'],
-    ['persona', '.cwand', '一鍵生成卡片', '魔法棒會依你公開的資料和風格寫好草稿。不滿意可以復原，也可以自己再改。', 'card'],
-    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方的卡片和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。上方還有精選、喜歡我和探索。'],
-    ['scripts', '.pgate', '一起走進故事', '用劇本匹配找玩伴，或開房間找朋友。想一個人玩，上面有單人劇本。']
+    ['persona', '.cwand', '一鍵生成卡片', '魔法棒會依你公開的資料和風格寫好草稿。不滿意可以復原，也可以自己再改。', 'card']
   ];
   const TWIN = [
     ['chatroom', '.composer', '和你的 Twin 對話', '想到什麼都可以告訴它。不知道聊什麼，就點它給的回覆。'],
@@ -26,7 +26,7 @@ window.MEEROR_TOUR = function (C) {
     ['chatroom', '.chead', '它可以替你聊天', '剛配對到新對象時，它會先幫你開場。每間聊天室都能換你接手，也可以全部關閉，由你選擇。'],
     ['chatroom', '.chead .tname', '風格和權限都能調整', '到「我」的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
   ];
-  const PARTS = [['home', '首頁'], ['persona', '我'], ['match', '配對'], ['scripts', '劇本'], ['chatroom', 'Twin']];
+  const PARTS = [['home', '首頁'], ['match', '配對'], ['scripts', '劇本'], ['persona', '我'], ['chatroom', 'Twin']];
   /* hush：主段剛被略過，這次進聊天室先不打擾；force：從設定重看時接著播 Twin 段 */
   let STEPS = MAIN, from = 'home', then = null, box = null, i = 0, wait = 0, back = null, busy = false, hush = 0, force = false;
   const guest = () => S.user && S.user.email === 'guest@local', keyOf = k => k === 'twin' ? KEY + '.twin' : KEY;

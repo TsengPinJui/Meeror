@@ -69,7 +69,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | interests.get / save | /interests | Onboarding 偏好 |
 | onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 新手引導 → 自己的 Twin 聊天室（可直接前往首頁） |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
-| home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS`，預設為 pmatch、ideal、likes、twin。新功能適合從首頁進入時加在這裡，不改預設 |
+| home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS`，依類型分成交友配對、劇本、AI Twin、我、聊天、通知六組。功能改名或搬家時只改名稱與連結，代號不變，使用者選過的入口才會保留。預設為 pmatch、ideal、likes、twin。新功能適合從首頁進入時加在這裡，不改預設 |
 | match.list / act | GET /match/recommendations、POST /match/:id/:action | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜save`，回傳 `{ status: liked｜matched｜passed｜saved｜unsaved, match? }` |
 | match.deck / nextDeck / undo | GET、POST /match/deck、POST /match/deck/undo | 一組最多 10 位：`{ cards, done: [{ user, action, status }], more, passed }`，`more` 是這一組以外還有幾位。nextDeck 換一組，多回傳 `{ changed, left }`。undo 撤銷這一組的上一個動作，配對成功的要拒絕。從推薦頁送出的 act 帶 `{ from: 'deck' }` |
 | match.daily / explore | GET /match/daily?day=、GET /match/explore | 精選對象，首頁與配對頁共用，最多 3 位：`{ day, none, items: [{ user, status: none｜liked｜matched }] }`，`none` 表示沒有人選。`day` 是使用者當地日期，正式後端要用使用者時區核對。explore 回傳目前可以出現的人，依相容度排序 |
@@ -174,7 +174,8 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 首頁今日精選：自訂入口上方，預設 6 張一起輪播，精選對象在前、精選劇本在後；標題旁可以只看其中一類，再點一次取消。自動輪播，也能用手滑動或點下方的點。精選對象和配對頁的精選是同一份名單，點進去開啟那個人的完整卡片。精選劇本暫定為劇本庫推薦順序的前 3 本。
 - 配對推薦：完整版面，一次一位，每組 10 位。照片滿版在上，內容往下捲動，略過、收藏、喜歡三個按鍵直接懸浮在內容上，後面沒有底色，反悔與刷新在照片右上角，按下後都先確認才執行。畫面不顯示剩幾位、共幾位或進度。只用按鍵選擇，沒有左右滑動。順序是照片 1、最近、條件摘要、基本資訊、興趣、喜歡的劇本類型、個人簡介、破冰話題（位置暫定）、個人標籤與其他、照片 2 以後、對方公開的理想型、推薦依據，由 `js/card.js` 決定，和卡片編輯共用。條件摘要只顯示必要與加分各符合幾項和幾項未知，點開才列出每一項。暫定：同一組內可以連續反悔，配對成功後不能反悔；中途刷新時沒看的人排到後面再出現；不足 10 位時有幾位顯示幾位；理想型改變後重新發一組；沒有次數或時間限制。
 - 共同興趣（`shared` 條件）：可設為必要或加分，暫定至少一項相同就算符合。只用雙方公開的興趣比對，任一方沒有公開就是「未知」。
-- 配對頁分頁：精選、推薦、喜歡我、探索，每次從導覽列進入都先到推薦，不記住上次的分頁。精選橫向滑動，一個畫面完整 1 張加下一張一部分；喜歡我是 2×2 方格；探索是直向條列，一個畫面 2 個完整加第 3 個一部分。三處都點進同一張完整卡片，再用略過、收藏、喜歡選擇。
+- 導覽列順序：首頁、配對、劇本、聊天、我。新手引導照同樣的順序介紹。
+- 配對頁分頁：精選、推薦、喜歡我、探索，每次從導覽列進入都先到推薦，不記住上次的分頁（「我」同樣一律先到 Persona）。精選橫向滑動，一個畫面完整 1 張加下一張一部分；喜歡我是 2×2 方格；探索是直向條列，一個畫面 2 個完整加第 3 個一部分。三處都點進同一張完整卡片，再用略過、收藏、喜歡選擇。
 - 精選與推薦：精選是目前沒有配對失敗的相容度前 3 名，推薦從第 4 名開始；其他人不到 10 位時，前 3 名才會補在推薦最後面。略過一位就由下一名補上；當天喜歡或配對成功的人留到當天結束並標示（暫定）。探索列出所有目前可以出現的人，依相容度排序（暫定），可以和精選、推薦重複。
 - 配對失敗：任一方按略過就算，滿 7 日可以再出現在精選、推薦或探索，再略過就重新計時。已喜歡、對方還沒回應是等待中，不算失敗。封鎖、檢舉或已註銷的人不再出現。我喜歡的人略過我時，也從對方略過起算 7 日：這段時間維持「已喜歡」，滿 7 日後那次喜歡失效，可以重新選擇。被略過不主動通知，後端也不回傳略過紀錄（模擬資料的 `passesIn`）。
 - 喜歡我的 `kind`：`like` 是按喜歡，`flower` 保留給送花。**送花未開發**，價格與扣點未定案。
