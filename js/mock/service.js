@@ -425,6 +425,7 @@ window.MockApi = (function () {
           license_policy: LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(cap.effective_license))], publication_status: 'draft', share_permission: !!d.share && cap.share, created_at: new Date().toISOString() };
         db.works = db.works.filter(x => x.id !== w.id); db.works.unshift(w); save(); return present(w);
       },
+      async markPlayed(id) { (db.played = db.played || {})[id] = new Date().toISOString(); save(); return true; },
       async recordPlay(d) { const w = need(d.script_id, 'play'); db.sessions.push({ id: 'ps' + Date.now().toString(36) + rnd(1000), script_id: w.id, script_version_id: w.id + '@1', status: 'completed', ended_by: d.ended_by, end: d.end || '', picks: clone(d.picks || []), started_at: d.started_at, completed_at: new Date().toISOString() }); save(); return { ok: true }; },
       /* 修改作品內容或授權；授權與分享會被限制在上游允許的範圍內 */
       async update(id, d) {
@@ -471,6 +472,12 @@ window.MockApi = (function () {
     },
     rooms: {
       ...play.rooms,
+      /* 開始玩過的劇本，包含還沒玩完的；最近玩的在前 */
+      async played() {
+        const m = {}; Object.entries(db.played || {}).forEach(([id, at]) => { m[id] = { script_id: id, done: false, at }; });
+        db.sessions.forEach(x => { const o = m[x.script_id] || (m[x.script_id] = { script_id: x.script_id, done: false, at: '' }), at = x.completed_at || x.started_at || ''; if (x.status === 'completed') o.done = true; if (at > o.at) o.at = at; });
+        return Object.values(m).filter(o => { const w = work(o.script_id); return w && w.publication_status !== 'draft'; }).sort((a, b) => b.at.localeCompare(a.at));
+      },
       async history() { return db.sessions.filter(x => x.status === 'completed').map(x => ({ id: x.id, script_id: x.script_id, end: x.end || '', picks: clone(x.picks || []), completed_at: x.completed_at })).reverse(); },
       async saveMemory(roomId, summary) { db.memories.push(Object.assign({ id: 'mem' + Date.now(), at: new Date().toISOString() }, summary)); save(); return true; },
       async memories() { return db.memories.map((m, i) => { const w = work(m.script); return Object.assign({ id: 'old' + i, title: w ? w.title : '已移除的劇本' }, clone(m)); }).reverse(); },

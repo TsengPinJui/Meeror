@@ -72,7 +72,7 @@
     },
     twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
-    onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, hidden? }；沒有紀錄回傳 null
+    onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, tour?: done｜skipped, hidden? }；沒有紀錄回傳 null
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue'),
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {
@@ -88,6 +88,7 @@
       get: id => req('GET', '/scripts/' + encodeURIComponent(id)),
       lineage: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/lineage'),   // { script, ancestors, derivatives }
       adopt: d => req('POST', '/scripts/adopt', d),                                 // AI 劇本正式生成後放進「我的創作」，內容由 studio 保存
+      markPlayed: id => req('POST', '/me/played', { script_id: id }),              // AI 劇本開始遊玩時記一筆，給「我玩過」用
       recordPlay: d => req('POST', '/me/stories', d),                              // AI 劇本玩到結束：{ script_id, end, picks }，取得評價資格
       update: (id, d) => req('PATCH', '/scripts/' + encodeURIComponent(id), d),
       publish: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/publish'),
@@ -131,6 +132,7 @@
       requestTakeover: roomId => req('POST', '/rooms/' + roomId + '/takeover'),
       decideTakeover: (roomId, userId, ok) => req('POST', '/rooms/' + roomId + '/takeover/' + encodeURIComponent(userId), { approve: ok }),   // 只有房主
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
+      played: () => req('GET', '/me/played'),   // 開始玩過的劇本，含還沒玩完的：[{ script_id, done, at }]，最近的在前
       history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
       requestEnd: roomId => req('POST', '/rooms/' + roomId + '/end-requests'), cancelEnd: roomId => req('DELETE', '/rooms/' + roomId + '/end-requests'),   // 等對方回覆後回傳 { agreed, by }
       finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄與 mate。雙人的 player 必須先經過雙方同意

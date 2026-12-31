@@ -988,3 +988,20 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 @keyframes fill{from{background-size:0% 100%;color:#fff}}
 @keyframes lost{from{opacity:1}}
 .tale #rate+#mrate{margin-top:0;border-top:0}#pm-list>.note{margin:0 0 8px}
+
+/* 背景音樂開關與新手導覽 */
+.mus[aria-pressed=false]{opacity:.55}
+.tour{position:absolute;inset:0;z-index:55;overflow:hidden}
+.tspot{position:absolute;border-radius:18px;box-shadow:0 0 0 2px #fff,0 0 0 9999px rgba(8,10,18,.74);pointer-events:none}
+.tcard{position:absolute;left:16px;right:16px;max-width:420px;margin:0 auto;padding:14px 18px 16px;border-radius:18px;background:#fff;color:#10131c;outline:none}
+.tcard h2{font-size:20px;margin:8px 0 6px}.tcard p{line-height:1.65}.tcard p+p{margin-top:6px}.tcard .mute{color:#5a6377}
+.tcard .btn{min-height:44px}.tcard .btn.ghost{background:#eef1f7;color:#10131c;border:0}.tbtn{margin-top:14px}
+.tskip{min-height:44px;margin:-8px -6px -8px 0;padding:0 6px;border:0;background:none;color:#5a6377;font:inherit;font-size:14px}
+.tcard button:focus-visible{outline:2px solid #1f5fc4;outline-offset:2px}
+/* 劇本庫分頁：五個項目排在同一列，放不下時「類型」只留箭頭，點按範圍不變小 */
+.tale .tabs:has(.tmore){justify-content:space-between;gap:12px}.tale .tabs .tmore{min-width:44px}
+.tabs .tl{display:contents}.tabs .tfav{min-width:44px}.tabs .tfav svg{width:22px;height:22px}.tabs .tfav.on svg{fill:currentColor}.tale .tabs .tfav.on{color:#ff6b8a}.tale .tabs .tmore.set{color:#fff}
+.tabs.tight .tmore span{display:none}.tale .tabs.tight .tmore{position:sticky;right:0;background:#0b0d12}.tabs.tight .tmore svg{width:20px;height:20px}
+.tfilter{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tfilter button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:none;color:#fff;font:inherit;font-size:14px}.tfilter svg{width:16px;height:16px;color:var(--dmute)}
+.fav[aria-pressed="true"] svg{fill:currentColor}
