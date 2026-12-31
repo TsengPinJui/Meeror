@@ -174,7 +174,7 @@ const DARK = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 
 /* 劇本世界有自己的視覺：紙白文字、明體標題、不用藍紫光暈 */
 const TALE = { aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, scripts: 1, room: 1, summary: 1 };
 const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && ['ideal', 'card'].includes(V.ptab));
-const NAV = [['home', '首頁', 'home'], ['match', '配對', 'heart'], ['scripts', '劇本', 'clap'], ['chat', '聊天', 'chat'], ['persona', '我', 'user']];
+const NAV = [['home', '首頁', 'home'], ['scripts', '劇本', 'clap'], ['match', '配對', 'heart'], ['chat', '聊天', 'chat'], ['persona', '我', 'user']];
 let lastRoute = null, lastTab = null, shown = null;
 function render() {
   const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
