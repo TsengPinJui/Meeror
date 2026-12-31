@@ -773,7 +773,7 @@ function condPanel(c) {
 function deckCard(c) {
   const ex = S.match ? S.match.excludedCount : 0, me = c.conditions.iFitThem;
   return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, genres: S.profile.genres || [], mark: condMark(c), cond: condPanel(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
-    badge: `<span class="compat">${ic('twin')}相容度 ${c.score}%</span>`,
+    badge: `<span class="compat">相容度 ${c.score}%</span>`,
     foot: `<section class="csec"><h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <p class="note" style="margin-top:10px">相容度同時看對方符合你多少、你符合對方多少，再加上兩人公開的個人簡介。簡介目前用關鍵字和標籤比對，沒有使用 AI。必要條件的影響比加分條件大，未知的不列入計算。任何人沒公開的條件也會計入，但不會說明內容。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</section>` });
 }
