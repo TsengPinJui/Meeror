@@ -476,7 +476,6 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .mperson .pic>img,.pic2>img{display:block;width:100%;height:auto;min-height:75cqw;max-height:133.34cqw;object-fit:cover;pointer-events:none}
 .mperson .ov{position:absolute;left:0;right:0;bottom:0;padding:36px 20px 12px;color:#fff;background:linear-gradient(0deg,rgba(8,10,18,.78),rgba(8,10,18,0))}
 .mperson .ov h2{font-size:26px;font-weight:700}
-.mperson .ov h2 span{font-weight:400;font-size:22px}
 .ov .on{display:inline-block;width:11px;height:11px;margin-left:8px;border-radius:50%;background:#5fd69a}
 .loc{display:flex;align-items:center;gap:6px;font-size:15px}
 .loc svg{width:17px;height:17px}

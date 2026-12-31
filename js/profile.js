@@ -77,7 +77,7 @@ window.MEEROR_PROFILE = function (C) {
   const liked = () => { const l = ((S.interests || {}).picks || []).flatMap(k => R.STORY_GENRES[k] || []); return R.GENRES.filter(x => l.includes(x)); };
   const swBtn = (on, name, a, v) => `<button type="button" class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${name}" data-a="${a}" ${v ? `data-v="${v}"` : ''}></button>`;
   const card = () => {
-    const c = V.pc, d = c.d, p = R.publicProfile('me', { ...tidy(d), own: true }, S.persona), n = d.photos.length, v = k => (p.basics.find(b => b.id === k) || {}).value;
+    const c = V.pc, d = c.d, p = R.publicProfile('me', { ...tidy(d), own: true }, S.persona), n = d.photos.length;
     const wrap = (k, html) => {
       if (k === 'cond') return html; const [name, none, edit] = EDIT[k], drafted = k === 'bio' && p.bio_draft || k === 'topics' && p.topics_draft;
       if (c.open === k && edit) return `<section class="ced on" aria-label="編輯${name}">${edit(d)}${done}</section>`;
@@ -89,7 +89,7 @@ window.MEEROR_PROFILE = function (C) {
       mark: `<span class="cmark" aria-hidden="true"><span>${C.cicon('yes')}<b>條件</b></span></span>`,
       cond: '<div class="cond cphold"><b>符合幾項條件</b><p class="use">對方會在照片右下角看到你符合幾項，點開看明細。依對方的理想型計算，不能編輯。</p></div>',
       foot: '<div class="cond cphold"><b>推薦依據</b><p class="use">示意區塊。對方會在這裡看到為什麼推薦你，由系統依雙方的理想型計算，不能編輯。</p></div>',
-      over: `<button class="cpick" data-a="cePhoto" aria-label="編輯照片與暱稱，目前 ${n} 張照片">${ic('photo')}照片 ${n}/${L.photos}</button><button class="ov" data-a="cePhoto" aria-label="編輯暱稱與照片"><h2>${esc(p.nickname || '還沒填暱稱')} <span>${esc(v('age') || '')}</span>${ic('edit')}</h2><span class="loc">${ic('pin')}${esc([v('city'), v('job')].filter(Boolean).join('・') || '未提供地區')}</span></button>` })}
+      over: `<button class="cpick" data-a="cePhoto" aria-label="編輯照片與暱稱，目前 ${n} 張照片">${ic('photo')}照片 ${n}/${L.photos}</button><button class="ov" data-a="cePhoto" aria-label="編輯暱稱與照片"><h2>${esc(p.nickname || '還沒填暱稱')}${ic('edit')}</h2></button>` })}
     ${c.open ? '' : `<div class="cwand">${c.undo ? `<button class="btn sm wundo" data-a="ceUndo">${ic('undo')}復原生成前</button>` : ''}<button class="wandb" data-a="ceWand" aria-label="一鍵生成卡片" title="一鍵生成" ${c.busy ? 'disabled aria-busy="true"' : ''}>${ic('wand')}</button></div>`}`;
   };
   const view = () => { if (!V.pc) fresh(); return card(); };

@@ -25,14 +25,14 @@ window.MEEROR_CARD = function (C) {
     return `<h3>理想型</h3>${fit ? '<p class="note">圖示是你符不符合，只用你公開的資料比對。</p>' : ''}<div class="pideal">${set('必要條件', true)}${set('加分條件', false)}</div>`;
   };
   function view(p, o = {}) {
-    const ph = photosOf(p), v = k => (p.basics.find(b => b.id === k) || {}).value, wrap = o.wrap || ((k, h) => h ? `<section class="csec">${h}</section>` : '');
+    const ph = photosOf(p), wrap = o.wrap || ((k, h) => h ? `<section class="csec">${h}</section>` : '');
     const parts = {
       cond: o.cond || '', recent: p.recent ? PROFILE.now({ recent: p.recent }) : '', basics: basics(p), interests: interests(p, o.common || []), genres: genres(p, o.genres || []),
       bio: `<h3>個人簡介</h3><p class="pbio">${esc(p.bio || '還沒有填寫簡介')}</p>`, topics: (p.topics || []).length ? PROFILE.now({ topics: p.topics }) : '',
       tags: p.tags.length ? `<h3>個人標籤</h3>${PROFILE.chips(p.tags)}` : '', extras: p.extras.map(x => `<h3>${esc(x.label)}</h3><p>${esc(x.value)}</p>`).join(''),
       photos: ph.length > 1 ? `<div class="pmore">${ph.slice(1).map((a, i) => `<div class="pic2">${shot(a, p.nickname, i + 1)}</div>`).join('')}</div>` : '', ideal: ideal(p, o.fit)
     };
-    const over = o.over == null ? `<div class="ov"><h2>${esc(p.nickname)} <span>${esc(v('age') || '')}</span>${p.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2><span class="loc">${ic('pin')}${esc([v('city'), v('job')].filter(Boolean).join('・') || '未提供地區')}</span></div>` : o.over;
+    const over = o.over == null ? `<div class="ov"><h2>${esc(p.nickname)}${p.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2></div>` : o.over;
     return `<article class="mperson ${o.cls || ''}" ${o.id ? `data-id="${esc(o.id)}"` : ''} aria-label="${esc(o.label || p.nickname)}"><div class="pic">${shot(ph[0], p.nickname, 0)}${o.badge || ''}${over}${o.mark || ''}</div>
       <div class="in">${Object.keys(parts).map(k => wrap(k, parts[k])).join('')}${o.foot || ''}</div></article>`;
   }
