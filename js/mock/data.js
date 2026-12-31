@@ -176,13 +176,13 @@ window.MOCK_DATA = {
 
   /* 共用場景圖片庫（規格書 16.3 欄位）。asset_uri 先指向原型內建向量圖 */
   sceneLibrary: [
-    { scene_asset_id: 'SC001', name: '星港夜空', category: '太空', time_of_day: '夜晚', weather: '晴朗', mood: '浪漫', genre_tags: ['科幻', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/space', usage_rights: '原型內建原創向量圖，正式上線前需替換為有商用授權素材' },
-    { scene_asset_id: 'SC002', name: '霧中老街', category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '神秘', genre_tags: ['懸疑', '推理'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/fogcity', usage_rights: '原型內建原創向量圖' },
-    { scene_asset_id: 'SC003', name: '黃昏森林', category: '森林', time_of_day: '黃昏', weather: '晴朗', mood: '溫馨', genre_tags: ['奇幻', '冒險', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/forest', usage_rights: '原型內建原創向量圖' },
-    { scene_asset_id: 'SC004', name: '黎明海邊', category: '海邊', time_of_day: '黎明', weather: '晴朗', mood: '浪漫', genre_tags: ['日常', '青春', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/sea', usage_rights: '原型內建原創向量圖' },
-    { scene_asset_id: 'SC005', name: '古老神殿', category: '神殿', time_of_day: '夜晚', weather: '晴朗', mood: '危險', genre_tags: ['奇幻', '冒險'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/temple', usage_rights: '原型內建原創向量圖' },
-    { scene_asset_id: 'SC006', name: '暖燈室內', category: '室內', time_of_day: '夜晚', weather: '晴朗', mood: '溫馨', genre_tags: ['日常', '懸疑', '療癒'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/room', usage_rights: '原型內建原創向量圖' },
-    { scene_asset_id: 'SC007', name: '星雲深處', category: '太空', time_of_day: '夜晚', weather: '晴朗', mood: '緊張', genre_tags: ['科幻'], visual_style: 'meeror-vector-01', aspect_ratio: '16:9', asset_uri: 'mock://scene/nebula', usage_rights: '原型內建原創向量圖' }
+    { scene_asset_id: 'SC001', name: '星港夜空', category: '太空', time_of_day: '夜晚', weather: '晴朗', mood: '浪漫', genre_tags: ['科幻', '療癒'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/space', usage_rights: '原型內建原創圖，正式上線前需替換為有商用授權素材' },
+    { scene_asset_id: 'SC002', name: '霧中老街', category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '神秘', genre_tags: ['懸疑', '推理'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/fogcity', usage_rights: '原型內建原創圖' },
+    { scene_asset_id: 'SC003', name: '黃昏森林', category: '森林', time_of_day: '黃昏', weather: '晴朗', mood: '溫馨', genre_tags: ['奇幻', '冒險', '療癒'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/forest', usage_rights: '原型內建原創圖' },
+    { scene_asset_id: 'SC004', name: '黎明海邊', category: '海邊', time_of_day: '黎明', weather: '晴朗', mood: '浪漫', genre_tags: ['日常', '青春', '療癒'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/sea', usage_rights: '原型內建原創圖' },
+    { scene_asset_id: 'SC005', name: '古老神殿', category: '神殿', time_of_day: '夜晚', weather: '晴朗', mood: '危險', genre_tags: ['奇幻', '冒險'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/temple', usage_rights: '原型內建原創圖' },
+    { scene_asset_id: 'SC006', name: '暖燈室內', category: '室內', time_of_day: '夜晚', weather: '晴朗', mood: '溫馨', genre_tags: ['日常', '懸疑', '療癒'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/room', usage_rights: '原型內建原創圖' },
+    { scene_asset_id: 'SC007', name: '星雲深處', category: '太空', time_of_day: '夜晚', weather: '晴朗', mood: '緊張', genre_tags: ['科幻'], visual_style: 'meeror-paint-01', aspect_ratio: '2:3', asset_uri: 'mock://scene/nebula', usage_rights: '原型內建原創圖' }
   ],
   /* 找不到精確素材時，依題材回退的預設背景 */
   genreDefaults: { '科幻': 'SC007', '懸疑': 'SC002', '推理': 'SC002', '奇幻': 'SC005', '冒險': 'SC003', '日常': 'SC006', '青春': 'SC004', '療癒': 'SC004' },
