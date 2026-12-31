@@ -9,7 +9,9 @@
  * 橫向卡片列（大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
  * ===================================================================== */
 window.MEEROR_SWIPE = function (C) {
-  const { V, A, M, H, $, calm } = C, EDGE = 28, START = 10, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,.cwrap,.hscroll,[data-drag]';
+  const { V, A, M, H, $, calm } = C, EDGE = 28, START = 8, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,.cwrap,.hscroll,[data-drag]';
+  /* 手感：FAR 滑過畫面寬度的比例、FLICK 甩的速度（px/ms），達到其中一個就換頁；END 到底時跟著手指的比例 */
+  const FAR = .16, FLICK = .22, END = .35;
   /* tabs：這一頁的分頁順序；on：現在在哪一個；to：切換的動作；ok：可不可以從這裡滑過去 */
   const PAGES = {
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs' }),
@@ -43,7 +45,7 @@ window.MEEROR_SWIPE = function (C) {
       if (done) { if (n && p.top) show(n); const r = n && n.row && s > 0 && view.querySelector(n.row); if (r) r.scrollLeft = r.scrollWidth; return H.play('tick'); } enter = null; if (a && b && p.bar !== '.mtabs') { b.classList.remove('on'); a.classList.add('on'); }   // 被攔下，例如理想型還沒儲存
       if (calm()) paint(p, 0); else glide(p, s * W, 0, 240);
     };
-    if (calm()) return turn(); glide(p, d, s * W, 130, turn);
+    if (calm()) return turn(); glide(p, d, s * W, 110, turn);
   }
   /* 劇本庫下半部每個分頁都一樣，分頁列已經捲出畫面時回到上面，才看得到換了什麼 */
   const show = p => { const b = view.querySelector(p.bar); if (b && b.getBoundingClientRect().top < view.getBoundingClientRect().top) view.scrollTop = 0; };
@@ -69,13 +71,13 @@ window.MEEROR_SWIPE = function (C) {
   });
   addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.id) return; const x = e.clientX - g.x, y = e.clientY - g.y;
-    if (!g.on) { if (Math.hypot(x, y) < START) return; if (Math.abs(x) < Math.abs(y) * 1.3 || (g.row && x > 0)) { g = null; return; } g.on = true; g.x += Math.sign(x) * START; }
+    if (!g.on) { if (Math.hypot(x, y) < START) return; if (Math.abs(x) < Math.abs(y) * 1.3 || (g.row && x > 0)) { g = null; return; } g.on = true; }
     const dt = Math.max(1, e.timeStamp - g.t); g.v = .6 * (e.clientX - g.lx) / dt + .4 * g.v; g.lx = e.clientX; g.t = e.timeStamp;
-    const d = e.clientX - g.x; g.d = d && next(g.p, d) ? d : Math.sign(d) * Math.min(36, Math.abs(d) * .22); paint(g.p, g.d);
+    const d = e.clientX - g.x; g.d = d && next(g.p, d) ? d : Math.sign(d) * Math.min(56, Math.abs(d) * END); paint(g.p, g.d);
   });
   function stop(up, at) {
     const o = g; g = null; if (!o || !o.on) return; mute = performance.now() + 350; const { p, d } = o, v = at - o.t > 90 ? 0 : o.v;
-    if (up && !V.sheet && d && next(p, d) && v * d >= 0 && (Math.abs(d) > view.clientWidth * .28 || (Math.abs(v) > .45 && Math.abs(d) > 24))) return leave(p, d);
+    if (up && !V.sheet && d && next(p, d) && v * Math.sign(d) > -.1 && (Math.abs(d) > view.clientWidth * FAR || (Math.abs(v) > FLICK && Math.abs(d) > 16))) return leave(p, d);
     if (calm() || !d) paint(p, 0); else glide(p, d, 0, 220);
   }
   addEventListener('pointerup', e => { if (g && e.pointerId === g.id) stop(true, e.timeStamp); });
