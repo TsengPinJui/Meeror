@@ -983,8 +983,8 @@ VIEWS.summary = () => {
   <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
    ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次共玩了 ${R.picks.length} 輪，其中 <b style="color:#fff">${same}</b> 次意見一致。</p>` : ''}
    ${STORIES.keepBox(R.sid)}
+   ${R.mate ? `<div class="rcard"><div id="frow">${FRIENDS.row(R)}</div><div id="mrate">${mateForm()}</div></div>` : ''}
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
-   ${R.mate ? `<div class="rcard" id="mrate">${mateForm()}</div>` : ''}
    ${R.picks.length ? `<div class="sec" style="margin:22px 0 6px"><h2>${duo ? '你們的選擇' : '這次的選擇'}</h2></div>` : ''}
    ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 輪</p><div class="cmp">
       <div class="${p.others.length && p.others.every(o => o.idx === p.me) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? '逾時，沒有選擇' : esc(p.texts[p.me])}</div>
@@ -992,7 +992,7 @@ VIEWS.summary = () => {
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}
    <div class="sec" style="margin:24px 0 8px"><h2>可以聊聊的問題</h2></div>
    <ul class="talkq">${(R.story.questions || []).map(q => `<li>${esc(q)}</li>`).join('')}</ul>
-   <div class="stack" style="margin-top:22px">${R.partner ? `<button class="btn block" data-a="inviteFrom" data-v="${esc(R.partner)}|${R.hue}|chat">${ic('chat')}和${esc(R.partner)}繼續聊</button>` : ''}<div class="row pair"><button class="btn glass grow" data-a="saveMemory">${ic('star')}收藏共同經歷</button><button class="btn glass grow" data-a="go" data-v="scripts">再玩一本</button></div></div>
+   <div class="stack" style="margin-top:22px"><div class="row pair"><button class="btn glass grow" data-a="saveMemory">${ic('star')}收藏共同經歷</button><button class="btn glass grow" data-a="go" data-v="scripts">再玩一本</button></div></div>
    <p class="note" style="margin-top:14px">遊玩紀錄預設不公開。直接離開不會被當成不喜歡，也可以在設定關閉依劇本行為的個人化推薦。</p></div></div>`;
 };
 
@@ -1006,7 +1006,7 @@ const rateForm = () => { const r = V.rate; return r.done ? `<div class="row betw
     <label class="f" for="rv-t">想說的話（選填）</label><textarea class="inp" id="rv-t" data-i="rateText" maxlength="500" placeholder="評論會公開，請避免透露結局">${esc(r.t)}</textarea>
     <button class="btn block" type="submit" style="margin-top:12px">${r.had ? '更新評價' : '送出評價'}</button>` : '<p class="note">點星星評分，也可以直接略過。</p>'}</form>`; };
 /* 給同伴的評分，和劇本評價分開 */
-const mateForm = () => { const R = V.sum, m = R.mate; return `<b class="rh">和${esc(m.name)}一起玩得如何？</b><div class="stars big" role="radiogroup" aria-label="給${esc(m.name)}的評分">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${m.stars === n}" aria-label="${n} 顆星" class="${n <= m.stars ? 'on' : ''}" data-a="mateStar" data-v="${n}">${ic(n <= m.stars ? 'starf' : 'star')}</button>`).join('')}</div><p class="note" role="status">${m.stars ? '已送出，可以再點一次修改。' : '會計入對方的玩家評分，只顯示平均，不顯示是誰評的。可以略過。'}</p>`; };
+const mateForm = () => { const R = V.sum, m = R.mate; return `<b class="rh">一起玩得如何？</b><div class="stars big" role="radiogroup" aria-label="給${esc(m.name)}的評分">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${m.stars === n}" aria-label="${n} 顆星" class="${n <= m.stars ? 'on' : ''}" data-a="mateStar" data-v="${n}">${ic(n <= m.stars ? 'starf' : 'star')}</button>`).join('')}</div><p class="note" role="status">${m.stars ? '已送出，可以再點一次修改。' : '會計入對方的玩家評分，只顯示平均，不顯示是誰評的。可以略過。'}</p>`; };
 const paintRate = () => { const el = $('#rate'); if (el) el.innerHTML = rateForm(); };
 const dayOf = t => String(t).slice(0, 10).replace(/-/g, '/');
 VIEWS.reviews = () => {
@@ -1170,7 +1170,7 @@ const SHEETS = {
       <button class="btn block" style="margin-top:20px" data-a="closeSheet">完成</button>`;
   },
   chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="twinSet">${ic('twin')}Twin 設定</button><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="recChat">${ic('clock')}聊天紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,
-  notes: () => `<h3>通知</h3>${S.notes.map(n => `<div class="feed">${av('通', 220, 40, n.ai ? 'ai' : 'bell')}<span class="grow">${esc(n.t)}<br><span class="small mute">${esc(n.time)}</span></span></div>`).join('')}<p class="note" style="margin-top:10px">鏡伴不會用倒數或連續登入催促你回覆。</p>`,
+  notes: () => `<h3>通知</h3>${S.notes.map(n => n.friend ? FRIENDS.note(n) : `<div class="feed">${av('通', 220, 40, n.ai ? 'ai' : 'bell')}<span class="grow">${esc(n.t)}<br><span class="small mute">${esc(n.time)}</span></span></div>`).join('')}<p class="note" style="margin-top:10px">鏡伴不會用倒數或連續登入催促你回覆。</p>`,
   editField: s => {
     const f = field(s.id);
     return `<h3>編輯${esc(f.label)}</h3><form data-s="field" data-v="${f.id}" class="stack">
@@ -1965,6 +1965,7 @@ const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
 const CARD = window.MEEROR_CARD(Object.assign(PC, { cicon, traitIcon: t => TRAIT_IC[t] || 'star' })); PC.CARD = CARD;
+const FRIENDS = window.MEEROR_FRIENDS(PC); PC.FRIENDS = FRIENDS;
 const TOUR = window.MEEROR_TOUR(PC);
 
 /* ---------- 啟動 ---------- */

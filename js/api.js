@@ -8,6 +8,7 @@
  * 即時事件（Api.realtime.subscribe）使用的頻道：
  *   chat:<chatId>        → { type:'message', msg } / { type:'typing' }
  *                          { type:'invite', invite_id, status, room_id }
+ *   friends              → { type:'accepted'|'received', user_id, name }               （被略過時不推播）
  *   lobby:<roomId>       → { type:'joined'|'confirmed'|'start', room }          （等待畫面）
  *   room:<roomId>        → { type:'vote', vote }                                （發起、票數、結束）
  *                          { type:'comment', channel, from, by, text }
@@ -188,6 +189,13 @@
       twinAll: on => req('PUT', '/chats/twin-mode', { on }),                         // 所有個人聊天室一起改成 watch 或 takeover
       twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 新手引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
+    },
+    /* 玩完後加朋友：雙方都同意才成為朋友並開啟聊天室。伺服器只認一起玩到結束的完成紀錄 */
+    friends: {
+      mate: sessionId => req('GET', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner'),           // { user_id, name, hue, status: none｜sent｜received｜friend｜unavailable, card }。被拒絕時仍回傳 sent
+      add: sessionId => req('POST', '/friends/requests', { session_id: sessionId }),                           // 對方已經邀請我時，直接成為朋友。回傳 { status }
+      respond: (userId, accept) => req('POST', '/friends/requests/' + encodeURIComponent(userId), { accept }),   // 略過時不通知對方
+      card: (userId, sessionId) => req('GET', '/friends/' + encodeURIComponent(userId) + '/card?session=' + encodeURIComponent(sessionId || ''))   // 只含公開資料；要一起玩過或對方正在邀請我
     },
     safety: {
       listBlocked: () => req('GET', '/safety/blocks'),

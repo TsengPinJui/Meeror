@@ -53,7 +53,7 @@ window.MEEROR_MOTION = (function () {
   }
 
   /* ---------- 換頁：進到更深的一層往左推進，返回往右；同層分頁只淡入 ---------- */
-  const DEPTH = { home: 0, persona: 0, match: 0, scripts: 0, chat: 0, chatroom: 1, rooms: 1, pmatch: 1, studio: 1, reviews: 2, waiting: 2, derive: 2, create: 2, edit: 3, reader: 3, summary: 3 };
+  const DEPTH = { home: 0, persona: 0, match: 0, scripts: 0, chat: 0, chatroom: 1, rooms: 1, pmatch: 1, studio: 1, reviews: 2, waiting: 2, derive: 2, create: 2, edit: 3, reader: 3, summary: 3, mcard: 4 };
   function page(view, from, to) {
     if (beatEnd && to !== 'room' && to !== 'aistory') beatEnd(0); if (own || to === 'room' || to === 'intro' || from === null) return; if (from === 'room' || from === 'aistory') return leave(to === 'summary'); const a = DEPTH[from], b = DEPTH[to], d = a == null || b == null ? 0 : Math.sign(b - a);
     an(view, [{ opacity: 0, transform: d ? `translateX(${d * 28}px)` : 'none' }, { opacity: 1, transform: 'none' }], d ? { duration: 300 } : { duration: 160, easing: 'linear' });

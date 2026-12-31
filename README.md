@@ -26,6 +26,7 @@ js/tour.js            新手引導：在實際畫面上介紹各項功能，接�
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/profile.js          卡片編輯與查看別人的公開簡介
 js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯共用；樣式在 css/card.css
+js/friends.js          玩完後加朋友、點頭像看個人卡片、通知裡的朋友邀請；模擬後端在 js/mock/friends.js
 js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
 js/engine/persona-ai.js Persona 每日整理與理想型魔法棒的規則，瀏覽器與伺服器共用
 js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與紀錄的共用規則，瀏覽器與伺服器共用
@@ -117,6 +118,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | stories.inRoom / unsaved / peek | GET /chats/:id/stories、GET /me/unsaved-stories、POST /me/unsaved-stories/read | 聊天室裡的暫存故事、還沒保存的故事、保存前先讀 |
 | stories.list / get / save / remove | GET、POST /me/saved-stories、GET、DELETE /me/saved-stories/:id | 我的故事。保存的內容由伺服器自己產生，不採用前端送來的全文 |
 | stories.preview / setLink / chatLink / open / stopLink | POST …/preview、PUT …/link、POST …/chat-links、GET、DELETE /story-links/:id | 閱讀分享，只能讀。**劇本授權與遮蔽必須由後端檢查** |
+| friends.mate / add / respond / card | GET /play-sessions/:id/partner、POST /friends/requests、POST /friends/requests/:userId、GET /friends/:id/card | 玩完後加朋友。`status`：none｜sent｜received｜friend｜unavailable，**雙方都同意才成為朋友並開啟聊天室**。被略過時仍回傳 sent，不通知邀請的人。資格以完成紀錄檢查；封鎖或檢舉時一併取消，也不能再邀請或看卡片。卡片只含公開資料，並遵守本人與劇本作者的限制 |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
 
 理想型每項條件的格式：`{ condition_id, category, condition_type: range｜choice｜multi｜select｜tags｜shared｜text, selected_value, min_value, max_value, preference_level: must_have｜nice_to_have｜no_preference, is_public }`。畫面依 schema 產生，新增條件只要在 schema 加一筆；新增輸入類型才需要在 `js/app.js` 的 `ICTL` 加元件。`compat` 定義每個選項的可接受範圍（核心 1、可接受 0.8、邊界 0.5），對應表在 `js/mock/data.js`，為暫定值。標籤用 `aliases` 合併同義詞。無偏好、沒有內容或選「不限／都可以」的條件不參與篩選與計分。
