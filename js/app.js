@@ -9,6 +9,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const LOGO_MAIN = 'assets/logo_main_512.png', LOGO_FLAT = 'assets/logo_flat_192.png', LOGO_LIGHT = 'assets/logo_light_400.webp';
 
 /* ---------- 圖示 ---------- */
+/* 魔法棒：斜的棒子加星光。沒有底色，先畫一層白色描邊，疊在照片或文字上才看得清楚 */
+const WAND = (d => `<path class="wh" d="${d}"/><path d="${d}"/>`)('M3.4 18.2L12 9.6a1.7 1.7 0 0 1 2.4 2.4L5.8 20.6a1.7 1.7 0 0 1-2.4-2.4zM9.6 12l2.4 2.4M18 1.8c.45 2.7 1.5 3.75 4.2 4.2-2.7.45-3.75 1.5-4.2 4.2-.45-2.7-1.5-3.75-4.2-4.2 2.7-.45 3.75-1.5 4.2-4.2zM8.6 3.2v3M7.1 4.7h3M19.4 14.4v3M17.9 15.9h3');
 const IC = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
@@ -52,7 +54,7 @@ const IC = {
   sparkle: '<path d="M10 5.5c.9 4.4 2.6 6.1 7 7-4.4.9-6.1 2.6-7 7-.9-4.4-2.6-6.1-7-7 4.4-.9 6.1-2.6 7-7z"/><path d="M18.5 2.5c.4 2.1 1.2 2.9 3.3 3.3-2.1.4-2.9 1.2-3.3 3.3-.4-2.1-1.2-2.9-3.3-3.3 2.1-.4 2.9-1.2 3.3-3.3z"/>', cards: '<rect x="3.5" y="6" width="11.5" height="15" rx="2.5"/><path d="M8 3h9.5A2.5 2.5 0 0 1 20 5.5V17"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
-  wand: '<path d="M4 20L14.5 9.5M12.6 7.6l3.8 3.8"/><path d="M17.5 3v4M15.5 5h4M20 11v3M18.5 12.5h3M8.5 4v3M7 5.5h3"/>', undo: '<path d="M8.5 4.5L4 9l4.5 4.5M4.4 9H14a5.5 5.5 0 0 1 0 11h-3.5"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 3.6v4.2h-4.2"/>',
+  wand: WAND, undo: '<path d="M8.5 4.5L4 9l4.5 4.5M4.4 9H14a5.5 5.5 0 0 1 0 11h-3.5"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 3.6v4.2h-4.2"/>',
   funnel: '<path d="M4 5h16l-6.2 7.4V19l-3.6-2v-4.6z"/>',
   gear: '<path d="M10.2 5.2L10.4 2.4L13.6 2.4L13.8 5.2L15.6 6.0L17.6 4.1L19.9 6.4L18.0 8.4L18.8 10.2L21.6 10.4L21.6 13.6L18.8 13.8L18.0 15.6L19.9 17.6L17.6 19.9L15.6 18.0L13.8 18.8L13.6 21.6L10.4 21.6L10.2 18.8L8.4 18.0L6.4 19.9L4.1 17.6L6.0 15.6L5.2 13.8L2.4 13.6L2.4 10.4L5.2 10.2L6.0 8.4L4.1 6.4L6.4 4.1L8.4 6.0z"/><circle cx="12" cy="12" r="3"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -519,11 +521,11 @@ function pDesc(g, text) {
 /* 每日整理：從本人聊天說過的話整理出來的內容。推測的另外標示，可以逐則刪除 */
 const DIG = { none: '', done: '', noai: '前幾天有新的聊天，但目前沒有接上 AI，還沒有整理。', fail: '這次沒有整理成功，下次打開會再試。', busy: '正在整理前幾天的聊天…' };
 function pLearned() {
-  const p = S.persona, l = p.learned || [], d = p.digest || {}, on = S.twin.memory !== false && !S.twin.paused && !S.twin.revoked, more = V.lmore;
-  return `<div class="pdesc card plearn"><div class="phead"><b>從聊天認識的你</b><small class="mute" style="margin-left:10px">${d.at ? '上次整理：' + esc(RANGE.ago(d.at)) : '還沒有整理過'}</small></div>
-      <p class="use" id="dig-st" role="status">${!on ? 'AI 記憶已關閉或 Twin 已暫停，所以不會整理聊天。' : DIG[V.dig] || '有聊天的日子，隔天會自動整理一次，只看你自己說的話。這些內容只給你的 Twin 了解你，不會對外說。'}</p>
-      ${(more ? l : l.slice(0, 4)).map(x => `<div class="lrow"><span class="lk ${x.kind}">${x.kind === 'said' ? '你說過' : 'AI 推測'}</span><span class="grow">${esc(x.content)}</span><button class="ibtn" data-a="learnForget" data-v="${esc(x.id)}" aria-label="刪除：${esc(x.content)}">${ic('close')}</button></div>`).join('')}
-      <div class="btns">${l.length > 4 ? `<button class="btn ghost sm" data-a="learnMore" aria-expanded="${!!more}">${more ? '收起' : `全部 ${l.length} 則`}</button>` : ''}<button class="btn ghost sm" data-a="recMem">${on ? '管理 AI 記憶' : '到 AI 記憶查看'}</button></div></div>`;
+  const p = S.persona, l = p.learned || [], d = p.digest || {}, on = S.twin.memory !== false && !S.twin.paused && !S.twin.revoked, more = V.lmore, open = !!V.lopen;
+  const st = !on ? 'AI 記憶已關閉或 Twin 已暫停，所以不會整理聊天。' : DIG[V.dig] || (l.length ? '' : '目前還沒有內容。');
+  return `<div class="pdesc card plearn"><div class="lhead"><button class="lfold" data-a="learnFold" aria-expanded="${open}"><span class="grow"><b>最近從聊天學到的</b><small>${[l.length ? l.length + ' 則' : '', d.at ? '上次整理：' + esc(RANGE.ago(d.at)) : '還沒有整理過'].filter(Boolean).join('・')}</small></span>${ic('down')}</button><button class="qm" data-a="sheet" data-v="learnHelp" aria-label="最近從聊天學到的是什麼" aria-haspopup="dialog"><i>?</i></button></div>
+      ${open ? `${st ? `<p class="use" role="status">${st}</p>` : ''}${(more ? l : l.slice(0, 4)).map(x => `<div class="lrow"><span class="lk ${x.kind}">${x.kind === 'said' ? '你說過' : 'AI 推測'}</span><span class="grow">${esc(x.content)}</span><button class="ibtn" data-a="learnForget" data-v="${esc(x.id)}" aria-label="刪除：${esc(x.content)}">${ic('close')}</button></div>`).join('')}
+      <div class="btns">${l.length > 4 ? `<button class="btn ghost sm" data-a="learnMore" aria-expanded="${!!more}">${more ? '只看最近 4 則' : `全部 ${l.length} 則`}</button>` : ''}<button class="btn ghost sm" data-a="recMem">${on ? '管理 AI 記憶' : '到 AI 記憶查看'}</button></div>` : ''}</div>`;
 }
 /* 打開 Persona 時檢查。整理有新內容就掃描一次，同一次整理不重複掃 */
 async function checkDigest() {
@@ -1168,6 +1170,7 @@ const SHEETS = {
   twinAllOk: s => { const on = s.to === 'on', n = duoRooms().filter(c => duoOn(c) !== on).length; return `<h3>${on ? '全部改由 Twin 代聊？' : '全部改由你回覆？'}</h3><p>${duoRooms().length} 間個人聊天室會統一成「${on ? '旁觀' : '真人接管'}」，其中 ${n} 間會${on ? '改由 Twin 回覆' : '停止 Twin 代聊'}。原本的個別設定會被覆蓋。</p><button class="btn block" style="margin-top:16px" data-a="twinAllDo" data-v="${s.to}">${on ? '全開' : '全關'}</button><button class="btn ghost block" style="margin-top:10px" data-a="twinAllOpen">取消</button>`; },
   pairHelp: () => `<h3>四種模式</h3><ul class="twh"><li><b>旁觀</b>：Twin 代你聊，你在旁邊看。</li><li><b>協作補充</b>：Twin 代你聊，你私下提供內容。</li><li><b>真人接管</b>：由你本人回覆。</li><li><b>暫停 Twin</b>：Twin 停止，也不會自動回覆。</li></ul><p class="note" style="margin-top:12px">Twin 的訊息都會標示 AI。它不代表本人做任何承諾，遇到敏感或私人話題會停下來請本人處理。</p><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button>`,
   twinName: () => `<h3>幫你的 Twin 取名</h3><form data-s="twinName"><label class="f" for="tw-n">名字，最多 12 個字</label><input class="inp" id="tw-n" name="n" maxlength="12" autocomplete="off" value="${esc(S.twin.name || '')}" placeholder="${TWIN_NAME}"><p class="note" style="margin-top:8px">只有你看得到這個名字。留空會改回「${TWIN_NAME}」。</p><button class="btn block" style="margin-top:14px" type="submit">儲存</button></form>`,
+  learnHelp: () => `<h3>最近從聊天學到的</h3><p class="small">Persona 是完整的你，整合你填的資料、匯入的內容和聊天。這裡只放最近從聊天整理出的筆記，不對的可以單獨刪除。</p><p class="small" style="margin-top:10px"><b>你說過</b>：你在聊天裡親口說的。<br><b>AI 推測</b>：AI 從你的話推論的，不一定正確。</p><p class="note" style="margin-top:10px">有聊天的日子，隔天整理一次，只看你自己說的話。只給你的 Twin 了解你，不會對外說。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`,
   styleHelp: s => { const [, n, opts] = TWIN_STYLE.find(x => x[0] === s.id), h = STYLE_HELP[s.id], cur = ['low', 'mid', 'high'].indexOf(styleOf(s.id).v);
     return `<h3>${n}</h3><p>${h[0]}</p><dl class="sth">${opts.map((o, i) => `<div class="${i === cur ? 'on' : ''}"><dt>${o}${i === cur ? '<span class="badge dark">目前</span>' : ''}</dt><dd>${h[i + 1]}</dd></div>`).join('')}</dl><p class="note">只影響說話的方式，不會改變 Twin 能讀取的資料。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`; },
   attach: () => { const ok = V.chat && canRich(V.chat.meta); return `<h3>傳送</h3><div class="att"><button data-a="sheet" data-v="shareScript"><i>${ic('clap')}</i>劇本<small>邀請一起玩</small></button><button data-a="storyPick" ${ok ? '' : 'disabled'}><i>${ic('book')}</i>故事<small>分享玩過的</small></button><label class="${ok ? '' : 'off'}"><i>${ic('photo')}</i>圖片<small>從相簿選擇</small><input type="file" accept="image/*" data-c="chatPic" ${ok ? '' : 'disabled'} aria-label="選擇圖片"></label></div>${ok ? '' : '<p class="note">切換到「真人接管」後，才能傳故事、圖片和貼圖。</p>'}`; },
@@ -1341,6 +1344,7 @@ A.importParse = async () => {
 };
 A.importOk = async () => { const n = await mergeImport(V.sheet.parsed, V.ob.sel); V.sheet = null; if (S.onb) await markOb({ persona: 'done' }); render(); toast('已加入 ' + n + ' 項資料到「性格補充」'); };
 
+A.learnFold = () => { V.lopen = !V.lopen; render(); const b = $('.lfold'); if (b) b.focus({ preventScroll: true }); };
 A.learnMore = () => { V.lmore = !V.lmore; render(); };
 A.learnForget = async id => { try { const p = await API.persona.forget(id); S.persona.learned = p.learned; render(); toast('已刪除，不會再用來了解你'); } catch (e) { failToast(e); } };
 
