@@ -119,7 +119,7 @@ window.MOCK_DATA = {
   twin: {
     mimic: true,   // 預設模仿主人；關閉後才使用 style
     style: { proactive: 'mid', share: 'low', humor: 'mid', emotion: 'mid', warmth: 'mid', privacy: 'low' },
-    autoChat: true, contact: false,
+    autoChat: false, contact: false,
     boundaries: ['感情史', '收入', '健康'],
     offline: false, dailyCount: 5, dailyMinutes: 30, paused: false, revoked: false,
     allBoundaries: ['家庭', '感情史', '收入', '健康', '工作細節', '政治與宗教', '住址與行程']

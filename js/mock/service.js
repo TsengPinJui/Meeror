@@ -523,7 +523,7 @@ window.MockApi = (function () {
       }
     },
     chat: {
-      async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self')).map(c => ({ id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.mode || 'watch', partnerLive: c.type === 'twin-pair' && ((c.msgs || []).filter(x => x.who === 'theirs' || x.who === 'partner-human').pop() || {}).who === 'partner-human' })); },
+      async list() { return db.chats.filter(c => !(db.blocked || []).includes(c.userId)).sort((a, b) => (b.type === 'twin-self') - (a.type === 'twin-self')).map(c => ({ id: c.id, pinned: c.type === 'twin-self', userId: c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, partner: c.partner, unread: c.unread, time: c.time, preview: chatPreview(c), mode: c.type === 'twin-pair' && (c.mode || 'watch') === 'watch' && db.twin.autoChat === false ? 'paused' : c.mode || 'watch', partnerLive: c.type === 'twin-pair' && ((c.msgs || []).filter(x => x.who === 'theirs' || x.who === 'partner-human').pop() || {}).who === 'partner-human' })); },
       async messages(id) { const c = db.chats.find(x => x.id === id); return c ? Promise.all(c.msgs.map(async m => m.kind === 'image' ? Object.assign(clone(m), { url: await picUrl(m.image) }) : clone(m))) : []; },
       async uploadImage(id, blob) { const k = 'img' + Date.now().toString(36) + rnd(1000); pics[k] = URL.createObjectURL(blob); await idb('readwrite', o => o.put(blob, k)).catch(e => console.warn('圖片只保留到這次關閉為止', e)); return k; },
       async read(id) { const c = db.chats.find(x => x.id === id); if (c) { c.unread = 0; save(); } },
@@ -573,7 +573,7 @@ window.MockApi = (function () {
         c.mode = mode; save(); stop('twin' + id);
         if (mode === 'watch' && c.script && c.script.length) {
           c.script.forEach((line, i) => later('twin' + id, 2200 * (i + 1), () => {
-            if (c.mode !== 'watch') return;
+            if (c.mode !== 'watch' || db.twin.autoChat === false) return;
             const mm = Object.assign({ time: '剛剛' }, line); c.msgs.push(mm); c.script.shift(); save(); emit('chat:' + id, { type: 'message', msg: mm });
           }));
         }

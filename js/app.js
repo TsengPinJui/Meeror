@@ -1070,6 +1070,7 @@ const SHEETS = {
     return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44, avKind(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
   },
   twinHelp: () => `<h3>Twin 是什麼？</h3><p>Twin 是依照你的 Persona 建立的 AI 分身，會學你說話的方式。</p><ul class="twh"><li>你可以和它聊天，讓它更懂你。這裡的對話只有你看得到。</li><li>你允許時，它能替你和別人的 Twin 聊天，而且一定會標示自己是 AI。</li><li>它只使用你授權的資料，隨時可以暫停。</li></ul><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button><button class="btn ghost block" style="margin-top:10px" data-a="twinSet">前往 Twin 設定</button>`,
+  allowChat: () => `<h3>讓 Twin 自己聊天？</h3><p>允許後，你的 Twin 可以自己和別人的 Twin 聊天。它一定會標示自己是 AI，只使用你授權的資料，你也能隨時接手。</p><p class="note" style="margin-top:8px">之後可以在 Persona 的「Twin 設定」關閉。</p><button class="btn block" style="margin-top:16px" data-a="allowChat">允許並開始</button><button class="btn ghost block" style="margin-top:10px" data-a="closeSheet">先不要</button>`,
   pairHelp: () => `<h3>Twin 之間的對話</h3><ul class="twh"><li>由雙方的 AI Twin 進行，雙方都知道對象是 AI。</li><li>Twin 不代表本人做任何承諾。</li><li>遇到敏感或私人話題，Twin 會停下來請本人處理。</li></ul><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button>`,
   twinName: () => `<h3>幫你的 Twin 取名</h3><form data-s="twinName"><label class="f" for="tw-n">名字，最多 12 個字</label><input class="inp" id="tw-n" name="n" maxlength="12" autocomplete="off" value="${esc(S.twin.name || '')}" placeholder="${TWIN_NAME}"><p class="note" style="margin-top:8px">只有你看得到這個名字。留空會改回「${TWIN_NAME}」。</p><button class="btn block" style="margin-top:14px" type="submit">儲存</button></form>`,
   styleHelp: s => { const [, n, opts] = TWIN_STYLE.find(x => x[0] === s.id), h = STYLE_HELP[s.id], cur = ['low', 'mid', 'high'].indexOf(styleOf(s.id).v);
@@ -1280,7 +1281,7 @@ A.idealLeave = async v => {
 };
 
 /* Twin */
-A.twinToggle = k => { if (k === 'paused') { if (S.twin.revoked) return A.sheet('revoke'); S.twin.paused = !S.twin.paused; } else S.twin[k] = !S.twin[k]; API.twin.save(S.twin); render(); };
+A.twinToggle = k => { if (k === 'paused') { if (S.twin.revoked) return A.sheet('revoke'); S.twin.paused = !S.twin.paused; } else S.twin[k] = !S.twin[k]; const saved = API.twin.save(S.twin); render(); if (k === 'autoChat') saved.then(() => API.chat.list()).then(l => { S.chats = l; }).catch(console.error); };
 A.twinSet = () => { V.sheet = null; renderSheet(); if (V.route !== 'persona') go('persona'); A.ptab('twin'); };
 A.styleHelp = k => { V.sheet = { k: 'styleHelp', id: k }; renderSheet(); };
 A.twinMimic = () => { S.twin.mimic = !mimicOn(); API.twin.save(S.twin); render(); toast(S.twin.mimic ? 'Twin 會模仿你的風格' : '現在可以自己調整每一項'); };
@@ -1458,7 +1459,9 @@ function closeChat() {
 }
 A.openChat = id => openChat(id);
 A.quickSend = async t => { if (!V.chat) return; return sendText(t); };
-A.twinMode = async m => { const c = V.chat.meta; if (m === 'watch' && S.twin.autoChat === false) return toast('先到 Twin 設定允許自主聊天'); if (c.mode === m) return; await API.chat.twinMode(c.id, m); const w = $('.vox .wr'), x = w && [w.offsetLeft, w.offsetWidth]; c.mode = m; render(); if (x && $('.vox .wr')) { M.handoff($('.vox .wr'), ...x); M.an($('.vox .grow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, easing: 'linear' }); ['.chead .grow', '.chead .pav'].forEach(q => M.an($(q), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'linear' })); } toast({ watch: '旁觀中，Twin 繼續對話', assist: '你的補充只會給自己的 Twin', takeover: '已接管，Twin 暫停', paused: 'Twin 已暫停' }[m]); };
+/* 使用者同意後才開始自主聊天，同一個設定在 Twin 設定可以隨時關閉 */
+A.allowChat = async () => { S.twin.autoChat = true; await API.twin.save(S.twin); V.sheet = null; renderSheet(); if (V.chat) await A.twinMode('watch'); };
+A.twinMode = async m => { const c = V.chat.meta; if (m === 'watch' && S.twin.autoChat === false) return A.sheet('allowChat'); if (c.mode === m) return; await API.chat.twinMode(c.id, m); const w = $('.vox .wr'), x = w && [w.offsetLeft, w.offsetWidth]; c.mode = m; render(); if (x && $('.vox .wr')) { M.handoff($('.vox .wr'), ...x); M.an($('.vox .grow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, easing: 'linear' }); ['.chead .grow', '.chead .pav'].forEach(q => M.an($(q), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'linear' })); } toast({ watch: '旁觀中，Twin 繼續對話', assist: '你的補充只會給自己的 Twin', takeover: '已接管，Twin 暫停', paused: 'Twin 已暫停' }[m]); };
 
 /* ---------- 工具 ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
