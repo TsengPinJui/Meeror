@@ -686,23 +686,25 @@ function condRows(l, must, who) {
     const d = [x.detail, x.relaxed ? '你的條件彈性較寬鬆，所以仍然顯示' : ''].filter(Boolean).join('。');
     return `<li>${cicon(x.status)}<span>${esc(t)}${d ? `<small>${esc(d)}</small>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="note">沒有可顯示的條件</p>';
 }
-/* 卡片最前面：使用者設定的理想型條件逐項列出，必要在前、加分在後。沒有公開的標「未知」，不算不符合 */
-function condSummary(c) {
-  const { must, nice } = c.conditions.theyFitMe, order = { yes: 0, no: 1, unknown: 2 };
-  const row = x => `<li class="${x.status}">${cicon(x.status)}<span>${esc(x.label)}${x.shared && x.shared.length ? `<small>${esc(x.shared.join('、'))}</small>` : x.zone === 'edge' ? '<small>部分符合</small>' : x.status === 'unknown' ? '<small>未知</small>' : ''}</span></li>`;
-  const box = (t, l) => l.length ? `<div class="cbox"><div class="chead2"><b>${t}</b>${countLine(l)}</div><ul class="cgrid">${l.slice().sort((a, b) => order[a.status] - order[b.status]).map(row).join('')}</ul></div>` : '';
-  return box('必要條件', must) + box('加分條件', nice);
+/* 逐項結果：必要在前、加分在後。沒有公開的標「未知」，不算不符合 */
+function condGrid(l) {
+  const order = { yes: 0, no: 1, unknown: 2 }, sub = x => x.shared && x.shared.length ? x.shared.join('、') : x.zone === 'edge' ? '部分符合' : x.status === 'unknown' ? '未知' : x.relaxed ? '條件彈性較寬鬆，仍然顯示' : '';
+  return `<ul class="cgrid">${l.slice().sort((a, b) => order[a.status] - order[b.status]).map(x => `<li class="${x.status}">${cicon(x.status)}<span>${esc(x.label)}${sub(x) ? `<small>${esc(sub(x))}</small>` : ''}</span></li>`).join('')}</ul>`;
 }
 function condFull(c) {
   const a = c.conditions.theyFitMe, b = c.conditions.iFitThem;
   const dir = (t, d, l, who) => `<section class="cdir"><h4>${t}</h4><p class="note">${d}</p><h5>必要條件 Must-have ${countLine(l.must)}</h5>${condRows(l.must, true, who)}<h5>加分條件 Nice-to-have ${countLine(l.nice)}</h5>${condRows(l.nice, false, who)}</section>`;
   return dir(`${esc(c.name)}符合你的條件`, '依你在理想型的設定，比對對方授權配對使用的資料。', a, '對方') + dir(`你符合${esc(c.name)}的條件`, '只列出對方公開的條件，並且只用你公開的資料比對。', b, '你');
 }
+/* 配對頁的條件：先只顯示符合幾項，未知另外標出，點開才看每一項 */
 function condBlock(c) {
-  const open = V.mopen === c.id, l = c.conditions.theyFitMe;
-  if (!l.must.length && !l.nice.length) return `<section class="cond" aria-label="條件符合度"><h3>你的理想型條件</h3><div class="cbox cnone"><p>你還沒有設定條件。設定後，這裡會逐項標出對方符不符合。</p><button class="btn sm" data-a="toIdeal">${ic('sliders')}去設定理想型</button></div></section>`;
-  return `<section class="cond" aria-label="條件符合度"><h3>你的理想型條件</h3>${open ? condFull(c) : condSummary(c)}
-    <button class="cmore" data-a="mopen" data-v="${c.id}" aria-expanded="${open}">${open ? '收合條件' : '查看完整條件'}${ic('down')}</button></section>`;
+  const open = V.mopen === c.id, l = c.conditions.theyFitMe, me = c.conditions.iFitThem;
+  if (!l.must.length && !l.nice.length) return `<section class="cond" aria-label="條件符合度"><div class="cbox cnone"><p>你還沒有設定理想型條件。設定後，這裡會顯示對方符合幾項。</p><button class="btn sm" data-a="toIdeal">${ic('sliders')}去設定理想型</button></div></section>`;
+  const sets = [['必要條件', l.must], ['加分條件', l.nice]].filter(x => x[1].length);
+  const sum = ([t, a]) => { const [y, , u] = condCount(a).map(x => x[1]); return `<span class="csum"><span>${t}</span><b aria-label="${a.length} 項符合 ${y} 項">${y}<i>/${a.length}</i></b>${u ? `<small>${u} 項未知</small>` : ''}</span>`; };
+  const back = [['必要條件', me.must], ['加分條件', me.nice]].filter(x => x[1].length);
+  return `<section class="cond" aria-label="條件符合度"><button class="ctop" data-a="mopen" data-v="${c.id}" aria-expanded="${open}"><span class="csums">${sets.map(sum).join('')}</span>${ic('down')}</button>
+    ${open ? `<div class="copen">${sets.map(([t, a]) => `<h4>${t}</h4>${condGrid(a)}`).join('')}${back.length ? `<h4 class="cback">你符合${esc(c.name)}公開的條件</h4>${back.map(([t, a]) => `<p class="note">${t}</p>${condGrid(a)}`).join('')}` : ''}</div>` : ''}</section>`;
 }
 const picture = c => `<div class="pic">${portrait(c)}<span class="compat">${ic('twin')}相容度 ${c.score}%</span>
   <div class="ov"><h2>${esc(c.name)} <span>${c.age || ''}</span>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・'))}</span></div></div>`;
@@ -710,11 +712,11 @@ const picture = c => `<div class="pic">${portrait(c)}<span class="compat">${ic('
 function deckCard(c) {
   const ex = S.match ? S.match.excludedCount : 0;
   return `<article class="mperson" data-id="${c.id}" aria-label="推薦對象${esc(c.name)}">${picture(c)}
-      <div class="in">${condBlock(c)}
+      <div class="in"><h3>個人簡介</h3><p class="pbio">${esc(c.bio || '還沒有填寫簡介')}</p>
       ${PROFILE.now(c.profile)}
-      <h3>簡介</h3><p>${esc(c.bio || '還沒有填寫簡介')}</p>
+      ${condBlock(c)}
       ${c.profile.interests.length ? `<h3>興趣</h3><div class="chips">${c.profile.interests.slice().sort((a, b) => c.common.includes(b) - c.common.includes(a)).map(x => `<span class="chip ${c.common.includes(x) ? 'same' : ''}">${ic(TRAIT_IC[x] || 'star')}${esc(x)}${c.common.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : ''}
-      <div class="pbits">${PROFILE.body(c.profile, { bio: false, interests: false, recent: false })}<button class="cmore" data-a="userOpen" data-v="${c.id}">查看個人簡介${ic('chev')}</button></div>
+      <div class="pbits">${PROFILE.body(c.profile, { bio: false, interests: false, recent: false })}<button class="cmore" data-a="userOpen" data-v="${c.id}">查看完整個人簡介${ic('chev')}</button></div>
       <h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「你符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</div></article>`;
 }
@@ -1364,7 +1366,10 @@ A.unblockUser = async id => {
 /* 配對 */
 async function refreshMatch() { await V.mq; [S.match, S.likes, S.deck] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), PLAY.refreshMates()]); }
 A.mmain = async v => { V.mmain = v; V.mopen = ''; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match') render(); };
-A.mopen = id => { V.mopen = V.mopen === id ? '' : id; render(); };
+A.mopen = id => {
+  V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
+  if (V.mopen && b.classList.contains('ctop')) { const v = $('#view'), d = b.getBoundingClientRect().top - v.getBoundingClientRect().top - 84; if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+};
 A.msave = async id => { const r = await API.match.act(id, 'save'), on = r.status === 'saved'; S.match.results.concat(S.deck.cards).forEach(c => { if (c.id === id) c.saved = on; }); render(); toast(r.status === 'saved' ? '已收藏' : '已取消收藏'); };
 A.mact = async v => {
   if (V.busy) return; V.busy = true;

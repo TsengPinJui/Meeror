@@ -455,10 +455,10 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .dend>b{font-size:20px;color:var(--ink)}.dend .stack{width:100%;max-width:300px;margin-top:10px}
 .dico{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:#e8f1ff;color:var(--blue);margin-bottom:8px}.dico svg{width:32px;height:32px}
 .dliked{display:flex;justify-content:center}.dliked .av{border:2.5px solid var(--bg);box-sizing:content-box}.dliked .av+.av{margin-left:-12px}
-.mperson .pic{position:relative;height:clamp(210px,39vh,420px);overflow:hidden}
+.mperson .pic{position:relative;height:clamp(170px,25vh,280px);overflow:hidden}
 #app:has(.acts3) #toast{bottom:176px}
 .mperson .pic>svg,.mperson .pic>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.mperson .ov{position:absolute;left:0;right:0;bottom:0;padding:60px 20px 16px 20px;color:#fff;background:linear-gradient(0deg,rgba(8,10,18,.78),rgba(8,10,18,0))}
+.mperson .ov{position:absolute;left:0;right:0;bottom:0;padding:36px 20px 12px;color:#fff;background:linear-gradient(0deg,rgba(8,10,18,.78),rgba(8,10,18,0))}
 .mperson .ov h2{font-size:26px;font-weight:700}
 .mperson .ov h2 span{font-weight:400;font-size:22px}
 .ov .on{display:inline-block;width:11px;height:11px;margin-left:8px;border-radius:50%;background:#5fd69a}
@@ -467,7 +467,15 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .compat{position:absolute;z-index:1;top:16px;left:16px;display:flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;background:rgba(30,38,60,.62);border:1px solid rgba(255,255,255,.55);color:#fff;font-size:14px;font-weight:700}
 .compat svg{width:17px;height:17px;fill:currentColor}
 .mperson .in{padding:18px 20px 24px}
-.mperson .cond h3{margin-top:0!important}
+.mperson .in{padding-top:14px;padding-bottom:104px}.mperson .in>h3{margin:14px 0 6px}.mperson .in>h3:first-child{margin-top:0}
+.mperson .cond{margin-top:14px;border-radius:16px;background:#f1f6ff}
+.ctop{display:flex;align-items:center;gap:8px;width:100%;min-height:68px;padding:10px 14px;text-align:left;color:var(--ink)}
+.ctop>svg{width:20px;height:20px;flex:none;color:var(--blue);transition:transform .2s}.ctop[aria-expanded=true]>svg{transform:rotate(180deg)}
+.csums{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.csum{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:7px}.csum>span{width:100%;font-size:13px;color:#51607a}
+.csum b{font-size:21px;color:var(--blue)}.csum b i{font-style:normal;font-weight:500;font-size:15px;color:#51607a}
+.csum small{font-size:12.5px;color:#51607a}
+.copen{padding:0 14px 14px}.copen h4{margin:10px 0 0;font-size:14px;font-weight:700}.copen .cback{margin-top:16px;padding-top:14px;border-top:1px solid #d9e5f8}.copen .note{margin-top:8px}
 .mperson h3{font-size:18px;font-weight:900;margin:20px 0 10px}
 /* 條件符合度 */
 .cond h3{display:flex;align-items:baseline;gap:8px;font-size:18px;font-weight:900;margin:12px 0 0!important}
@@ -518,17 +526,17 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .reasons{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .reasons li{display:flex;gap:8px;font-size:15px}
 .reasons li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--blue);margin-top:8px;flex:none}
-.acts3{position:sticky;bottom:0;z-index:4;display:flex;justify-content:center;align-items:center;gap:30px;padding:9px 0 10px;background:var(--bg);border-top:1px solid var(--line)}
+.acts3{position:sticky;bottom:0;z-index:4;display:flex;justify-content:center;align-items:center;gap:26px;align-self:center;height:86px;margin-top:-86px;padding:0 12px;pointer-events:none}
 .acts3 button{pointer-events:auto}
 #view:has(.acts3)::after{display:none}
-.acts3 button{width:58px;height:58px;border-radius:50%;background:#fff;box-shadow:0 6px 18px rgba(27,36,51,.12);display:grid;place-items:center;color:#5b6780}
+.acts3 button{width:58px;height:58px;border-radius:50%;background:#fff;border:1px solid rgba(27,36,51,.1);box-shadow:0 8px 22px rgba(20,28,48,.26),0 2px 5px rgba(20,28,48,.16);display:grid;place-items:center;color:#46526b}
 .acts3 button svg{width:28px;height:28px}
 .acts3 button{transition:transform .12s var(--ease)}
 .acts3 button:active{transform:scale(.92)}
 .acts3 .save{width:48px;height:48px;align-self:center}
 .acts3 .save svg{width:22px;height:22px}
 .acts3 .save.on svg{fill:#f5b740;stroke:#f5b740}
-.acts3 .like{background:var(--blue);color:#fff}
+.acts3 .like{border-color:transparent;background:var(--blue);color:#fff}
 .acts3 .like svg{fill:currentColor}
 
 /* ---------- 劇本世界：像印刷品和電影，不像控制台 ----------

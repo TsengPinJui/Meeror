@@ -16,7 +16,7 @@ window.MEEROR_TOUR = function (C) {
     ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],
     ['persona', '.frow', '個人資料', '年齡、背景和相處風格都在這一頁。全部自願填寫，每項下方會寫出目前用在哪裡。', 'detail'],
     ['persona', '.legend', '隱私權限', '每一項都能設為公開、僅 Twin 可用或完全私人。一開始只公開最基本的資料，隨時可以改。', 'detail'],
-    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方符合你哪些條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。'],
+    ['match', '.acts3', '遇見合得來的人', '一次看一位。先看簡介和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。'],
     ['scripts', '.pgate', '一起走進故事', '開房間找朋友，或用劇本匹配找玩伴。想一個人玩，上面有單人劇本。']
   ];
   const TWIN = [
@@ -72,7 +72,7 @@ window.MEEROR_TOUR = function (C) {
     if (tab) V.ptab = tab; const side = opt().side || (r === 'persona' ? 'persona' : ''), flip = side && V.pside !== side; if (side) V.pside = side; if (r === 'match') V.mmain = 'rec'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = false; V.searching = false; V.q = ''; }
     if (V.route !== r || turn) go(r); else if (flip) C.render(); if (!box) return; const card = box.querySelector('.tcard'), last = n === STEPS.length - 1, mine = STEPS.filter(x => x[0] === r), at = mine.indexOf(STEPS[n]) + 1, seg = PARTS.findIndex(x => x[0] === r);
     card.innerHTML = `<div class="row between"><span class="small mute">${PARTS[seg][1]}${mine.length > 1 ? `　${at} / ${mine.length}` : ''}</span><button class="tskip" data-t="skip">略過引導</button></div><div class="tseg5" role="img" aria-label="第 ${seg + 1} 段，共 ${PARTS.length} 段">${PARTS.map((x, k) => `<i style="--p:${k < seg ? 1 : k === seg ? at / mine.length : 0}"></i>`).join('')}</div><h2 id="tour-t">${esc(STEPS[n][2])}</h2><p>${esc(STEPS[n][3])}</p>${last && kind() === 'twin' ? '<p class="small mute">想再看一次，從設定裡的「重看新手引導」打開。</p>' : ''}<div class="row between tbtn">${n ? `<button class="btn sm ghost" data-t="back">上一步</button>` : '<span></span>'}<button class="btn sm" data-t="${opt().tap ? 'tap' : 'next'}">${opt().tap ? opt().label : ''}${opt().tap ? '' : !last ? '下一步' : kind() === 'twin' ? '開始聊天' : '認識你的 Twin'}</button></div>`;
-    const el = target(); if (el) { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
+    const el = target(); if (el && getComputedStyle(el).position !== 'sticky') { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
     place(first); card.focus({ preventScroll: true }); busy = false;
   }
   const target = () => $('#view ' + STEPS[i][1]) || $(`#nav [data-v=${STEPS[i][0]}]`);
