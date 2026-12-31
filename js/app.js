@@ -519,11 +519,11 @@ function pDesc(g, text) {
 /* 每日整理：從本人聊天說過的話整理出來的內容。推測的另外標示，可以逐則刪除 */
 const DIG = { none: '', done: '', noai: '前幾天有新的聊天，但目前沒有接上 AI，還沒有整理。', fail: '這次沒有整理成功，下次打開會再試。', busy: '正在整理前幾天的聊天…' };
 function pLearned() {
-  const p = S.persona, l = p.learned || [], d = p.digest || {}, on = S.twin.memory !== false && !S.twin.paused && !S.twin.revoked, more = V.lmore;
-  return `<div class="pdesc card plearn"><div class="phead"><b>從聊天認識的你</b><small class="mute" style="margin-left:10px">${d.at ? '上次整理：' + esc(RANGE.ago(d.at)) : '還沒有整理過'}</small></div>
-      <p class="use" id="dig-st" role="status">${!on ? 'AI 記憶已關閉或 Twin 已暫停，所以不會整理聊天。' : DIG[V.dig] || '有聊天的日子，隔天會自動整理一次，只看你自己說的話。這些內容只給你的 Twin 了解你，不會對外說。'}</p>
-      ${(more ? l : l.slice(0, 4)).map(x => `<div class="lrow"><span class="lk ${x.kind}">${x.kind === 'said' ? '你說過' : 'AI 推測'}</span><span class="grow">${esc(x.content)}</span><button class="ibtn" data-a="learnForget" data-v="${esc(x.id)}" aria-label="刪除：${esc(x.content)}">${ic('close')}</button></div>`).join('')}
-      <div class="btns">${l.length > 4 ? `<button class="btn ghost sm" data-a="learnMore" aria-expanded="${!!more}">${more ? '收起' : `全部 ${l.length} 則`}</button>` : ''}<button class="btn ghost sm" data-a="recMem">${on ? '管理 AI 記憶' : '到 AI 記憶查看'}</button></div></div>`;
+  const p = S.persona, l = p.learned || [], d = p.digest || {}, on = S.twin.memory !== false && !S.twin.paused && !S.twin.revoked, more = V.lmore, open = !!V.lopen;
+  const st = !on ? 'AI 記憶已關閉或 Twin 已暫停，所以不會整理聊天。' : DIG[V.dig] || (l.length ? '' : '目前還沒有內容。');
+  return `<div class="pdesc card plearn"><div class="lhead"><button class="lfold" data-a="learnFold" aria-expanded="${open}"><span class="grow"><b>最近從聊天學到的</b><small>${[l.length ? l.length + ' 則' : '', d.at ? '上次整理：' + esc(RANGE.ago(d.at)) : '還沒有整理過'].filter(Boolean).join('・')}</small></span>${ic('down')}</button><button class="qm" data-a="sheet" data-v="learnHelp" aria-label="最近從聊天學到的是什麼" aria-haspopup="dialog"><i>?</i></button></div>
+      ${open ? `${st ? `<p class="use" role="status">${st}</p>` : ''}${(more ? l : l.slice(0, 4)).map(x => `<div class="lrow"><span class="lk ${x.kind}">${x.kind === 'said' ? '你說過' : 'AI 推測'}</span><span class="grow">${esc(x.content)}</span><button class="ibtn" data-a="learnForget" data-v="${esc(x.id)}" aria-label="刪除：${esc(x.content)}">${ic('close')}</button></div>`).join('')}
+      <div class="btns">${l.length > 4 ? `<button class="btn ghost sm" data-a="learnMore" aria-expanded="${!!more}">${more ? '只看最近 4 則' : `全部 ${l.length} 則`}</button>` : ''}<button class="btn ghost sm" data-a="recMem">${on ? '管理 AI 記憶' : '到 AI 記憶查看'}</button></div>` : ''}</div>`;
 }
 /* 打開 Persona 時檢查。整理有新內容就掃描一次，同一次整理不重複掃 */
 async function checkDigest() {
@@ -1168,6 +1168,7 @@ const SHEETS = {
   twinAllOk: s => { const on = s.to === 'on', n = duoRooms().filter(c => duoOn(c) !== on).length; return `<h3>${on ? '全部改由 Twin 代聊？' : '全部改由你回覆？'}</h3><p>${duoRooms().length} 間個人聊天室會統一成「${on ? '旁觀' : '真人接管'}」，其中 ${n} 間會${on ? '改由 Twin 回覆' : '停止 Twin 代聊'}。原本的個別設定會被覆蓋。</p><button class="btn block" style="margin-top:16px" data-a="twinAllDo" data-v="${s.to}">${on ? '全開' : '全關'}</button><button class="btn ghost block" style="margin-top:10px" data-a="twinAllOpen">取消</button>`; },
   pairHelp: () => `<h3>四種模式</h3><ul class="twh"><li><b>旁觀</b>：Twin 代你聊，你在旁邊看。</li><li><b>協作補充</b>：Twin 代你聊，你私下提供內容。</li><li><b>真人接管</b>：由你本人回覆。</li><li><b>暫停 Twin</b>：Twin 停止，也不會自動回覆。</li></ul><p class="note" style="margin-top:12px">Twin 的訊息都會標示 AI。它不代表本人做任何承諾，遇到敏感或私人話題會停下來請本人處理。</p><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button>`,
   twinName: () => `<h3>幫你的 Twin 取名</h3><form data-s="twinName"><label class="f" for="tw-n">名字，最多 12 個字</label><input class="inp" id="tw-n" name="n" maxlength="12" autocomplete="off" value="${esc(S.twin.name || '')}" placeholder="${TWIN_NAME}"><p class="note" style="margin-top:8px">只有你看得到這個名字。留空會改回「${TWIN_NAME}」。</p><button class="btn block" style="margin-top:14px" type="submit">儲存</button></form>`,
+  learnHelp: () => `<h3>最近從聊天學到的</h3><p class="small">Persona 是完整的你，整合你填的資料、匯入的內容和聊天。這裡只放最近從聊天整理出的筆記，不對的可以單獨刪除。</p><p class="small" style="margin-top:10px"><b>你說過</b>：你在聊天裡親口說的。<br><b>AI 推測</b>：AI 從你的話推論的，不一定正確。</p><p class="note" style="margin-top:10px">有聊天的日子，隔天整理一次，只看你自己說的話。只給你的 Twin 了解你，不會對外說。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`,
   styleHelp: s => { const [, n, opts] = TWIN_STYLE.find(x => x[0] === s.id), h = STYLE_HELP[s.id], cur = ['low', 'mid', 'high'].indexOf(styleOf(s.id).v);
     return `<h3>${n}</h3><p>${h[0]}</p><dl class="sth">${opts.map((o, i) => `<div class="${i === cur ? 'on' : ''}"><dt>${o}${i === cur ? '<span class="badge dark">目前</span>' : ''}</dt><dd>${h[i + 1]}</dd></div>`).join('')}</dl><p class="note">只影響說話的方式，不會改變 Twin 能讀取的資料。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`; },
   attach: () => { const ok = V.chat && canRich(V.chat.meta); return `<h3>傳送</h3><div class="att"><button data-a="sheet" data-v="shareScript"><i>${ic('clap')}</i>劇本<small>邀請一起玩</small></button><button data-a="storyPick" ${ok ? '' : 'disabled'}><i>${ic('book')}</i>故事<small>分享玩過的</small></button><label class="${ok ? '' : 'off'}"><i>${ic('photo')}</i>圖片<small>從相簿選擇</small><input type="file" accept="image/*" data-c="chatPic" ${ok ? '' : 'disabled'} aria-label="選擇圖片"></label></div>${ok ? '' : '<p class="note">切換到「真人接管」後，才能傳故事、圖片和貼圖。</p>'}`; },
@@ -1341,6 +1342,7 @@ A.importParse = async () => {
 };
 A.importOk = async () => { const n = await mergeImport(V.sheet.parsed, V.ob.sel); V.sheet = null; if (S.onb) await markOb({ persona: 'done' }); render(); toast('已加入 ' + n + ' 項資料到「性格補充」'); };
 
+A.learnFold = () => { V.lopen = !V.lopen; render(); const b = $('.lfold'); if (b) b.focus({ preventScroll: true }); };
 A.learnMore = () => { V.lmore = !V.lmore; render(); };
 A.learnForget = async id => { try { const p = await API.persona.forget(id); S.persona.learned = p.learned; render(); toast('已刪除，不會再用來了解你'); } catch (e) { failToast(e); } };
 
