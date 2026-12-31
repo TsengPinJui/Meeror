@@ -49,6 +49,7 @@ const IC = {
   layers: '<path d="M12 3.5l8.5 4.300L12 12 3.5 7.800zM3.5 12l8.5 4.300 8.5-4.300M3.5 16.200l8.5 4.300 8.5-4.300"/>',
   chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2.5V6M14 2.5V6M10 18v3.5M14 18v3.5M2.5 10H6M2.5 14H6M18 10h3.5M18 14h3.5"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  sparkle: '<path d="M10 5.5c.9 4.4 2.6 6.1 7 7-4.4.9-6.1 2.6-7 7-.9-4.4-2.6-6.1-7-7 4.4-.9 6.1-2.6 7-7z"/><path d="M18.5 2.5c.4 2.1 1.2 2.9 3.3 3.3-2.1.4-2.9 1.2-3.3 3.3-.4-2.1-1.2-2.9-3.3-3.3 2.1-.4 2.9-1.2 3.3-3.3z"/>', cards: '<rect x="3.5" y="6" width="11.5" height="15" rx="2.5"/><path d="M8 3h9.5A2.5 2.5 0 0 1 20 5.5V17"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   wand: '<path d="M4 20L14.5 9.5M12.6 7.6l3.8 3.8"/><path d="M17.5 3v4M15.5 5h4M20 11v3M18.5 12.5h3M8.5 4v3M7 5.5h3"/>', undo: '<path d="M8.5 4.5L4 9l4.5 4.5M4.4 9H14a5.5 5.5 0 0 1 0 11h-3.5"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 3.6v4.2h-4.2"/>',
@@ -134,7 +135,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', htab: '', mmain: 'rec', mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', htab: '', mmain: 'rec', mview: null, mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
   ob: { step: 0, choice: 'quick', parsed: null, parsing: false, picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (!['rec', 'duo', 'solo', 'fav'].includes(V.stab)) V.stab = 'rec'; if (!['all', 'human', 'group'].includes(V.ctab)) V.ctab = 'all'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -208,7 +209,7 @@ function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
-  mountBody();
+  mountBody(); fitMatch();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
   autoCovers();
@@ -242,12 +243,15 @@ function autoCovers() {
   }, COVER_MS);
 }
 document.addEventListener('visibilitychange', autoCovers);
+/* 配對頁的精選、喜歡我、探索依畫面高度決定一次看到幾張 */
+function fitMatch() { const e = $('.mfill'), v = $('#view'); if (e) e.style.setProperty('--fh', Math.max(330, v.clientHeight - (e.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop)) + 'px'); }
+window.addEventListener('resize', fitMatch);
 function go(r) {
   if (r !== 'persona' && holdIdeal(() => go(r))) return;
   if (V.route === 'room' && r !== 'room' && r !== 'summary') PLAY.leaveRoom();
   if (V.route === 'waiting' && r !== 'waiting') PLAY.leaveWaiting();
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
-  V.route = r; V.fromChat = false; V.sheet = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter();
+  V.route = r; V.fromChat = false; V.sheet = null; V.mview = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter();
   if (['rchat', 'rtwin', 'rmem', 'rplay', 'user'].includes(r)) $('#view').scrollTop = 0;
   if (r === 'scripts' && V.played) loadPlayed().then(() => { if (V.route === 'scripts') render(); }).catch(e => console.warn(e.message));
   if (location.hash.slice(1) !== r && NAV.some(n => n[0] === r)) { try { history.replaceState(null, '', '#' + r); } catch (e) {} }
@@ -408,7 +412,7 @@ const todoCard = () => {
 const dayTag = t => t ? `<span class="dtag">${t}</span>` : '';
 const daySlides = () => (V.htab === 's' ? [] : (S.daily && S.daily.items) || []).map(({ user: c, status }) => `<button class="day man" style="--h:${+c.hue || 220}" data-a="dailyOpen" data-v="${c.id}"><span class="dpic">${portrait(c)}</span><span class="din">${dayTag([V.htab ? '' : '精選對象', { matched: '已配對', liked: '已喜歡' }[status]].filter(Boolean).join('・'))}<b>${esc(c.name)} ${c.age || ''}</b><span class="small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="dfit">${ic('heart')}相容度 ${c.score}%</span></span></button>`)
   .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
-const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : S.daily && S.daily.none ? '目前沒有符合必要條件的新對象，可以到理想型放寬條件。' : '今天的精選對象看完了，明天會換一批。';
+const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : '目前沒有符合必要條件的新對象，可以到理想型放寬條件。';
 VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const day = daySlides(), n = day.length;
@@ -735,7 +739,7 @@ function deckCard(c) {
   return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, genres: S.profile.genres || [], cond: condBlock(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
     badge: `<span class="compat">${ic('twin')}相容度 ${c.score}%</span>`,
     foot: `<section class="csec"><h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="note" style="margin-top:10px">相容度同時看對方符合你多少，以及你符合對方多少，再加上人格、關係與興趣。必要條件的影響比加分條件大，未知的不列入計算。任何人沒公開的條件也會計入，但不會說明內容。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</section>` });
+      <p class="note" style="margin-top:10px">相容度同時看對方符合你多少、你符合對方多少，再加上兩人公開的個人簡介。簡介目前用關鍵字和標籤比對，沒有使用 AI。必要條件的影響比加分條件大，未知的不列入計算。任何人沒公開的條件也會計入，但不會說明內容。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</section>` });
 }
 const lastDone = () => S.deck.done[S.deck.done.length - 1];
 /* 不顯示剩幾位或共幾位，只留反悔與刷新，兩個都要先確認 */
@@ -750,30 +754,45 @@ function deckActs() {
 function deckEnd() {
   const { done, more, passed } = S.deck, liked = done.filter(x => x.action === 'like'), l = lastDone(), undo = l && l.status !== 'matched';
   return `<div class="empty dend"><span class="dico" aria-hidden="true">${ic(more ? 'refresh' : 'tick')}</span>
-    <b>${done.length ? '這一組看完了' : '目前沒有可以推薦的人'}</b><p class="small">${more ? '還有其他符合條件的人，可以繼續看。' : done.length || passed ? '符合條件的人都看過了。' : '可以調整理想型條件，看看更多人。'}</p>
+    <b>${done.length ? '這一組看完了' : '目前沒有可以推薦的人'}</b><p class="small">${more ? '還有其他符合條件的人，可以繼續看。' : done.length || passed ? '符合條件的人都看過了。略過的人滿 7 天後可能會再出現。' : '可以調整理想型條件，看看更多人。'}</p>
     ${liked.length ? `<div class="dliked" role="img" aria-label="這一組你喜歡的人：${liked.map(x => esc(x.user.name)).join('、')}">${liked.slice(0, 6).map(x => av(x.user.name, x.user.hue, 44)).join('')}</div>` : ''}
-    <div class="stack">${more ? `<button class="btn block" data-a="mnextOk">${ic('refresh')}換下一組</button>` : ''}${!more && passed ? '<button class="btn block" data-a="mreset">重新瀏覽略過的人</button>' : ''}${undo ? `<button class="btn ghost block" data-a="mundo">${ic('undo')}反悔上一位</button>` : ''}${more ? '' : '<button class="btn line block" data-a="toIdeal">調整理想型條件</button>'}</div></div>${mockLine()}`;
+    <div class="stack">${more ? `<button class="btn block" data-a="mnextOk">${ic('refresh')}換下一組</button>` : ''}${undo ? `<button class="btn ghost block" data-a="mundo">${ic('undo')}反悔上一位</button>` : ''}${more ? '' : '<button class="btn line block" data-a="toIdeal">調整理想型條件</button>'}</div></div>${mockLine()}`;
 }
 function matchDeck() {
   const d = S.deck || (S.deck = { cards: [], done: [], more: 0, passed: 0 });
   return d.cards.length ? `<div class="dhud">${deckHud()}</div>${deckCard(d.cards[0])}<div class="acts3">${deckActs()}</div>` : deckEnd();
 }
+/* 精選、喜歡我、探索的縮圖都點進同一張完整卡片 */
+const cardCounts = c => { const l = c.conditions.theyFitMe, one = (t, a) => a.length ? `<span>${t} ${a.filter(x => x.status === 'yes').length}/${a.length}</span>` : ''; return l.must.length + l.nice.length ? `<span class="mcnt">${one('必要', l.must)}${one('加分', l.nice)}</span>` : ''; };
+const MSTAT = { matched: '已配對', liked: '已喜歡' }, fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
+function matchTop() {
+  const l = (S.daily && S.daily.items) || [];
+  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${MSTAT[status] ? `<span class="mstat">${MSTAT[status]}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${cardCounts(c)}</span></button>`).join('')}</div>`
+    : `<div class="empty"><b>目前沒有精選對象</b><p class="small" style="margin:6px 0 14px">可以調整理想型條件，看看更多人。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
+}
 function matchLikes() {
   const l = S.likes || [], wait = l.filter(x => x.status === 'pending'), ok = l.filter(x => x.status === 'matched');
-  const row = x => { const c = x.user, done = x.status === 'matched';
-    return `<article class="lcard"><div class="lhead"><span class="lpic">${portrait(c)}</span><div class="grow"><b>${esc(c.name)} <span>${c.age || ''}</span></b><span class="loc">${ic('pin')}${esc(c.city || '未提供地區')}</span>${done ? `<span class="badge ok">配對成功</span>` : `<span class="lfit"><small>對方符合你的條件</small><span><small>必要</small>${countLine(c.conditions.theyFitMe.must)}</span><span><small>加分</small>${countLine(c.conditions.theyFitMe.nice)}</span></span>`}</div></div>
-      <p class="lsum">${esc(c.bio || '還沒有填寫簡介')}</p>${PROFILE.chips(c.profile.tags)}<button class="cmore" data-a="userOpen" data-v="${c.id}">查看個人簡介${ic('chev')}</button>
-      ${done ? `<button class="btn block" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button>`
-      : `${V.mopen === c.id ? `<div class="cond">${condFull(c)}</div>` : ''}<button class="cmore" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}">${V.mopen === c.id ? '收合條件' : '查看完整條件'}${ic('down')}</button>
-      <div class="row"><button class="btn line grow" data-a="mact" data-v="${c.id}|pass">${ic('close')}略過</button><button class="btn grow" data-a="mact" data-v="${c.id}|like">${ic('heart')}回喜歡</button></div>`}</article>`; };
-  return `<div class="likes">${wait.length ? `<p class="mute small">這些人對你按了喜歡。回喜歡後就會配對成功，不回覆也沒關係。</p>${wait.map(row).join('')}` : `<div class="empty"><b>目前沒有等待回覆的喜歡</b><p class="small" style="margin-top:6px">有人喜歡你時會出現在這裡。</p></div>`}
-    ${ok.length ? `<h2>已配對</h2>${ok.map(row).join('')}` : ''}</div>${mockLine()}`;
+  const tile = ({ user: c, kind }) => `<button class="mtile" data-a="mview" data-v="${c.id}">${portrait(c)}${kind === 'flower' ? '<span class="mstat">送花給你</span>' : ''}<span class="mt-in"><b>${esc(c.name)} <i>${c.age || ''}</i></b>${fitTag(c)}</span></button>`;
+  return `<div class="mfill">${wait.length ? `<div class="mgrid">${wait.map(tile).join('')}</div>` : `<div class="empty"><b>目前沒有等待回覆的喜歡</b><p class="small" style="margin-top:6px">有人喜歡你時會出現在這裡。</p></div>`}
+    ${ok.length ? `<h2 class="mh2">已配對</h2><div class="mgrid">${ok.map(tile).join('')}</div>` : ''}</div>`;
 }
+function matchFind() {
+  const l = S.explore || [];
+  return l.length ? `<div class="mfill mfind">${l.map(c => `<button class="mrow" data-a="mview" data-v="${c.id}"><span class="mpic">${portrait(c)}</span><span class="mr-in"><b>${esc(c.name)} <i>${c.age || ''}</i>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span>${fitTag(c)}<span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span></span></button>`).join('')}</div>`
+    : `<div class="empty"><b>目前沒有可以探索的人</b><p class="small" style="margin:6px 0 14px">略過的人滿 7 天後可能會再出現，也可以調整理想型條件。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
+}
+/* 從精選、喜歡我、探索或首頁點進來的完整卡片 */
+function matchOne() {
+  const c = V.mview.c, st = V.mview.status;
+  return `<div class="mrec mone"><div class="dhud"><button class="ibtn" data-a="mback" aria-label="返回">${ic('back')}</button></div>${deckCard(c)}
+    ${st === 'matched' ? `<div class="mchat"><button class="btn" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}前往聊天室</button></div>` : `<div class="acts3">${st === 'liked' ? '' : `<button class="pass" data-a="mact" data-v="${c.id}|pass" aria-label="略過${esc(c.name)}">${ic('close')}</button>`}<button class="save ${c.saved ? 'on' : ''}" data-a="msave" data-v="${c.id}" aria-label="收藏" aria-pressed="${c.saved}">${ic('star')}</button>${st === 'liked' ? '' : `<button class="like" data-a="mact" data-v="${c.id}|like" aria-label="喜歡${esc(c.name)}">${ic('heart')}</button>`}</div>`}</div>`;
+}
+const MTABS = [['top', '精選', 'sparkle'], ['rec', '推薦', 'cards'], ['likes', '喜歡我', 'heart'], ['find', '探索', 'search']];
 VIEWS.match = () => {
-  const n = (S.likes || []).filter(x => x.status === 'pending').length;
+  const n = (S.likes || []).filter(x => x.status === 'pending').length, body = { top: matchTop, likes: matchLikes, find: matchFind }[V.mmain];
   return `${brandBar(`<button class="ibtn" data-a="savedOpen" aria-label="收藏的對象">${ic('star')}</button><button class="ibtn" data-a="toIdeal" aria-label="前往理想型設定">${ic('sliders')}</button>`, false)}<h1 class="sr">配對</h1>
-    <div class="mmain" role="tablist" aria-label="配對分頁">${[['rec', '推薦'], ['likes', '喜歡我']].map(([k, t]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${t}${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>
-    ${V.mmain === 'likes' ? matchLikes() : `<div class="mrec">${matchDeck()}</div>`}`;
+    <div class="mmain" role="tablist" aria-label="配對分頁">${MTABS.map(([k, t, i]) => `<button role="tab" aria-selected="${V.mmain === k}" class="${V.mmain === k ? 'on' : ''}" data-a="mmain" data-v="${k}">${ic(i)}<span>${t}</span>${k === 'likes' ? `<span class="dot" aria-label="${n} 位" ${n ? '' : 'hidden'}>${n}</span>` : ''}</button>`).join('')}</div>
+    ${V.mview ? matchOne() : body ? body() : `<div class="mrec">${matchDeck()}</div>`}`;
 };
 
 /* ---------- 劇本庫 ---------- */
@@ -796,7 +815,7 @@ VIEWS.scripts = () => {
       <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${V.played ? (done[s.id] ? '玩完過・' : '還沒玩完・') : ''}${s.parent ? '衍生劇本・' : ''}${esc(s.genres.join('・'))}・${esc(s.mode)}</span>${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
       <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="drow"><div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>${pauseBtn()}</div>` : ''}`
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.played && base.length) ? '沒有符合的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${V.genre || V.played ? '<button class="btn sm glass" style="margin-top:14px" data-a="filterClear">清除篩選</button>' : ''}</div>`}
-    <div class="pgate"><button data-a="roomsOpen">${ic('users')}<b>劇本房間</b><span>建立、加入或觀戰</span></button><button data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b><span>找真人一起玩</span></button></div>
+    <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b><span>找真人一起玩</span></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b><span>建立、加入或觀戰</span></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
     <div class="hscroll" data-keep="interest">${S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => `<button class="mini-cover" data-a="openScript" data-v="${s.id}"><div class="im">${img(coverUrl(s), '')}</div><span class="tx"><b>${esc(s.title)}</b><small>${esc(s.genres.join('・'))}</small></span></button>`).join('')}</div>
     <div class="sec"><h2>依關係階段</h2></div>
@@ -949,9 +968,8 @@ VIEWS.chat = () => {
   const tab = GROUPS ? V.ctab : 'all', l = others.filter(c => tab === 'all' || c.type === tab);
   return `<div class="top"><h1>聊天</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
    ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<div class="mytwin">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>${esc(twinName())}</b><span class="badge ai">AI Twin</span></span><span class="mp">${esc(me.preview)}</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ''}<button class="opn" data-a="openChat" data-v="${me.id}" aria-label="和${esc(twinName())}聊天"></button><button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button></div>` : ''}
-   <h2 class="cother">和其他人的對話</h2>
+   <div class="cohead"><h2 class="cother">和其他人的對話</h2>${tab !== 'group' ? `<button class="tallbtn" data-a="twinAllOpen" aria-haspopup="dialog" aria-label="Twin 代聊設定，目前${tallName()}"><span>${ic('twin')}代聊 <b>${tallName()}</b></span></button>` : ''}</div>
    ${GROUPS ? `<div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>` : ''}
-   ${tab !== 'group' ? `<button class="tallrow" data-a="twinAllOpen" aria-haspopup="dialog">${ic('twin')}<span class="grow"><b>Twin 代聊</b><small>${tallNote()}</small></span><span class="v">${tallName()}</span>${ic('chev')}</button>` : ''}
    ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${chatAv(c, 56)}<span class="grow"><span class="l1"><b>${chatTitle(c)}</b><time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}${isDuo(c) ? `<span class="pst">${chatBadge(c)}<span>${esc(c.preview)}</span></span>` : `<p>${esc(c.preview)}</p>`}</span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">' + (GROUPS ? '這個分類還沒有對話' : '還沒有對話，配對成功後會出現在這裡') + '</p>'}
    ${mockLine()}`;
 };
@@ -1379,7 +1397,7 @@ A.unblockUser = async id => {
 };
 
 /* 配對 */
-async function refreshMatch() { await V.mq; [S.match, S.likes, S.deck] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), PLAY.refreshMates(), loadDaily()]); }
+async function refreshMatch() { await V.mq; await loadDaily(); [S.match, S.likes, S.deck, S.explore] = await Promise.all([API.match.list(), API.match.likedMe(), API.match.deck(), API.match.explore(), PLAY.refreshMates()]); }   // 先取精選，推薦才知道要排除誰
 /* 今日精選：以使用者當地的日期為準，過了 0 點回到首頁或切回 app 就換一批 */
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
@@ -1388,26 +1406,30 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && V.
 A.coverPause = () => { V.coverOff = !V.coverOff; render(); };
 A.htab = v => { V.htab = V.htab === v ? '' : v; render(); };
 A.dayGo = i => { const c = $('.dayc'), e = c && c.children[+i]; if (e) c.scrollTo({ left: e.offsetLeft - c.children[0].offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); };
-A.dailyOpen = async id => {
-  const x = S.daily.items.find(i => i.user.id === id); if (!x) return; if (x.status !== 'none') return A.userOpen(id);
-  try { await V.mq; S.deck = await API.match.focus(id); V.mmain = 'rec'; V.mopen = ''; go('match'); $('#view').scrollTop = 0; } catch (e) { failToast(e); await refreshMatch().catch(() => {}); if (V.route === 'home') render(); }
+const mCards = () => S.match.results.concat(S.deck.cards, S.explore || [], S.likes.map(x => x.user), S.daily ? S.daily.items.map(x => x.user) : [], (S.savedPpl || []).map(x => x.user), V.mview ? [V.mview.c] : []);
+A.dailyOpen = async id => { V.mmain = 'top'; V.mopen = ''; go('match'); A.mview(id); };
+A.mview = id => {
+  const c = mCards().find(x => x.id === id); if (!c) return; const v = $('#view'), r = $('.mtop'), m = S.likes.concat(S.daily ? S.daily.items : []).some(x => x.user.id === id && x.status === 'matched');
+  V.mopen = ''; V.mview = { c, status: m ? 'matched' : c.action === 'like' ? 'liked' : 'none', top: v.scrollTop, left: r ? r.scrollLeft : 0 }; render(); v.scrollTop = 0; M.an($('.mperson'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 240 }); $('[data-a=mback]').focus({ preventScroll: true });
 };
-A.mmain = async v => { V.mmain = v; V.mopen = ''; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match') render(); };
+/* 回到剛才的位置 */
+A.mback = () => { const o = V.mview; if (!o) return; V.mview = null; V.mopen = ''; render(); $('#view').scrollTop = o.top; const r = $('.mtop'); if (r) r.scrollLeft = o.left; const b = $(`#view [data-a=mview][data-v="${o.c.id}"]`); if (b) b.focus({ preventScroll: true }); };
+A.mmain = async v => { V.mmain = v; V.mopen = ''; V.mview = null; $('#view').scrollTop = 0; render(); await refreshMatch(); if (V.route === 'match' && V.mmain === v && !V.mview) render(); };
 A.mopen = id => {
   V.mopen = V.mopen === id ? '' : id; render(); const b = document.querySelector(`#view [data-a=mopen][data-v="${id}"]`); if (!b) return; b.focus({ preventScroll: true });
   if (V.mopen && b.classList.contains('ctop')) { const v = $('#view'), d = b.getBoundingClientRect().top - v.getBoundingClientRect().top - 84; if (d > 0) v.scrollTo({ top: v.scrollTop + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
 };
-A.msave = async id => { const r = await API.match.act(id, 'save'), on = r.status === 'saved'; S.match.results.concat(S.deck.cards).forEach(c => { if (c.id === id) c.saved = on; }); render(); toast(r.status === 'saved' ? '已收藏' : '已取消收藏'); };
+A.msave = async id => { const r = await API.match.act(id, 'save'), on = r.status === 'saved'; mCards().forEach(c => { if (c.id === id) c.saved = on; }); render(); toast(r.status === 'saved' ? '已收藏' : '已取消收藏'); };
 A.mact = async v => {
   if (V.busy) return; V.busy = true;
   try {
-    const [id, act] = v.split('|'), c = S.match.results.concat(S.likes.map(x => x.user), (S.savedPpl || []).map(x => x.user)).find(x => x.id === id), r = await API.match.act(id, act);
-    await refreshMatch(); V.mopen = '';
+    const [id, act] = v.split('|'), c = mCards().find(x => x.id === id), r = await API.match.act(id, act);
+    await refreshMatch(); if (V.mview && V.mview.c.id === id) A.mback(); V.mopen = '';
     if (V.route !== 'match') return;
     if (r.status === 'matched') { S.chats = await API.chat.list(); V.sheet = { k: 'mutual', c }; $('#toast').classList.remove('show'); }
     render();
     if (r.status === 'liked') toast(`已喜歡${c.name}。對方也喜歡你時就會配對成功`);
-    if (r.status === 'passed') toast('已略過' + c.name);
+    if (r.status === 'passed') toast(`已略過${c.name}，7 天內不會再出現`);
   } finally { V.busy = false; }
 };
 /* 收藏的對象：不受目前篩選影響，略過的人也留著；收藏只有自己看得到 */
@@ -1420,7 +1442,7 @@ SHEETS.saved = () => { const l = S.savedPpl || [];
     <div class="row" style="margin-top:14px"><button class="btn line grow" data-a="savedDel" data-v="${c.id}">取消收藏</button>${status === 'matched' ? `<button class="btn grow" data-a="inviteFrom" data-v="${esc(c.name)}|${c.hue}|chat">${ic('chat')}聊天</button>` : status === 'liked' ? '<button class="btn grow" disabled>已喜歡</button>' : `<button class="btn grow" data-a="savedLike" data-v="${c.id}">${ic('heart')}喜歡</button>`}</div></article>`).join('')}</div>` : '<p class="note" style="margin-top:14px">還沒有收藏。在推薦卡片按星號，就會出現在這裡。</p>'}`; };
 /* ---------- 選擇、反悔、刷新 ----------
  * 只用按鍵選擇。按下後直接換下一位，不等伺服器回應；動作依序在背景送出，失敗時回到那一位 */
-const personEl = () => V.route === 'match' && V.mmain === 'rec' ? $('#view .mperson') : null;
+const personEl = () => V.route === 'match' && V.mmain === 'rec' && !V.mview ? $('#view .mperson') : null;
 /* 換人：回到最上面，新的內容淡入。dir 是進場方向，1 從右、-1 從左、0 從下 */
 function swapPerson(dir) {
   const el = personEl(); if (!el || !S.deck.cards.length) { if (V.route === 'match') { render(); $('#view').scrollTop = 0; if (V.mmain === 'rec') M.stagger(document.querySelectorAll('.dend>*'), { step: 40 }); } return; }
@@ -1482,8 +1504,7 @@ A.mnextOk = async () => {
   finally { V.dealing = false; }
 };
 SHEETS.mutual = s => `<div style="text-align:center"><div class="meet" aria-hidden="true"><i class="halo"></i><i class="halo two"></i><span class="ml">${PROFILE.face(S.profile.avatar, '', 88)}</span><span class="mr">${av(s.c.name, s.c.hue, 88)}</span><span class="mh">${ic('heart')}</span></div><p style="margin-top:12px;color:var(--blue);font-weight:700">配對成功</p><h3>你和${esc(s.c.name)}互相喜歡</h3><p class="mute small">${S.twin.autoChat !== false && !twinStopped() ? '你的 Twin 會先幫你開場，並標示自己是 AI。你隨時可以接手。' : '可以先聊聊，或用一本輕鬆的劇本開場，沒有壓力。'}</p></div>
-  <div class="stack" style="margin-top:16px"><button class="btn block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}|chat">${ic('chat')}前往聊天室</button><button class="btn ghost block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}">${ic('clap')}邀請一起玩劇本</button><button class="btn line block" data-a="closeSheet">繼續看推薦</button></div>`;
-A.mreset = async () => { await API.match.resetPasses(); await refreshMatch(); render(); };
+  <div class="stack" style="margin-top:16px"><button class="btn block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}|chat">${ic('chat')}前往聊天室</button><button class="btn ghost block" data-a="inviteFrom" data-v="${esc(s.c.name)}|${s.c.hue}">${ic('clap')}邀請一起玩劇本</button><button class="btn line block" data-a="closeSheet">繼續看看</button></div>`;
 
 /* 劇本 */
 A.memDel = async id => { await API.rooms.removeMemory(id); S.memories = await API.rooms.memories(); render(); toast('已移除'); };

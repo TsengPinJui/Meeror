@@ -1,14 +1,14 @@
 /* 推薦卡片的分組、反悔、刷新與共同興趣條件。跑的是瀏覽器用的模擬後端 */
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
-function boot() {
-  const ls = {}, win = { addEventListener() {}, matchMedia: () => ({ matches: false }) }; win.window = win;
+function boot(ls = {}) {
+  const win = { addEventListener() {}, matchMedia: () => ({ matches: false }) }; win.window = win;
   Object.assign(win, { localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => delete ls[k] }, console, setTimeout, clearTimeout, setInterval, clearInterval, location: { href: '', hash: '' }, URL, structuredClone, crypto, TextEncoder });
   const ctx = vm.createContext(win), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   [...html.matchAll(/<script src="(js\/(?:config|api|engine\/\w[\w-]*|mock\/\w+)\.js)"/g)].forEach(m => vm.runInContext(fs.readFileSync(path.join(root, m[1]), 'utf8'), ctx, { filename: m[1] }));
-  return win.Api;
+  return Object.assign(win.Api, { ls, later: days => vm.runInContext(`(() => { const n = Date.now; Date.now = () => n() + ${days} * 864e5; })()`, ctx) });
 }
-const ids = d => d.cards.map(c => c.id);
+const ids = d => Array.from(d.cards, c => c.id);
 test('一組 10 張：滑過的不重複、反悔照順序退回、沒看的之後再出現', async () => {
   const { match } = boot(); let d = await match.deck(); const liked = (await match.likedMe()).map(x => x.user.id), first = ids(d), like = first.findIndex((x, i) => i > 3 && !liked.includes(x)); assert.equal(first.length, 10); assert.ok(d.more > 0);
   await match.act(first[1], 'pass', 'deck'); await match.act(first[like], 'like', 'deck'); d = await match.deck(); assert.equal(d.cards.length, 8); assert.equal(d.done.length, 2);
@@ -49,19 +49,38 @@ test('對方沒公開的加分條件會計分，但不出現在任何回傳內�
   at.value = '隨性自在'; await api.persona.save(p); const lo = await of('u2');
   assert.ok(hi && lo); assert.ok(hi.score > lo.score); assert.deepEqual({ ...hi, score: 0 }, { ...lo, score: 0 }); assert.ok(!/積極上進|closed|未公開/.test(raw(hi.reasons) + raw(hi.conditions) + raw(hi.profile.ideal)));
 });
-test('今日精選：三位相容度最高、當天固定、隔天不重複、人不夠才再出現', async () => {
-  const { match, ideal } = boot(), who = d => Array.from(d.items, x => x.user.id), top = Array.from((await match.list()).results, c => c.id);
-  const a = await match.daily('2027-01-01'); assert.deepEqual(who(a), top.slice(0, 3)); assert.deepEqual(who(await match.daily('2027-01-01')), who(a));
-  await match.act(top[1], 'pass'); await match.act(top[2], 'like'); const b = await match.daily('2027-01-01'); assert.deepEqual(who(b), [top[0], top[2]]); assert.notEqual(b.items[1].status, 'none');
-  assert.deepEqual(who(await match.daily('2027-01-02')), top.slice(3, 6)); const got = new Set(who(a)); let day = 2, back = 0;
-  while (day < 30) { const l = who(await match.daily('2027-01-' + String(day++).padStart(2, '0'))); assert.equal(l.length, 3); l.forEach(x => { assert.ok(x !== top[1] && x !== top[2]); if (got.has(x)) back = back || got.size; got.add(x); }); }
-  assert.ok(back >= top.length - 3, '全部輪過才重複');
-  const I = await ideal.get(); I.conditions.find(c => c.condition_id === 'age').min_value = 27; await ideal.save(I); const c = await match.daily('2027-01-29'); assert.ok(c.items.length > 0 && c.items.every(x => +x.user.age >= 27));
-  for (const x of (await match.list()).results) await match.act(x.id, 'pass'); const z = await match.daily('2027-01-30'); assert.equal(z.items.length, 0); assert.equal(z.none, true);
+const top3 = d => Array.from(d.items, x => x.user.id), order = async m => Array.from((await m.list()).results, c => c.id);
+test('精選是相容度前三名，推薦從第四名開始；略過就由下一名補上，喜歡的留到當天結束', async () => {
+  const { match, ideal } = boot(), all = await order(match), D1 = '2027-01-01'; assert.deepEqual(top3(await match.daily(D1)), all.slice(0, 3)); assert.deepEqual(ids(await match.deck()).slice(0, 3), all.slice(3, 6));
+  await match.act(all[1], 'pass'); await match.act(all[2], 'like'); const b = await match.daily(D1); assert.deepEqual(top3(b), [all[0], all[2], all[3]]); assert.notEqual(b.items[1].status, 'none'); assert.ok(!ids(await match.deck()).includes(all[3]));
+  assert.deepEqual(top3(await match.daily('2027-01-02')), [all[0], all[3], all[4]]); const e = Array.from(await match.explore(), c => c.id); assert.ok(e.includes(all[0]) && !e.includes(all[1]) && !e.includes(all[2]));
+  const I = await ideal.get(); I.conditions.find(c => c.condition_id === 'age').min_value = 27; await ideal.save(I); assert.ok((await match.daily('2027-01-02')).items.every(x => +x.user.age >= 27));
 });
-test('從今日精選點進去，會排在推薦頁最前面，一組仍最多 10 位', async () => {
-  const { match } = boot(), out = (await match.list()).results.map(c => c.id)[14], before = await match.deck(), d = await match.focus(out); assert.equal(d.cards[0].id, out); assert.equal(d.cards.length, 10); assert.ok(!ids(before).includes(out));
-  await match.act(out, 'pass', 'deck'); await assert.rejects(match.focus(out)); assert.equal((await match.undo()).id, out);
+test('其他人不夠一組時，精選對象才補在推薦最後面', async () => {
+  const { match } = boot(), all = await order(match); await match.daily('2027-01-01'); let d = await match.deck(); const seen = [];
+  while (d.cards.length) { for (const c of ids(d)) { seen.push(c); if (!all.slice(0, 3).includes(c)) await match.act(c, 'pass', 'deck'); } if (seen.some(x => all.slice(0, 3).includes(x))) break; d = await match.nextDeck(); }
+  assert.deepEqual(seen.slice(-3).sort(), all.slice(0, 3).sort()); assert.ok(seen.length >= all.length - 1);
+});
+test('配對失敗滿 7 日才再出現，再略過就重新計時', async () => {
+  const api = boot(), { match } = api, all = await order(match), x = all[0], has = async () => (await match.explore()).some(c => c.id === x);
+  await match.act(x, 'pass'); api.later(6.9); assert.equal(await has(), false); api.later(.2); assert.equal(await has(), true); assert.equal(top3(await match.daily('2027-01-09'))[0], x);
+  await match.act(x, 'pass'); api.later(6); assert.equal(await has(), false); assert.ok(!top3(await match.daily('2027-01-15')).includes(x)); api.later(1.1); assert.equal(await has(), true);
+});
+test('封鎖與檢舉的人過了 7 日也不出現', async () => {
+  const api = boot(), { match, safety } = api, all = await order(match); await safety.block(all[0]); await safety.report(all[1], '騷擾'); api.later(30);
+  const l = (await order(match)).concat(Array.from(await match.explore(), c => c.id), ids(await match.deck()), top3(await match.daily('2027-02-01')), Array.from(await match.likedMe(), x => x.user.id)); assert.ok(!l.includes(all[0]) && !l.includes(all[1]));
+});
+test('對方略過我：不再發給我，畫面資料看不出來；喜歡後沒有回應是等待中', async () => {
+  const a = boot(), all = await order(a.match); await a.match.act(all[4], 'like'); const key = Object.keys(a.ls).find(k => /passesIn/.test(a.ls[k])); assert.ok(key); const db = JSON.parse(a.ls[key]), at = new Date().toISOString(); db.passesIn = [{ from: all[0], at }, { from: all[4], at }]; db.deck = null; db.daily = null;
+  const b = boot({ [key]: JSON.stringify(db) }); const raw = JSON.stringify([await b.match.list(), await b.match.deck(), await b.match.explore(), await b.match.daily('2027-01-01')]); assert.ok(!/passesIn|turned/.test(raw));
+  const vis = async () => Array.from(await b.match.explore(), c => c.id); assert.ok(!(await vis()).includes(all[0])); assert.equal((await b.match.list()).results.find(c => c.id === all[4]).action, 'like');
+  b.later(8); assert.ok((await vis()).includes(all[0])); assert.ok(!(await vis()).includes(all[4]), '已喜歡的人不會因對方略過而再出現');
+});
+test('相容度的簡介部分只看公開的個人簡介', async () => {
+  const api = boot(); await setIdeal(api, {}); const of = async id => (await api.match.list()).results.find(c => c.id === id), a = await of('u1'); assert.ok(!/人格相容|關係相容/.test(a.reasons.join()));
+  const p = await api.persona.get(); p.fields.filter(f => f.id === 'mbti').forEach(f => { f.priv = 'private'; f.value = 'INFJ'; }); await api.persona.save(p); assert.equal((await of('u1')).score, a.score, 'Persona 私人內容不影響分數');
+  const c = await api.profile.get(), save = async tags => { await api.profile.saveDraft({ ...c, nickname: '我', tags, photos: [1, 2, 3].map(() => ({ kind: 'photo', photo: 'data:image/jpeg;base64,AAAA' })) }); await api.profile.publish(); return of('u1'); };
+  const hi = await save(['好奇心強']), lo = await save(['完全不同']); assert.ok(hi.score > lo.score); assert.ok(hi.reasons.some(x => /好奇心強/.test(x)));
 });
 test('劇本瀏覽紀錄：打開三部才推算，預設收藏不算，關閉個人化就刪除', async () => {
   const A = boot(), wand = async () => (await A.profile.compose({ ...await A.profile.get(), nickname: '我' })).card; const l = (await A.scripts.list()).filter(s => !s.mine && s.genres.includes('療癒')).slice(0, 3); assert.equal(l.length, 3);

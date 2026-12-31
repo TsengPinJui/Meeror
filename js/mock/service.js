@@ -53,7 +53,7 @@ window.MockApi = (function () {
   db.reports = Array.isArray(db.reports) ? db.reports : [];
   db.ideal = migrateIdeal(db.ideal);
   /* 喜歡／略過／配對：swipes 是我對別人的動作，likesIn 是別人對我的喜歡，matches 是互相喜歡 */
-  db.swipes = db.swipes || []; db.saved = db.saved || []; db.skipped = db.skipped || {}; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || [];
+  db.swipes = db.swipes || []; db.saved = db.saved || []; db.skipped = db.skipped || {}; db.likesIn = db.likesIn || clone(D.likesReceived); db.matches = db.matches || []; db.passesIn = db.passesIn || [];
   db.works = db.works || clone(D.works); db.links = db.links || []; db.takedowns = db.takedowns || [];
   db.progress = db.progress || sampleProgress();
   db.rooms = db.rooms || [];
@@ -123,7 +123,7 @@ window.MockApi = (function () {
   function fresh() {
     return { user: null, privacy: 2, profile: R.blankProfile(''), messages: [], activity: [], aiMemories: [], persona: Object.assign(clone(D.persona), { descPriv: 'twin' }), ideal: defaultIdeal(), twin: clone(D.twin),
       works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
-      interests: null, favs: ['s2'], demoFavs: ['s2'], views: {}, swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
+      interests: null, favs: ['s2'], demoFavs: ['s2'], views: {}, swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), passesIn: [], matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
 
@@ -204,8 +204,19 @@ window.MockApi = (function () {
     return { must, nice };
   }
   /* 回傳給畫面的人物資料：白名單組成，私人與僅 Twin 可用的欄位不會帶出去 */
-  /* 相容度的權重都是暫定值：必要條件一項抵兩項加分條件；雙方理想型佔 70%，人格、關係與興趣佔 30% */
-  const WEIGHT = { must: 2, nice: 1, ideal: .7, base: .3 };
+  /* 相容度的權重都是暫定值：必要條件一項抵兩項加分條件；雙方理想型佔 70%，雙方公開的個人簡介佔 30% */
+  const WEIGHT = { must: 2, nice: 1, ideal: .7, bio: .3, bioOf: { interests: 3, topics: 2, tags: 1 } };
+  /* 個人簡介比對：只讀兩張公開卡片，不讀 Persona。目前是關鍵字與標籤比對，沒有使用 AI 模型，看不懂語意相近但用字不同的內容。
+     兩邊都有內容的項目才列入；喜歡的劇本類型屬於劇本契合度，不列入 */
+  const WORDS = (() => { const m = {}; ['interests', 'habits'].forEach(k => { const d = DEF[k]; (d.options || []).forEach(o => { m[o.toLowerCase()] = o; }); Object.entries(d.aliases || {}).forEach(([a, o]) => { m[a.toLowerCase()] = o; }); }); return Object.entries(m); })();
+  const wordsIn = s => { const x = String(s || '').toLowerCase(); return [...new Set(WORDS.filter(([k]) => x.includes(k)).map(([, o]) => o))]; };
+  const norm = l => [...new Set(l.flatMap(x => { const w = wordsIn(x); return w.length ? w : [String(x).trim().toLowerCase()]; }))];
+  function bioMatch(a, b) {
+    const text = p => wordsIn([p.bio, p.recent].concat(p.topics, p.extras.map(x => x.value)).join('\n')), got = { interests: [], topics: [], tags: [] }; let sum = 0, all = 0;
+    const add = (k, x, y) => { if (!x.length || !y.length) return; got[k] = y.filter(v => x.includes(v)); all += WEIGHT.bioOf[k]; sum += WEIGHT.bioOf[k] * got[k].length / Math.min(x.length, y.length); };
+    add('interests', norm(a.interests), norm(b.interests)); add('topics', text(a), text(b)); add('tags', norm(a.tags), norm(b.tags));
+    return { score: all ? sum / all : null, got };
+  }
   /* 一個方向的符合程度，0 到 1。每組是一項條件（標籤條件以其中已知項目的比例計分），邊界選項只拿部分分數；
      未知的不列入分母，全部未知就是 null */
   function degree(must, nice) {
@@ -217,14 +228,15 @@ window.MockApi = (function () {
     const run = lv => ideal.conditions.filter(x => x.preference_level === lv).map(x => checkMine(x, c, ideal.strict));
     const gm = run('must_have'), gn = run('nice_to_have'), must = gm.flat(), nice = gn.flat(), back = checkTheirs(c), one = l => l.map(x => [x]);
     /* 兩個方向取幾何平均，只有單方面符合時分數會明顯較低。對方沒公開的條件也參與計算，但不會出現在任何回傳內容 */
-    const f = c.fit, base = (f.persona + f.relation + f.interest) / 3, a = degree(gm, gn), b = degree(one(back.must), one(back.nice)), both = a == null ? b : b == null ? a : Math.sqrt(a * b);
-    const score = Math.min(99, Math.round(both == null ? base : both * 100 * WEIGHT.ideal + base * WEIGHT.base));
-    const swipe = db.swipes.find(x => x.to === c.id), pub = clone(R.publicProfile(c.id, c.card)), show = k => (pub.basics.find(b => b.id === k) || {}).value;
+    const a = degree(gm, gn), b = degree(one(back.must), one(back.nice)), both = a == null ? b : b == null ? a : Math.sqrt(a * b);
+    const swipe = swipeOn(c.id), pub = clone(R.publicProfile(c.id, c.card)), show = k => (pub.basics.find(b => b.id === k) || {}).value;
+    const bio = bioMatch(R.publicProfile('me', db.profile, db.persona), pub), parts = [[both, WEIGHT.ideal], [bio.score, WEIGHT.bio]].filter(x => x[0] != null);
+    const score = parts.length ? Math.min(99, Math.round(100 * parts.reduce((s, x) => s + x[0] * x[1], 0) / parts.reduce((s, x) => s + x[1], 0))) : 0;   // 沒有資料的一邊不列入
     const strip = l => l.filter(x => x.shown === true).map(({ shown, any, ...x }) => x), open = { must: strip(back.must), nice: strip(back.nice) }, common = sharedInterests(c) || [];
     /* 推薦依據只寫實際算進去的項目。反方向只數對方公開的條件，不提有沒有未公開的 */
     const tally = (l, t) => l.length ? `${t} ${l.filter(x => x.status === 'yes').length}/${l.length}` : '';
     const line = (head, x) => { const l = x.must.concat(x.nice), u = l.filter(n => n.status === 'unknown').length; return l.length > u ? `${head}：${[tally(x.must, '必要條件'), tally(x.nice, '加分條件')].filter(Boolean).join('、')}${u ? `，其中 ${u} 項未知不列入計算` : ''}` : ''; };
-    const reasons = [line('對方符合你的理想型', { must, nice }), line('你符合對方公開的理想型', { must: strip(back.must.filter(x => !x.any)), nice: open.nice }), common.length ? `共同興趣：${common.join('、')}` : '', `人格相容性 ${f.persona}、關係相容性 ${f.relation}、興趣相容性 ${f.interest}`].filter(Boolean);
+    const reasons = [line('對方符合你的理想型', { must, nice }), line('你符合對方公開的理想型', { must: strip(back.must.filter(x => !x.any)), nice: open.nice }), bio.got.interests.length ? `個人簡介有相同的興趣：${bio.got.interests.join('、')}` : '', bio.got.topics.length ? `個人簡介的文字都提到：${bio.got.topics.join('、')}` : '', bio.got.tags.length ? `相同的個人標籤：${bio.got.tags.join('、')}` : ''].filter(Boolean);
     return {
       card: {
         id: c.id, name: pub.nickname, avatar: pub.avatar, age: show('age'), gender: show('gender'), city: show('city'), job: show('job') || '', hue: c.hue, photo: c.photo, online: c.online, isNew: c.isNew,
@@ -236,48 +248,55 @@ window.MockApi = (function () {
       blockedByMust: must.concat(back.must).some(x => x.status === 'no' && !x.relaxed)
     };
   }
-  const visible = c => !(db.blocked || []).includes(c.id);
+  /* 封鎖、檢舉或已註銷的人不會再出現在任何配對清單 */
+  const visible = c => !c.deleted && !(db.blocked || []).includes(c.id) && !(db.reports || []).some(r => r.userId === c.id);
+  /* 配對失敗：任一方按略過。滿 7 日可以再出現，再略過一次就從那時重新計時。喜歡後還沒有回應是等待中，不算失敗。
+   * 對方略過我（passesIn）只在後端用來排除，不回傳給畫面；我已喜歡的人就算被對方略過，畫面也維持「已喜歡」，不會再發給我 */
+  const RETRY = 7 * 864e5, within = at => Date.now() - Date.parse(at) < RETRY, nowIso = () => new Date(Date.now()).toISOString();
+  function swipeOn(id) { const x = db.swipes.find(s => s.to === id); return x && (x.action !== 'pass' || within(x.at)) ? x : null; }
+  const isMatched = id => db.matches.some(m => m.userId === id), turnedDown = id => db.passesIn.some(x => x.from === id && within(x.at));
+  const openCards = l => l.filter(c => !c.action && !isMatched(c.id) && !turnedDown(c.id));
   function computeMatches(ideal) {
     const all = D.candidates.filter(visible).map(c => profile(c, ideal)), ok = all.filter(x => !x.blockedByMust);   // 必要條件雙向硬篩選；未知不排除
     const loose = c => c.conditions.theyFitMe.must.some(x => x.relaxed) ? 1 : 0;   // 放寬條件後才出現的人排在完全符合的人後面
     return { results: ok.map(x => x.card).sort((a, b) => loose(a) - loose(b) || b.score - a.score), excludedCount: all.length - ok.length };
   }
-  /* 推薦一次一組，最多 10 位。沒看完就換組的人記在 skipped，下次排到後面再出現；選過的人不再出現。
-   * done 是這一組選過的紀錄，依順序，反悔時從最後一筆往回退 */
-  const DECK = 10, deckSig = () => JSON.stringify([db.ideal.conditions, db.ideal.strict]);
-  const freeCards = l => l.filter(c => !c.action);
+  const DECK = 10, TOP = 3, deckSig = () => JSON.stringify([db.ideal.conditions, db.ideal.strict]);
+  const localDay = () => { const d = new Date(Date.now()); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+  /* 精選對象：目前沒有配對失敗的相容度前 3 名，首頁與配對頁同一份。day 是使用者當地的日期。
+   * 略過一位就由下一名補上；當天喜歡或配對成功的人留到當天結束並標示。理想型改了就重選。
+   * 對方今天才略過我時，名單不會馬上變動，避免從畫面看出來 */
+  function topNow(day) {
+    const l = computeMatches().results, d = db.daily || {}, same = d.day === day && d.sig === deckSig();
+    const ids = (same ? d.ids : []).filter(id => l.some(c => c.id === id && c.action !== 'pass'));
+    openCards(l).forEach(c => { if (ids.length < TOP && !ids.includes(c.id)) ids.push(c.id); });
+    if (!same || ids.join() !== d.ids.join()) { db.daily = { day, sig: deckSig(), ids }; save(); }
+    return { day, none: !ids.length, items: l.filter(c => ids.includes(c.id)).map(c => ({ user: c, status: isMatched(c.id) ? 'matched' : c.action === 'like' ? 'liked' : 'none' })) };
+  }
+  /* 推薦一次一組，最多 10 位，從第 4 名開始；其他人不到 10 位時，精選對象才會補在最後面。
+   * 沒看完就換組的人記在 skipped，下次排到後面。done 是這一組選過的紀錄，依順序，反悔時從最後一筆往回退 */
+  function dealable(l) {
+    const top = topNow(db.daily ? db.daily.day : localDay()).items.map(x => x.user.id), open = openCards(l), rest = open.filter(c => !top.includes(c.id));
+    return rest.length < DECK ? rest.concat(open.filter(c => top.includes(c.id))) : rest;
+  }
   function deal() {
-    const n = c => db.skipped[c.id] || 0, l = freeCards(computeMatches().results).map((c, i) => [c, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]);
+    const n = c => db.skipped[c.id] || 0, l = dealable(computeMatches().results).map((c, i) => [c, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]);
     db.deck = { sig: deckSig(), ids: l.slice(0, DECK).map(([c]) => c.id), done: [] }; save();
   }
   function deckNow() {
     if (!db.deck || db.deck.sig !== deckSig()) { db.skipped = {}; deal(); }   // 理想型條件改了，就依新的條件重新發一組
-    const all = () => computeMatches().results, unseen = l => db.deck.ids.map(id => l.find(c => c.id === id)).filter(c => c && !c.action);
-    let l = all(), cards = unseen(l); if (!cards.length && !db.deck.done.length && freeCards(l).length) { deal(); l = all(); cards = unseen(l); }
+    let l, can, cards; const load = () => { l = computeMatches().results; can = dealable(l); const top = db.daily.ids; cards = db.deck.ids.map(id => l.find(c => c.id === id)).filter(c => c && !c.action && !isMatched(c.id) && (!top.includes(c.id) || can.some(x => x.id === c.id))); };
+    load(); if (!cards.length && !db.deck.done.length && can.length) { deal(); load(); }
     const who = id => D.candidates.find(c => c.id === id); db.deck.done = db.deck.done.filter(x => who(x.id) && visible(who(x.id)));
-    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, status: x.status })), more: freeCards(l).length - cards.length, passed: db.swipes.filter(x => x.action === 'pass').length };
-  }
-  /* 今日精選：每天相容度最高的 3 位，當天名單固定。day 是使用者當地的日期。
-   * 選人時排除已喜歡、已略過、已配對與已封鎖的人；以前精選過的先不重複，人選不夠時從最久沒出現的補。
-   * 理想型改了就重選。當天才喜歡的人留在名單上，略過、封鎖或不再符合必要條件的人不顯示 */
-  const DAILY = 3;
-  function dailyNow(day) {
-    const l = computeMatches().results, d = db.daily || {}, past = d.seen || {};
-    if (d.day !== day || d.sig !== deckSig()) {
-      const was = id => past[id] && past[id] < day ? past[id] : '', gone = id => db.matches.some(m => m.userId === id);   // 同一天重選時，不算以前精選過
-      const ids = freeCards(l).filter(c => !gone(c.id)).map((c, i) => [c.id, was(c.id), i]).sort((a, b) => a[1].localeCompare(b[1]) || a[2] - b[2]).slice(0, DAILY).map(x => x[0]);
-      const seen = Object.fromEntries(Object.entries(past).filter(x => x[1] !== day)); ids.forEach(id => { seen[id] = day; });
-      db.daily = { day, sig: deckSig(), ids, seen }; save();
-    }
-    return { day, none: !db.daily.ids.length, items: db.daily.ids.map(id => l.find(c => c.id === id)).filter(c => c && c.action !== 'pass').map(c => ({ user: c, status: db.matches.some(m => m.userId === c.id) ? 'matched' : c.action === 'like' ? 'liked' : 'none' })) };
+    return { cards, done: db.deck.done.map(x => ({ user: profile(who(x.id)).card, action: x.action, status: x.status })), more: can.filter(c => !cards.some(x => x.id === c.id)).length, passed: db.swipes.filter(x => x.action === 'pass' && within(x.at)).length };
   }
   function likedMe() {
     const ids = [...new Set(db.matches.map(m => m.userId).concat(db.likesIn.map(l => l.from)))];
     return ids.map(id => {
       const c = D.candidates.find(x => x.id === id); if (!c || !visible(c)) return null;
       const m = db.matches.find(x => x.userId === id), card = profile(c).card;
-      if (!m && card.action === 'pass') return null;
-      return { user: card, status: m ? 'matched' : 'pending', at: (m || db.likesIn.find(l => l.from === id)).at };
+      if (!m && db.swipes.some(s => s.to === id && s.action === 'pass')) return null;
+      return { user: card, status: m ? 'matched' : 'pending', kind: (db.likesIn.find(l => l.from === id) || {}).kind || 'like', at: (m || db.likesIn.find(l => l.from === id)).at };
     }).filter(Boolean);
   }
 
@@ -538,13 +557,9 @@ window.MockApi = (function () {
       },
       /* action：like｜pass｜save。回傳 { status: liked｜matched｜passed｜saved｜unsaved, match? } */
       async deck() { await wait(60); return clone(deckNow()); },
-      async daily(day) { await wait(60); return clone(dailyNow(String(day))); },
-      /* 從今日精選點進來時，把這個人放到推薦頁最前面 */
-      async focus(id) {
-        await wait(60); deckNow(); const c = freeCards(computeMatches().results).find(x => x.id === id); if (!c) throw new Error('這位對象目前不在推薦名單');
-        const had = db.deck.ids.includes(id); db.deck.ids = [id].concat(db.deck.ids.filter(x => x !== id)); if (!had && db.deck.ids.length > DECK) { const acted = db.deck.done.map(x => x.id), at = db.deck.ids.map(x => !acted.includes(x)).lastIndexOf(true); if (at > 0) db.deck.ids.splice(at, 1); }
-        save(); return clone(deckNow());
-      },
+      async daily(day) { await wait(60); return clone(topNow(String(day))); },
+      /* 探索：所有符合雙方必要條件、目前可以出現的人，依相容度排序。和精選、推薦可以重複 */
+      async explore() { await wait(60); return clone(openCards(computeMatches().results)); },
       /* 換一組。沒有其他人可以換時 changed 為 false，維持原本這一組 */
       async nextDeck() {
         await wait(120); const now = deckNow(); if (!now.more) return { ...clone(now), changed: false, left: 0 };
@@ -559,15 +574,14 @@ window.MockApi = (function () {
       async act(id, action, from) {
         await wait(80);
         if (action === 'save') { const on = !db.saved.includes(id); db.saved = db.saved.filter(x => x !== id); if (on) db.saved.push(id); save(); return { status: on ? 'saved' : 'unsaved' }; }
-        const at = new Date().toISOString();
+        const at = nowIso();
         db.swipes = db.swipes.filter(x => x.to !== id); db.swipes.push({ to: id, action, at });
         let match = null;
         if (action === 'like' && db.likesIn.some(l => l.from === id)) { match = db.matches.find(m => m.userId === id); if (!match) { match = { id: 'm' + Date.now(), userId: id, at }; db.matches.push(match); const p = D.candidates.find(c => c.id === id); if (p) startChat(p.name, p.hue); } }
         if (from === 'deck' && db.deck) db.deck.done.push({ id, action, status: match ? 'matched' : action === 'like' ? 'liked' : 'passed' });
         save();
         return match ? { status: 'matched', match: clone(match) } : { status: action === 'like' ? 'liked' : 'passed' };
-      },
-      async resetPasses() { db.swipes = db.swipes.filter(x => x.action !== 'pass'); db.deck = null; db.skipped = {}; save(); return { ok: true }; }
+      }
     },
     scripts: {
       async list() { return allWorks().filter(listed).map(present); },              // 公開劇本庫
