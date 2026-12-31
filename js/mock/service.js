@@ -190,36 +190,46 @@ window.MockApi = (function () {
   function checkTheirs(c) {
     const w = c.wants, age = mine('age'), g = mine('gender'), city = mine('city');
     const must = [
-      item('gender', '性別', w.gender === '不限' ? true : g && g === w.gender, w.gender === '不限' ? '對方沒有限制' : ''),
+      item('gender', '性別', w.gender === '不限' ? true : g && g === w.gender, w.gender === '不限' ? '對方沒有限制' : '', { any: w.gender === '不限' }),
       item('age', '年齡', age && (+age >= w.age[0] && +age <= w.age[1]), `對方設定 ${w.age[0]}–${w.age[1]} 歲`),
-      item('city', '居住地', w.city === '不限' ? true : city && city === w.city, w.city === '不限' ? '對方沒有限制' : `對方設定${w.city}`)
+      item('city', '居住地', w.city === '不限' ? true : city && city === w.city, w.city === '不限' ? '對方沒有限制' : `對方設定${w.city}`, { any: w.city === '不限' })
     ].map(x => Object.assign(x, { shown: w.pub.includes(x.id) }));
-    const nice = w.nice.map((n, i) => {
-      if (n.want) { const g = grade(n.field, [n.want], mine(n.field)); return item('w' + i, n.label, g && g.zone !== 'out', '', { zone: g && g.zone, degree: g && g.degree }); }
+    const nice = w.nice.map(n => {
+      if (n.want) { const g = grade(n.field, [n.want], mine(n.field)); return item(n.id, n.label, g && g.zone !== 'out', '', { zone: g && g.zone, degree: g && g.degree }); }
       const v = n.field && mine(n.field), hit = v && String(v).includes(n.has);
-      if (v && !hit && n.field !== 'mbti') return item('w' + i, n.label, undefined, '你的公開資料沒有提到', { why: 'unclear' });
-      return item('w' + i, n.label, v ? !!hit : undefined, '');
-    });
+      if (v && !hit && n.field !== 'mbti') return item(n.id, n.label, undefined, '你的公開資料沒有提到', { why: 'unclear' });
+      return item(n.id, n.label, v ? !!hit : undefined, '');
+    }).map((x, i) => Object.assign(x, { shown: w.nice[i].pub !== false }));
     return { must, nice };
   }
   /* 回傳給畫面的人物資料：白名單組成，私人與僅 Twin 可用的欄位不會帶出去 */
+  /* 相容度的權重都是暫定值：必要條件一項抵兩項加分條件；雙方理想型佔 70%，人格、關係與興趣佔 30% */
+  const WEIGHT = { must: 2, nice: 1, ideal: .7, base: .3 };
+  /* 一個方向的符合程度，0 到 1。每組是一項條件（標籤條件以其中已知項目的比例計分），邊界選項只拿部分分數；
+     未知的不列入分母，全部未知就是 null */
+  function degree(must, nice) {
+    let got = 0, all = 0;
+    [[must, WEIGHT.must], [nice, WEIGHT.nice]].forEach(([l, w]) => l.forEach(g => { const k = g.filter(n => n.status !== 'unknown' && !n.any); if (k.length) { all += w; got += w * k.reduce((a, n) => a + (n.status === 'yes' ? n.degree || 1 : 0), 0) / k.length; } }));
+    return all ? got / all : null;
+  }
   function profile(c, ideal = db.ideal) {
     const run = lv => ideal.conditions.filter(x => x.preference_level === lv).map(x => checkMine(x, c, ideal.strict));
-    const must = run('must_have').flat(), groups = run('nice_to_have'), nice = groups.flat();
-    const back = checkTheirs(c);
-    // 未知的加分條件不列入分母，不會拉低分數。相容度不含「我符合對方」的結果，那個方向另外呈現
-    // 每項加分條件權重相同，落在可接受範圍邊界的只拿部分分數；標籤條件以其中已知項目的符合比例計分
-    let got = 0, all = 0; groups.forEach(g => { const k = g.filter(n => n.status !== 'unknown'); if (k.length) { all++; got += k.reduce((a, n) => a + (n.status === 'yes' ? n.degree || 1 : 0), 0) / k.length; } });
-    const f = c.fit, base = (f.persona + f.relation + f.interest) / 3;
-    const score = Math.min(99, Math.round(all ? base * .6 + got / all * 40 : base));
-    const swipe = db.swipes.find(x => x.to === c.id), pub = R.publicProfile(c.id, c.card), show = k => (pub.basics.find(b => b.id === k) || {}).value;
-    const strip = l => l.filter(x => x.shown !== false).map(({ shown, ...x }) => x);
+    const gm = run('must_have'), gn = run('nice_to_have'), must = gm.flat(), nice = gn.flat(), back = checkTheirs(c), one = l => l.map(x => [x]);
+    /* 兩個方向取幾何平均，只有單方面符合時分數會明顯較低。對方沒公開的條件也參與計算，但不會出現在任何回傳內容 */
+    const f = c.fit, base = (f.persona + f.relation + f.interest) / 3, a = degree(gm, gn), b = degree(one(back.must), one(back.nice)), both = a == null ? b : b == null ? a : Math.sqrt(a * b);
+    const score = Math.min(99, Math.round(both == null ? base : both * 100 * WEIGHT.ideal + base * WEIGHT.base));
+    const swipe = db.swipes.find(x => x.to === c.id), pub = Object.assign(R.publicProfile(c.id, c.card), clone({ photos: c.card.photos, ideal: c.card.ideal })), show = k => (pub.basics.find(b => b.id === k) || {}).value;
+    const strip = l => l.filter(x => x.shown === true).map(({ shown, any, ...x }) => x), open = { must: strip(back.must), nice: strip(back.nice) }, common = sharedInterests(c) || [];
+    /* 推薦依據只寫實際算進去的項目。反方向只數對方公開的條件，不提有沒有未公開的 */
+    const tally = (l, t) => l.length ? `${t} ${l.filter(x => x.status === 'yes').length}/${l.length}` : '';
+    const line = (head, x) => { const l = x.must.concat(x.nice), u = l.filter(n => n.status === 'unknown').length; return l.length > u ? `${head}：${[tally(x.must, '必要條件'), tally(x.nice, '加分條件')].filter(Boolean).join('、')}${u ? `，其中 ${u} 項未知不列入計算` : ''}` : ''; };
+    const reasons = [line('對方符合你的理想型', { must, nice }), line('你符合對方公開的理想型', { must: strip(back.must.filter(x => !x.any)), nice: open.nice }), common.length ? `共同興趣：${common.join('、')}` : '', `人格相容性 ${f.persona}、關係相容性 ${f.relation}、興趣相容性 ${f.interest}`].filter(Boolean);
     return {
       card: {
         id: c.id, name: pub.nickname, avatar: pub.avatar, age: show('age'), gender: show('gender'), city: show('city'), job: show('job') || '', hue: c.hue, photo: c.photo, online: c.online, isNew: c.isNew,
-        bio: pub.bio, common: sharedInterests(c) || [], genres: c.genres.slice(), score, profile: pub,
-        reasons: [`人格相容性 ${f.persona}、關係相容性 ${f.relation}、興趣相容性 ${f.interest}`, `劇本偏好：喜歡${c.genres.join('、')}題材，${c.style}`],
-        conditions: { theyFitMe: { must, nice }, iFitThem: { must: strip(back.must), nice: strip(back.nice) } },
+        bio: pub.bio, common, genres: c.genres.slice(), score, profile: pub,
+        reasons,
+        conditions: { theyFitMe: { must, nice }, iFitThem: open },
         action: swipe ? swipe.action : null, saved: db.saved.includes(c.id)
       },
       blockedByMust: must.concat(back.must).some(x => x.status === 'no' && !x.relaxed)

@@ -694,27 +694,20 @@ function condFull(c) {
 }
 /* 配對頁的條件：先只顯示符合幾項，未知另外標出，點開才看每一項 */
 function condBlock(c) {
-  const open = V.mopen === c.id, l = c.conditions.theyFitMe, me = c.conditions.iFitThem;
+  const open = V.mopen === c.id, l = c.conditions.theyFitMe;
   if (!l.must.length && !l.nice.length) return `<section class="cond" aria-label="條件符合度"><div class="cbox cnone"><p>你還沒有設定理想型條件。設定後，這裡會顯示對方符合幾項。</p><button class="btn sm" data-a="toIdeal">${ic('sliders')}去設定理想型</button></div></section>`;
   const sets = [['必要條件', l.must], ['加分條件', l.nice]].filter(x => x[1].length);
   const sum = ([t, a]) => { const [y, , u] = condCount(a).map(x => x[1]); return `<span class="csum"><span>${t}</span><b aria-label="${a.length} 項符合 ${y} 項">${y}<i>/${a.length}</i></b>${u ? `<small>${u} 項未知</small>` : ''}</span>`; };
-  const back = [['必要條件', me.must], ['加分條件', me.nice]].filter(x => x[1].length);
   return `<section class="cond" aria-label="條件符合度"><button class="ctop" data-a="mopen" data-v="${c.id}" aria-expanded="${open}"><span class="csums">${sets.map(sum).join('')}</span>${ic('down')}</button>
-    ${open ? `<div class="copen">${sets.map(([t, a]) => `<h4>${t}</h4>${condGrid(a)}`).join('')}${back.length ? `<h4 class="cback">你符合${esc(c.name)}公開的條件</h4>${back.map(([t, a]) => `<p class="note">${t}</p>${condGrid(a)}`).join('')}` : ''}</div>` : ''}</section>`;
+    ${open ? `<div class="copen">${sets.map(([t, a]) => `<h4>${t}</h4>${condGrid(a)}`).join('')}</div>` : ''}</section>`;
 }
-const picture = c => `<div class="pic">${portrait(c)}<span class="compat">${ic('twin')}相容度 ${c.score}%</span>
-  <div class="ov"><h2>${esc(c.name)} <span>${c.age || ''}</span>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・'))}</span></div></div>`;
-/* 一次一個人的完整版面：照片滿版在上，內容跟著整頁往下捲。每組最多 10 位 */
+/* 一次一個人的完整版面，內容跟著整頁往下捲。每組最多 10 位。順序由 js/card.js 決定，和卡片編輯共用 */
 function deckCard(c) {
-  const ex = S.match ? S.match.excludedCount : 0;
-  return `<article class="mperson" data-id="${c.id}" aria-label="推薦對象${esc(c.name)}">${picture(c)}
-      <div class="in"><h3>個人簡介</h3><p class="pbio">${esc(c.bio || '還沒有填寫簡介')}</p>
-      ${PROFILE.now(c.profile)}
-      ${condBlock(c)}
-      ${c.profile.interests.length ? `<h3>興趣</h3><div class="chips">${c.profile.interests.slice().sort((a, b) => c.common.includes(b) - c.common.includes(a)).map(x => `<span class="chip ${c.common.includes(x) ? 'same' : ''}">${ic(TRAIT_IC[x] || 'star')}${esc(x)}${c.common.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : ''}
-      <div class="pbits">${PROFILE.body(c.profile, { bio: false, interests: false, recent: false })}<button class="cmore" data-a="userOpen" data-v="${c.id}">查看完整個人簡介${ic('chev')}</button></div>
-      <h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="note" style="margin-top:10px">相容度依加分條件、人格、關係與興趣估算，未知的條件不扣分，也不包含「你符合對方」的結果。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</div></article>`;
+  const ex = S.match ? S.match.excludedCount : 0, me = c.conditions.iFitThem;
+  return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, cond: condBlock(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
+    badge: `<span class="compat">${ic('twin')}相容度 ${c.score}%</span>`,
+    foot: `<section class="csec"><h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <p class="note" style="margin-top:10px">相容度同時看對方符合你多少，以及你符合對方多少，再加上人格、關係與興趣。必要條件的影響比加分條件大，未知的不列入計算。任何人沒公開的條件也會計入，但不會說明內容。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</section>` });
 }
 const lastDone = () => S.deck.done[S.deck.done.length - 1];
 /* 不顯示剩幾位或共幾位，只留反悔與刷新，兩個都要先確認 */
@@ -1775,6 +1768,7 @@ Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
+const CARD = window.MEEROR_CARD(Object.assign(PC, { cicon, traitIcon: t => TRAIT_IC[t] || 'star' })); PC.CARD = CARD;
 const TOUR = window.MEEROR_TOUR(PC);
 
 /* ---------- 啟動 ---------- */
