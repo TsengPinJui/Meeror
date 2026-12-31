@@ -1241,6 +1241,7 @@ A.twinLog = async () => { V.sheet = { k: 'twinLog', log: await API.twin.log() };
 A.revoke = async () => { S.twin.revoked = !S.twin.revoked; if (S.twin.revoked) S.twin.paused = true; else S.twin.paused = false; await API.twin.save(S.twin); V.sheet = null; render(); toast(S.twin.revoked ? '已撤銷，Twin 立即停止運作' : '已重新授權'); };
 A.scriptPersonal = () => { S.twin.scriptPersonal = S.twin.scriptPersonal === false; API.twin.save(S.twin).then(refreshScripts).catch(console.error); renderSheet(); };
 A.exportData = async () => { const d = await API.persona.exportData(); V.sheet = { k: 'exportData', json: JSON.stringify(d, null, 2) }; renderSheet(); };
+A.copyPrompt = () => copy(IMPORT_PROMPT);
 A.copyExport = () => copy(V.sheet.json);
 A.delMem = async () => { await API.persona.deleteMemory(); V.sheet = null; renderSheet(); toast('AI 記憶已刪除'); };
 A.delAll = async () => { V.idraft = null; await API.persona.deleteAll(); await API.auth.logout(); S.user = null; V.sheet = null; go('auth'); toast('資料已刪除'); };
@@ -1407,9 +1408,20 @@ A.twinMode = async m => { const c = V.chat.meta; if (m === 'watch' && S.twin.aut
 
 /* ---------- 工具 ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function copy(t) {
-  try { navigator.clipboard.writeText(t).then(() => toast('已複製'), () => toast('無法自動複製，請長按文字手動複製')); }
-  catch (e) { toast('無法自動複製，請長按文字手動複製'); }
+/* 內嵌頁面（例如手機 App 裡的瀏覽器）常會擋下 navigator.clipboard，或一直不回應，所以先用選取文字的方式同步複製，再試剪貼簿介面。
+   兩種都失敗時，把畫面上的文字選起來，讓使用者直接按系統的「複製」 */
+function copyNow(t) {
+  const a = document.createElement('textarea'), was = document.activeElement; a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px';
+  let ok = false; try { document.body.append(a); a.focus({ preventScroll: true }); a.select(); a.setSelectionRange(0, t.length); ok = document.execCommand('copy'); } catch (e) { console.warn(e); }
+  a.remove(); if (was && was.focus) was.focus({ preventScroll: true }); return ok;
+}
+async function copy(t) {
+  let ok = copyNow(t);
+  if (!ok) { try { ok = await Promise.race([navigator.clipboard.writeText(t).then(() => true), sleep(1500).then(() => false)]); } catch (e) { ok = false; } }
+  if (ok) return toast('已複製');
+  const el = [...document.querySelectorAll('pre.prompt, input[readonly]')].find(x => (x.value || x.textContent) === t);
+  if (el) { if (el.select) { el.focus(); el.select(); } else { const r = document.createRange(), g = getSelection(); r.selectNodeContents(el); g.removeAllRanges(); g.addRange(r); el.scrollIntoView({ block: 'nearest' }); } }
+  toast(el ? '這個環境不允許自動複製，已幫你選取文字，請按「複製」' : '無法自動複製，請長按文字手動複製');
 }
 
 /* ---------- 表單送出 ---------- */
