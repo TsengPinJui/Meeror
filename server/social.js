@@ -2,28 +2,28 @@
  * 鏡伴 Meeror｜個人簡介、Persona、Twin、聊天與紀錄的伺服器
  * 權限在這裡檢查，不依賴畫面隱藏。每個方法的第一個參數都是已驗證的使用者。
  * system 裡的方法給伺服器自己的其他模組用，沒有網址：
- *   openRoom 由配對成功時呼叫；twinContext 與 twinPost 由產生 Twin 回覆的程式呼叫；purge 由排程呼叫。
+ *   openRoom 由配對成功時呼叫；twinContext 與 twinPost 由產生 Twin 回覆的程式呼叫；purge 與 organizeAll 由排程呼叫。
  * ===================================================================== */
-const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js');
+const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js'), PA = require('../js/engine/persona-ai.js');
 const no = (m, s) => { throw new UserError(m, s); }, now = () => new Date().toISOString(), put = (t, row) => ({ put: t, row });
 
 const ROUTES = [
   ['GET', '/profile', 'profile'], ['PUT', '/profile/draft', 'saveDraft'], ['DELETE', '/profile/draft', 'dropDraft'], ['POST', '/profile/publish', 'publish'], ['POST', '/profile/compose', 'compose'], ['GET', '/users/:id/profile', 'profileOf'],
-  ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['GET', '/persona/public-preview', 'personaPublic'],
+  ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['DELETE', '/persona/learned/:id', 'forget'], ['GET', '/persona/public-preview', 'personaPublic'],
   ['GET', '/twin/settings', 'twin'], ['PUT', '/twin/settings', 'saveTwin'], ['GET', '/twin/log', 'twinLog'],
   ['GET', '/twin/memories', 'memories'], ['POST', '/twin/memories', 'addMemory'], ['DELETE', '/twin/memories/:id', 'removeMemory'], ['DELETE', '/twin/memory', 'clearMemory'],
   ['GET', '/chats', 'chats'], ['PUT', '/chats/twin-mode', 'modeAll'], ['GET', '/chats/:id/messages', 'messages'], ['POST', '/chats/:id/messages', 'send'], ['POST', '/chats/:id/read', 'read'], ['PUT', '/chats/:id/twin-mode', 'mode']
 ];
 
-function create({ store, model, clock = Date.now }) {
+function create({ store, model, clock = Date.now, zone = PA.ZONE }) {
   const at = () => new Date(clock()).toISOString(), wrap = f => async (...a) => { try { return await f(...a); } catch (e) { if (e.user && !(e instanceof UserError)) no(e.message); throw e; } };
   /* 同一間聊天室的寫入依序處理，避免模式剛改掉、舊的 Twin 回覆又寫進來 */
   const chains = new Map(), lock = (k, f) => { const p = (chains.get(k) || Promise.resolve()).then(f, f), q = p.catch(() => {}); chains.set(k, q); q.then(() => { if (chains.get(k) === q) chains.delete(k); }); return p; };
   const loadProfile = async u => await store.get('user_profiles', u) || Object.assign({ id: u }, R.blankProfile(''));
   async function loadPersona(u) {
-    const [base, vals, perms] = await Promise.all([store.get('personas', u), store.find('persona_fields', { user_id: u }), store.find('persona_field_permissions', { user_id: u })]);
+    const [base, vals, perms, dig] = await Promise.all([store.get('personas', u), store.find('persona_fields', { user_id: u }), store.find('persona_field_permissions', { user_id: u }), store.get('persona_digests', u)]);
     const level = id => (perms.find(x => x.field === id) || {}).level, value = id => (vals.find(x => x.field === id) || {}).value || '';
-    return { fields: R.PERSONA_FIELDS.map(d => Object.assign({}, d, { value: value(d.id), priv: level(d.id) || d.priv })), desc: base ? base.description : '', descPriv: base ? base.desc_priv : 'twin', traits: base ? base.traits : [] };
+    return { fields: R.PERSONA_FIELDS.map(d => Object.assign({}, d, { value: value(d.id), priv: level(d.id) || d.priv })), desc: base ? base.description : '', descPriv: base ? base.desc_priv : 'twin', traits: base ? base.traits : [], learned: dig ? dig.learned || [] : [], digest: { at: dig ? dig.at : null, day: dig ? dig.day : null } };
   }
   const loadTwin = async u => { const [t, a] = await Promise.all([store.get('twins', u), store.get('twin_authorizations', u)]); return R.cleanTwin(Object.assign({}, R.AUTH0, R.pick(t, R.TWIN_KEYS), R.pick(a, R.AUTH_KEYS))); };
   const seat = async (u, room) => { const r = await store.get('chat_rooms', room), l = r ? await store.find('chat_members', { room_id: room }) : [], me = l.find(x => x.user_id === u); if (!me) no('找不到這間聊天室', 404); return { room: r, me, mate: l.find(x => x.user_id !== u) || null }; };
@@ -54,6 +54,9 @@ function create({ store, model, clock = Date.now }) {
     },
     async personaPublic(u) { const p = await loadPersona(u); return { fields: p.fields.filter(f => f.priv === 'public' && f.value).map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '' }; },
 
+    /* 刪掉一則從聊天整理出來的內容 */
+    async forget(u, id) { return lock('digest:' + u, async () => { const d = await store.get('persona_digests', u), l = d ? d.learned || [] : []; if (!l.some(x => x.id === id)) no('找不到這則內容', 404); await store.batch([put('persona_digests', { ...d, learned: l.filter(x => x.id !== id) })]); return loadPersona(u); }); },
+
     twin: loadTwin,
     async saveTwin(u, d) {
       const t = R.cleanTwin(d, await loadTwin(u)), when = at();
@@ -71,7 +74,7 @@ function create({ store, model, clock = Date.now }) {
       const m = { id: R.id('pm'), user_id: u, content, source: 'user_confirmed', created_at: at() }; await store.batch([put('persona_memories', m)]); return m;
     },
     async removeMemory(u, id) { const m = await store.get('persona_memories', id); if (!m || m.user_id !== u) no('找不到這則記憶', 404); await store.batch([{ del: 'persona_memories', id }]); return { ok: true }; },
-    async clearMemory(u) { await store.batch((await store.find('persona_memories', { user_id: u })).map(m => ({ del: 'persona_memories', id: m.id }))); return { ok: true }; },
+    async clearMemory(u) { return lock('digest:' + u, async () => { const d = await store.get('persona_digests', u); await store.batch((await store.find('persona_memories', { user_id: u })).map(m => ({ del: 'persona_memories', id: m.id })).concat(d ? [put('persona_digests', { ...d, learned: [] })] : [])); return { ok: true }; }); },
 
     async chats(u) {
       const auth = await loadTwin(u), l = await Promise.all((await store.find('chat_members', { user_id: u })).map(async x => {
@@ -109,13 +112,31 @@ function create({ store, model, clock = Date.now }) {
     /* Twin 送出訊息。模式、授權、話題與未公開資料都在寫入前檢查；被擋下時記錄原因，不保存被擋的內容 */
     async twinPost(u, room, text) {
       return lock(room, async () => {
-        const s = await seat(u, room), [persona, auth] = await Promise.all([loadPersona(u), loadTwin(u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch';
+        const s = await seat(u, room), [persona, auth, card, draft] = await Promise.all([loadPersona(u), loadTwin(u), store.get('user_profiles', u), store.get('profile_drafts', u)]), human = s.room.kind === 'human', mode = human ? R.effectiveMode(s.me.mode, auth) : 'watch';
         if (human && mode !== 'watch' && mode !== 'assist') return { sent: false, reason: mode === 'takeover' ? 'takeover' : 'stopped' };
-        const g = human ? R.guard(text, { persona, auth }) : { ok: !R.stopped(auth), reason: 'stopped' };
+        const g = human ? R.guard(text, { persona, auth, hidden: R.hiddenPay(card, draft && draft.content) }) : { ok: !R.stopped(auth), reason: 'stopped' };
         if (!g.ok) { if (human) await store.batch([log(s, u, { mode, action: 'blocked', stop_reason: g.reason })]); return { sent: false, reason: g.reason }; }
         const m = R.message({ room_id: room, sender_id: u, content: R.cleanContent('text', { text }), sent_at: at(), by_twin: true }); await store.batch([put('chat_messages', m)].concat(human ? [log(s, u, { mode, action: 'reply', message_id: m.id })] : [])); return { sent: true, message: m };
       });
     },
+    /* 每日整理一個人。回傳 done｜none（沒有聊天）｜off（沒有允許）｜wait（今天已試過或沒有 AI） */
+    async organize(u) {
+      return lock('digest:' + u, async () => {
+        const row = await store.get('persona_digests', u) || { id: u, learned: [], tries: 0 }, span = PA.pendingDays(row.day, clock(), zone); if (!span) return 'wait';
+        /* 沒有允許時直接跳過這幾天，之後重新打開也不會回頭讀 */
+        const skip = async why => { await store.batch([put('persona_digests', { ...row, day: span.to, tries: 0 })]); return why; }; if (!PA.allowed(await loadTwin(u))) return skip('off');
+        const rows = [], min = R.cutoff(clock()); for (const x of await store.find('chat_members', { user_id: u })) rows.push(...(await store.find('chat_messages', { room_id: x.room_id })).filter(m => m.sent_at >= min));
+        const words = PA.ownWords(rows, u, span, zone); if (!words.length) return skip('none');
+        const tries = row.tried === span.to ? +row.tries || 0 : 0; if (tries >= PA.TRIES || !model || !(await model.ready()).ready) return 'wait';
+        const persona = await loadPersona(u); let r;
+        try { r = await PA.organize({ model, ask }, { persona, learned: row.learned || [], words, day: span.to, now: at() }); } catch (e) { await store.batch([put('persona_digests', { ...row, tried: span.to, tries: tries + 1 })]); throw e; }
+        /* AI 處理期間本人可能改了權限、描述或刪了內容，寫入前重新讀一次 */
+        if (!PA.allowed(await loadTwin(u))) return skip('off'); const base = await store.get('personas', u), same = !!base && base.description === persona.desc && base.desc_priv === persona.descPriv;
+        await store.batch([put('persona_digests', { ...row, day: span.to, at: r.added ? at() : row.at, learned: r.learned, tries: 0 })].concat(same && r.desc !== persona.desc ? [put('personas', { ...base, description: r.desc, updated_at: at() })] : [])); return 'done';
+      });
+    },
+    /* 所有人依序整理。一個人失敗不影響其他人 */
+    async organizeAll() { let done = 0; for (const u of await store.users.all()) { try { if (await system.organize(u) === 'done') done++; } catch (e) { console.error('[每日整理]', e.message); } } return done; },
     /* 刪除超過 90 天的聊天訊息。Persona、AI 記憶、Twin 活動與劇本紀錄都不動 */
     async purge() { return store.removeBefore('chat_messages', 'sent_at', R.cutoff(clock())); }
   };
