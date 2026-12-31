@@ -48,8 +48,8 @@ h1,h2,h3,p{margin:0}
 /* ---------- 通用元件 ---------- */
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 18px 8px;background:var(--bg)}
 .dark .top{background:var(--deep)}
-.top .tname{font-family:"Meeror Brand","Noto Sans TC",sans-serif;font-weight:900;color:var(--logo-ink,#000)}
-.tlogo{height:44px;display:block;flex:none}.top:has(.tlogo){padding-top:10px}@media (max-width:360px){.tlogo{height:40px}.top:has(.tlogo){padding-left:14px}}
+.top .blogo{display:flex;line-height:0}
+.top:has(.blogo){padding-top:10px}@media (max-width:360px){.top:has(.blogo){padding-left:14px}}
 .top h1{font-size:28px;font-weight:900;line-height:1.1;flex:1;letter-spacing:.01em}
 .ibtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
 .ibtn svg{width:22px;height:22px}
@@ -142,9 +142,9 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .auth>:not(.ahero){width:calc(100% - 64px);max-width:380px;margin-left:auto;margin-right:auto}
 .ahero{display:flex;flex-direction:column;align-items:center;padding:8px 0 56px;text-align:center;background:url(../assets/auth_sky.svg) center bottom/cover no-repeat}
 .ahero>img{height:150px;margin-bottom:4px}
-.ahero h1,.iname{font-family:"Meeror Brand","Noto Sans TC",sans-serif}
-.ahero h1{position:relative;font-size:40px;font-weight:900;letter-spacing:.06em;margin-right:-.06em;line-height:1.1}
-.ahero .lword{display:block;height:21px;margin:7px auto 0}
+.ahero h1 .cn,.iname .cn{display:block;width:1.99em;height:auto;margin:0 auto;overflow:visible}
+.ahero h1{position:relative;font-size:40px;padding-top:.08em}
+.ahero .lword{display:block;height:21px;margin:9px auto 0}
 .ahero p{margin-top:10px;font-size:17px;letter-spacing:.06em;line-height:1.5}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .auth form{display:grid;gap:10px}
@@ -187,8 +187,8 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .intro header{position:absolute;left:0;right:0}
 .intro header{top:clamp(6px,2cqh,28px)}
 .intro header>img{display:block;margin:0 auto;height:clamp(84px,14.5cqh,140px)}
-.iname{display:block;margin-top:2px;font-size:clamp(28px,4.4cqh,38px);font-weight:900;line-height:1.15;letter-spacing:.04em;color:var(--logo-ink,#000)}
-.iname .lword{display:block;height:.56em;margin:.18em auto .1em}
+.iname{display:block;margin-top:2px;font-size:clamp(28px,4.4cqh,38px);padding-top:.1em;color:var(--logo-ink,#000)}
+.iname .lword{display:block;height:.56em;margin:.25em auto .1em}
 .first h1{margin-top:clamp(8px,1.8cqh,18px);font-size:clamp(20px,2.9cqh,26px);line-height:1.35}
 .intro p{font-size:16px;line-height:1.65;color:#4b5672}
 .first header p{margin-top:clamp(4px,1cqh,10px);font-size:clamp(14px,1.9cqh,16px);line-height:1.5}
@@ -264,12 +264,15 @@ pre.prompt{user-select:text;-webkit-user-select:text;white-space:pre-wrap;backgr
 .bell.soft i{border-color:#f1f5fc}.dark .bell i{border-color:var(--deep)}
 .ptitle{padding:4px 18px 0;font-size:26px;font-weight:900;line-height:1.3}
 /* 橫式 logo：--h 是圖高。圖上大寫 M 的字高淺底約 0.40、深底約 0.37，基線都在 0.63；中文字高與底線對齊它 */
-@font-face{font-family:"Meeror Brand";src:url(../assets/fonts/brand-tc.woff2) format("woff2");font-weight:900;font-display:block;ascent-override:88%;descent-override:12%;line-gap-override:0%}
 .hlogo{--h:44px;display:inline-flex;align-items:flex-start;flex:none;height:var(--h);color:var(--logo-ink,#000)}
 .hlogo img{height:var(--h);width:auto;display:block}
-.hlogo b{font:900 calc(var(--h)*.415)/1 "Meeror Brand","Noto Sans TC",sans-serif;margin:calc(var(--h)*.232) 0 0 calc(var(--h)*.17);white-space:nowrap;letter-spacing:.02em}
-.hlogo.dk{color:#fff}.hlogo.dk b{font-size:calc(var(--h)*.39);margin-top:calc(var(--h)*.25)}
-@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo{--h:40px}}
+.hlogo .cn{display:block;overflow:visible;flex:none;height:calc(var(--h)*.4);width:auto;margin:calc(var(--h)*.234) 0 0 calc(var(--h)*.175)}
+.hlogo.dk{color:#fff}.hlogo.dk .cn{height:calc(var(--h)*.375);margin-top:calc(var(--h)*.259)}
+/* 上下兩行：鏡伴大、Meeror 小。中英文左右同寬，中文是自然字距 */
+.slogo{--h:44px;display:inline-flex;align-items:center;gap:calc(var(--h)*.2);flex:none;height:var(--h);color:var(--logo-ink,#000)}.slogo.dk{color:#fff}
+.slogo>img{height:var(--h);width:auto;display:block}.slogo>span{display:block;width:calc(var(--h)*1.1)}
+.slogo .cn{display:block;width:100%;height:auto;overflow:visible}.slogo span img{display:block;width:100%;height:auto;margin-top:calc(var(--h)*.12)}
+@media (max-width:360px){.brand{gap:4px;padding-left:14px}.brand .hlogo,.brand .slogo,.blogo>span{--h:40px}}
 .hello{padding:8px 18px 0}
 .hello h1{font-size:26px;font-weight:900;line-height:1.3;letter-spacing:.01em}
 .dayw{margin-top:16px}.dayh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px;margin-bottom:10px}.dayw h2{font-size:19px;font-weight:900;white-space:nowrap}
