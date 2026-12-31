@@ -80,3 +80,21 @@ test('欄位旁的用途說明和實際行為一致', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/mock/data.js'), 'utf8').split('wants:').slice(1).join('');
   [...src.matchAll(/field: '(\w+)'/g)].forEach(m => { if (R.PERSONA_FIELDS.some(f => f.id === m[1])) assert.ok(R.MATCH_USE.includes(m[1]), m[1]); });
 });
+test('最近與破冰話題：可編輯、公開、沒填不顯示；草稿只用公開的興趣', async () => {
+  const { api } = setup(); await api.savePersona('a', fill(FULL)); let p = await api.profileOf('b', 'a');
+  assert.equal(p.recent, ''); assert.equal(p.topics_draft, true); assert.match(p.topics.join(), /登山/); assert.ok(!/hiker|工程師|INTJ/.test(p.topics.join()));
+  await api.savePersona('a', fill(FULL, { interests: 'twin' })); assert.deepEqual((await api.profileOf('b', 'a')).topics, []);
+  await api.savePersona('a', fill(FULL)); await api.saveProfile('a', { nickname: '阿曾', recent: ' 在學\n潛水 ', topics: ['海龜', '海龜', '', '1', '2', '3', '4', '5'], interests: ['咖啡'] }); p = await api.profileOf('b', 'a');
+  assert.deepEqual([p.recent, p.topics, p.topics_draft], ['在學 潛水', ['海龜', '1', '2', '3', '4'], false]);
+  await api.saveProfile('a', { nickname: '阿曾', interests: ['咖啡'] }); p = await api.profileOf('b', 'a'); assert.ok(p.topics.length && !/登山/.test(p.topics.join()), '自己存過的，不會再帶出 Persona 的興趣');
+  await api.saveProfile('a', { nickname: '阿曾', interests: ['咖啡'], autoBio: false }); assert.deepEqual((await api.profileOf('b', 'a')).topics, []);
+});
+test('AI 一起寫：只送公開內容、不存檔、不編近況、擋下聯絡方式', async () => {
+  const store = openStore(':memory:'); store.users.add('a', 'h'); let reply = { bio: '我住台中，喜歡登山。', recent: '最近去了冰島', topics: ['第一座山'] }, seen = '', ready = true;
+  const { api } = Social.create({ store, model: { ready: async () => ({ ready }), complete: async o => { seen += o.prompt; return JSON.stringify(reply); } } });
+  await api.savePersona('a', fill(FULL)); await api.addMemory('a', { content: '祕密記憶' }); const f = { nickname: '阿曾', bio: '', interests: ['登山'], basics: { job: { value: '護理師', show: false } } };
+  let w = await api.writeProfile('a', f); assert.deepEqual([w.ai, w.recent, w.topics], [true, '', ['第一座山']]); assert.ok(!/西屯|hiker|INTJ|休學|68|護理師|祕密|阿曾/.test(seen)); assert.equal((await api.profile('a')).own, false);
+  assert.equal((await api.writeProfile('a', { ...f, recent: '爬山' })).recent, '最近去了冰島'); reply = { ...reply, bio: '加我 line id abc' }; await assert.rejects(api.writeProfile('a', f), e => e.ai);
+  ready = false; w = await api.writeProfile('a', f); assert.equal(w.ai, false); assert.match(w.topics.join(), /登山/); store.close && store.close();
+  await assert.rejects(R.writeProfile({ model: {} }, { interests: [] }, { fields: [] }), /先填/);
+});

@@ -449,10 +449,16 @@ window.MOCK_DATA = {
 {
   const D = window.MOCK_DATA, B = window.MeerorEngine.social.PROFILE_BASICS;
   const basics = (o, hide = {}) => Object.fromEntries(B.map(b => [b.id, { value: o[b.id] == null ? '' : String(o[b.id]), show: o[b.id] != null && !hide[b.id] }]));
+  /* 最近與破冰話題（示範）。沒列出的人沒有填 */
+  const n = (recent, ...topics) => ({ recent, topics }), NOW = {
+    u1: n('剛看完一部時間迴圈的推理片，還在想結局。', '你猜過最準的一次兇手', '最近一次說走就走的旅行', '想重看的電影'), u2: n('在幫一間小書店畫新招牌。', '最喜歡的一張自己拍的照片', '睡前會讀的書'), u3: n('', '哪間咖啡廳會讓你坐一下午'),
+    u4: n('上週第一次看到雲海，腿還在痠。', '第一座爬完的山', '在家放空都看什麼劇'), u5: n('在準備一趟自己規劃的北歐旅行。', '最近好用的新工具', '計畫被打亂時怎麼辦'), u6: n('新買的合作桌遊卡在第三關。', '推薦一款兩個人玩的桌遊', '解謎時你負責哪一種工作'),
+    u7: n('開始存裝備，準備明年走南二段。', '新手適合哪條步道'), u8: n('手上這本書稿讓我哭了兩次。', '抄過最喜歡的一句話', '看完會想推薦給朋友的電影', '安靜的週末怎麼過'), u9: n('報名了人生第一場半馬。', '跑完最想吃什麼宵夜', '怎麼養成運動習慣'), u10: n('', '聽過最冷的笑話', '小時候最怕哪一科'), u11: n('剛組好一把聲音很小的鍵盤。', '最喜歡的桌遊機制', '最近在研究的小東西'), u12: n('這週在拍夜市的攤販。', '底片和手機拍照的差別', '臨時起意去過最遠的地方')
+  };
   D.candidates.forEach(c => {
     const { height, zodiac, education } = c.traits || {};
     c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education }, c.priv), interests: (c.traits || {}).interests || c.common, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
-    delete c.persona; delete c.bio;
+    Object.assign(c.card, NOW[c.id]); delete c.persona; delete c.bio;
   });
   const about = { p1: ['推理', '細心'], p2: ['入戲', '感性'], p3: ['步調慢'], p4: ['慢熟', '好聊'], p6: ['愛討論', '穩重'] };
   D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], tags: about[p.id] || [], extras: [], own: true }; });

@@ -4,18 +4,18 @@
  * system 裡的方法給伺服器自己的其他模組用，沒有網址：
  *   openRoom 由配對成功時呼叫；twinContext 與 twinPost 由產生 Twin 回覆的程式呼叫；purge 由排程呼叫。
  * ===================================================================== */
-const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js');
+const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js');
 const no = (m, s) => { throw new UserError(m, s); }, now = () => new Date().toISOString(), put = (t, row) => ({ put: t, row });
 
 const ROUTES = [
-  ['GET', '/profile', 'profile'], ['PUT', '/profile', 'saveProfile'], ['GET', '/users/:id/profile', 'profileOf'],
+  ['GET', '/profile', 'profile'], ['PUT', '/profile', 'saveProfile'], ['POST', '/profile/write', 'writeProfile'], ['GET', '/users/:id/profile', 'profileOf'],
   ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['GET', '/persona/public-preview', 'personaPublic'],
   ['GET', '/twin/settings', 'twin'], ['PUT', '/twin/settings', 'saveTwin'], ['GET', '/twin/log', 'twinLog'],
   ['GET', '/twin/memories', 'memories'], ['POST', '/twin/memories', 'addMemory'], ['DELETE', '/twin/memories/:id', 'removeMemory'], ['DELETE', '/twin/memory', 'clearMemory'],
   ['GET', '/chats', 'chats'], ['PUT', '/chats/twin-mode', 'modeAll'], ['GET', '/chats/:id/messages', 'messages'], ['POST', '/chats/:id/messages', 'send'], ['POST', '/chats/:id/read', 'read'], ['PUT', '/chats/:id/twin-mode', 'mode']
 ];
 
-function create({ store, clock = Date.now }) {
+function create({ store, model, clock = Date.now }) {
   const at = () => new Date(clock()).toISOString(), wrap = f => async (...a) => { try { return await f(...a); } catch (e) { if (e.user && !(e instanceof UserError)) no(e.message); throw e; } };
   /* 同一間聊天室的寫入依序處理，避免模式剛改掉、舊的 Twin 回覆又寫進來 */
   const chains = new Map(), lock = (k, f) => { const p = (chains.get(k) || Promise.resolve()).then(f, f), q = p.catch(() => {}); chains.set(k, q); q.then(() => { if (chains.get(k) === q) chains.delete(k); }); return p; };
@@ -37,6 +37,8 @@ function create({ store, clock = Date.now }) {
   const api = {
     async profile(u) { const p = await loadProfile(u); return Object.assign(p, { draft: R.draftProfile(await loadPersona(u)) }); },
     async saveProfile(u, d) { const p = Object.assign({ id: u }, R.cleanProfile(d), { updated_at: at() }); await store.batch([put('user_profiles', p)]); return api.profile(u); },
+    /* AI 一起寫：只回傳建議，不存檔 */
+    async writeProfile(u, d) { return R.writeProfile({ model, ask }, d, await loadPersona(u)); },
     /* 只回傳公開的個人簡介。沒存過的人用公開的 Persona 欄位代擬，其他權限的欄位不會進到這裡 */
     async profileOf(u, id) { if (!store.users.has(id)) no('找不到這位使用者', 404); return R.publicProfile(id, await loadProfile(id), await loadPersona(id)); },
 

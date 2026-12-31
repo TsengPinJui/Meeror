@@ -9,9 +9,10 @@ const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } 
 const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js');
 
 function createServer({ env = process.env, model, file, random } = {}) {
-  const store = openStore(file || env.DB_FILE || 'meeror.db'), svc = Service.create({ store, model: model || provider(env), random, options: { online: true, mode: 'server' } }), social = Social.create({ store });
+  model = model || provider(env);
+  const store = openStore(file || env.DB_FILE || 'meeror.db'), svc = Service.create({ store, model, random, options: { online: true, mode: 'server' } }), social = Social.create({ store, model });
   const allow = String(env.ALLOW_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean), sha = s => createHash('sha256').update(s).digest('hex'), perMin = +env.AI_PER_MINUTE || 12;
-  const AI = new Set(['assist', 'startInterview', 'answer', 'editAnswer', 'finishInterview', 'generate', 'advance']), hits = new Map();
+  const AI = new Set(['assist', 'startInterview', 'answer', 'editAnswer', 'finishInterview', 'generate', 'advance', 'social.writeProfile']), hits = new Map();
   const over = (key, max) => { const t = Date.now(), l = (hits.get(key) || []).filter(x => t - x < 60000); if (l.length >= max) return true; l.push(t); hits.set(key, l); return false; };
   const sweep = setInterval(() => { const t = Date.now(); hits.forEach((l, k) => { if (l.every(x => t - x > 60000)) hits.delete(k); }); }, 60000); sweep.unref();
   /* 聊天訊息只留 90 天：啟動時清一次，之後每小時檢查。讀取時也會濾掉到期的訊息 */

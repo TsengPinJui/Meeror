@@ -458,6 +458,8 @@ window.MockApi = (function () {
     profile: {
       async get() { return Object.assign(clone(db.profile), { draft: R.draftProfile(db.persona) }); },
       async save(d) { await wait(120); db.profile = R.cleanProfile(clone(d)); save(); return api.profile.get(); },
+      /* AI 一起寫：操作版用開啟者自己的 Claude，沒有接上時回傳固定句型 */
+      async write(d) { const L = window.MeerorEngine.llm; return R.writeProfile({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona); },
       async preview() { return R.publicProfile('me', clone(db.profile), db.persona); },
       async of(id) {
         const p = D.candidates.concat(D.players).find(x => x.id === id); if (!p || !visible(p)) throw new Error('找不到這位使用者'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介');

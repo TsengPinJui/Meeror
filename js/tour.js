@@ -12,7 +12,7 @@ window.MEEROR_TOUR = function (C) {
     ['persona', '.holo', 'Persona 和 Twin', 'Persona 是 AI 對你的理解，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
     ['persona', '.pswcard', 'Persona 只給 AI 用', '這段由 AI 整理，全文只有你看得到。它不能直接修改，補充資料、匯入或重新生成後會更新。', 'overview', { side: 'persona' }],
     ['persona', '#ps-profile', '換你切換看看', '點亮起來的「個人簡介」，看看別人眼中的你。', 'overview', { side: 'persona', tap: 'profile', label: '切換到個人簡介' }],
-    ['persona', '.pswcard', '個人簡介是給別人看的', '這裡由你自己寫，配對卡片和聊天對象看到的都是它。還沒寫時，會先用你公開的資料整理成草稿。', 'overview', { side: 'profile' }],
+    ['persona', '.pswcard', '個人簡介是給別人看的', '這裡由你自己寫，配對時和聊天對象看到的都是它，也可以寫「最近」和「破冰話題」。還沒寫時，會先用你公開的資料整理成草稿。', 'overview', { side: 'profile' }],
     ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],
     ['persona', '.frow', '個人資料', '年齡、背景和相處風格都在這一頁。全部自願填寫，每項下方會寫出目前用在哪裡。', 'detail'],
     ['persona', '.legend', '隱私權限', '每一項都能設為公開、僅 Twin 可用或完全私人。一開始只公開最基本的資料，隨時可以改。', 'detail'],
