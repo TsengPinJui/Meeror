@@ -231,7 +231,7 @@ function afterRender() {
   if (V.route === 'pgen' && V.pg.el && $('.mstage') !== V.pg.el) $('.mstage').replaceWith(V.pg.el);   // 重畫時留著正在演出的鏡子
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
-  mountBody(); fitMatch(); SWIPE.sync(); PICKS.sync();
+  mountBody(); fitInfo(); fitMatch(); SWIPE.sync(); PICKS.sync();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
   autoCovers();
@@ -268,6 +268,9 @@ document.addEventListener('visibilitychange', autoCovers);
 /* 配對頁的精選、喜歡我、探索依畫面高度決定一次看到幾張 */
 function fitMatch() { const e = $('.mfill'), v = $('#view'); if (e) e.style.setProperty('--fh', Math.max(330, v.clientHeight - (e.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop)) + 'px'); }
 window.addEventListener('resize', fitMatch);
+/* 手機字體調大、左右小卡一行放不下時，先收起標題前的小圖示，文字不折成兩行 */
+function fitInfo() { const h = $('.holo'); if (!h) return; h.classList.remove('tight'); if ([...h.querySelectorAll('.lb,.info b')].some(x => x.scrollWidth > x.clientWidth + 1 || (x.matches('b') && x.lastElementChild && x.lastElementChild.offsetTop > x.offsetTop + x.offsetHeight / 2))) h.classList.add('tight'); }
+window.addEventListener('resize', fitInfo); if (document.fonts) document.fonts.ready.then(fitInfo);
 function go(r) {
   if (r !== 'persona' && holdIdeal(() => go(r))) return;
   if (V.route === 'room' && r !== 'room' && r !== 'summary') PLAY.leaveRoom();
@@ -527,7 +530,7 @@ function pOverview() {
     <div class="body">${holoBody(field('gender').value)}</div>
     <div class="side">${['gender', 'mbti', 'zodiac'].map(infoCard).join('')}</div></div>
     <div class="hdone"><span>資料完成度</span><span class="track"><i style="width:${bodyFill().pct}%"></i></span><b>${bodyFill().pct}%</b></div>
-    <p class="note" style="text-align:center;padding:0 24px">人體與鏡子只是視覺示意，不使用相機，也不讀取任何身體或生物特徵</p>
+    <div class="pmake"><button class="btn grow" data-a="regen" ${g ? 'disabled' : ''}>${ic('twin')}${g ? '更新中…' : madePersona() ? '更新 Persona' : '生成 Persona'}</button>${qm('persona')}</div>
     ${g ? `<div class="gen" aria-live="polite"><b>Persona 更新中</b><ol>${stages.map((t, i) => `<li class="${i < g.stage ? 'done' : i === g.stage ? 'now' : ''}"><i></i>${t}</li>`).join('')}</ol></div>` : ''}
     ${pDesc(g, text)}${g ? '' : pLearned()}
     <div class="pdesc two"><div><p class="hd ro"><b>核心特質</b></p><div class="tags">${p.traits.map(t => `<span>#${esc(t)}</span>`).join('') || '<small class="mute">還沒有整理</small>'}</div></div>
@@ -538,8 +541,8 @@ function pOverview() {
 function pDesc(g, text) {
   const p = S.persona, lv = p.descPriv || 'twin';
   return `<div class="pdesc card pswcard"><div class="phead"><b>Persona</b><button class="ibtn ptalk" data-a="twinChat" aria-label="和我的 Twin 聊聊" title="和我的 Twin 聊聊" ${g ? 'disabled' : ''}>${ic('chat')}</button></div>
-      <p id="pdesc-t" class="${g && g.typing ? 'caret' : ''}">${esc(text)}</p><p class="use">AI 對你的理解，全文只有你看得到，不能直接修改。補充資料、匯入或重新生成後會更新，有聊天的日子隔天也會整理一次。</p>
-      <div class="btns"><button class="btn ghost sm" data-a="regen" ${g ? 'disabled' : ''}>${ic('twin')}依目前資料重新生成</button><button class="pv ${lv}" data-a="descPriv" aria-label="描述的權限，目前是${PRIV[lv].t}" ${g ? 'disabled' : ''}>${ic(PRIV[lv].i)}${PRIV[lv].t}</button></div></div>`;
+      <p id="pdesc-t" class="${g && g.typing ? 'caret' : ''}">${esc(text)}</p><p class="use">AI 對你的理解，全文只有你看得到，不能直接修改。補充資料後按上方的按鍵就會更新，有聊天的日子隔天也會整理一次。</p>
+      <div class="btns"><button class="pv ${lv}" data-a="descPriv" aria-label="描述的權限，目前是${PRIV[lv].t}" ${g ? 'disabled' : ''}>${ic(PRIV[lv].i)}${PRIV[lv].t}</button></div></div>`;
 }
 /* 每日整理：從本人聊天說過的話整理出來的內容。推測的另外標示，可以逐則刪除 */
 const DIG = { none: '', done: '', noai: '前幾天有新的聊天，但目前沒有接上 AI，還沒有整理。', fail: '這次沒有整理成功，下次打開會再試。', busy: '正在整理前幾天的聊天…' };
@@ -1429,6 +1432,8 @@ async function mergeImport(parsed, sel) {
   S.persona = await API.persona.save(S.persona);
   return keep.length;
 }
+TIPS.persona = () => [madePersona() ? '更新 Persona' : '生成 Persona', 'AI 依你目前的資料，重新整理對你的描述。設為完全私人的資料不會使用。', '人體與鏡子只是視覺示意，不使用相機，也不讀取任何身體或生物特徵。'];
+const madePersona = () => S.onb ? S.onb.persona === 'done' : !!S.persona.desc;   // 沒有引導紀錄的舊帳號，有描述就算生成過
 const hasPersona = () => !!(S.onb && S.onb.persona === 'done');
 const makePersona = async () => { const { desc } = await API.persona.generate(); S.persona.desc = desc; S.persona = await API.persona.save(S.persona); return desc; };
 A.obImportOk = async () => { const n = await mergeImport(V.ob.parsed, V.ob.sel); if (hasPersona()) V.scanDue = true; else if (!await playGen(makePersona)) return personaStep('skipped');   // 已經有 Persona 的人，匯入不改寫描述，下次打開 Persona 時鏡面掃過一次
@@ -1460,6 +1465,8 @@ A.privOpen = () => { if (holdIdeal(() => A.privOpen())) return; V.sheet = null; 
 A.recThis = async () => { const id = V.chat && V.chat.meta.id; await A.recChat(); if (V.route === 'rchat' && id) await A.recRoom(id); };
 A.publicView = async () => { V.sheet = { k: 'publicView' }; renderSheet(); const d = await API.persona.publicView(); if (V.sheet && V.sheet.k === 'publicView') { V.sheet.data = d; renderSheet(); } };
 A.regen = async () => {
+  if (!madePersona()) { const ok = await playGen(makePersona); if (ok) { await markOb({ persona: 'done' }); toast('Persona 已生成'); } if (V.route === 'pgen') { V.ptab = 'overview'; go('persona'); $('#view').scrollTop = 0; } return; }   // 第一次生成播完整版
+  $('#view').scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' });   // 立體人在最上面，鏡面掃過時要看得到
   const reduce = calm();
   V.gen = { stage: 0, text: '', typing: false }; render();
   try {
