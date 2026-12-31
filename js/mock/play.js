@@ -6,7 +6,7 @@
  * 標「暫定」的是規格書還沒定案、先採用保守做法的地方，都集中在 RULES。
  * ===================================================================== */
 window.MOCK_PLAY = function (x) {
-  const { D, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf, openSession, closeSession, visibleUser, chatInvite } = x;
+  const { D, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf, openSession, closeSession, visibleUser, chatInvite, closingWith } = x;
   const db = () => x.db();
   const RULES = {
     MAX_PLAYERS: 2,                       // 已確認
@@ -34,6 +34,9 @@ window.MOCK_PLAY = function (x) {
   /* ---------- 房間資料 ---------- */
   const open = clone(D.openRooms).map(r => ({ id: r.id, script_id: r.script, visibility: 'public', owner_id: r.seats[0], status: r.seats[1] ? 'playing' : 'waiting', round: r.round || 0, spectators: r.spectators || 0,
     seats: { A: seatFor(r.seats[0], r.script, 'A', true), B: r.seats[1] ? seatFor(r.seats[1], r.script, 'B', true) : null } }));
+  /* 進行中的故事以那一次遊玩的編號保存，同一部劇本可以同時有好幾個，各自有進度與選擇 */
+  const progOf = r => Object.entries(db().progress).map(([id, p]) => ({ id, p })).find(o => o.p.room === r.id) || null;
+  const mustOpen = mate => { if (mate && mate.user_id !== 'me' && closingWith(mate.user_id, mate.name)) throw new Error('你和' + mate.name + '的聊天室正在倒數關閉，這個故事不能再繼續，可以先保存或下載'); };
   const live = {};                        // 進行中的連線狀態，離開就清掉
   const mineRooms = () => db().rooms, find = id => mineRooms().find(r => r.id === id) || open.find(r => r.id === id) || (live[id] || {}).room;
   const get = id => { const r = find(id); if (!r) throw new Error('這個房間已經關閉'); return r; };
@@ -41,7 +44,7 @@ window.MOCK_PLAY = function (x) {
   const keep = r => { if (!mineRooms().includes(r)) { const i = open.indexOf(r); if (i >= 0) open.splice(i, 1); mineRooms().unshift(r); } save(); };
   const drop = r => { db().rooms = mineRooms().filter(o => o !== r); save(); };
   function view(r) {
-    const seat = mySeat(r), n = count(r), p = db().progress[r.script_id], cont = seat && p && p.room === r.id;
+    const seat = mySeat(r), n = count(r), p = (progOf(r) || {}).p, cont = seat && p;
     return { id: r.id, script: present(work(r.script_id)), visibility: r.visibility, status: r.status, round: cont ? p.picks.length + 1 : r.round,
       players: n, max: RULES.MAX_PLAYERS, spectators: r.visibility === 'public' ? r.spectators || 0 : null, owner_id: r.owner_id, is_owner: r.owner_id === 'me', my_seat: seat, resumable: !!cont, think_seconds: thinkOf(r.script_id), twin_ready: twinReady(),
       seats: SEATS.map(s => r.seats[s] ? { seat: s, name: r.seats[s].name, hue: r.seats[s].hue, role: r.seats[s].role, ok: r.seats[s].ok, twin: !!r.seats[s].twin, me: s === seat, owner: r.seats[s].user_id === r.owner_id } : { seat: s, empty: true, role: roleOf(r.script_id, s), invited: r.invited && s !== seat ? r.invited.name : '' }),
@@ -56,8 +59,8 @@ window.MOCK_PLAY = function (x) {
   /* 以前保存的雙人進度沒有房間紀錄，補上一間私人房間 */
   const byName = n => D.players.find(p => p.name === n) || D.candidates.find(p => p.name === n) || D.players[0];
   function adopt() {
-    Object.entries(db().progress).forEach(([id, p]) => {
-      const w = work(id); if (!w || w.mode !== '雙人' || w.publication_status === 'draft' || (p.room && find(p.room))) return;
+    Object.values(db().progress).forEach(p => {
+      const id = p.script, w = work(id); if (!w || w.mode !== '雙人' || w.publication_status === 'draft' || (p.room && find(p.room))) return;
       const r = newRoom(id, 'private', 'me'), mate = byName(p.with || (storyOf(id) || {}).partner); r.status = 'playing'; r.round = p.picks.length + 1; r.seats.A = seatFor('me', id, 'A', true); r.seats.B = seatFor(mate.id, id, 'B', true); p.room = r.id; mineRooms().unshift(r); save();
     });
   }
@@ -91,7 +94,7 @@ window.MOCK_PLAY = function (x) {
   }
   function session(l) {
     const r = l.room, seat = mySeat(r), mate = seat && r.seats[other(seat)];
-    return { id: r.id, script_id: r.script_id, type: r.visibility, as: l.as, seat, role: seat ? r.seats[seat].role : '', is_owner: r.owner_id === 'me', solo: !!l.solo, tryout: !!l.tryout, twin: !!(seat && r.seats[seat].twin), clock: clockView(l),
+    return { id: r.id, story_id: l.session || '', script_id: r.script_id, type: r.visibility, as: l.as, seat, role: seat ? r.seats[seat].role : '', is_owner: r.owner_id === 'me', solo: !!l.solo, tryout: !!l.tryout, twin: !!(seat && r.seats[seat].twin), clock: clockView(l),
       partner: mate ? { name: mate.name, hue: mate.hue, role: mate.role } : null, seats: SEATS.map(s => r.seats[s] && { seat: s, name: r.seats[s].name, role: r.seats[s].role, owner: r.seats[s].user_id === r.owner_id }),
       spectators: r.spectators || 0, round: r.round || 1, state: clone(l.state) };
   }
@@ -196,27 +199,27 @@ window.MOCK_PLAY = function (x) {
     async quit(id) { const r = get(id); stop('lobby' + id); drop(r); return true; },          // 開始前離開；房主離開就關閉房間（暫定）
     /* 進入進行中的房間。觀戰只限公開房間，由這裡擋下，不只靠畫面 */
     async enter(id, as) {
-      await wait(250); const r = get(id), w = need(r.script_id, 'play'), p = db().progress[r.script_id];
+      await wait(250); const r = get(id), w = need(r.script_id, 'play'), o = progOf(r), p = o && o.p;
       if (as === 'spectator') { if (r.visibility !== 'public') throw new Error('私人房間不開放觀戰'); if (mySeat(r)) throw new Error('你是這個房間的玩家'); if (r.status !== 'playing') throw new Error('故事還沒開始'); }
-      else { if (!mySeat(r)) throw new Error(count(r) >= RULES.MAX_PLAYERS ? '房間已滿，只能觀戰' : '你還沒有加入這個房間'); if (r.status !== 'playing') throw new Error('雙方確認後才能開始'); mustPlay('me', w.id); const mate = r.seats[other(mySeat(r))]; if (mate) mustPlay(mate.user_id, w.id); }
-      const cont = as === 'player' && p && p.room === id, l = start(r, as, cont ? { node: p.node, state: Object.assign(initState(storyOf(w.id)), clone(p.state || {})) } : {});
-      if (as === 'player') openSession(l, cont && p.session); crowd(r);
+      else { if (!mySeat(r)) throw new Error(count(r) >= RULES.MAX_PLAYERS ? '房間已滿，只能觀戰' : '你還沒有加入這個房間'); if (r.status !== 'playing') throw new Error('雙方確認後才能開始'); mustPlay('me', w.id); const mate = r.seats[other(mySeat(r))]; if (mate) { mustPlay(mate.user_id, w.id); mustOpen(mate); } }
+      const cont = as === 'player' && !!p, l = start(r, as, cont ? { node: p.node, state: Object.assign(initState(storyOf(w.id)), clone(p.state || {})) } : {});
+      if (as === 'player') openSession(l, cont && o.id); crowd(r);
       const out = session(l); if (cont) out.progress = clone(p); return out;
     },
-    /* 不經過大廳的情況：單人劇本、作者試玩、接續以前的私人進度 */
+    /* 不經過大廳的情況：單人劇本、作者試玩、接續以前的私人進度。resume 是故事編號；沒有指定就是全新的故事，從頭開始 */
     async solo(scriptId, resume) {
-      await wait(250); adopt(); const w = need(scriptId, 'play'), st = storyOf(scriptId), p = resume && db().progress[scriptId], one = w.mode === '單人';
+      await wait(250); adopt(); const w = need(scriptId, 'play'), st = storyOf(scriptId), p = resume ? db().progress[resume] : null, one = w.mode === '單人';
+      if (resume && (!p || p.script !== scriptId)) throw new Error('找不到這個故事的進度');
       if (p && p.room && find(p.room)) return rooms.enter(p.room, 'player');
       if (!one && !p && w.creator_user_id !== 'me') throw new Error('雙人劇本要先建立房間');
       const r = newRoom(scriptId, 'private', 'me'); r.status = 'playing'; r.round = 1; r.seats.A = seatFor('me', scriptId, 'A', true);
       if (!one) { const mate = byName((p || {}).with || st.partner); r.seats.B = seatFor(mate.id, scriptId, 'B', true); }
-      const l = start(r, 'player', { solo: one, tryout: !one && !p }); if (p) { l.node = p.node; l.state = Object.assign(l.state, clone(p.state || {})); } openSession(l, p && p.session);
+      const l = start(r, 'player', { solo: one, tryout: !one && !p }); if (p) { l.node = p.node; l.state = Object.assign(l.state, clone(p.state || {})); } openSession(l, p && resume);
       const out = session(l); if (p) out.progress = clone(p); return out;
     },
     async saveProgress(id, p) {
       const l = live[id]; if (!l || l.room.visibility !== 'private' || l.as !== 'player') return false; const r = l.room, mate = r.seats[other(mySeat(r))]; r.round = p.picks.length + 1;
-      db().rooms = mineRooms().filter(o => o === r || !(o.script_id === r.script_id && o.visibility === 'private' && o.status === 'playing'));   // 每部劇本只保留一份私人進度
-      db().progress[r.script_id] = Object.assign(clone(p), { state: clone(l.state), room: mineRooms().includes(r) ? r.id : undefined, with: mate ? mate.name : '', session: l.session, at: new Date().toISOString() }); save(); return true;
+      db().progress[l.session] = Object.assign(clone(p), { script: r.script_id, state: clone(l.state), room: mineRooms().includes(r) ? r.id : undefined, with: mate ? mate.name : '', mate_id: mate ? mate.user_id : '', at: new Date().toISOString() }); save(); return true;
     },
     /* 提前結束要雙方同意。對方的同意由程式模擬 */
     async requestEnd(id) { const l = asPlayer(id), mate = l.room.seats[other(mySeat(l.room))], n = l.endAsk = (l.endAsk || 0) + 1; if (mate) await wait(1600); if (live[id] !== l || l.endAsk !== n) return { agreed: false }; l.endOk = true; return { agreed: true, by: mate ? mate.name : '' }; },
@@ -224,7 +227,10 @@ window.MOCK_PLAY = function (x) {
     async finish(id, ended_by, story) {
       const l = live[id]; if (!l || l.as !== 'player') return null; const mate = l.solo ? null : l.room.seats[other(mySeat(l.room))];
       if (ended_by === 'player' && mate && !l.endOk) throw new Error('要雙方都同意才能結束');
-      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; } if (db().progress[l.room.script_id] && l.room.visibility === 'private') delete db().progress[l.room.script_id]; drop(l.room); return s; },
+      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; } 
+      /* 玩完的故事先暫存，由玩家決定要不要保存。試玩也一樣 */
+      if (s && story && (story.log || []).length) { db().ended[s.id] = { script: l.room.script_id, with: mate ? mate.name : '', mate_id: mate ? mate.user_id : '', log: clone(story.log), picks: clone(story.rounds || []), end: story.end || '', ended_by: x.ended_by, at: x.completed_at }; }
+      delete db().progress[l.session]; drop(l.room); return s; },
     async leave(id) {
       const l = live[id]; stop(id); stop(id + ':vote'); stop(id + ':round'); stop(id + ':clock'); delete live[id];
       if (l && l.as === 'player' && l.room.visibility === 'public') drop(l.room);              // 公開房間不能中途續玩（暫定）

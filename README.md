@@ -24,6 +24,8 @@ js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯
 js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
 js/engine/persona-ai.js Persona 每日整理與理想型魔法棒的規則，瀏覽器與伺服器共用
 js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與紀錄的共用規則，瀏覽器與伺服器共用
+js/stories.js          我的故事、閱讀頁、故事分享、聊天室的暫存故事與關閉倒數；樣式在 css/stories.css
+js/engine/stories.js   故事紀錄的規則：全文、分享時遮蔽、下載文字、72 小時期限，瀏覽器與伺服器共用
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
   schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
   params.js           AI 敘事設定換算成每輪的具體參數
@@ -107,6 +109,10 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | playmatch.ratePlayer | PUT /play-sessions/:id/partner-rating | `{ stars: 1–5 }`，伺服器要確認兩人一起玩到結束，每場一次，可以修改 |
 | chat.list / messages / send / read / twinMode / twinAll / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
 | chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
+| chat.leave | POST /chats/:id/leave | 退出聊天室，回傳 `{ closing_at }`。任一方退出就開始 72 小時倒數，不能重新計時 |
+| stories.inRoom / unsaved / peek | GET /chats/:id/stories、GET /me/unsaved-stories、POST /me/unsaved-stories/read | 聊天室裡的暫存故事、還沒保存的故事、保存前先讀 |
+| stories.list / get / save / remove | GET、POST /me/saved-stories、GET、DELETE /me/saved-stories/:id | 我的故事。保存的內容由伺服器自己產生，不採用前端送來的全文 |
+| stories.preview / setLink / chatLink / open / stopLink | POST …/preview、PUT …/link、POST …/chat-links、GET、DELETE /story-links/:id | 閱讀分享，只能讀。**劇本授權與遮蔽必須由後端檢查** |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
 
 理想型每項條件的格式：`{ condition_id, category, condition_type: range｜choice｜multi｜select｜tags｜shared｜text, selected_value, min_value, max_value, preference_level: must_have｜nice_to_have｜no_preference, is_public }`。畫面依 schema 產生，新增條件只要在 schema 加一筆；新增輸入類型才需要在 `js/app.js` 的 `ICTL` 加元件。`compat` 定義每個選項的可接受範圍（核心 1、可接受 0.8、邊界 0.5），對應表在 `js/mock/data.js`，為暫定值。標籤用 `aliases` 合併同義詞。無偏好、沒有內容或選「不限／都可以」的條件不參與篩選與計分。
@@ -151,6 +157,8 @@ ALLOW_ORIGIN=https://你的網站 npm start
 | POST /scripts/:id/generate、/revise；GET …/public | 正式生成、調整並重新生成、給玩家看的介紹 |
 | GET、POST /scripts/:id/stories；POST /stories/join；GET /stories/:id；POST …/choices、/advance、/end | 遊玩 |
 
+故事紀錄的路由在 `js/engine/stories.js` 的 ROUTES。聊天室關閉由 `server/index.js` 在啟動時與每 10 分鐘檢查一次；到期後即使還沒刪除也讀不到。
+
 **每一輪**：先存下玩家的選擇，再由程式擲出行動結果與意外事件，把世界規則、相關角色、目前狀態、最近三輪、較早的摘要與重要事件交給模型。模型的回覆要通過檢查（規則逐條確認、視角、篇幅、三個選項、死亡與離場的角色、結局條件等）才會寫入；不合格會要求重寫一次，仍不合格就保留玩家的選擇並請玩家再試。
 
 **測試**：`cd server && npm install && npm test`。`server/social.js` 提供個人簡介、Persona 權限、聊天與 Twin 紀錄的介面與後端檢查，尚未部署；聊天室由配對服務在伺服器內部呼叫 `openRoom` 建立，沒有公開網址。測試使用 `test/fake-model.js`，App 與伺服器都不會載入它。
@@ -169,7 +177,12 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 每輪三個 AI 選項加自訂行動已用在 AI 劇本；既有的分支劇本是預先寫好的，走到劇情結局就會結束，同樣用「第 N 輪」顯示，不顯示總數。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
-- 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
+- 續玩：單人與雙人的私人房間會保留進度，每次遊玩各自一份；重玩同一部劇本是全新的故事，不會覆蓋原本的進度。公開房間有其他玩家，不能中途續玩。
+- 故事機制：選擇與分支只記在當次故事，不寫回劇本。聊天室是暫存空間，可以有多個故事、隨時切換。任一方退出後 72 小時關閉，刪除聊天內容與沒保存的故事；存進「我的故事」的不受影響。單人故事不套用這個期限。
+- 退出的細節（暫定）：退出後不能取消，雙方都不能再傳訊息或繼續一起玩，仍可讀、保存與下載。單人未保存的故事沒有期限。
+- 故事分享：故事卡片（封面、名稱、摘要、結局）與劇本體驗邀請是兩種訊息。閱讀連結預設關閉，只能讀，可以停止。可以附上自己的選擇，絕不附同伴的名字與選擇；和結果不同的選擇不顯示，避免反推。AI 雙人故事的內文會寫到同伴的行動，所以閱讀分享只放開場（暫定）。劇本授權不允許分享內容時不能開閱讀分享，故事卡片仍可傳（暫定）。公開與限制分享的完整權限待確認。
+- 雙人選擇不同：AI 劇本的提示詞要求整理成折衷的結果，尚未用真實模型驗證。預先寫好的示範劇本沿用固定分支，仍是輪流決定，也沒有自訂行動。
+- 下載：在 Artifact 裡要宣告 `downloads` 才能存檔，沒有時改為顯示全文供複製。原型的閱讀連結只能在同一台裝置打開。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
 - 首頁今日精選：自訂入口上方，預設 6 張一起輪播，精選對象在前、精選劇本在後；標題旁可以只看其中一類，再點一次取消。自動輪播，也能用手滑動或點下方的點。精選對象和配對頁的精選是同一份名單，點進去開啟那個人的完整卡片。精選劇本暫定為劇本庫推薦順序的前 3 本。
 - 配對推薦：完整版面，一次一位，每組 10 位。照片滿版在上，內容往下捲動，略過、收藏、喜歡三個按鍵直接懸浮在內容上，後面沒有底色，反悔與刷新在照片右上角，按下後都先確認才執行。畫面不顯示剩幾位、共幾位或進度。只用按鍵選擇，沒有左右滑動。順序是照片 1、最近、條件摘要、基本資訊、興趣、喜歡的劇本類型、個人簡介、破冰話題（位置暫定）、個人標籤與其他、照片 2 以後、對方公開的理想型、推薦依據，由 `js/card.js` 決定，和卡片編輯共用。條件摘要只顯示必要與加分各符合幾項和幾項未知，點開才列出每一項。暫定：同一組內可以連續反悔，配對成功後不能反悔；中途刷新時沒看的人排到後面再出現；不足 10 位時有幾位顯示幾位；理想型改變後重新發一組；沒有次數或時間限制。

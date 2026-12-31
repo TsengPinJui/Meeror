@@ -91,7 +91,7 @@ ${pickEvents(events, cue, story.round).map(e => `第 ${e.round} 輪：${e.summar
 ${recent.map(r => `── 第 ${r.round} 輪 ──\n${r.beats.map(b => (b.who === 'narrator' ? '' : b.who + '：') + b.text).join('\n')}`).join('\n') || '（故事還沒開始）'}
 </data>
 
-${first ? '這是第 1 輪。從故事起點開場，介紹玩家所在的情境，帶出初始事件，不要結束故事。' : `這是第 ${n} 輪。先結算玩家剛才的行動，再寫接下來的情境。\n<data name="玩家這一輪的行動">\n${now.map(d => `${duo ? who(d.seat) : '玩家'}：${d.text}${d.kind === 'custom' ? '（自訂行動）' : ''}`).join('\n')}\n</data>${now.length > 1 ? '\n兩位玩家的行動都要結算，彼此影響，不能只採用其中一方。' : ''}\n程式擲出的行動結果：${dice.luck}。`}
+${first ? '這是第 1 輪。從故事起點開場，介紹玩家所在的情境，帶出初始事件，不要結束故事。' : `這是第 ${n} 輪。先結算玩家剛才的行動，再寫接下來的情境。\n<data name="玩家這一輪的行動">\n${now.map(d => `${duo ? who(d.seat) : '玩家'}：${d.text}${d.kind === 'custom' ? '（自訂行動）' : ''}`).join('\n')}\n</data>${now.length > 1 ? '\n兩位玩家的行動都要結算，彼此影響，不能只採用其中一方。行動不同或互相衝突時，把兩邊的用意整理成一個折衷的結果，寫出兩個人各讓一步或互相配合後實際發生的事，再接著往下寫。' : ''}\n程式擲出的行動結果：${dice.luck}。`}
 程式擲出的意外事件：${dice.event ? '有。這一輪加入一件符合世界觀與目前情境、玩家沒有預料到的事件，並在 random_event 說明。' + (bp && bp.seeds && bp.seeds.length ? `可以參考：${bp.seeds.join('；')}。` : '') : '沒有。random_event 填空字串，不要加入意外事件。'}
 
 本輪的寫作指示：

@@ -97,7 +97,7 @@
     script_blueprints: { cols: ['script_id', 'intro', 'tone', 'agendas', 'seeds', 'issues', 'provider', 'created_at'], json: ['agendas', 'seeds', 'issues'] },
     interview_sessions: { cols: ['script_id', 'owner_id', 'status', 'facts', 'guesses', 'skipped', 'asked', 'question', 'grim', 'created_at', 'updated_at'], json: ['facts', 'guesses', 'skipped', 'asked', 'question'] },
     interview_messages: { cols: ['session_id', 'seq', 'role', 'text', 'edited'], json: [] },
-    stories: { cols: ['script_id', 'title', 'owner_id', 'mode', 'decision', 'decider', 'link', 'join_code', 'status', 'phase', 'round', 'ended_by', 'created_at', 'updated_at'], json: [] },
+    stories: { cols: ['script_id', 'title', 'owner_id', 'mode', 'decision', 'decider', 'link', 'join_code', 'status', 'phase', 'round', 'ended_by', 'created_at', 'updated_at', 'room_id'], json: [] },   // room_id：暫存在哪一間聊天室，沒有就是空的
     story_players: { cols: ['story_id', 'seat', 'user_id', 'name', 'wants_end'], json: [] },
     story_states: { cols: ['story_id', 'story_state', 'character_state', 'quest_state', 'ending_state', 'summary', 'updated_at'], json: ['story_state', 'character_state', 'quest_state', 'ending_state'] },
     story_rounds: { cols: ['story_id', 'round', 'result', 'beats', 'choices', 'scene', 'params', 'dice', 'created_at'], json: ['beats', 'choices', 'scene', 'params', 'dice'] },
