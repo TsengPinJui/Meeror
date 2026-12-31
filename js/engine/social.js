@@ -91,6 +91,9 @@
     { id: 'attitude', group: '相處風格', label: '生活態度', priv: 'twin', ...sel('', '積極上進', '隨性自在', '兩者兼具') }, { id: 'social', group: '相處風格', label: '社交需求', priv: 'twin', ...sel('', '喜歡社交', '偏好獨處', '平衡型') },
     { id: 'communication', group: '相處風格', label: '溝通方式', priv: 'twin', ...sel('', '直接坦率', '委婉體貼') }, { id: 'extra', group: '背景資料', label: '性格補充', priv: 'twin' }
   ];
+  /* 每個欄位在目前權限下實際用在哪裡，輸入資料的地方照這裡顯示。改了用途要一起改，測試會核對 */
+  const MATCH_USE = ['gender', 'age', 'city', 'interests', 'mbti', 'extraversion', 'emotion', 'maturity', 'humor', 'attitude', 'social'], DRAFT_USE = ['gender', 'age', 'height', 'city', 'interests', 'zodiac', 'mbti', 'communication'];
+  const useNote = (id, level) => level === 'public' ? '公開：用於' + [MATCH_USE.includes(id) ? '配對' : '', 'Twin 介紹你', DRAFT_USE.includes(id) && '簡介草稿'].filter(Boolean).join('、').replace(/^T/, ' T') : level === 'twin' ? '僅 Twin 可用：只讓 Twin 了解你，不對外說' : '完全私人：只有你看得到';
   /* 收到的權限不合法時一律當成完全私人，不會放寬 */
   function cleanPersona(p) {
     p = p || {}; const by = {}; (Array.isArray(p.fields) ? p.fields : []).forEach(f => { if (f && typeof f.id === 'string') by[f.id] = f; });
@@ -186,5 +189,5 @@
   const KEEP_DAYS = 90, cutoff = now => new Date((now == null ? Date.now() : +new Date(now)) - KEEP_DAYS * 864e5).toISOString();
   const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
 
-  return { TABLES, INDEX, PROFILE_BASICS, draftProfile, effectiveProfile, PERSONA_FIELDS, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+  return { TABLES, INDEX, PROFILE_BASICS, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
 });

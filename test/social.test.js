@@ -68,3 +68,15 @@ test('HTTP：新的路徑要登入，別人的簡介看不到 Persona', async t 
   assert.equal((await call('PUT', '/persona', { fields: [{ id: 'age', value: '二十' }] }, a.token)).code, 400); const id = await s.social.system.openRoom(a.user_id, b.user_id); assert.equal((await call('GET', `/chats/${id}/messages`, null, (await join()).token)).code, 404); assert.equal((await call('PUT', `/chats/${id}/twin-mode`, { mode: 'takeover' }, a.token)).code, 200); assert.equal((await call('POST', `/chats/${id}/messages`, { type: 'text', content: { text: '嗨' } }, a.token)).code, 200);
   assert.equal((await call('DELETE', '/twin/memory', null, a.token)).code, 200); assert.equal((await call('GET', '/scripts', null, a.token)).code, 200);
 });
+
+test('欄位旁的用途說明和實際行為一致', () => {
+  const val = { gender: '男', age: '26', height: '178', city: '台中', interests: '登山', zodiac: '天秤座', mbti: 'INTJ', communication: '直接坦率' };
+  R.PERSONA_FIELDS.forEach(d => {
+    const v = val[d.id] || (d.options ? d.options[1] : '內容測試'), make = priv => ({ fields: R.PERSONA_FIELDS.map(f => ({ ...f, value: f.id === d.id ? v : '', priv: f.id === d.id ? priv : 'private' })), desc: '', traits: [] });
+    const blank = JSON.stringify(R.draftProfile({ fields: [] })), used = p => JSON.stringify(R.draftProfile(make(p))) !== blank;
+    assert.equal(used('public'), R.useNote(d.id, 'public').includes('簡介草稿'), d.id); assert.equal(used('twin') || used('private'), false, d.id);
+    const t = R.twinView(make('twin'), R.AUTH0), p = R.twinView(make('private'), R.AUTH0); assert.equal(t.say.length, 0); assert.equal(t.know.length, 1); assert.equal(p.say.length + p.know.length, 0);
+  });
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/mock/data.js'), 'utf8').split('wants:').slice(1).join('');
+  [...src.matchAll(/field: '(\w+)'/g)].forEach(m => { if (R.PERSONA_FIELDS.some(f => f.id === m[1])) assert.ok(R.MATCH_USE.includes(m[1]), m[1]); });
+});

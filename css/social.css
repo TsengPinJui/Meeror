@@ -1,0 +1,39 @@
+/* 個人簡介、我的紀錄、資料用途說明 */
+.use{display:block;margin-top:5px;font-size:12.5px;line-height:1.5;color:#66728a}
+.dark .use,.dk .use{color:#9ba4ba}
+.use svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
+.psoc{min-height:100%;background:var(--bg);color:var(--ink)}
+.psoc .subtop{position:sticky;top:0;z-index:4;background:var(--bg)}.psoc .subtop .btn{margin-right:10px}
+.pfh{margin:26px 0 8px;font-size:18px}
+.pface{text-align:center;margin:8px 0 16px}.pface .av{margin:0 auto 10px}.pface h2{font-size:22px;overflow-wrap:anywhere}
+.av>img{width:100%;height:100%;object-fit:cover;display:block}
+.pview.pview h3,#sheet .pview h3,.mcard .in .pbits h3{margin:18px 0 4px;font-size:14px;font-weight:500;font-family:inherit;color:var(--mute)}
+#sheet .dk .pview h3{color:var(--dmute)}.dk .pview .ptags{color:#a9c4ff}
+.pbio{line-height:1.8;white-space:pre-line;overflow-wrap:anywhere}.pview p,.pbits p{overflow-wrap:anywhere}
+.pfup{position:relative;overflow:hidden;cursor:pointer}.pfup input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.pfup:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.hues{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.hues button{padding:3px;border-radius:50%;border:2px solid transparent}.hues .on{border-color:var(--blue)}
+.pfb .sw,.psoc .between .sw{flex:none}.pfb .inp{min-width:0}
+.pdraft{margin-top:12px;padding:14px;border-radius:14px;background:#f3f7ff;border:1px dashed #a9c4f5}.pdraft[hidden]{display:none}.pdraft p{margin-top:4px;line-height:1.7}.pdraft .btn{margin-top:10px}
+/* Persona 頁：同一個欄位切換 Persona 與個人簡介 */
+.pswap{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#0d1122}
+.pswap button{min-height:44px;border-radius:11px;color:#a9b3cc;font-size:15px}
+.pswap .on{background:#2c3866;color:#fff;font-weight:700}
+.pswcard .phead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.pswcard .use{margin-top:6px}
+.pswcard .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pstate{font-size:12px;padding:4px 9px;border-radius:999px;background:#3a3012;color:#ffd98a;white-space:nowrap}.pstate.ok{background:rgba(40,120,240,.18);color:#8fb6ff}
+.two .hd.ro{pointer-events:none}
+button.pv{min-height:32px}
+/* 紀錄 */
+.recr{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:10px 0;text-align:left;border-bottom:1px solid var(--line)}
+.recr .grow,.recl .grow,.recm .grow{min-width:0}.recr b,.recr small{display:block;overflow-wrap:anywhere}.recr small,.recl small{color:var(--mute);font-size:13px}
+.recr>svg,.recl summary>svg{flex:none;width:18px;height:18px;color:var(--mute)}.recr .th{flex:none;width:52px;height:52px;border-radius:12px;overflow:hidden;background:var(--soft)}.recr .th img{width:100%;height:100%;object-fit:cover}
+.recd{margin:22px 0 4px;font-size:14px;color:var(--mute);font-weight:500}
+.recm{padding:10px 0;border-bottom:1px solid var(--line)}.recm b{font-size:14px}.recm p{margin-top:2px;overflow-wrap:anywhere}.recm time,.recl time{font-size:12px;color:var(--mute)}.recm.sys p{color:#5a43a8;font-size:14px}
+.recl{margin-top:10px;box-shadow:none}.recs{margin-top:8px;flex-wrap:wrap}.recq{margin-top:8px;line-height:1.7;overflow-wrap:anywhere}.badge.warn{background:#fdf0dc;color:#855200}
+.recl summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px}.recl summary::-webkit-details-marker{display:none}.recl summary b,.recl summary small{display:block}.recl[open] summary>svg{transform:rotate(180deg)}.recp{margin:10px 0 0;padding-left:22px;line-height:1.8}
+.keepr{align-self:flex-end;margin-top:-6px}.kept{font-size:13px;color:#4257a8;padding:0 6px;min-height:32px;display:inline-flex;align-items:center}
+button.pav-b{padding:0;border-radius:50%;flex:none}
+/* 導覽中需要使用者親自點的目標 */
+.tspot.tap{box-shadow:0 0 0 3px #7db4ff,0 0 0 9999px rgba(8,10,18,.74)}
+/* 深色頁面上的淺色面板（匯入）：說明文字用淺底的顏色，才有足夠對比 */
+.dark #sheet .panel:not(.dk) :is(.use,.mute,.note,label.f){color:#5f6b82}

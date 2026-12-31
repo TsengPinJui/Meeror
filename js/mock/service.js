@@ -417,7 +417,7 @@ window.MockApi = (function () {
       async save(p) { db.persona = Object.assign({ gender: db.persona.gender }, R.cleanPersona(clone(p))); save(); return clone(db.persona); },
       async generate() {
         await wait(300);
-        const v = id => pval(id);
+        const v = id => { const f = db.persona.fields.find(x => x.id === id); return f && f.priv !== 'private' ? f.value : ''; };   // 完全私人的欄位不參與生成
         const desc = `我住在${v('city') || '台灣'}，平常喜歡${v('interests') || '探索新事物'}。${v('mbti') ? '朋友說我很有 ' + v('mbti') + ' 的味道：' : ''}理性、好奇，也重視深度交流。比起熱鬧的場合，我更喜歡和少數人慢慢聊，一起把一段故事走完。`;
         return { desc, traits: db.persona.traits };
       },

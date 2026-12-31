@@ -30,7 +30,7 @@
       headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
       body: body === undefined ? undefined : JSON.stringify(body)
     });
-    if (!res.ok) throw new Error('API ' + res.status + ' ' + path);
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'API ' + res.status + ' ' + path); }
     return res.status === 204 ? null : res.json();
   }
   function setToken(t) { token = t; uid = null; try { t ? localStorage.setItem('meeror.token', t) : localStorage.removeItem('meeror.token'); } catch (e) {} }

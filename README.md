@@ -19,6 +19,9 @@ js/body.js            立體全息人體的繪製與掃描；模型資料在 js/
 js/music.js           劇本背景音樂：依劇本類型選曲、循環、淡入淡出與開關
 js/tour.js            新手引導：在實際畫面上介紹各項功能，接在導覽頁後面
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
+js/profile.js          個人簡介：編輯、預覽、查看別人的公開簡介
+js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
+js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與紀錄的共用規則，瀏覽器與伺服器共用
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
   schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
   params.js           AI 敘事設定換算成每輪的具體參數
@@ -57,6 +60,8 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
 | persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me | 匯出與刪除 |
+| profile.get / save / preview / of | GET、PUT /profile、GET /users/:id/profile | 個人簡介，和 Persona 分開的資料表。`/users/:id/profile` 只回傳本人打開顯示的項目；`draft` 是沒填時的系統草稿 |
+| memory.list / add / remove | GET、POST /twin/memories、DELETE /twin/memories/:id | 使用者按「記住」才會新增的 AI 記憶 |
 | ideal.schema / get / save / preview | GET /ideal/schema、GET / PUT /ideal、POST /ideal/preview | schema 是條件定義；get / save 為 `{ version: 2, strict, conditions[] }`；preview 用未儲存的內容試算 `{ count }` |
 | twin.get / save / log | /twin/settings、/twin/log | `mimic`（預設 true）表示表現風格模仿主人，依 Persona 的相處風格推得，對應表是 `js/app.js` 的 `MIMIC`，後端產生 Twin 回覆時要用同一套規則；關閉後用 `style` 六項表現風格（low｜mid｜high）。`style.privacy` 不模仿，一律以使用者設定為準。兩者都與行為權限 `autoChat`、`contact`、`offline` 分開；另有話題界線、離線上限、暫停、撤銷。資料權限永遠優先於表現風格 |
 | interests.get / save | /interests | Onboarding 偏好 |
@@ -143,7 +148,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 
 **每一輪**：先存下玩家的選擇，再由程式擲出行動結果與意外事件，把世界規則、相關角色、目前狀態、最近三輪、較早的摘要與重要事件交給模型。模型的回覆要通過檢查（規則逐條確認、視角、篇幅、三個選項、死亡與離場的角色、結局條件等）才會寫入；不合格會要求重寫一次，仍不合格就保留玩家的選擇並請玩家再試。
 
-**測試**：`cd server && npm install && npm test`。測試使用 `test/fake-model.js`，App 與伺服器都不會載入它。
+**測試**：`cd server && npm install && npm test`。`server/social.js` 提供個人簡介、Persona 權限、聊天與 Twin 紀錄的介面與後端檢查，尚未部署；聊天室由配對服務在伺服器內部呼叫 `openRoom` 建立，沒有公開網址。測試使用 `test/fake-model.js`，App 與伺服器都不會載入它。
 
 ## 規格書「待確認」項目，原型先採用的預設
 
@@ -166,8 +171,11 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - Twin：預設不允許離線自主互動；開啟後預設每日 5 次、30 分鐘；感情史、收入、健康預設為不談的話題。
 - 劇本庫篩選：分頁（為你推薦、雙人共遊、單人、收藏）、類型、我玩過三層可以同時套用，切換分頁會保留類型。類型與「我玩過」在漏斗圖示的篩選面板裡。「我玩過」包含還沒玩完的劇本。
 - 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
-- 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 11 步。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
+- 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 14 步，其中一步要使用者親自切換 Persona 與個人簡介。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 群組聊天暫緩：`js/config.js` 的 `GROUP_CHAT` 為 false 時，介面不顯示群組分頁與群組聊天室，程式與示範資料保留。
+- Persona 與個人簡介：Persona 由 AI 整理、只能透過補充資料、匯入或重新生成更新；個人簡介由使用者自己寫，配對、候選名單與聊天對象都讀它。沒寫時顯示系統草稿（`draftProfile`），只使用公開的 Persona 欄位，是固定句型，尚未接上 AI。
+- 預設權限：公開為性別、年齡、居住地、興趣；完全私人為體重、外型與身材；其餘僅 Twin 可用。舊資料只收緊仍停在舊預設的欄位，使用者改過的不動。輸入欄位旁的用途說明由 `useNote` 產生。
+- 保存期限：只有聊天訊息保留 90 天。Persona、AI 記憶、Twin 活動、劇本紀錄不套用。Twin 活動只記訊息編號，不另存回覆內容。Twin 活動本身要保留多久待確認。
 - 個人聊天室與 Twin 代聊：每間個人聊天室都有 `mode`，群組沒有。watch、assist 算開，takeover、paused 算關；總設定（全開、全關、自訂）由各聊天室推算，一致時記在 `twin.autoChat`，新配對照它決定預設模式。`chat.twinAll(on)`（PUT /chats/twin-mode）一次套用到所有個人聊天室。名稱依雙方即時狀態顯示，`/chats` 需回傳 `mode` 與 `partnerTwin`（對方最後一則是否由 Twin 發出）。`twin.told` 表示已看過第一次代聊的說明。舊資料的 Twin 對話會併入同一個人的聊天室，原本只有真人的聊天室維持本人回覆。
 - 自己的 Twin：聊天頁最上方的獨立卡片，可以改名（`twin.name`，最多 12 字，只有本人看得到），不列入其他對話的分類，不能取消置頂。
 - 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一輪文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
