@@ -81,3 +81,9 @@ test('走到結局，平均輪數，玩家看不到秘密', async () => {
   assert.deepEqual((await u.stories(id)).stats, { finished: 1, avg_rounds: 2 }); await assert.rejects(v.publicView(id), /沒有公開/); await assert.rejects(v.startStory(id, {}), /體驗授權/); await u.patch(id, 'license', { publication: 'public' }); const pub = JSON.stringify(await v.publicView(id)); assert.ok(!/兇手|一場夢|找到出口/.test(pub)); await v.startStory(id, {});
 });
 test('衍生：核心世界觀由原作帶入，不能衍生時拒絕', async () => { const { u, v, model } = mk(), id = await script(u); await u.patch(id, 'license', { publication: 'public', license_policy: 'no_derive' }); await assert.rejects(v.create({ parent: { id, title: '霧城' } }), /不允許衍生/); await u.patch(id, 'license', { license_policy: 'derive_public' }); const d = await v.create({ parent: { id, title: '假名', canon: '亂改世界觀', genres: ['懸疑'], mode: 'solo' } }); assert.match(d.canon, /永夜的城市/); assert.ok(!/亂改|兇手|一場夢/.test(d.canon)); assert.equal(d.parent_title, '霧城'); await v.startInterview(d.id, { idea: '換成十年後' }); assert.match(model.calls.at(-1), /衍生作品/); });
+
+test('沒有總輪數限制：第 200 輪仍照常推進，提示詞不要求收尾', () => {
+  const T = require('../js/engine/story.js'), P = require('../js/engine/params.js'), Sc = require('../js/engine/schema.js'), s = { canon: '', characters: [] }; Object.entries(Sc.MODULES).forEach(([m, M]) => { if (!M.many) s[m] = Sc.blank(m); });
+  Object.assign(s.story, { opening: 'o', player_a: 'a', goal: 'g' }); const text = T.prompt({ script: s, blueprint: null, story: { mode: 'solo', round: 199 }, state: { ...T.init(s), summary: '' }, rounds: [], events: [], decisions: [], dice: {}, params: P.build(s.ai, { duo: false }) });
+  assert.match(text, /第 200 輪/); assert.match(text, /沒有總輪數限制/); assert.doesNotMatch(text, /[第每]\s*\d*\s*幕/);
+});
