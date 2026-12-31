@@ -146,3 +146,14 @@ test('年薪：選填、可到 4 位數、公開才看得到；魔法棒不用�
   assert.equal(await say('大約 1200 萬'), 'sent'); await api.saveProfile('a', card('1200', false)); assert.equal(await see(), undefined); assert.equal(await say('大約 1200 萬'), 'permission'); assert.equal(await say('年薪是 1200'), 'permission'); assert.equal(await say('那座山有 1200 公尺'), 'sent');
   await api.saveDraft('a', card('950', true)); assert.equal(await say('大約 950萬'), 'permission'); assert.ok(!/1200|950/.test(JSON.stringify(await system.twinContext('a')))); assert.ok(twin);
 });
+
+test('個人名稱最多 5 個中文字或 10 個英文字母，舊的長名字不改、只在顯示時截斷', async () => {
+  const ok = ['五個中文字', 'abcdefghij', '小安abcdef', '安 A', '😀😀😀😀😀', '👨‍👩‍👧小安'], over = ['六個中文字喔', 'abcdefghijk', '小安abcdefg', '五個中文字a', 'ＡＢＣＤＥＦ'];
+  ok.forEach(n => { assert.equal(R.nameErr(n), '', n); assert.equal(R.shortName(n), n); }); over.forEach(n => assert.match(R.nameErr(n), /最多 5 個中文字/, n));
+  assert.deepEqual([R.shortName('六個中文字喔'), R.shortName('abcdefghijk'), R.fitName('john.appleseed'), R.shortName('')], ['六個中文…', 'abcdefghi…', 'john.apple', '']);
+  const { api, store } = setup(), old = '很久以前取的長名字'; await store.batch([{ put: 'user_profiles', row: { ...R.cleanProfile({ nickname: old }, true), id: 'a' } }]);
+  assert.equal((await api.profile('a')).nickname, old); assert.equal((await api.profileOf('b', 'a')).nickname, '很久以前…');
+  await api.saveProfile('a', { nickname: old, bio: '只改簡介' }); assert.equal((await api.profile('a')).nickname, old);
+  await assert.rejects(api.saveProfile('a', { nickname: old + '啊' }), /名字太長/); await assert.rejects(api.saveProfile('b', { nickname: 'abcdefghijk' }), /名字太長/);
+  await api.saveDraft('a', { nickname: '另一個很長的名字' }); await assert.rejects(api.publish('a'), /名字太長/); assert.equal((await api.profile('a')).nickname, old);
+});

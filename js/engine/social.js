@@ -50,7 +50,7 @@
   const rangeText = (d, a, b) => !d.over ? `${a}–${b} ${d.unit}` : rangeFull(d, a, b) ? '不限' : b >= d.max ? `${a} ${d.unit}以上` : a <= d.min ? `${b} ${d.unit}以下` : `${a}–${b} ${d.unit}`;
   /* 卡片上填了但沒有公開的年薪，包含草稿。Twin 送出訊息前用來檢查，不交給 Twin */
   const hiddenPay = (now, draft) => { const get = p => ((p || {}).basics || {}).income || {}, a = get(now), b = get(draft); return [...new Set([a, b].map(x => x.value).filter(v => v && !(a.show && a.value === v)))].map(value => ({ value, unit: '萬元', priv: 'private' })); };
-  const LIMIT = { nickname: 20, bio: 300, recent: 80, topics: 5, topic: 24, interests: 12, tags: 8, word: 12, extras: 5, extraLabel: 12, extraValue: 80, avatar: 120000, photos: 6, photosMin: 3, ideal: 40, idealValue: 200 };
+  const { NAME_HINT, nameErr, fitName, shortName } = SCHEMA, LIMIT = { nickname: SCHEMA.NAME_RAW, bio: 300, recent: 80, topics: 5, topic: 24, interests: 12, tags: 8, word: 12, extras: 5, extraLabel: 12, extraValue: 80, avatar: 120000, photos: 6, photosMin: 3, ideal: 40, idealValue: 200 };
   const blankProfile = nickname => ({ nickname: line(nickname, LIMIT.nickname) || '新朋友', avatar: { kind: 'art', hue: 220 }, bio: '', recent: '', topics: [], basics: Object.fromEntries(PROFILE_BASICS.map(b => [b.id, { value: '', show: false }])), interests: [], genres: [], genresFrom: '', tags: [], extras: [], photos: [], ideal: [], own: false, autoBio: true });
   function cleanAvatar(a) {
     if (a && a.kind === 'photo') {
@@ -63,9 +63,10 @@
   const photosOf = p => Array.isArray(p.photos) && p.photos.length ? p.photos : p.avatar && p.avatar.kind === 'photo' ? [p.avatar] : [];
   /* 理想型：只收使用者決定公開的條件與當時的文字。沒公開的條件不會送到這裡，所以也不可能外流 */
   const cleanIdeal = l => { const seen = new Set(); return (Array.isArray(l) ? l : []).map(x => ({ id: line(x && x.id, 40), label: line(x && x.label, 20), value: line(x && x.value, LIMIT.idealValue), level: x && x.level === 'must' ? 'must' : 'nice' })).filter(x => /^\w+$/.test(x.id) && x.label && x.value && !seen.has(x.id) && seen.add(x.id)).slice(0, LIMIT.ideal); };
+  /* 名字的長度在公開時檢查。was 是目前的名字：以前取的長名字沒有改的話可以留著 */
   /* 只收認得的欄位；不會讀 Persona，也不會接受其他來源的資料 */
-  function cleanProfile(d, draft) {   // draft：暫存時不擋未填完的內容，公開時才檢查
-    d = d || {}; const nickname = line(d.nickname, LIMIT.nickname); if (!nickname && !draft) throw bad('請填寫暱稱');
+  function cleanProfile(d, draft, was) {   // draft：暫存時不擋未填完的內容，公開時才檢查
+    d = d || {}; const nickname = line(d.nickname, LIMIT.nickname); if (!nickname && !draft) throw bad('請填寫暱稱'); if (!draft && nickname !== was && nameErr(nickname)) throw bad(nameErr(nickname));
     const basics = {}; PROFILE_BASICS.forEach(b => {
       const x = (d.basics || {})[b.id] || {}; let v = line(x.value, b.whole ? 20 : b.max || 20);   // 數字不截短，超過位數要擋下，不能變成別的數字
       if (b.whole) { v = v.normalize('NFKC'); if (v && !draft && !wholeOk(b, v)) throw bad(b.label + '請填整數'); }
@@ -78,7 +79,7 @@
   }
   /* 公開前的檢查：照片至少 3 張。以前公開過、照片較少的卡片仍可更新，只是不能再變少 */
   function publishable(d, now) {
-    const p = cleanProfile(d), need = now && now.own ? Math.min(LIMIT.photosMin, photosOf(now).length) : LIMIT.photosMin;
+    const p = cleanProfile(d, false, now && now.nickname), need = now && now.own ? Math.min(LIMIT.photosMin, photosOf(now).length) : LIMIT.photosMin;
     if (p.photos.length < need) throw bad(`至少要 ${need} 張照片才能公開，目前有 ${p.photos.length} 張`); return p;
   }
   /* 用已公開的興趣整理破冰話題，固定句型。「最近」沒有可以依據的公開資料，不代擬 */
@@ -101,7 +102,7 @@
     return Object.assign({}, p, p.own ? {} : { basics: d.basics, interests: d.interests }, { bio: auto ? d.bio : p.bio, bio_draft: auto, topics: ask.length ? ask : own, topics_draft: !!ask.length });
   }
   /* 別人看到的個人簡介。用白名單組成，沒有打開顯示的項目連欄位名稱都不會回傳 */
-  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: p.nickname, avatar: p.avatar, photos: photosOf(p).length ? photosOf(p).slice() : [p.avatar], ideal: cleanIdeal(p.ideal), bio: p.bio || '', bio_draft: !!p.bio_draft, recent: p.recent || '', topics: (p.topics || []).slice(), topics_draft: !!p.topics_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), genres: cleanGenres(p.genres), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
+  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: shortName(p.nickname), avatar: p.avatar, photos: photosOf(p).length ? photosOf(p).slice() : [p.avatar], ideal: cleanIdeal(p.ideal), bio: p.bio || '', bio_draft: !!p.bio_draft, recent: p.recent || '', topics: (p.topics || []).slice(), topics_draft: !!p.topics_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), genres: cleanGenres(p.genres), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
 
   /* 推算喜歡的劇本類型。先看本人在劇本庫的行為：acts 每部劇本一筆 { genres, view, fav, play }，同一部重複瀏覽只算一次。
      不到 ACT.min 部就算資料不足，改用公開的興趣推。權重、門檻與對照表都是暫定值 */
@@ -255,5 +256,5 @@
   const cleanMemory = v => { const t = text(v, 300); if (!t) throw bad('沒有可以記住的內容'); return t; };
 
   const CLOSING = '有人退出了這間聊天室，不能再傳送訊息。關閉前仍可保存或下載裡面的故事';
-  return { CLOSING, CONTACT, wholeOk, rangeFull, rangeText, hiddenPay, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
+  return { NAME_HINT, nameErr, fitName, shortName, CLOSING, CONTACT, wholeOk, rangeFull, rangeText, hiddenPay, TABLES, INDEX, GENRES, STORY_GENRES, ACT, genresByActs, genresByInterests, PROFILE_BASICS, publishable, photosOf, topicsOf, composeCard, draftProfile, effectiveProfile, PERSONA_FIELDS, MATCH_USE, DRAFT_USE, useNote, GOALS, LIMIT, LEVELS, MODES, TYPES, TOPICS, AUTH_KEYS, TWIN_KEYS, AUTH0, AI_LABEL, KEEP_DAYS, STOP, bad, pick, id, blankProfile, cleanProfile, publicProfile, cleanPersona, twinView, cleanTwin, stopped, effectiveMode, canSend, whySend, message, cleanContent, visibleTo, view, wire, preview, ago, clockOf, guard, activity, modeAction, cutoff, cleanMemory };
 });

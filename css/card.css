@@ -3,7 +3,7 @@
 .mperson .in .csec h3,.mperson .in .csec .pnow{margin:0 0 6px;font-size:18px;font-weight:900;color:var(--ink)}
 .mperson .in .csec p+h3{margin-top:16px}
 .mperson .csec .cond{margin-top:0}
-.pmore{display:grid;gap:12px;margin:0 -4px}.pmore .pic2{margin:0}.cardme .pmore{margin:0 -5px}
+.pmore{display:grid;gap:12px;margin:0 calc(5% - 3.6px)}.pmore .pic2{margin:0}.cardme .pmore{margin:0 calc(5% - 4.5px)}
 .pic2:not(:has(>img)){aspect-ratio:4/3}
 .pic2>svg,.pturn,.pturn svg,.ptheme{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pturn svg{transform:scaleX(-1)}

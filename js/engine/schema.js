@@ -112,6 +112,16 @@
 
   const isEmpty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
   const text = (v, max) => String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, max);
+  /* 個人顯示名稱的長度。中文等全形字和表情符號算 2，英文、數字和空格算 1，總和最多 10，也就是 5 個中文字或 10 個英文字母（換算是暫定值）。
+     nameErr 給輸入時檢查；shortName 只在顯示時截斷，不改已經存著的名字；fitName 用在系統代填的名字 */
+  const NAME_MAX = 10, NAME_RAW = 60, NAME_HINT = '最多 5 個中文字或 10 個英文字母，可以混用';
+  const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff01-\uff60\uffe0-\uffe6\u{1f000}-\u{3ffff}]|\ufe0f/u;
+  const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' }) : null;
+  const glyphs = v => { const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); return seg ? Array.from(seg.segment(s), x => x.segment) : Array.from(s); };
+  const sizeOf = g => WIDE.test(g) ? 2 : 1, nameWidth = v => glyphs(v).reduce((n, g) => n + sizeOf(g), 0);
+  const nameErr = v => nameWidth(v) > NAME_MAX ? '名字太長了，' + NAME_HINT : '';
+  const take = (v, max) => { let n = 0, out = ''; for (const g of glyphs(v)) { n += sizeOf(g); if (n > max) break; out += g; } return out.trim(); };
+  const fitName = v => take(v, NAME_MAX), shortName = v => nameWidth(v) > NAME_MAX ? take(v, NAME_MAX - 1) + '…' : String(v == null ? '' : v);
   /* 把任何輸入整理成合法的值；不合法就回傳空值，不猜 */
   function clean(d, v) {
     if (d.type === 'pick') { const s = String(v == null ? '' : v), o = d.options.find(o => o[0] === s || o[1] === s); return o ? o[0] : ''; }
@@ -147,5 +157,5 @@
       else Object.entries(M.fields).forEach(([k, d]) => { if (d.need && applies(d, s) && isEmpty(s[m][k]) && !(m === 'world' && k === 'background' && s.canon)) out.push({ module: m, field: k, label: d.label }); }); });
     return out;
   }
-  return { MODULES, TABLES, ENDINGS, GENRES, module, STEPS: ['basic', 'world', 'characters', 'story', 'interaction', 'ai', 'license'], field, clean, cleanModule, blank, show, isEmpty, isDuo, applies, missing, text };
+  return { NAME_MAX, NAME_RAW, NAME_HINT, nameWidth, nameErr, fitName, shortName, MODULES, TABLES, ENDINGS, GENRES, module, STEPS: ['basic', 'world', 'characters', 'story', 'interaction', 'ai', 'license'], field, clean, cleanModule, blank, show, isEmpty, isDuo, applies, missing, text };
 });

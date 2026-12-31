@@ -279,7 +279,7 @@ VIEWS.auth = () => {
   return `<div class="auth ${su ? 'su' : ''}">
     <header class="ahero"><img src="${LOGO_MAIN}" alt=""><h1>鏡伴<span>Meeror</span></h1><p>讓每一次相遇，<br>都成為一段故事的開始。</p></header>
     <form data-s="auth" novalidate>
-      ${su ? inp('au-name', 'user', '暱稱', 'name="name" autocomplete="nickname" maxlength="20" aria-describedby="au-name-u"') + '<p class="use" id="au-name-u">公開：顯示在你的個人簡介，之後可以在設定變更</p>' : ''}
+      ${su ? inp('au-name', 'user', '暱稱', 'name="name" autocomplete="nickname" maxlength="60" aria-describedby="au-name-u"') + `<p class="use" id="au-name-u">${RANGE.NAME_HINT}。公開：顯示在你的個人簡介，之後可以在設定變更</p>` : ''}
       ${inp('au-email', 'mail', 'Email', `name="email" type="email" inputmode="email" autocomplete="email" value="${esc(V.auEmail || '')}"`)}
       ${inp('au-pw', 'lock', su ? '密碼（至少 8 個字元）' : '密碼', `name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}"`, `<button type="button" data-a="pwToggle" aria-label="顯示密碼" aria-pressed="false">${ic('eyeoff')}</button>`)}
       <div class="ahelp"><p id="au-err" role="alert"></p>${su ? '' : '<button type="button" data-a="forgot">忘記密碼？</button>'}</div>
@@ -428,7 +428,7 @@ VIEWS.home = () => {
   const h = new Date().getHours(), hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const day = daySlides(), n = day.length;
   return `${brandBar()}
-  <div class="hello"><h1>${hi}，${esc((S.profile || {}).nickname || S.user.name)} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
+  <div class="hello"><h1>${hi}，${esc(RANGE.shortName((S.profile || {}).nickname || S.user.name))} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <section class="dayw" aria-label="今日精選"><div class="dayh"><h2>今日精選</h2><div class="dayt" role="group" aria-label="只看其中一類">${[['p', '精選對象'], ['s', '精選劇本']].map(([k, t]) => `<button aria-pressed="${V.htab === k}" class="${V.htab === k ? 'on' : ''}" data-a="htab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${n ? `<div class="hscroll dayc" data-keep="day-${V.htab}-${(S.daily || {}).day}">${day.join('')}</div>` : `<p class="dayno">${dayEmpty()}</p>`}
     ${n > 1 ? `<div class="drow"><div class="dots">${day.map((x, i) => `<button data-a="dayGo" data-v="${i}" aria-label="第 ${i + 1} 則精選"><i></i></button>`).join('')}</div>${pauseBtn()}</div>` : ''}</section>
@@ -757,16 +757,17 @@ function condFull(c) {
   const dir = (t, d, l, who) => `<section class="cdir"><h4>${t}</h4><p class="note">${d}</p><h5>必要條件 Must-have ${countLine(l.must)}</h5>${condRows(l.must, true, who)}<h5>加分條件 Nice-to-have ${countLine(l.nice)}</h5>${condRows(l.nice, false, who)}</section>`;
   return dir(`${esc(c.name)}符合你的條件`, '依你在理想型的設定，比對對方授權配對使用的資料。', a, '對方') + dir(`你符合${esc(c.name)}的條件`, '只列出對方公開的條件，並且只用你公開的資料比對。', b, '你');
 }
-/* 配對頁的條件：疊在照片 1 右下角，只顯示綠勾和「符合數/總數」，必要與加分合計。未知算在總數、不算符合，展開後才分開列 */
+/* 配對頁的條件：疊在照片 1 右下角，只寫符合幾項（必要加上加分），不寫總數。勾是綠色代表必要條件全部符合，橘色代表有必要條件不符合或未知。展開後才分開列 */
 const condSets = c => [['必要條件', c.conditions.theyFitMe.must], ['加分條件', c.conditions.theyFitMe.nice]].filter(x => x[1].length);
+const MUSTGAP = '有必要條件不符合或未知';
 function condMark(c) {
-  const l = condSets(c).flatMap(x => x[1]), y = l.filter(x => x.status === 'yes').length, u = l.filter(x => x.status === 'unknown').length;
+  const l = condSets(c).flatMap(x => x[1]), y = l.filter(x => x.status === 'yes').length, must = c.conditions.theyFitMe.must, ok = must.every(x => x.status === 'yes');
   if (!l.length) return `<button class="cmark cmset" data-a="toIdeal">${ic('sliders')}設定條件</button>`;
-  return `<button class="cmark" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}" aria-label="條件：${l.length} 項符合 ${y} 項${u ? `，${u} 項未知` : ''}"><span>${cicon('yes')}<b>${y}/${l.length}</b></span>${ic('down')}</button>`;
+  return `<button class="cmark" data-a="mopen" data-v="${c.id}" aria-expanded="${V.mopen === c.id}" aria-label="符合你的 ${y} 項條件${!must.length ? '' : ok ? '，必要條件全部符合' : '，' + MUSTGAP}"><span class="${ok ? '' : 'gap'}">${cicon('yes')}<b>符合 ${y} 項</b>${ic('down')}</span></button>`;
 }
 function condPanel(c) {
   if (V.mopen !== c.id) return '';
-  return `<div class="cond copen" role="region" aria-label="條件明細">${condSets(c).map(([t, a]) => { const [y, , u] = condCount(a).map(x => x[1]); return `<h4>${t}<small>${y}/${a.length}${u ? `，${u} 項未知` : ''}</small></h4>${condGrid(a)}`; }).join('')}</div>`;
+  return `<div class="cond copen" role="region" aria-label="條件明細">${condSets(c).map(([t, a]) => `<h4>${t}<small>${condCount(a).filter(x => x[1]).map(([k, n]) => `${COND[k].t} ${n} 項`).join('、')}</small></h4>${condGrid(a)}`).join('')}${c.conditions.theyFitMe.must.every(x => x.status === 'yes') ? '' : `<p class="note">勾是橘色，代表${MUSTGAP}。</p>`}</div>`;
 }
 /* 一次一個人的完整版面，內容跟著整頁往下捲。每組最多 10 位。順序由 js/card.js 決定，和卡片編輯共用 */
 function deckCard(c) {
@@ -778,9 +779,10 @@ function deckCard(c) {
 }
 const lastDone = () => S.deck.done[S.deck.done.length - 1];
 /* 不顯示剩幾位或共幾位，只留反悔與刷新，兩個都要先確認 */
+/* 沒有可以反悔的對象時不顯示反悔 */
 function deckHud() {
   const l = lastDone(), no = !l || l.status === 'matched';
-  return `<button class="ibtn" data-a="mundo" aria-haspopup="dialog" aria-disabled="${no}" aria-label="反悔，回到上一位" title="反悔">${ic('undo')}</button><button class="ibtn" data-a="mnext" aria-haspopup="dialog" aria-label="刷新，換一組新的人" title="刷新">${ic('refresh')}</button>`;
+  return `${no ? '' : `<button class="ibtn" data-a="mundo" aria-haspopup="dialog" aria-label="反悔，回到上一位" title="反悔">${ic('undo')}</button>`}<button class="ibtn" data-a="mnext" aria-haspopup="dialog" aria-label="刷新，換一組新的人" title="刷新">${ic('refresh')}</button>`;
 }
 function deckActs() {
   const c = S.deck.cards[0];
@@ -1663,7 +1665,7 @@ F.auth = async (form) => {
   const d = Object.fromEntries(new FormData(form)), su = V.authMode === 'signup', btn = form.querySelector('[type=submit]');
   form.querySelectorAll('[aria-invalid]').forEach(i => i.removeAttribute('aria-invalid')); $('#au-err').textContent = '';
   const bad = (id, t) => { const i = $(id); i.setAttribute('aria-invalid', 'true'); i.focus(); $('#au-err').textContent = t; };
-  if (su && !(d.name || '').trim()) return bad('#au-name', '請輸入暱稱');
+  if (su && !(d.name || '').trim()) return bad('#au-name', '請輸入暱稱'); if (su && RANGE.nameErr(d.name)) return bad('#au-name', RANGE.nameErr(d.name));
   if (!isEmail(d.email)) return bad('#au-email', '請輸入有效的 Email');
   if ((d.password || '').length < 8) return bad('#au-pw', '密碼至少需要 8 個字元');
   btn.disabled = true;

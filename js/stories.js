@@ -82,7 +82,7 @@ window.MEEROR_STORIES = function (C) {
     const M = V.mine; if (!M) return `<div class="lib">${subTop('我的故事', 'data-a="go" data-v="home"')}</div>`;
     return `<div class="lib">${subTop('我的故事', 'data-a="myBack"')}<div class="pad skmine">
       ${M.temp.length ? `<h2>還沒保存</h2><p class="note">聊天室裡的故事是暫存的。有人退出 ${T.CLOSE_HOURS} 小時後，沒保存的會刪除。</p>${M.temp.map(x => `<button class="recr" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><small>${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${x.stale ? '・有新進度' : ''}</small>${x.closing_at ? `<span class="skleft">還有 ${left(x.closing_at)}關閉</span>` : ''}</span>${ic('chev')}</button>`).join('')}` : ''}
-      <h2>已保存</h2>${M.list.map(r => `<button class="recr" data-a="srOpen" data-v="${esc(r.id)}">${th(r.script_id)}<span class="grow"><b>${esc(r.title)}</b><small>${r.mates.length ? '和' + esc(r.mates.join('、')) + '・' : ''}${esc(T.endText(r))}</small><small>${day(r.played_at)}・${r.rounds} 輪</small></span>${ic('chev')}</button>`).join('') || '<p class="empty">還沒有保存的故事。玩完一部劇本後，按「保存故事」就會放在這裡。</p>'}</div></div>`;
+      <h2>已保存</h2>${M.list.map(r => `<button class="recr" data-a="srOpen" data-v="${esc(r.id)}">${th(r.script_id)}<span class="grow"><b>${esc(r.title)}</b><small>${r.mates.length ? '和' + esc(r.mates.map(window.MeerorEngine.schema.shortName).join('、')) + '・' : ''}${esc(T.endText(r))}</small><small>${day(r.played_at)}・${r.rounds} 輪</small></span>${ic('chev')}</button>`).join('') || '<p class="empty">還沒有保存的故事。玩完一部劇本後，按「保存故事」就會放在這裡。</p>'}</div></div>`;
   };
 
   /* ---------- 閱讀 ---------- */
@@ -97,7 +97,7 @@ window.MEEROR_STORIES = function (C) {
   VIEWS.sread = () => {
     const d = V.sr; if (!d) return `<div class="lib">${subTop('故事', 'data-a="myStories"')}</div>`; const r = d.r, own = d.mode === 'mine' || d.mode === 'temp', shared = !own;
     return `<div class="lib">${subTop(d.mode === 'preview' ? '分享後別人看到的樣子' : shared ? '分享的故事' : '我的故事', 'data-a="srBack"', d.mode === 'mine' ? `<button class="ibtn" data-a="srMore" aria-label="更多">${ic('more')}</button>` : '')}
-      <article class="pad skread"><div class="skcover">${img(coverUrl(scriptById(r.script_id)), '')}</div><h1>${esc(r.title)}</h1><p class="note">${[own ? r.mates.length ? '和' + r.mates.join('、') + '一起玩' : '單人故事' : r.mode === 'duo' ? '雙人故事' : '單人故事', `${r.rounds} 輪`, own ? day(r.played_at) : ''].filter(Boolean).map(esc).join('・')}</p>
+      <article class="pad skread"><div class="skcover">${img(coverUrl(scriptById(r.script_id)), '')}</div><h1>${esc(r.title)}</h1><p class="note">${[own ? r.mates.length ? '和' + r.mates.map(window.MeerorEngine.schema.shortName).join('、') + '一起玩' : '單人故事' : r.mode === 'duo' ? '雙人故事' : '單人故事', `${r.rounds} 輪`, own ? day(r.played_at) : ''].filter(Boolean).map(esc).join('・')}</p>
       ${r.summary ? `<p class="sksum">${esc(r.summary)}</p>` : ''}
       ${own ? `<div class="row skact">${d.mode === 'mine' ? `<button class="btn sm grow" data-a="srShare">${ic('send')}分享</button><button class="btn sm ghost grow" data-a="skDown" data-v="rec|${esc(r.id)}">${ic('import')}下載</button>` : `<button class="btn sm grow" data-a="skKeep" data-v="${esc(d.v)}">${ic('star')}保存故事</button><button class="btn sm ghost grow" data-a="skDown" data-v="${esc(d.v)}">${ic('import')}下載</button>`}</div>` : ''}
       <div class="asbeats">${body(r, own)}</div>

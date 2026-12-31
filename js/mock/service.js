@@ -502,8 +502,8 @@ window.MockApi = (function () {
 
   const api = {
     auth: {
-      async login({ email }) { await wait(); db.user = db.user && db.user.email === email ? db.user : { name: email.split('@')[0] || '旅人', email }; if (!db.profile.own) db.profile.nickname = R.blankProfile(db.user.name).nickname; save(); return { user: db.user, token: 'mock' }; },
-      async signup({ name, email }) { await wait(); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.profile = R.blankProfile(db.user.name); db.chats.forEach(split); db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
+      async login({ email }) { await wait(); const back = db.user && db.user.email === email; if (!back) db.user = { name: R.fitName(email.split('@')[0]) || '旅人', email }; if (!back && !db.profile.own) db.profile.nickname = R.blankProfile(db.user.name).nickname; save(); return { user: db.user, token: 'mock' }; },
+      async signup({ name, email }) { await wait(); if (R.nameErr(name)) throw R.bad(R.nameErr(name)); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.profile = R.blankProfile(db.user.name); db.chats.forEach(split); db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
       async oauth() { return { unavailable: true }; },        // 原型沒有串接第三方登入
       async forgot() { await wait(); return { ok: true }; },   // 不會寄信
       async logout() { db.user = null; save(); },
@@ -744,7 +744,7 @@ window.MockApi = (function () {
         let c = db.chats.find(x => x.type === 'twin-self'); if (!c) { c = clone(D.chats.find(x => x.type === 'twin-self')); db.chats.unshift(c); split(c); }
         if (!c.welcomed) {
           const pick = ((db.interests || {}).picks || [])[0], done = (db.onboarding || {}).persona === 'done';
-          db.messages = db.messages.filter(m => m.room_id !== c.id); [{ text: `嗨，${db.user.name}！我是你的 AI Twin。${done ? '我讀過你剛建立的 Persona 了，' : '我還不太認識你，'}想聽你多說一點。你告訴我的事，沒有你的授權，我不會說給別人聽。` },
+          db.messages = db.messages.filter(m => m.room_id !== c.id); [{ text: `嗨，${R.shortName(db.user.name)}！我是你的 AI Twin。${done ? '我讀過你剛建立的 Persona 了，' : '我還不太認識你，'}想聽你多說一點。你告訴我的事，沒有你的授權，我不會說給別人聽。` },
             { text: pick ? `你選了「${pick}」類的故事。最近有哪一部讓你印象很深嗎？` : '你平常喜歡怎麼放鬆？', quick: pick ? ['有，我來說說', '幫我推薦一本', '我想先聊別的'] : ['看劇或看書', '出去走走', '和朋友聊天'] }].forEach(content => addRow(c, { sender_id: 'me', content, by_twin: true }));
           c.read_at = new Date().toISOString(); c.welcomed = true; save();
         }
