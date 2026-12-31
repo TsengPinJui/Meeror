@@ -1,32 +1,51 @@
 /* =====================================================================
- * 左右滑動切換同一頁裡的分頁：「我」、劇本庫，以及配對頁。
+ * 左右滑動切換分頁：「我」、劇本庫、配對頁，並把五個主要頁面接成一條：
+ * 首頁 ↔ 劇本庫（為你推薦…收藏）↔ 配對（精選…探索）↔ 聊天列表 ↔「我」（Persona…Twin 設定）。
  * 手指往左滑到右邊的分頁，往右滑到左邊的分頁。切換一律呼叫原本點分頁的動作，
  * 所以未儲存的提醒、重新讀取都和點分頁相同。
  * 在「推薦」滑動是整頁平移換分頁，不會略過或喜歡，那兩個動作只能用按鍵。
- * 「精選」（試做）：左右滑先翻卡片，翻到最後一位再滑一次才到「推薦」；從「推薦」滑回來時停在最後一位。
- * 聊天（使用者說先不用）和首頁不加。
+ * 「精選」（試做）：左右滑先翻卡片，翻到最後一位再滑一次才到「推薦」，在第一位往右滑回劇本庫「收藏」；
+ * 從「推薦」滑回來時停在最後一位，從「收藏」進來時停在第一位。
+ * 聊天列表自己的分頁（全部、個人）和聊天室不加。
  * 不觸發的地方：螢幕左右邊緣（留給 Android 返回手勢）、拉桿、輸入框、可拖曳的項目、
- * 橫向卡片列（大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
+ * 橫向卡片列（今日精選、大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
  * ===================================================================== */
 window.MEEROR_SWIPE = function (C) {
-  const { V, A, M, H, $, calm } = C, EDGE = 28, START = 8, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,.cwrap,.hscroll,[data-drag]';
+  const { V, A, M, H, $, calm, go, ic } = C, EDGE = 28, START = 8, BUSY = 'input,textarea,select,[contenteditable],.dual,.hcv,.ccrop,.fan,.cwrap,.hscroll,[data-drag]';
   /* 手感：FAR 滑過畫面寬度的比例、FLICK 甩的速度（px/ms），達到其中一個就換頁；END 到底時跟著手指的比例 */
   const FAR = .16, FLICK = .22, END = .35;
-  /* tabs：這一頁的分頁順序；on：現在在哪一個；to：切換的動作；ok：可不可以從這裡滑過去 */
+  /* 接到另一個主要頁面：r 頁面、t 顯示的名稱、i 圖示、cls 底色、set 先選好分頁 */
+  const HOME = { r: 'home', t: '首頁', i: 'home', cls: '' }, CHAT = { r: 'chat', t: '聊天', i: 'chat', cls: '' };
+  const LIB = (k, t) => ({ r: 'scripts', t: '劇本・' + t, i: 'clap', cls: 'dark tale', set: () => { V.stab = k; C.saveUi(); } });
+  const MATCH = (k, t) => ({ r: 'match', t: '配對・' + t, i: 'heart', cls: '', set: () => { V.mmain = k; V.mopen = ''; } });
+  const ME = { r: 'persona', t: '我・Persona', i: 'user', cls: 'dark', set: () => { V.ptab = 'overview'; V.idraft = null; V.iundo = null; C.saveUi(); } };
+  /* tabs：這一頁的分頁順序；on：現在在哪一個；to：切換的動作；before、after：頭尾接到哪一頁；沒有 bar 就整頁一起動 */
   const PAGES = {
-    persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs' }),
-    scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true }),
-    match: () => !V.mview ? { tabs: ['top', 'rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true, row: '.mtop' } : null
+    home: () => ({ tabs: ['home'], on: 'home', after: LIB('rec', '為你推薦') }),
+    chat: () => ({ tabs: ['chat'], on: 'chat', before: MATCH('find', '探索'), after: ME }),
+    persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs', before: CHAT }),
+    scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true, before: HOME, after: MATCH('top', '精選') }),
+    match: () => !V.mview ? { tabs: ['top', 'rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true, row: '.mtop', before: LIB('fav', '收藏'), after: CHAT } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };
   const view = $('#view'), next = (p, d) => p.tabs[p.tabs.indexOf(p.on) - Math.sign(d)] || '';
+  const cross = (p, d) => d && !next(p, d) ? (d > 0 ? p.before : p.after) : null, open = (p, d) => next(p, d) || cross(p, d);
   let g = null, raf = 0, moving = false, enter = null, mute = 0;
 
   /* 內容與分頁標示都由位移決定：配對頁與劇本庫的底線移過去，膠囊分頁兩邊互換顏色 */
-  const body = p => { const l = [], b = view.querySelector(p.bar); for (let e = b && b.nextElementSibling; e; e = e.nextElementSibling) l.push(e); return l; };
+  const body = p => { const l = [], b = p.bar && view.querySelector(p.bar); for (let e = b && b.nextElementSibling; e; e = e.nextElementSibling) l.push(e); return l; };
   const tab = (p, k) => view.querySelector(`${p.bar} [role=tab][data-v="${k}"]`);
+  /* 換到另一個主要頁面時整頁移動，後面接著下一頁的底色和名稱。首頁和配對是淺色、劇本庫是深色，兩邊才不會露出接縫 */
+  let sheet = null;
+  function whole(d, c) {
+    view.style.translate = d ? d + 'px 0' : ''; if (!c || !d) { if (sheet) sheet.remove(); sheet = null; return; }
+    if (!sheet || sheet.dataset.r !== c.r) { if (sheet) sheet.remove(); sheet = document.createElement('div'); sheet.dataset.r = c.r; sheet.className = 'swnext ' + c.cls; sheet.setAttribute('aria-hidden', 'true'); sheet.innerHTML = `<span>${ic(c.i)}${c.t}</span>`; view.parentNode.append(sheet); }
+    const W = view.clientWidth; Object.assign(sheet.style, { top: view.offsetTop + 'px', height: view.offsetHeight + 'px', translate: d - Math.sign(d) * W + 'px 0' }); sheet.firstChild.style.translate = Math.sign(d) * (W - Math.abs(d)) / 2 + 'px 0';
+  }
+  const drop = () => { whole(0); g = null; };
   function paint(p, d) {
-    if (!calm()) body(p).forEach(e => { e.style.translate = d ? d + 'px 0' : ''; });
+    if (!calm()) { const c = cross(p, d), all = c || !p.bar; whole(all ? d : 0, c); body(p).forEach(e => { e.style.translate = d && !all ? d + 'px 0' : ''; }); }
+    if (!p.bar) return;
     const a = tab(p, p.on), k = next(p, d), b = k && tab(p, k), q = b ? Math.min(1, Math.abs(d) / view.clientWidth) : 0; if (!a) return;
     if (b && p.bar === '.libtabs') { const m = M.beam(b.offsetLeft - a.offsetLeft, a.offsetWidth, b.offsetWidth, q, a.offsetWidth); a.style.setProperty('--sx', m.x + 'px'); a.style.setProperty('--sw', m.s); return; }   // 光條，和點分頁時一樣
     if (p.line) { a.style.setProperty('--sx', b ? q * (b.offsetLeft - a.offsetLeft) + 'px' : '0px'); a.style.setProperty('--sw', b ? 1 + q * (b.offsetWidth / a.offsetWidth - 1) : 1); return; }
@@ -34,9 +53,15 @@ window.MEEROR_SWIPE = function (C) {
   }
   function glide(p, from, to, ms, done) {
     cancelAnimationFrame(raf); moving = true; const t0 = performance.now(), end = () => { moving = false; done && done(); };
-    const f = t => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); if (V.route !== p.route) return end(); paint(p, from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(f); else end(); }; raf = requestAnimationFrame(f);
+    const f = t => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); if (V.route !== p.route) { whole(0); return end(); } paint(p, from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(f); else end(); }; raf = requestAnimationFrame(f);
+  }
+  /* 底部導覽列的選取和顏色跟著換 */
+  function jump(c, s) {
+    const nav = $('#nav'), old = getComputedStyle(nav).backgroundColor; whole(0); if (c.set) c.set(); go(c.r); if (V.route !== c.r) return; H.play('tick');
+    M.an(view, [{ translate: `${-s * view.clientWidth * .3}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240 }); M.an(nav, [{ backgroundColor: old }, { backgroundColor: getComputedStyle(nav).backgroundColor }], { duration: 240 });
   }
   function leave(p, d) {
+    const c = cross(p, d); if (c) { const s = Math.sign(d); if (calm()) return jump(c, s); return glide(p, d, s * view.clientWidth, 130, () => { if (V.route === p.route) jump(c, s); }); }
     const k = next(p, d), s = Math.sign(d), W = view.clientWidth;
     const turn = () => {
       const was = V.route + p.on, a = tab(p, p.on), b = tab(p, k); enter = { t: performance.now(), s };
@@ -51,33 +76,34 @@ window.MEEROR_SWIPE = function (C) {
   const show = p => { const b = view.querySelector(p.bar); if (b && b.getBoundingClientRect().top < view.getBoundingClientRect().top) view.scrollTop = 0; };
   /* 新的分頁從另一邊接著進來。中途重畫（例如讀到新資料）會從原本的進度接下去 */
   function sync() {
-    const p = page(); view.classList.toggle('swipe', !!p); if (!p) { enter = null; if (g) g = null; return; }
-    view.querySelectorAll(`${p.bar},${p.bar} .tabs`).forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) e.style.touchAction = 'pan-y pinch-zoom'; });   // 分頁列放得下時，在上面滑也算
+    const p = page(); view.classList.toggle('swipe', !!p); if (!p) { enter = null; if (g) drop(); return; } if (g && g.p.route !== V.route) drop();
+    if (p.bar) view.querySelectorAll(`${p.bar},${p.bar} .tabs`).forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) e.style.touchAction = 'pan-y pinch-zoom'; });   // 分頁列放得下時，在上面滑也算
     const row = p.row && view.querySelector(p.row); if (row) arm(row);
-    if (g && g.on) return g.p.on === p.on ? paint(g.p, g.d) : void (g = null); if (!enter) return;
+    if (g && g.on) return g.p.on === p.on ? paint(g.p, g.d) : void drop(); if (!enter) return;
     const at = performance.now() - enter.t; if (at > 240) { enter = null; return; }
     body(p).forEach(e => { const a = M.an(e, [{ translate: `${-enter.s * view.clientWidth * .4}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240 }); if (a) a.currentTime = at; });
   }
 
-  /* 精選的卡片列：到底之後，往左的滑動不再交給瀏覽器，改成換分頁 */
+  /* 精選的卡片列：到底之後往左、在第一位往右的滑動不再交給瀏覽器，改成換分頁 */
   const atEnd = e => e.scrollLeft >= e.scrollWidth - e.clientWidth - 2;
-  const arm = e => { e.style.touchAction = atEnd(e) ? 'pan-left pan-y pinch-zoom' : ''; };
+  const atStart = e => e.scrollLeft <= 2;
+  const arm = e => { const a = atStart(e), b = atEnd(e); e.style.touchAction = a || b ? `${a && b ? '' : a ? 'pan-right ' : 'pan-left '}pan-y pinch-zoom` : ''; };
   view.addEventListener('scroll', e => { if (e.target.matches && e.target.matches('.mtop')) arm(e.target); }, { capture: true, passive: true });
 
   const free = el => { for (let e = el; e && e !== view; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return false; return !el.closest(BUSY); };
   view.addEventListener('pointerdown', e => {
     if (!e.isPrimary) { if (g) stop(false); return; } g = null; if (moving || V.sheet || performance.now() < (V.hold || 0) || e.pointerType === 'mouse' || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
-    const p = page(); const row = p && p.row && e.target.closest(p.row); if (!p || !(row ? atEnd(row) : free(e.target))) return; p.route = V.route; g = { p, row, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, t: e.timeStamp, v: 0, d: 0, on: false };
+    const p = page(); const row = p && p.row && e.target.closest(p.row); if (!p || !(row ? atEnd(row) || atStart(row) : free(e.target))) return; p.route = V.route; g = { p, row, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, t: e.timeStamp, v: 0, d: 0, on: false };
   });
   addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.id) return; const x = e.clientX - g.x, y = e.clientY - g.y;
-    if (!g.on) { if (Math.hypot(x, y) < START) return; if (Math.abs(x) < Math.abs(y) * 1.3 || (g.row && x > 0)) { g = null; return; } g.on = true; }
+    if (!g.on) { if (Math.hypot(x, y) < START) return; if (Math.abs(x) < Math.abs(y) * 1.3 || (g.row && !(x > 0 ? atStart : atEnd)(g.row))) { g = null; return; } g.on = true; }
     const dt = Math.max(1, e.timeStamp - g.t); g.v = .6 * (e.clientX - g.lx) / dt + .4 * g.v; g.lx = e.clientX; g.t = e.timeStamp;
-    const d = e.clientX - g.x; g.d = d && next(g.p, d) ? d : Math.sign(d) * Math.min(56, Math.abs(d) * END); paint(g.p, g.d);
+    const d = e.clientX - g.x; g.d = d && open(g.p, d) ? d : Math.sign(d) * Math.min(56, Math.abs(d) * END); paint(g.p, g.d);
   });
   function stop(up, at) {
     const o = g; g = null; if (!o || !o.on) return; mute = performance.now() + 350; const { p, d } = o, v = at - o.t > 90 ? 0 : o.v;
-    if (up && !V.sheet && d && next(p, d) && v * Math.sign(d) > -.1 && (Math.abs(d) > view.clientWidth * FAR || (Math.abs(v) > FLICK && Math.abs(d) > 16))) return leave(p, d);
+    if (up && !V.sheet && d && open(p, d) && v * Math.sign(d) > -.1 && (Math.abs(d) > view.clientWidth * FAR || (Math.abs(v) > FLICK && Math.abs(d) > 16))) return leave(p, d);
     if (calm() || !d) paint(p, 0); else glide(p, d, 0, 220);
   }
   addEventListener('pointerup', e => { if (g && e.pointerId === g.id) stop(true, e.timeStamp); });
