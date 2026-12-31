@@ -37,6 +37,9 @@ window.MEEROR_MOTION = (function () {
 
   /* ---------- 分頁與切換：選取的底色或底線滑到新的位置 ---------- */
   const GROUPS = '.tabs,.seg,.modebar';
+  /* 劇本庫分頁的光條：移到一半時拉長三成五再收回。點分頁和左右滑（js/swipe.js）用同一個算法。
+     dx 是兩個分頁的距離，w0、w1 是寬度，q 是 0 到 1 的進度；s 是相對 base 的縮放 */
+  const beam = (dx, w0, w1, q, base) => { const w = w0 + (w1 - w0) * q, more = w * .35 * (1 - Math.abs(2 * q - 1)); return { x: dx * q - more / 2, s: (w + more) / base }; };
   const capture = root => [...root.querySelectorAll(GROUPS)].map(g => { const on = g.querySelector('.on'); if (!on) return null; const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(); return { n: g.children.length, x: b.left - a.left + g.scrollLeft, w: b.width }; });
   function slide(root, was) {
     if (calm() || !was) return;
@@ -44,6 +47,7 @@ window.MEEROR_MOTION = (function () {
       const o = was[i], on = g.querySelector('.on'); if (!o || !on || o.n !== g.children.length) return;
       const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(), x = b.left - a.left + g.scrollLeft; if (Math.abs(x - o.x) < 2 || !b.width) return;
       const cs = getComputedStyle(on), t = { ...SP.soft, fill: 'none' }, from = `translateX(${o.x - x}px) scaleX(${o.w / b.width})`;
+      if (g.closest('.libtabs')) { on.animate([0, .5, 1].map(q => { const m = beam(x - o.x, o.w, b.width, q, b.width); return { transform: `translateX(${o.x - x + m.x}px) scaleX(${m.s})`, transformOrigin: '0 50%' }; }), { ...t, pseudoElement: '::after' }); return; }
       if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') { on.animate([{ transform: from, transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], { ...t, pseudoElement: '::after' }); return; }
       if ([...g.children].some(x => x !== on && getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)')) return;   // 每個選項各有底色時不滑動，免得穿過別人
       const m = document.createElement('i'); m.className = 'thumb'; m.setAttribute('aria-hidden', 'true');
@@ -178,6 +182,6 @@ window.MEEROR_MOTION = (function () {
   const shake = el => an(el, [0, -5, 4, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
   const count = (el, a, b, ms) => { if (calm()) { el.textContent = b + '%'; return; } const t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, t - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)) + '%'; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
 
-  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, grow, shrink, beat, skipped, ring, handoff, bubble, shake, count, onDragClose: () => {} };
+  const api = { T, E, SP, calm, sysCalm, setOn, an, wait, over, stagger, capture, beam, slide, page, sheetIn, sheetOut, morph, DECK, lift, toss, comeback, pick, gate, grow, shrink, beat, skipped, ring, handoff, bubble, shake, count, onDragClose: () => {} };
   return api;
 })();
