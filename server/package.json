@@ -1,0 +1,10 @@
+{
+  "name": "meeror-studio-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "鏡伴 Meeror 劇本創作與 AI 遊玩的伺服器",
+  "main": "index.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node index.js", "test": "node --test ../test/*.test.js" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
+}

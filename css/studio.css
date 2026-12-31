@@ -1,0 +1,44 @@
+/* 劇本創建與 AI 故事。沿用 .tale 的紙白、明體與細線，不加新的顏色 */
+.stmode{display:grid;gap:14px}
+.stmode h1,.stform>h1,.stq,.stcover h1,.asend h1,.aspass h2,.asask,.strev h2{font-family:var(--serif);font-weight:500;font-synthesis:none;line-height:1.4;letter-spacing:.02em}
+.stmode h1,.stform>h1{font-size:28px}
+.stmode>button{position:relative;display:block;padding:22px 48px 22px 18px;text-align:left;color:#fff;border:1px solid var(--dline);border-radius:6px;background:var(--dsurf)}
+.stmode>button b{display:block;font-family:var(--serif);font-weight:500;font-size:21px}.stmode>button span{display:block;margin-top:6px;color:var(--dmute);font-size:15px}
+.stmode>button svg{position:absolute;right:16px;top:50%;width:20px;margin-top:-10px}.stmode>button:disabled{opacity:.42}
+.stnote{margin:12px 0;padding:12px 14px;border:1px solid var(--dline);border-radius:6px;font-size:15px;color:#dfe0e4}.stnote .btn,.stnote .chips{margin-top:10px}.stnote ul{margin:6px 0 0;padding-left:18px}
+.lib.cask,.lib.sttalk{display:flex;flex-direction:column}.cask .stf .inp,.stcomp .inp{margin-top:0}
+.tale .cbar i{background:var(--paper)}.tale .spin{border-color:var(--dline);border-top-color:var(--paper)}
+.stsave{padding-right:12px;white-space:nowrap}
+.ststeps{display:flex;gap:4px;padding:0 18px}.ststeps button{flex:1;min-height:32px;display:grid;align-items:center}.ststeps i{height:3px;border-radius:2px;background:rgba(255,255,255,.18)}.ststeps .on i{background:var(--paper)}
+.stways{flex-wrap:wrap;gap:8px;margin-top:14px}
+.stf{margin-top:24px}.stl{display:flex;align-items:center;gap:8px;min-height:36px;margin-bottom:4px}.stl label{font-size:16px;color:#fff}.stl em{margin-left:6px;font-style:normal;font-size:12px;color:var(--dmute)}
+.sttag{font-size:12px;color:var(--dmute)}.sthelp{margin-left:auto;min-height:36px;padding:0 2px;font-size:14px;color:var(--paper);text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.35)}.sthelp:disabled{opacity:.5}
+.stf>.note{margin:0 0 8px}.stf textarea.inp{min-height:84px}.stf .chips,.sttalk .chips{display:flex;flex-wrap:wrap;gap:8px}.stf .chip,.sttalk .chip,.stnote .chip,#sheet .tale .chip{min-height:40px}
+.stf .chip svg{width:14px;height:14px;margin-right:2px}
+.stcov{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:2px 18px}.stcov button{flex:none;width:76px;height:108px;padding:0;border-radius:4px;overflow:hidden;opacity:.6;border:2px solid transparent}.stcov button[aria-checked=true]{opacity:1;border-color:var(--paper)}.stcov img{width:100%;height:100%;object-fit:cover;display:block}
+.stsug{margin-top:10px;padding:12px 14px;border:1px dashed rgba(255,255,255,.4);border-radius:6px}.stsug>.small,.stfact>.small{color:var(--dmute)}.stsug p{margin-top:4px;overflow-wrap:anywhere}.stsug .row,.stfact .row{gap:8px;margin-top:10px}
+.stend{display:grid;gap:8px;padding:10px 0 14px;border-bottom:1px solid var(--dline);margin-bottom:12px}
+.stchar{border-bottom:1px solid var(--dline);padding:6px 0}.stchar.on{padding-bottom:20px}.stchar .grow{min-height:56px;text-align:left;color:#fff}.stchar .grow b,.stchar .grow span{display:block}
+.stcanon{margin-top:16px;padding-left:14px;border-left:2px solid rgba(255,255,255,.3);color:#dfe0e4}
+.stform>.row:last-of-type{margin-top:16px;gap:8px}
+.tale .cfoot{background:linear-gradient(180deg,rgba(14,15,18,0),var(--deep) 18px);z-index:2}.cfoot.row{gap:10px}.cfoot .note{margin:0 0 8px}
+/* 訪談 */
+.sttalk .stq{font-size:27px;margin:18px 0 14px;text-wrap:pretty}.stlog{display:grid;gap:16px}.sttalk .ai{color:#c9cbd1;line-height:1.75}.stlog .ai{color:var(--dmute)}
+.stlog .me{padding-left:16px;border-left:2px solid var(--paper)}.stlog .me p{overflow-wrap:anywhere}.stlog .me button,.stskip{min-height:40px;font-size:14px;color:var(--dmute);text-decoration:underline;text-underline-offset:4px}
+#st-q{padding-top:22px;scroll-margin-top:80px}.sttalk .stskip{display:block;margin-top:8px}
+.stcomp{display:flex;align-items:stretch;gap:8px;margin-bottom:10px}.stcomp textarea.inp{flex:1;min-height:56px;resize:none}.stcomp .btn{flex:none;min-height:56px}
+.stthink{padding:14px 0;color:var(--dmute)}.stthink::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:stdots 1.5s steps(1) infinite}@keyframes stdots{0%{content:"."}33%{content:".."}66%{content:"..."}}
+@media (prefers-reduced-motion:reduce){.stthink::after{animation:none;content:"..."}}
+.stfact{padding:12px 0;border-bottom:1px solid var(--dline)}.stfact p{overflow-wrap:anywhere}.stfact.guess{margin:10px 0;padding:12px 14px;border:1px dashed rgba(255,255,255,.4);border-radius:6px}
+.sth4{margin:20px 0 4px;font-size:15px;font-weight:400;color:var(--dmute)}
+.strev{margin-top:30px}.strev h2{font-size:20px}.strev .dinfo{margin:8px 0}.strev>p{margin-top:8px}
+.stcover{position:relative;height:300px;overflow:hidden}.stcover img{width:100%;height:100%;object-fit:cover;display:block}.stcover>div{position:absolute;inset:auto 0 0;padding:80px 18px 14px;background:linear-gradient(0deg,var(--deep),transparent)}.stcover h1{font-size:30px}.stcover p{color:#dfe0e4;font-size:15px}
+/* 故事 */
+.asview{position:relative}.asbg{position:absolute;inset:0 0 auto;height:340px;overflow:hidden}.asbg img{width:100%;height:100%;object-fit:cover;display:block;opacity:.75}.asbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,15,18,.45),rgba(14,15,18,.1) 40%,var(--deep))}
+.asbody{position:relative;padding-bottom:calc(24px + env(safe-area-inset-bottom))}.asplace{padding:120px 20px 0}.asplace b{display:block;font-family:var(--serif);font-weight:500;font-size:24px}.asplace span{font-size:14px;color:#dfe0e4}
+.aslog{display:block;margin:4px 20px 0}.asbeats{padding:18px 20px 6px;font-size:18px;line-height:1.95}#sheet .asbeats{padding:0;font-size:16px;line-height:1.85}.asbeats p+p{margin-top:14px}.asbeats .say b{display:block;font-size:14px;font-weight:400;color:var(--dmute);line-height:1.5}
+.aspick{margin:14px 20px 0;padding-left:14px;border-left:2px solid var(--paper)}#sheet .aspick{margin:14px 0 0}.aspick b{margin-right:10px;font-weight:400;color:var(--dmute)}
+.asact{padding:14px 20px 0}.asact .aspick{margin:0 0 8px}.asask{font-size:20px;margin-bottom:8px}.asopts{border-top:1px solid var(--dline);margin-bottom:14px}.asopts button{display:block;width:100%;min-height:60px;padding:14px 2px;text-align:left;color:#fff;font-size:17px;line-height:1.55;border-bottom:1px solid var(--dline)}
+.aspass{padding:20px;text-align:center}.asact .aspass{padding:20px 0}.aspass h2{font-size:24px}.aspass .btn{margin-top:16px}.ascode{font-size:30px;letter-spacing:.14em;margin-top:10px;font-variant-numeric:tabular-nums}
+.asbody>.stnote{margin:12px 20px}.asend{display:grid;gap:12px;padding:20px 0;border-top:1px solid var(--dline)}.asend h1{font-size:32px}
+.stform>h1+.note,.stmode h1+.note{margin-top:6px}.sttalk .subtop{position:sticky;top:0;z-index:2;padding-bottom:8px;background:var(--deep)}.sttalk .subtop .btn{margin-right:10px}.stform>.stf+.note{margin-top:18px}#as-time{margin-bottom:10px;font-variant-numeric:tabular-nums}

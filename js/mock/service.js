@@ -300,7 +300,7 @@ window.MockApi = (function () {
                g3: { end: '安靜的伏筆', scene, lines: [{ who: 'host', t: '你們發現了一個別人錯過的細節。' }] } },
       questions: ['你平常做決定比較快還是比較慢？', '下一次想一起玩什麼類型的故事？'] };
   }
-  const storyOf = (id, trialFor) => { const w = db.works.find(x => x.id === id); return D.stories[id] || (w && (w.story || writeStory(w))) || (trialFor ? trialStory(trialFor) : null); };
+  const storyOf = (id, trialFor) => { const w = db.works.find(x => x.id === id); if (w && w.engine === 'ai') return null; return D.stories[id] || (w && (w.story || writeStory(w))) || (trialFor ? trialStory(trialFor) : null); };
 
   /* ---------- 房間 ---------- */
   /* 聊天圖片放在 IndexedDB，避免塞滿 localStorage；無法使用時只在這次開啟期間保留 */
@@ -327,7 +327,7 @@ window.MockApi = (function () {
     send: (id, msg) => api.chat.send(id, msg), find: inviteOf,
     mark: (id, status, room_id) => { const x = inviteOf(id); if (!x) return; x.msg.status = status; if (room_id) x.msg.room_id = room_id; save(); emit('chat:' + x.chat.id, { type: 'invite', invite_id: id, status, room_id: x.msg.room_id }); }
   };
-  const play = window.MOCK_PLAY({ D, db: () => db, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, storyOf: id => storyOf(id, work(id)), openSession, closeSession, chatInvite, listed, visibleUser: id => !(db.blocked || []).includes(id) });
+  const play = window.MOCK_PLAY({ D, db: () => db, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need: (id, right) => { const w = need(id, right); if (w.engine === 'ai') throw new Error('AI 劇本還不支援房間大廳與找玩伴，請從劇本頁開始'); return w; }, storyOf: id => storyOf(id, work(id)), openSession, closeSession, chatInvite, listed: w => listed(w) && w.engine !== 'ai', visibleUser: id => !(db.blocked || []).includes(id) });
 
   function chatPreview(c) {
     const m = c.msgs[c.msgs.length - 1] || {};
@@ -418,28 +418,17 @@ window.MockApi = (function () {
         const w = need(id), kids = descendants(id).filter(x => listed(x) || x.creator_user_id === 'me');
         return { script: present(w), ancestors: ancestors(w).map(present), derivatives: kids.map(x => Object.assign(present(x), { takedown: (db.takedowns.find(t => t.target_script_ids.includes(x.id)) || {}).status || null })) };
       },
-      /* AI 訪談：from 為衍生的父作品；沒有就是從零創建 */
-      async interview(from) {
-        await wait(200);
-        const end = { id: 'ending', q: '想要什麼樣的結局？', type: 'one', options: ['圓滿結局', '意外反轉', '開放式結局'] }, mood = { id: 'mood', q: '整體的氣氛是？', type: 'one', options: ['溫馨', '神秘', '緊張', '浪漫'] };
-        if (from) { const w = need(from, 'derive'); return [{ id: 'change', q: `你想改變《${w.title}》的哪些部分？`, type: 'many', options: ['劇情走向', '角色設定', '結局', '延續之後的故事'] }, { id: 'idea', q: '用一句話說說你的想法', type: 'text', placeholder: '例如：一封沒有寄出的信' }, mood, end]; }
-        return [{ id: 'genres', q: '想寫哪一類故事？最多選兩種', type: 'many', max: 2, options: ['奇幻', '科幻', '懸疑', '推理', '療癒', '青春', '日常', '冒險'] }, { id: 'mode', q: '幾個人一起玩？', type: 'one', options: ['單人', '雙人'] },
-          { id: 'place', q: '故事發生在哪裡？', type: 'one', options: [...new Set(D.sceneLibrary.map(x => x.category))] }, { id: 'idea', q: '故事的核心是什麼？一句話就好', type: 'text', placeholder: '例如：一封沒有寄出的信' }, mood, end];
+      /* AI 劇本正式生成後放進我的創作。設定與故事由 studio 保存，這裡只留劇本庫需要的資料 */
+      async adopt(d) {
+        const p = d.parent_id ? need(d.parent_id, 'derive') : null, cap = p ? rights(p) : { effective_license: 'derive_public', share: true }, cover = (D.sceneLibrary.find(x => x.scene_asset_id === d.cover) || D.sceneLibrary[0]).scene_asset_id;
+        const w = { id: d.id, engine: 'ai', title: d.title, genres: clone(d.genres), mode: d.mode, stage: '共同創造', mins: 0, cover, match: 75, desc: d.desc, themes: clone(d.themes || []), think_seconds: d.think_seconds, creator_user_id: 'me', parent_script_id: p ? p.id : null, origin_script_id: p ? p.origin_script_id : d.id, derivation_depth: p ? p.derivation_depth + 1 : 0,
+          license_policy: LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(cap.effective_license))], publication_status: 'draft', share_permission: !!d.share && cap.share, created_at: new Date().toISOString() };
+        db.works = db.works.filter(x => x.id !== w.id); db.works.unshift(w); save(); return present(w);
       },
-      /* 產生草稿。衍生作品繼承題材、人數與核心設定，並記錄父作品與原始作品 */
-      async generate(from, answers) {
-        await wait(1200);
-        const p = from ? need(from, 'derive') : null, a = clone(answers), id = 'w' + Date.now().toString(36), idea = String(a.idea || '').trim().slice(0, 60) || '一個還沒說完的祕密'; a.idea = idea;
-        const cover = p ? p.cover : (D.sceneLibrary.find(x => x.category === a.place) || D.sceneLibrary[0]).scene_asset_id, lim = p ? rights(p).effective_license : 'derive_public';
-        const w = { id, title: (p ? p.title + '：' : '') + (idea.length > 12 ? idea.slice(0, 12) : idea), genres: p ? p.genres.slice() : (a.genres && a.genres.length ? a.genres : ['日常']), mode: p ? p.mode : a.mode || '雙人', stage: p ? p.stage : '共同創造', mins: 8, cover, match: 75,
-          desc: p ? `延續《${p.title}》的世界，這一次的主角遇上了${idea}。` : `一個關於${idea}的故事。每個選擇，都會帶${(a.mode || '') === '單人' ? '你' : '你們'}走向不同的結局。`,
-          creator_user_id: 'me', parent_script_id: p ? p.id : null, origin_script_id: p ? p.origin_script_id : id, derivation_depth: p ? p.derivation_depth + 1 : 0, license_policy: lim, publication_status: 'draft', share_permission: p ? rights(p).share : true, answers: a, created_at: new Date().toISOString() };
-        w.story = writeStory(w); db.works.unshift(w); save();
-        return present(w);
-      },
+      async recordPlay(d) { const w = need(d.script_id, 'play'); db.sessions.push({ id: 'ps' + Date.now().toString(36) + rnd(1000), script_id: w.id, script_version_id: w.id + '@1', status: 'completed', ended_by: d.ended_by, end: d.end || '', picks: clone(d.picks || []), started_at: d.started_at, completed_at: new Date().toISOString() }); save(); return { ok: true }; },
       /* 修改作品內容或授權；授權與分享會被限制在上游允許的範圍內 */
       async update(id, d) {
-        const w = own(id), lim = limits(w);
+        const w = own(id), lim = limits(w); if (w.engine === 'ai') d = { license_policy: d.license_policy, share_permission: d.share_permission, match_limits: d.match_limits };   // 生成後內容不能直接修改
         ['title', 'desc', 'cover'].forEach(k => { if (d[k] != null) w[k] = String(d[k]).trim().slice(0, k === 'desc' ? 200 : 40) || w[k]; });
         if (Array.isArray(d.genres) && d.genres.length && !w.parent_script_id) w.genres = d.genres.slice(0, 3);
         if (d.license_policy) w.license_policy = LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(lim.license))] || w.license_policy;
@@ -471,11 +460,12 @@ window.MockApi = (function () {
       },
       async story(id) {
         const w0 = need(id); if (w0.publication_status === 'violation') throw new Error('這部作品已因違規下架');
-        return clone(storyOf(id, w0));
+        if (w0.engine === 'ai') throw new Error('AI 劇本沒有固定的分支內容'); return clone(storyOf(id, w0));
       },
       async fav(id, on) { db.favs = db.favs.filter(x => x !== id); if (on) db.favs.push(id); save(); return on; }
     },
     scenes: {
+      async list() { return clone(D.sceneLibrary); },
       async resolve(need) { await wait(120); return resolveScene(need); },
       url: asset => asset ? window.MOCK_SCENES.toUrl(asset.asset_uri) : ''
     },
