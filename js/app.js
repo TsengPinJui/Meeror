@@ -874,6 +874,7 @@ VIEWS.reviews = () => {
 };
 
 /* ---------- 聊天 ---------- */
+const GROUPS = !!(window.MEEROR_CONFIG || {}).GROUP_CHAT;   // 關閉時不顯示分頁，只剩個人聊天室
 const CTABS = [['all', '全部'], ['human', '個人'], ['group', '群組']];
 /* Twin 的狀態：文字為主，光環為輔。靜止時光環不動，只有真的在想的時候才轉 */
 const twinState = busy => S.twin && S.twin.revoked ? 'off' : S.twin && S.twin.paused ? 'off' : busy ? 'think' : 'idle';
@@ -910,13 +911,13 @@ function chatBadge(c, msgs) {
 }
 VIEWS.chat = () => {
   const me = S.chats.find(c => c.type === 'twin-self'), others = S.chats.filter(c => c.type !== 'twin-self');
-  const l = others.filter(c => V.ctab === 'all' || c.type === V.ctab);
+  const tab = GROUPS ? V.ctab : 'all', l = others.filter(c => tab === 'all' || c.type === tab);
   return `<div class="top"><h1>聊天</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
    ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<div class="mytwin">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>${esc(twinName())}</b><span class="badge ai">AI Twin</span></span><span class="mp">${esc(me.preview)}</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ''}<button class="opn" data-a="openChat" data-v="${me.id}" aria-label="和${esc(twinName())}聊天"></button><button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button></div>` : ''}
    <h2 class="cother">和其他人的對話</h2>
-   <div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>
-   ${V.ctab !== 'group' ? `<button class="tallrow" data-a="twinAllOpen" aria-haspopup="dialog">${ic('twin')}<span class="grow"><b>Twin 代聊</b><small>${tallNote()}</small></span><span class="v">${tallName()}</span>${ic('chev')}</button>` : ''}
-   ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${chatAv(c, 56)}<span class="grow"><span class="l1"><b>${chatTitle(c)}</b><time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}${isDuo(c) ? `<span class="pst">${chatBadge(c)}<span>${esc(c.preview)}</span></span>` : `<p>${esc(c.preview)}</p>`}</span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">這個分類還沒有對話</p>'}
+   ${GROUPS ? `<div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>` : ''}
+   ${tab !== 'group' ? `<button class="tallrow" data-a="twinAllOpen" aria-haspopup="dialog">${ic('twin')}<span class="grow"><b>Twin 代聊</b><small>${tallNote()}</small></span><span class="v">${tallName()}</span>${ic('chev')}</button>` : ''}
+   ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${chatAv(c, 56)}<span class="grow"><span class="l1"><b>${chatTitle(c)}</b><time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}${isDuo(c) ? `<span class="pst">${chatBadge(c)}<span>${esc(c.preview)}</span></span>` : `<p>${esc(c.preview)}</p>`}</span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">' + (GROUPS ? '這個分類還沒有對話' : '還沒有對話，配對成功後會出現在這裡') + '</p>'}
    ${mockLine()}`;
 };
 const MODES = [['watch', '旁觀'], ['assist', '協作補充'], ['takeover', '真人接管'], ['paused', '暫停 Twin']];
@@ -1082,7 +1083,7 @@ const SHEETS = {
     <div class="seg tseg" role="radiogroup" aria-label="Twin 代聊總設定" style="margin-top:14px">${TALL.map(([k, n]) => `<button role="radio" aria-checked="${st === k}" class="${st === k ? 'on' : ''}" data-a="twinAll" data-v="${k}">${n}</button>`).join('')}</div>
     <p class="note" ${s.hint ? 'role="status"' : ''}>${s.hint && st !== 'mix' ? '調整下面任一間聊天室，就會變成自訂。' : { on: '新配對也會先由你的 Twin 代聊，隨時可以接手。', off: '所有對話都由你本人回覆，新配對也是。', mix: '每間聊天室各自設定。全部改成一致時，會回到全開或全關。' }[st]}</p>
     ${l.length ? `<div class="tlist">${l.map(c => `<div class="row between">${chatAv(c, 40)}<span class="grow"><b>${esc(c.name)}</b><small>${MODES.find(x => x[0] === (c.mode || 'takeover'))[1]}</small></span><button class="sw ${duoOn(c) ? 'on' : ''}" role="switch" aria-checked="${duoOn(c)}" aria-label="和${esc(c.name)}的聊天室由 Twin 代聊" data-a="twinRoom" data-v="${c.id}"></button></div>`).join('')}</div>` : ''}
-    <p class="note">群組不使用 Twin。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">完成</button>`; },
+    ${GROUPS ? '<p class="note">群組不使用 Twin。</p>' : ''}<button class="btn block" style="margin-top:14px" data-a="closeSheet">完成</button>`; },
   twinAllOk: s => { const on = s.to === 'on', n = duoRooms().filter(c => duoOn(c) !== on).length; return `<h3>${on ? '全部改由 Twin 代聊？' : '全部改由你回覆？'}</h3><p>${duoRooms().length} 間個人聊天室會統一成「${on ? '旁觀' : '真人接管'}」，其中 ${n} 間會${on ? '改由 Twin 回覆' : '停止 Twin 代聊'}。原本的個別設定會被覆蓋。</p><button class="btn block" style="margin-top:16px" data-a="twinAllDo" data-v="${s.to}">${on ? '全開' : '全關'}</button><button class="btn ghost block" style="margin-top:10px" data-a="twinAllOpen">取消</button>`; },
   pairHelp: () => `<h3>四種模式</h3><ul class="twh"><li><b>旁觀</b>：Twin 代你聊，你在旁邊看。</li><li><b>協作補充</b>：Twin 代你聊，你私下提供內容。</li><li><b>真人接管</b>：由你本人回覆。</li><li><b>暫停 Twin</b>：Twin 停止，也不會自動回覆。</li></ul><p class="note" style="margin-top:12px">Twin 的訊息都會標示 AI。它不代表本人做任何承諾，遇到敏感或私人話題會停下來請本人處理。</p><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button>`,
   twinName: () => `<h3>幫你的 Twin 取名</h3><form data-s="twinName"><label class="f" for="tw-n">名字，最多 12 個字</label><input class="inp" id="tw-n" name="n" maxlength="12" autocomplete="off" value="${esc(S.twin.name || '')}" placeholder="${TWIN_NAME}"><p class="note" style="margin-top:8px">只有你看得到這個名字。留空會改回「${TWIN_NAME}」。</p><button class="btn block" style="margin-top:14px" type="submit">儲存</button></form>`,

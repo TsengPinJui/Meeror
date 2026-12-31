@@ -190,6 +190,8 @@
   };
 
   window.Api = C.USE_MOCK && window.MockApi ? window.MockApi : Http;
+  /* 群組聊天暫緩：在同一個地方濾掉，列表、分享對象與聊天室都看不到群組，資料保留 */
+  if (!C.GROUP_CHAT) { const list = window.Api.chat.list; window.Api.chat.list = async () => (await list()).filter(c => c.type !== 'group'); }
   window.Api.isMock = !!(C.USE_MOCK && window.MockApi);
 
   /* 劇本創作與 AI 遊玩（js/engine/）。介面由 ROUTES 產生，伺服器版與瀏覽器版相同。
