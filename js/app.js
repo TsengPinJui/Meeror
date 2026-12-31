@@ -235,17 +235,17 @@ function paintDots() {
   dots.forEach((d, i) => d.classList.toggle('on', i === n));
 }
 /* 首頁今日精選與劇本頁大卡共用的自動輪播：每 5 秒換一張，播完回到第一張。碰到、滑動、滑鼠停留、用鍵盤操作、開著面板或引導時先停；
-   離開頁面、切到背景、減少動態效果或只有一本時不播。劇本頁另外有暫停鍵；首頁沒有，按住或滑動就會停 */
-const pauseBtn = () => calm() ? '' : `<button class="cpause" data-a="coverPause" aria-label="${V.coverOff ? '繼續自動輪播' : '暫停自動輪播'}">${ic(V.coverOff ? 'play' : 'pause')}</button>`;
+   離開頁面、切到背景、減少動態效果或只有一本時不播。沒有暫停鍵，按住或滑動就會停 */
 const COVER_MS = 5000; let coverT = 0;
 function autoCovers() {
   clearTimeout(coverT); const car = $('.covers, .dayc'); if (!car || car.children.length < 2) return;
   if (!car.dataset.auto) {
     car.dataset.auto = '1'; const hold = on => () => { car.dataset.hold = on ? '1' : ''; autoCovers(); };
-    [['touchstart', 1], ['touchend', 0], ['touchcancel', 0], ['mouseenter', 1], ['mouseleave', 0]].forEach(([e, on]) => car.addEventListener(e, hold(on), { passive: true }));
+    [['touchstart', 1], ['touchend', 0], ['touchcancel', 0]].forEach(([e, on]) => car.addEventListener(e, hold(on), { passive: true }));
+    [['pointerenter', 1], ['pointerleave', 0]].forEach(([e, on]) => { const h = hold(on); car.addEventListener(e, x => x.pointerType === 'mouse' && h()); });   // 只認滑鼠：觸控點一下也會送出 mouseenter，會讓輪播停住不動
     ['scroll', 'focusin', 'focusout'].forEach(e => car.addEventListener(e, autoCovers, { passive: true }));   // 剛滑過就重新計時
   }
-  if ((V.coverOff && car.matches('.covers')) || calm() || document.hidden) return;
+  if (calm() || document.hidden) return;
   coverT = setTimeout(() => {
     if (!car.isConnected) return;
     const v = $('#view').getBoundingClientRect(), b = car.getBoundingClientRect();
@@ -903,10 +903,10 @@ VIEWS.scripts = () => {
   if (q) l = l.filter(s => (s.title + s.genres.join('') + s.desc).includes(q));
   return `<div class="lib"><div class="top"><h1>劇本庫</h1><button class="btn sm glass mk" data-a="go" data-v="studio">${ic('edit')}創作</button><button class="ibtn" data-a="searchToggle" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button></div>
     ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
-    <div style="padding:6px 18px 12px"><div class="tabs"><div class="tl" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
-    ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="cgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
+    <div class="libtabs"><div class="tabs"><div class="tl" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
+    ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="cgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${V.played ? (done[s.id] ? '玩完過・' : '還沒玩完・') : ''}${s.parent ? '衍生劇本・' : ''}${esc(s.genres.join('・'))}・${esc(s.mode)}</span>${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
-      <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="drow"><div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>${pauseBtn()}</div>` : ''}`
+      <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}</div>`
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.played && base.length) ? '沒有符合的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || V.genre || V.played ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${V.genre || V.played ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
     <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b><span>找真人一起玩</span></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b><span>建立、加入或觀戰</span></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
@@ -1532,7 +1532,6 @@ const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth(
 async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
 async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && V.route === 'home') freshDaily(); });
-A.coverPause = () => { V.coverOff = !V.coverOff; render(); };
 A.htab = v => { V.htab = V.htab === v ? '' : v; render(); };
 A.dayGo = i => { const c = $('.dayc'), e = c && c.children[+i]; if (e) c.scrollTo({ left: e.offsetLeft - c.children[0].offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); };
 const mCards = () => S.match.results.concat(S.deck.cards, S.explore || [], S.likes.map(x => x.user), S.daily ? S.daily.items.map(x => x.user) : [], V.mview ? [V.mview.c] : []);

@@ -55,3 +55,10 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 @media (max-width:360px){.efoot .btn,.row.pair>.btn{font-size:15px;padding:0 8px;gap:5px}.rfind .btn{padding:0 10px}.dtop .bigt{font-size:25px!important}}
 .tale .seg button:not(.on){color:var(--dmute)}#sheet .tale .fplay{border-color:var(--dline)!important}.read>.note+p{margin-top:12px}
 .tale .ibtn:hover{background:rgba(255,255,255,.08)}
+/* 劇本庫頂端大封面：滿版、一次一張，底部淡入頁面底色，進度條疊在左下角 */
+.libtabs{padding:6px 18px 12px}.libtabs:has(+.cwrap){padding-bottom:0}.libtabs:has(+.cwrap) .tfilter{padding-bottom:10px}
+.cwrap{position:relative}.cwrap .covers{gap:0;padding:0;scroll-padding:0}
+.cwrap .cover{border-radius:0;scroll-snap-stop:always}
+.cwrap .cover .in{padding:22px 18px 46px;background:linear-gradient(0deg,var(--deep) 3%,rgba(8,10,18,.8) 34%,rgba(8,10,18,0) 66%)}
+.cwrap .dots{position:absolute;left:18px;right:18px;bottom:18px;margin:0;gap:4px;justify-content:flex-start;pointer-events:none}
+.cwrap .dots i{flex:0 1 9px;height:4px;border-radius:2px;background:rgba(255,255,255,.32);transition:flex-basis .2s,background .2s}.cwrap .dots i.on{flex-basis:20px;background:var(--paper)}
