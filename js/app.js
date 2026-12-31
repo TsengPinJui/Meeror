@@ -6,7 +6,8 @@
 const API = window.Api;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LOGO_MAIN = 'assets/logo_main_512.png', LOGO_FLAT = 'assets/logo_flat_192.png', LOGO_LIGHT = 'assets/logo_light_400.webp';
+/* 正式 logo：英文 Meeror 用圖上的字，中文「鏡伴」用一般字體。原始檔在 assets/logo/source */
+const LOGO = Object.fromEntries(['horizontal_light', 'horizontal_dark', 'word_light', 'word_dark', 'icon_light', 'icon_navy', 'icon_glow'].map(k => [k, `assets/logo/${k}.webp`]));
 
 /* ---------- 圖示 ---------- */
 /* 魔法棒：斜的棒子加星光。沒有底色，先畫一層白色描邊，疊在照片或文字上才看得清楚 */
@@ -169,7 +170,7 @@ const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" 
 /* 首頁與「我」共用的品牌列。配對頁試著拿掉（2026-12-31），要還原就把 brandBar 加回那一頁最上面 */
 const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>`;
 /* 配對頁不放通知鈴鐺，改放在聊天頁 */
-const brandBar = (right, bell = true) => `<div class="brand"><img src="${LOGO_FLAT}" alt=""><b>鏡伴 Meeror</b>${bell ? bellBtn() : ''}${right || ''}</div>`;
+const brandBar = (right, bell = true) => `<div class="brand"><img src="${isDark() ? LOGO.horizontal_dark : LOGO.horizontal_light}" alt="Meeror"><b>鏡伴</b>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
 const DARK = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
@@ -279,7 +280,7 @@ VIEWS.auth = () => {
   const su = V.authMode === 'signup', t = su ? '註冊' : '登入';
   const inp = (id, icon, label, attrs, extra = '') => `<div class="afield">${ic(icon)}<label class="sr" for="${id}">${label}</label><input id="${id}" placeholder="${label}" required ${attrs}>${extra}</div>`;
   return `<div class="auth ${su ? 'su' : ''}">
-    <header class="ahero"><img src="${LOGO_MAIN}" alt=""><h1>鏡伴<span>Meeror</span></h1><p>讓每一次相遇，<br>都成為一段故事的開始。</p></header>
+    <header class="ahero"><img src="${LOGO.icon_glow}" alt=""><h1>鏡伴<img class="lword" src="${LOGO.word_dark}" alt="Meeror"></h1><p>讓每一次相遇，<br>都成為一段故事的開始。</p></header>
     <form data-s="auth" novalidate>
       ${su ? inp('au-name', 'user', '暱稱', 'name="name" autocomplete="nickname" maxlength="60" aria-describedby="au-name-u"') + `<p class="use" id="au-name-u">${RANGE.NAME_HINT}。公開：顯示在你的個人簡介，之後可以在設定變更</p>` : ''}
       ${inp('au-email', 'mail', 'Email', `name="email" type="email" inputmode="email" autocomplete="email" value="${esc(V.auEmail || '')}"`)}
@@ -328,7 +329,7 @@ const ART_STORY = () => `<svg class="iart" viewBox="0 0 396 490" aria-hidden="tr
   <g fill="#5b8ff0"><circle cx="94" cy="160" r="5"/><circle cx="112" cy="159" r="5"/><circle cx="130" cy="158" r="5"/></g><path d="M296 327s-19-11-19-24a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 13-19 24-19 24z" fill="#ff8b9d"/></svg>`;
 const obDots = n => `<div class="idots" role="img" aria-label="第 ${n} 頁，共 3 頁">${[1, 2, 3].map(i => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</div>`;
 VIEWS.intro = () => `<div class="intro first"><img class="iscene" src="assets/intro_scene.webp" alt="">
-    <header><img src="${LOGO_LIGHT}" alt=""><b class="iname">鏡伴<span>Meeror</span></b><h1>認識自己・理解他人<br>遇見對的人</h1><p>透過 AI 與故事互動，<br>開啟更深度的社交相遇。</p></header>
+    <header><img src="${LOGO.icon_navy}" alt=""><b class="iname">鏡伴<img class="lword" src="${LOGO.word_light}" alt="Meeror"></b><h1>認識自己・理解他人<br>遇見對的人</h1><p>透過 AI 與故事互動，<br>開啟更深度的社交相遇。</p></header>
     <footer>${obDots(1)}<button class="ibig" data-a="introDone">開始探索${ic('next')}</button>${S.user ? '' : '<p class="ilogin">已有帳號？<button data-a="introLogin">登入</button></p>'}</footer></div>`;
 
 const OB_Q = [
@@ -1038,7 +1039,7 @@ function chatBadge(c, msgs) {
 VIEWS.chat = () => {
   const me = S.chats.find(c => c.type === 'twin-self'), others = S.chats.filter(c => c.type !== 'twin-self');
   const tab = GROUPS ? V.ctab : 'all', l = others.filter(c => tab === 'all' || c.type === tab);
-  return `<div class="top"><h1>聊天</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
+  return `<div class="top"><img class="tlogo" src="${LOGO.icon_light}" alt=""><h1>聊天</h1>${bellBtn('soft')}<button class="ibtn soft" data-a="go" data-v="match" aria-label="認識新對象">${ic('user')}</button><button class="ibtn soft" data-a="sheet" data-v="chatMenu" aria-label="更多聊天選項">${ic('more')}</button></div>
    ${me ? /* 自己的 Twin：獨立卡片、固定在分類之上，不和其他聊天對象混排，也沒有取消置頂 */ `<div class="mytwin">${twinAv(62, twinState(), me.hue)}<span class="grow"><span class="l1"><b>${esc(twinName())}</b><span class="badge ai">AI Twin</span></span><span class="mp">${esc(me.preview)}</span></span>${me.unread ? `<span class="dot" aria-label="${me.unread} 則未讀">${me.unread}</span>` : ''}<button class="opn" data-a="openChat" data-v="${me.id}" aria-label="和${esc(twinName())}聊天"></button><button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button></div>` : ''}
    <div class="cohead"><h2 class="cother">和其他人的對話</h2>${tab !== 'group' ? `<button class="tallbtn" data-a="twinAllOpen" aria-haspopup="dialog" aria-label="Twin 代聊設定，目前${tallName()}"><span>${ic('twin')}代聊 <b>${tallName()}</b></span></button>` : ''}</div>
    ${GROUPS ? `<div style="padding:6px 18px 8px"><div class="tabs" role="tablist">${CTABS.map(([k, t]) => `<button role="tab" aria-selected="${V.ctab === k}" class="${V.ctab === k ? 'on' : ''}" data-a="ctab" data-v="${k}">${t}</button>`).join('')}</div></div>` : ''}
@@ -1053,7 +1054,7 @@ const stickerImg = (id, size) => stickerName(id) ? `<img class="stk" src="assets
 const stickerTray = () => { const k = V.chat.tray; return `<div class="stk-tray"><div class="stk-who" role="tablist" aria-label="貼圖角色">${Object.entries(STICKERS).map(([id, [n]]) => `<button role="tab" aria-selected="${k === id}" class="who-${id}${k === id ? ' on' : ''}" data-a="tray" data-v="${id}">${n}</button>`).join('')}</div>
   <div class="stk-grid">${STICKERS[k][1].map((n, i) => { const id = k + String(i + 1).padStart(2, '0'); return `<button data-a="sendSticker" data-v="${id}" aria-label="傳送貼圖 ${n}">${stickerImg(id, 84)}</button>`; }).join('')}</div></div>`; };
 /* 會被傳出去的內容（故事卡片、劇本邀請、分享連結打開的畫面）結尾的小品牌標示。app 內的一般頁面不放 */
-const brandMark = () => `<div class="bmark"><img src="${LOGO_FLAT}" alt=""><span>鏡伴 Meeror</span></div>`;
+const brandMark = () => `<div class="bmark"><img src="${LOGO.horizontal_dark}" alt="Meeror"><span>鏡伴</span></div>`;
 /* 故事：玩過的劇本紀錄。只包含自己的結局與選擇，不帶出同伴 */
 const storyCard = m => { const s = scriptById(m.script), st = m.story; return `<div class="im">${img(coverUrl(s), '')}</div><div class="in"><span class="small" style="color:#a9c4ff">${m.me ? '我' : esc(m.from || '對方')}的故事</span><br><b>${esc(s.title || st.title)}</b>${st.summary ? `<p class="small clip2" style="color:#c3cbe0">${esc(st.summary)}</p>` : ''}<p class="small" style="color:#c3cbe0">${st.end ? '結局：' + esc(st.end) : '在途中結束了故事'}</p>${(st.picks || []).length ? `<ol class="spk">${st.picks.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}${st.read ? `<button class="btn sm block" style="margin-top:10px" data-a="srShared" data-v="${esc(st.read)}">閱讀故事</button>` : ''}${s.id ? `<button class="btn sm ${st.read ? 'glass ' : ''}block" style="margin-top:10px" data-a="openScript" data-v="${esc(s.id)}">看這部劇本</button>` : ''}${brandMark()}</div>`; };
 /* 貼圖、圖片、故事共用的訊息外框 */
