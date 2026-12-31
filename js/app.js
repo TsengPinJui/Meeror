@@ -230,7 +230,7 @@ function afterRender() {
   document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { if (V.room) { V.room.scene.failed = true; render(); } }, { once: true }); });
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }
-  mountBody(); fitMatch();
+  mountBody(); fitMatch(); SWIPE.sync();
   if (V.route === 'persona' && V.ptab === 'overview' && !V.gen) lightBody();
   const car = $('.covers, .dayc'); if (car) { car.addEventListener('scroll', paintDots, { passive: true }); paintDots(); }
   autoCovers();
@@ -1992,6 +1992,8 @@ const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.P
 const CARD = window.MEEROR_CARD(Object.assign(PC, { cicon, traitIcon: t => TRAIT_IC[t] || 'star' })); PC.CARD = CARD;
 const FRIENDS = window.MEEROR_FRIENDS(PC); PC.FRIENDS = FRIENDS;
 const TOUR = window.MEEROR_TOUR(PC);
+/* ---------- 左右滑動切換分頁（js/swipe.js） ---------- */
+const SWIPE = window.MEEROR_SWIPE(PC);
 
 /* ---------- 啟動 ---------- */
 async function loadAll() {

@@ -17,6 +17,7 @@ js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫�
 js/app.js             所有畫面與互動（不直接碰模擬資料）
 js/motion.js          共用動效：時間、曲線、入口、光環、星點，減少動態效果時直接到最終狀態
 js/body.js            立體全息人體的繪製與掃描；模型資料在 js/body-model.js，靜態備用圖在 assets/body/
+js/swipe.js           左右滑動切換分頁：「我」、劇本庫，以及配對頁的「喜歡我」與「探索」
 js/haptics.js         震動回饋：所有震動節奏集中在這裡，畫面只呼叫 play('名稱')；哪些手機感覺得到寫在檔頭
 js/feel.js            沉浸式劇本的現場感：場景微粒、氣氛改變、選擇、揭曉、倒數與結局；樣式在 css/feel.css
 css/script.css        劇本區的統一樣式：明體標題、紙白與灰、圓角、點按範圍。長說明收進「？」的做法在 js/app.js 的 TIPS 與 qm
