@@ -108,3 +108,13 @@ test('魔法棒：只送公開內容、不存檔、不編近況、照權限關�
   await api.savePersona('a', P()); ready = false; w = await api.compose('a', { ...f, bio: '我自己寫的' }); assert.deepEqual([w.ai, w.card.bio], [false, '我自己寫的']); assert.match(w.card.topics.join(), /登山/);
   await assert.rejects(R.composeCard({ model: {} }, {}, { fields: [] }), /公開/);
 });
+test('照片與公開的理想型：3 到 6 張、第 1 張當頭像、舊卡片不受影響', async () => {
+  const { api, store } = setup(), ph = n => Array.from({ length: n }, (_, i) => ({ kind: 'photo', photo: 'data:image/jpeg;base64,' + 'AAAABBBBCCCCDDDDEEEEFFFFGGGG'.slice(i * 4, i * 4 + 4) })), d = (n, o) => ({ nickname: '阿曾', photos: ph(n), ...o });
+  await api.saveDraft('b', d(2)); assert.equal((await api.profile('b')).pending.photos.length, 2); await assert.rejects(api.publish('b'), /至少要 3 張照片/); assert.equal((await api.profile('b')).own, false);
+  await api.saveDraft('b', d(8, { ideal: [{ id: 'age', label: '年齡', value: '25–35 歲', level: 'must', secret: 'x' }, { id: 'age', label: '重複', value: 'x' }, { id: 'bad id', label: 'x', value: 'x' }, { id: 'city', label: '', value: 'x' }] })); await api.publish('b'); const p = await api.profileOf('a', 'b');
+  assert.equal(p.photos.length, 6); assert.deepEqual(p.avatar, p.photos[0]); assert.deepEqual(p.ideal, [{ id: 'age', label: '年齡', value: '25–35 歲', level: 'must' }]);
+  await api.saveDraft('b', d(2)); await assert.rejects(api.publish('b'), /至少要 3 張/); assert.equal((await api.profileOf('a', 'b')).photos.length, 6); await assert.rejects(api.saveDraft('b', { nickname: 'x', photos: [{ kind: 'photo', photo: 'https://x.test/a.jpg' }] }), /格式/);
+  /* 改版前公開的卡片：只有一張頭像，也沒有 photos 與 ideal */
+  await store.batch([{ put: 'user_profiles', row: { ...R.cleanProfile({ nickname: '舊' }), id: 'a', avatar: ph(1)[0], photos: undefined, ideal: undefined } }]); const old = await api.profileOf('b', 'a'); assert.deepEqual([old.photos, old.ideal], [ph(1), []]);
+  await api.saveDraft('a', { ...d(1), bio: '新簡介' }); await api.publish('a'); assert.equal((await api.profileOf('b', 'a')).bio, '新簡介'); await api.saveDraft('a', d(0)); await assert.rejects(api.publish('a'), /至少要 1 張/);
+});

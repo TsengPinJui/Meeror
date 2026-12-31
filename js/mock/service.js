@@ -124,7 +124,7 @@ window.MockApi = (function () {
       works: clone(D.works), links: [], takedowns: [], progress: sampleProgress(), rooms: [], sessions: [], reviews: [], helpful: [], reviewReports: [],
       interests: null, favs: ['s2'], swipes: [], deck: null, skipped: {}, saved: [], likesIn: clone(D.likesReceived), matches: [], chats: clone(D.chats), memories: [], blocked: [], reports: [] };
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
 
   /* ---------- 簡易事件匯流排（模擬 WebSocket 推播） ---------- */
   const subs = {};
@@ -468,9 +468,9 @@ window.MockApi = (function () {
     profile: {
       async get() { return Object.assign(clone(db.profile), { draft: R.draftProfile(db.persona), pending: clone(db.profileDraft || null) }); },
       /* 草稿和公開的簡介分開存放，按公開才會覆蓋 */
-      async saveDraft(d) { await wait(120); db.profileDraft = R.cleanProfile(clone(d), true); save(); return { ok: true }; },
+      async saveDraft(d) { await wait(120); const was = db.profileDraft; db.profileDraft = R.cleanProfile(clone(d), true); if (!save()) { db.profileDraft = was; throw new Error('這個裝置的儲存空間不足'); } return { ok: true }; },
       async dropDraft() { await wait(120); db.profileDraft = null; save(); return api.profile.get(); },
-      async publish() { await wait(120); if (!db.profileDraft) throw new Error('沒有還沒公開的修改'); db.profile = R.cleanProfile(clone(db.profileDraft)); db.profileDraft = null; save(); return api.profile.get(); },
+      async publish() { await wait(120); if (!db.profileDraft) throw new Error('沒有還沒公開的修改'); db.profile = R.publishable(clone(db.profileDraft), db.profile); db.profileDraft = null; save(); return api.profile.get(); },
       /* 魔法棒：操作版用開啟者自己的 Claude，沒有接上時用固定句型補空白 */
       async compose(d) { const L = window.MeerorEngine.llm; return R.composeCard({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona, db.twin); },
       async preview() { return R.publicProfile('me', clone(db.profile), db.persona); },

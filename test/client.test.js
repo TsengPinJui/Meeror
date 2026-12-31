@@ -12,10 +12,10 @@ test('前端 API 對伺服器：簡介、Persona、聊天、AI 記憶', async t 
   await A.persona.save({ fields: R.PERSONA_FIELDS.map(f => ({ id: f.id, value: { city: '台中', weight: '68' }[f.id] || '', priv: f.priv })), desc: '安靜', traits: [] });
   const room = await server.social.system.openRoom(a.user_id, b.user_id), id = room.id || room;
   assert.match((await B.profile.of(a.user_id)).bio, /台中/); assert.ok(!JSON.stringify({ ...await B.profile.of(a.user_id), id: '' }).includes('68'));   // 帳號 id 是亂數，可能剛好有 68
-  const p = await A.profile.get(); await A.profile.saveDraft({ ...p, nickname: '小安', bio: '我寫的簡介' }); assert.notEqual((await B.profile.of(a.user_id)).bio, '我寫的簡介'); await A.profile.publish(); assert.equal((await B.profile.of(a.user_id)).bio, '我寫的簡介'); assert.equal((await A.persona.get()).desc, '安靜');
+  const p = await A.profile.get(); await A.profile.saveDraft({ ...p, nickname: '小安', bio: '我寫的簡介', photos: ['A', 'B', 'C'].map(x => ({ kind: 'photo', photo: 'data:image/jpeg;base64,' + x.repeat(100000) })) }); assert.notEqual((await B.profile.of(a.user_id)).bio, '我寫的簡介'); await A.profile.publish(); assert.equal((await B.profile.of(a.user_id)).bio, '我寫的簡介'); assert.equal((await A.persona.get()).desc, '安靜');
   await A.profile.saveDraft({ ...p, nickname: '' }); await assert.rejects(() => A.profile.publish(), /暱稱/); assert.equal((await A.profile.dropDraft()).pending, null);
   const l = await A.chat.list(); assert.ok(l.some(c => c.id === id)); await A.chat.twinMode(id, 'takeover'); const m = await A.chat.send(id, { t: '哈囉' }); assert.equal(m.who, 'me'); assert.equal(m.t, '哈囉');
   await B.chat.list(); const got = await B.chat.messages(id); assert.equal(got[0].who, 'partner-human'); assert.equal(got[0].ai_label, null);
   await A.memory.add('想學攝影'); const mem = await A.memory.list(); assert.equal(mem.length, 1); assert.equal((await B.memory.list()).length, 0); await A.memory.remove(mem[0].id); assert.equal((await A.memory.list()).length, 0);
-  assert.ok(Array.isArray(await A.twin.log())); 
+  assert.ok(Array.isArray(await A.twin.log()));
 });
