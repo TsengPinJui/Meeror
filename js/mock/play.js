@@ -12,6 +12,7 @@ window.MOCK_PLAY = function (x) {
     MAX_PLAYERS: 2,                       // 已確認
     VOTE_SECONDS: [30, 60, 120, 300],     // 暫定
     VOTE_OPTIONS: [2, 4],                 // 暫定
+    GOOD_STARS: 3, GOOD_RATE: 50,          // 已確認：達到兩項的玩家優先匹配。沒有紀錄視為達標為暫定
     THINK_SECONDS: 60,                    // 已確認：作者沒有設定時，每輪 60 秒
     EXTEND_SECONDS: 60, EXTEND_TIMES: 1,  // 已確認：每次延長 60 秒，可延長一次。以「每輪、每位玩家」計算為暫定
     TAKEOVER_MS: 2600                     // 模擬其他房主考慮的時間
@@ -218,7 +219,13 @@ window.MOCK_PLAY = function (x) {
       db().rooms = mineRooms().filter(o => o === r || !(o.script_id === r.script_id && o.visibility === 'private' && o.status === 'playing'));   // 每部劇本只保留一份私人進度
       db().progress[r.script_id] = Object.assign(clone(p), { state: clone(l.state), room: mineRooms().includes(r) ? r.id : undefined, with: mate ? mate.name : '', session: l.session, at: new Date().toISOString() }); save(); return true;
     },
-    async finish(id, ended_by, story) { const l = live[id]; if (!l || l.as !== 'player') return null; const s = closeSession(l, ended_by, story); if (db().progress[l.room.script_id] && l.room.visibility === 'private') delete db().progress[l.room.script_id]; drop(l.room); return s; },
+    /* 提前結束要雙方同意。對方的同意由程式模擬 */
+    async requestEnd(id) { const l = asPlayer(id), mate = l.room.seats[other(mySeat(l.room))], n = l.endAsk = (l.endAsk || 0) + 1; if (mate) await wait(1600); if (live[id] !== l || l.endAsk !== n) return { agreed: false }; l.endOk = true; return { agreed: true, by: mate ? mate.name : '' }; },
+    async cancelEnd(id) { const l = live[id]; if (l) { l.endAsk = (l.endAsk || 0) + 1; l.endOk = false; } return true; },
+    async finish(id, ended_by, story) {
+      const l = live[id]; if (!l || l.as !== 'player') return null; const mate = l.solo ? null : l.room.seats[other(mySeat(l.room))];
+      if (ended_by === 'player' && mate && !l.endOk) throw new Error('要雙方都同意才能結束');
+      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; } if (db().progress[l.room.script_id] && l.room.visibility === 'private') delete db().progress[l.room.script_id]; drop(l.room); return s; },
     async leave(id) {
       const l = live[id]; stop(id); stop(id + ':vote'); stop(id + ':round'); stop(id + ':clock'); delete live[id];
       if (l && l.as === 'player' && l.room.visibility === 'public') drop(l.room);              // 公開房間不能中途續玩（暫定）
@@ -292,27 +299,47 @@ window.MOCK_PLAY = function (x) {
     const g = new Set((((db().interests || {}).picks) || []).flatMap(k => GENRE[k] || [])); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) w.genres.forEach(k => g.add(k)); }); return g;
   }
   const playable = ids => D.scripts.concat(db().works).filter(w => w.mode === '雙人' && w.publication_status !== 'draft' && canPlay('me', w.id) && x.listed(work(w.id)) && (!ids || ids.includes(w.id))).map(w => w.id);
-  /* 五個方向各 0 到 1，沒有資料就不列入；五項同等重要（權重暫定） */
+  /* 四個方向各 0 到 1，沒有資料就不列入；四項同等重要（權重暫定） */
   function fit(p, ids) {
     const g = taste(), gs = ids.flatMap(id => work(id).genres), like = new Set(p.genres), d = {};
     const a = gs.length ? gs.filter(k => like.has(k)).length / gs.length : null, b = g.size ? p.genres.filter(k => g.has(k)).length / p.genres.length : null; d.script = a == null ? b : b == null ? a : (a + b) / 2;
     const keys = ['extraversion', 'emotion', 'maturity', 'humor', 'attitude', 'social'].filter(k => pub(k) && theirs(p, k)); d.persona = keys.length ? keys.filter(k => pub(k) === theirs(p, k)).length / keys.length : null;
     const mine = (((db().interests || {}).picks) || []).filter(k => D.playStyles.includes(k)); d.style = mine.length ? Math.min(1, p.style.filter(k => mine.includes(k)).length / Math.min(mine.length, 2)) : null;
-    d.active = p.active; d.talk = pub('communication') && theirs(p, 'communication') ? (pub('communication') === theirs(p, 'communication') ? 1 : .4) : null;
+    d.talk = pub('communication') && theirs(p, 'communication') ? (pub('communication') === theirs(p, 'communication') ? 1 : .4) : null;
     const k = Object.values(d).filter(v => v != null);
-    return { score: Math.round((k.reduce((s, v) => s + v, 0) / k.length) * 100), parts: [['script', '共同劇本興趣'], ['persona', 'AI Persona'], ['style', '遊玩風格'], ['active', '活躍程度'], ['talk', '溝通習慣']].map(([id, label]) => ({ id, label, level: d[id] == null ? 'unknown' : d[id] >= .67 ? 'high' : d[id] >= .34 ? 'mid' : 'low' })) };
+    return { score: k.length ? Math.round((k.reduce((s, v) => s + v, 0) / k.length) * 100) : null, parts: [['script', '共同劇本興趣'], ['persona', 'AI Persona'], ['style', '遊玩風格'], ['talk', '溝通習慣']].map(([id, label]) => ({ id, label, level: d[id] == null ? 'unknown' : d[id] >= .67 ? 'high' : d[id] >= .34 ? 'mid' : 'low' })) };
+  }
+  /* 完成率與玩家評分會影響優先順序，但不列入契合度分數。沒有紀錄時回傳 null，不回傳 0
+     玩到結束：到達結局、完成目標或任務，或雙方同意結束。因對方離開而結束的場次不列入（暫定） */
+  const ratio = (done, total) => total ? { rate: Math.round(done / total * 100), done, total } : null;
+  function record(p) {
+    const mine = db().sessions.filter(s => s.mate && s.mate.id === p.id && s.mate.stars), n = p.stars[1] + mine.length;
+    return { completion: ratio(p.games[0], p.games[1]), rating: n ? { avg: Math.round((p.stars[0] * p.stars[1] + mine.reduce((t, s) => t + s.mate.stars, 0)) / n * 10) / 10, count: n } : null };
+  }
+  function myRecord() {
+    const kept = Object.values(db().progress).map(p => p.session), on = Object.values(live).map(l => l.session);
+    const l = db().sessions.filter(s => { const w = work(s.script_id); return w && w.mode === '雙人' && w.creator_user_id !== 'me' && s.ended_by !== 'partner_left' && (s.status === 'completed' || !kept.includes(s.id) && !on.includes(s.id)); });
+    return { completion: ratio(l.filter(s => s.status === 'completed').length, l.length), rating: null };   // 原型沒有其他真人，所以不會有人評你
   }
   function card(p, ids) {
     const ok = ids.filter(id => canPlay(p.id, id)), shared = ok.filter(id => p.favs.includes(id) || work(id).genres.some(g => p.genres.includes(g))), best = (shared.length ? shared : ok).slice().sort((a, b) => p.favs.includes(b) - p.favs.includes(a))[0], f = fit(p, best ? shared.length ? shared : [best] : ids);
-    return { id: p.id, name: p.name, hue: p.hue, online: p.online, score: f.score, parts: f.parts, eligible: ok.length > 0, shared: shared.map(id => ({ id, title: work(id).title })), script: best ? { id: best, title: work(best).title } : null, scripts: ok.map(id => ({ id, title: work(id).title })), profile_open: p.profile !== false && !(best && limit(best).hide_profiles) };
+    return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), score: f.score, parts: f.parts, eligible: ok.length > 0, shared: shared.map(id => ({ id, title: work(id).title })), script: best ? { id: best, title: work(best).title } : null, scripts: ok.map(id => ({ id, title: work(id).title })), profile_open: p.profile !== false && !(best && limit(best).hide_profiles) };
   }
-  const order = l => l.sort((a, b) => b.eligible - a.eligible || b.shared.length - a.shared.length || b.score - a.score);   // 體驗資格、共同劇本興趣、契合度（先後順序暫定）
+  /* 先看體驗資格，再看是否達標，再依契合度；同分時共同想玩的劇本多的在前。未達標只是排在後面，仍可匹配 */
+  const good = r => (!r.rating || r.rating.avg >= RULES.GOOD_STARS) && (!r.completion || r.completion.done / r.completion.total * 100 >= RULES.GOOD_RATE);
+  const order = l => l.sort((a, b) => b.eligible - a.eligible || good(b.record) - good(a.record) || (b.score || 0) - (a.score || 0) || b.shared.length - a.shared.length);
   const people = c => D.players.filter(p => visibleUser(p.id) && p.listed !== false && (c.scope !== 'any' || p.online));
   const idsOf = c => c.scope === 'any' ? playable() : playable(c.ids || []);
   let search = 0;
   const playmatch = {
     async settings() { return setting(); },
     async saveSettings(d) { db().playmatch = { show: !!d.show, profile: !!d.profile }; save(); return setting(); },
+    async myRecord() { return myRecord(); },
+    /* 玩完後給同伴 1 到 5 星。只有一起玩到結束的人可以評，每場一次，可以修改 */
+    async ratePlayer(sessionId, stars) {
+      const s = db().sessions.find(s => s.id === sessionId); if (!s || s.status !== 'completed' || !s.mate) throw new Error('一起玩到結束後才能評分'); if (![1, 2, 3, 4, 5].includes(stars)) throw new Error('請選擇 1 到 5 顆星');
+      s.mate.stars = stars; save(); return { stars };
+    },
     async scripts() { return playable().map(id => present(work(id))); },
     /* criteria：{ scope: one｜many｜any, ids } */
     async candidates(c) {
@@ -322,9 +349,9 @@ window.MOCK_PLAY = function (x) {
     },
     async profile(userId, scriptId) {
       const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
-      return { id: p.id, name: p.name, hue: p.hue, online: p.online, bio: p.bio, genres: p.genres.slice(), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title), persona: Object.entries(p.persona).filter(([, v]) => v[1] === 'public').map(([k, v]) => ({ label: (db().persona.fields.find(f => f.id === k) || {}).label || k, value: v[0] })) };
+      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), bio: p.bio, genres: p.genres.slice(), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title), persona: Object.entries(p.persona).filter(([, v]) => v[1] === 'public').map(([k, v]) => ({ label: (db().persona.fields.find(f => f.id === k) || {}).label || k, value: v[0] })) };
     },
-    /* 即時自動配對：找在線、雙方都有體驗授權、契合度最高的人。找到後由雙方各自確認 */
+    /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。找到後由雙方各自確認 */
     async auto(c, skip) {
       const me = ++search, ids = idsOf(c); if (!ids.length) throw new Error('沒有可以一起玩的劇本'); await wait(2400); if (me !== search) return { status: 'cancelled' };
       const hit = order(people(c).filter(p => p.online && !(skip || []).includes(p.id)).map(p => card(p, ids))).find(p => p.eligible); return hit ? { status: 'found', player: hit } : { status: 'none' };

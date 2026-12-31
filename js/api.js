@@ -131,7 +131,8 @@
       decideTakeover: (roomId, userId, ok) => req('POST', '/rooms/' + roomId + '/takeover/' + encodeURIComponent(userId), { approve: ok }),   // 只有房主
       leave: roomId => req('POST', '/rooms/' + roomId + '/leave'),
       history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
-      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄
+      requestEnd: roomId => req('POST', '/rooms/' + roomId + '/end-requests'), cancelEnd: roomId => req('DELETE', '/rooms/' + roomId + '/end-requests'),   // 等對方回覆後回傳 { agreed, by }
+      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄與 mate。雙人的 player 必須先經過雙方同意
       saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
       memories: () => req('GET', '/memories'),
       removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))
@@ -140,6 +141,8 @@
     playmatch: {
       settings: () => req('GET', '/playmatch/settings'), saveSettings: d => req('PUT', '/playmatch/settings', d),   // { show, profile }，預設都是 true
       scripts: () => req('GET', '/playmatch/scripts'),
+      myRecord: () => req('GET', '/playmatch/me/record'),                                                    // { completion: { rate, done, total }｜null, rating: { avg, count }｜null }
+      ratePlayer: (sessionId, stars) => req('PUT', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner-rating', { stars }),   // 1–5，只有一起玩到結束的人
       candidates: c => req('POST', '/playmatch/candidates', c),                                                // { scope: one｜many｜any, ids }
       profile: (userId, scriptId) => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '?script=' + encodeURIComponent(scriptId || '')),   // 只含公開資料
       auto: (c, skip) => req('POST', '/playmatch/auto', { ...c, skip }), cancel: () => req('DELETE', '/playmatch/auto'),

@@ -1,6 +1,6 @@
 # 鏡伴 Meeror｜Phase 1 前端原型
 
-依《鏡伴 Meeror 產品規格書 V1.0》製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
+依《鏡伴 Meeror 產品規格書》（目前為 V1.9）製作的手機優先響應式 Web App（繁體中文）。純 HTML / CSS / JavaScript，不需要建置工具，直接用瀏覽器開 `index.html` 即可（建議用任一靜態伺服器，例如 `npx serve .`）。
 
 ## 檔案結構
 
@@ -8,14 +8,16 @@
 index.html            頁面骨架與載入順序
 css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖；以及 logo（logo_main 發光版用於登入頁；logo_flat 平面版用於首頁標頭與 favicon）
+                      scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）
                       intro_*.webp（引導頁插畫，取自設計稿）、logo_light_400.webp（淺色背景用的 logo）
 js/config.js          USE_MOCK 開關、API_BASE_URL、WS_URL、ASSET_BASE_URL
 js/api.js             API 介面層：畫面只呼叫 window.Api；這裡已寫好真實 HTTP / WebSocket 版本
 js/app.js             所有畫面與互動（不直接碰模擬資料）
+js/motion.js          共用動效：時間、曲線、入口、光環、星點，減少動態效果時直接到最終狀態
 js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
   data.js             假人物、假劇本、劇情節點、場景素材清單、聊天紀錄
-  scenes.js           原型內建的向量場景圖（mock://scene/... → data URI）
+  scenes.js           場景代號對應到 assets/scenes 的圖片
   play.js             劇本房間與劇本匹配的模擬後端，暫定規則集中在最上方的 RULES
   service.js          MockApi：用 localStorage 假裝資料庫、用計時器假裝即時推播
 ```
@@ -65,9 +67,12 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入，雙方都確認才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
 | rooms.enter / solo / sync / choose / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步、分支決策。私人房間必須拒絕觀戰 |
+| rooms.extendTime / setTwin | POST /rooms/:id/clock/extend、PUT /rooms/:id/twin | 每輪思考時間由作品的 `think_seconds` 決定（預設 60）。每次延長 60 秒，期限由伺服器計算並推播 `clock`；Twin 只有在玩家同意後才能逾時代選，只在該房間有效 |
+| rooms.requestEnd / cancelEnd | POST、DELETE /rooms/:id/end-requests | 雙人提前結束要雙方同意，回傳 `{ agreed, by }`。`rooms.finish` 必須檢查 |
 | rooms.startVote / endVote / vote / comment | /rooms/:id/votes、/rooms/:id/comments | 只有玩家能發起與提前結束投票，只有觀戰者能投票；留言分 `public` 與 `spectator` 頻道 |
 | rooms.requestTakeover / decideTakeover | /rooms/:id/takeover | 觀戰者申請、房主審核。交接內容只有角色、故事狀態與進度，不得包含前玩家的 Persona、測驗、偏好、記憶或聊天 |
-| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、候選名單、即時配對、公開簡介、邀請。分數與交友配對分開計算 |
+| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、候選名單、即時配對、公開簡介、邀請。分數與交友配對分開計算。每位玩家帶 `record: { completion, rating }`，沒有紀錄為 null |
+| playmatch.ratePlayer | PUT /play-sessions/:id/partner-rating | `{ stars: 1–5 }`，伺服器要確認兩人一起玩到結束，每場一次，可以修改 |
 | chat.list / messages / send / read / twinMode / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
 | chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
@@ -76,7 +81,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
-即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
+即時推播頻道（WebSocket，格式 `{ channel, data }`）：`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
 
 ## 規格書「待確認」項目，原型先採用的預設
 
@@ -88,8 +93,10 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 - 投票：2 到 4 個選項，時間為 30 秒、1、2 或 5 分鐘，同時只能有一個投票，結束前可以改票。
 - 接替：只要求體驗授權與房主同意，不需要額外填寫角色資料。
 - 房主離開：等待中會關閉房間；公開房間開始後，玩家離開就不能再回來。玩家斷線與主動離開還沒有區分。
+- 思考時間：作者可選 30、60、90、120、180、300 秒。延長以每輪每位玩家各一次計算。沒有同意 Twin 代選時，逾時的那一輪由同伴決定。同伴離開時暫停計時，單人劇本沒有倒數。
+- 點數、每輪三個 AI 選項加自訂選項、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
-- 劇本匹配：先排雙方都能體驗的人，再依共同想玩的劇本數量與契合度；契合度五個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
+- 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每部劇本一份，從頭開始並做出選擇後才會覆蓋。公開房間有其他玩家，不能中途續玩。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
 - 配對：推薦只有一份清單，依理想型設定篩選與排序，沒有次分類；放寬後才出現的人排在最後。必要條件雙向硬篩選，未知不排除。`strict` 預設 100（完全照設定）；調低時年齡、身高、體重、距離依比例放寬（最多 4 歲、6 公分、6 公斤、40 公里），低於 40 時居住地不再硬篩，放寬後不符合的項目會標示 ❌。相容度＝加分條件 40%（各項權重相同，未知不列入計算）＋人格、關係、興趣各 20%，不含「你符合對方」的方向。對方沒有公開的條件仍用於篩選，但不顯示。
@@ -106,6 +113,6 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 ## 注意
 
-- `js/mock/scenes.js` 的場景圖是原型自製向量圖，正式上線前需換成具商用授權的素材，並在 `usage_rights` 記錄來源。
+- `js/mock/scenes.js` 的場景圖是原型自製圖片，正式上線前需換成具商用授權的素材，並在 `usage_rights` 記錄來源。
 - 所有人物、劇本、配對結果都是虛構示範資料。
 - `safety` 操作在模擬模式下會寫入 `localStorage`，清除瀏覽器資料後即消失；檢舉回條只用於原型展示，並不代表有人收到或處理案件。

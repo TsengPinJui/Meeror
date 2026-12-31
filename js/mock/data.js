@@ -301,14 +301,15 @@ window.MOCK_DATA = {
   /* 劇本匹配的玩家（示範）。persona 每項是 [值, 權限]，只有 public 會用於計算與顯示；no_access 為沒有體驗授權的劇本；
    * listed 為 false 表示對方關閉「顯示匹配契合者」，profile 為 false 表示不開放個人簡介 */
   playStyles: ['單人沉浸', '雙人共遊', '競爭對抗', '解謎推理', '角色扮演'],
+  /* games：雙人劇本 [玩到結束的場次, 列入計算的場次]；stars：一起玩過的玩家給的 [平均, 人數] */
   players: [
-    { id: 'p1', name: '阿哲', hue: 28, online: true, active: .9, bio: '推理迷，喜歡把每個線索都翻過一遍。', genres: ['懸疑', '推理', '科幻'], favs: ['s2', 'w1'], style: ['解謎推理', '雙人共遊'], persona: { communication: ['直接坦率', 'public'], humor: ['喜歡幽默', 'public'], attitude: ['積極上進', 'twin'] } },
-    { id: 'p2', name: '小米', hue: 340, online: true, active: .8, bio: '喜歡氛圍好的故事，會很投入角色。', genres: ['懸疑', '療癒', '青春'], favs: ['s2', 's4'], style: ['角色扮演', '雙人共遊'], persona: { communication: ['委婉體貼', 'public'], emotion: ['外顯', 'public'] } },
-    { id: 'p3', name: '凱', hue: 250, online: false, active: .5, bio: '下班後慢慢玩，不趕進度。', genres: ['日常', '推理'], favs: ['s5'], style: ['解謎推理'], persona: { communication: ['直接坦率', 'private'], social: ['偏好獨處', 'public'] }, no_access: ['s1'] },
-    { id: 'p4', name: '雨桐', hue: 190, online: true, active: .7, bio: '科幻與療癒派，想找能好好聊天的隊友。', genres: ['科幻', '療癒'], favs: ['s1', 's7'], style: ['雙人共遊', '角色扮演'], persona: { communication: ['委婉體貼', 'public'], extraversion: ['內向', 'public'] } },
-    { id: 'p5', name: '元凱', hue: 140, online: true, active: .35, bio: '剛開始玩劇本，請多指教。', genres: ['奇幻', '冒險'], favs: ['s3'], style: ['角色扮演'], persona: { humor: ['偏好認真', 'public'] }, profile: false, no_access: ['s2'] },
-    { id: 'p6', name: '若寧', hue: 300, online: false, active: .6, bio: '喜歡一起做選擇，再聊為什麼。', genres: ['青春', '療癒', '科幻'], favs: ['s1', 's4', 's5'], style: ['雙人共遊'], persona: { communication: ['委婉體貼', 'public'], maturity: ['成熟穩重', 'public'] } },
-    { id: 'p7', name: '柏宇', hue: 60, online: true, active: .6, bio: '', genres: ['冒險'], favs: ['s3'], style: ['競爭對抗'], persona: {}, listed: false }
+    { id: 'p1', name: '阿哲', hue: 28, online: true, games: [46, 50], stars: [4.8, 31], bio: '推理迷，喜歡把每個線索都翻過一遍。', genres: ['懸疑', '推理', '科幻'], favs: ['s2', 'w1'], style: ['解謎推理', '雙人共遊'], persona: { communication: ['直接坦率', 'public'], humor: ['喜歡幽默', 'public'], attitude: ['積極上進', 'twin'] } },
+    { id: 'p2', name: '小米', hue: 340, online: true, games: [27, 30], stars: [4.6, 19], bio: '喜歡氛圍好的故事，會很投入角色。', genres: ['懸疑', '療癒', '青春'], favs: ['s2', 's4'], style: ['角色扮演', '雙人共遊'], persona: { communication: ['委婉體貼', 'public'], emotion: ['外顯', 'public'] } },
+    { id: 'p3', name: '凱', hue: 250, online: false, games: [5, 12], stars: [4.2, 8], bio: '下班後慢慢玩，不趕進度。', genres: ['日常', '推理'], favs: ['s5'], style: ['解謎推理'], persona: { communication: ['直接坦率', 'private'], social: ['偏好獨處', 'public'] }, no_access: ['s1'] },
+    { id: 'p4', name: '雨桐', hue: 190, online: true, games: [33, 35], stars: [4.9, 22], bio: '科幻與療癒派，想找能好好聊天的隊友。', genres: ['科幻', '療癒'], favs: ['s1', 's7'], style: ['雙人共遊', '角色扮演'], persona: { communication: ['委婉體貼', 'public'], extraversion: ['內向', 'public'] } },
+    { id: 'p5', name: '元凱', hue: 140, online: true, games: [0, 0], stars: [0, 0], bio: '剛開始玩劇本，請多指教。', genres: ['奇幻', '冒險'], favs: ['s3'], style: ['角色扮演'], persona: { humor: ['偏好認真', 'public'] }, profile: false, no_access: ['s2'] },
+    { id: 'p6', name: '若寧', hue: 300, online: false, games: [18, 21], stars: [4.7, 14], bio: '喜歡一起做選擇，再聊為什麼。', genres: ['青春', '療癒', '科幻'], favs: ['s1', 's4', 's5'], style: ['雙人共遊'], persona: { communication: ['委婉體貼', 'public'], maturity: ['成熟穩重', 'public'] } },
+    { id: 'p7', name: '柏宇', hue: 60, online: true, games: [5, 11], stars: [3.4, 7], bio: '', genres: ['冒險'], favs: ['s3'], style: ['競爭對抗'], persona: {}, listed: false }
   ],
   /* 公開房間（示範）：seats 是玩家 A（房主）與玩家 B */
   openRooms: [

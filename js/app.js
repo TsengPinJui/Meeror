@@ -833,9 +833,10 @@ VIEWS.summary = () => {
   const same = R.picks.filter(p => p.others.length && !p.twin && p.others.every(o => o.idx === p.me)).length;
   const duo = R.picks.some(p => p.others.length);
   return `<div class="lib"><div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b></div>
-  <div class="sum"><span class="badge dark">${R.self ? '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
+  <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
    ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次共做了 ${R.picks.length} 個決定，其中 <b style="color:#fff">${same}</b> 次意見一致。</p>` : ''}
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
+   ${R.mate ? `<div class="rcard" id="mrate">${mateForm()}</div>` : ''}
    ${R.picks.length ? '<div class="sec" style="margin:22px 0 6px"><h2>你們的選擇</h2></div>' : ''}
    ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 個決定</p><div class="cmp">
       <div class="${p.others.length && p.others.every(o => o.idx === p.me) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? '逾時，沒有選擇' : esc(p.texts[p.me])}</div>
@@ -858,6 +859,8 @@ const rateForm = () => { const r = V.rate; return r.done ? `<div class="row betw
     ${r.o ? `<div class="asp">${ASPECT.map(([k, n]) => `<div><span>${n}</span>${starRow(k, n, r.a[k] || 0)}</div>`).join('')}</div>
     <label class="f" for="rv-t">想說的話（選填）</label><textarea class="inp" id="rv-t" data-i="rateText" maxlength="500" placeholder="評論會公開，請避免透露結局">${esc(r.t)}</textarea>
     <button class="btn block" type="submit" style="margin-top:12px">${r.had ? '更新評價' : '送出評價'}</button>` : '<p class="note">點星星評分，也可以直接略過。</p>'}</form>`; };
+/* 給同伴的評分，和劇本評價分開 */
+const mateForm = () => { const R = V.sum, m = R.mate; return `<b class="rh">和${esc(m.name)}一起玩得如何？</b><div class="stars big" role="radiogroup" aria-label="給${esc(m.name)}的評分">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${m.stars === n}" aria-label="${n} 顆星" class="${n <= m.stars ? 'on' : ''}" data-a="mateStar" data-v="${n}">${ic(n <= m.stars ? 'starf' : 'star')}</button>`).join('')}</div><p class="note" role="status">${m.stars ? '已送出，可以再點一次修改。' : '會計入對方的玩家評分，只顯示平均，不顯示是誰評的。可以略過。'}</p>`; };
 const paintRate = () => { const el = $('#rate'); if (el) el.innerHTML = rateForm(); };
 const dayOf = t => String(t).slice(0, 10).replace(/-/g, '/');
 VIEWS.reviews = () => {
@@ -1584,6 +1587,7 @@ A.reviewsBack = () => { const r = V.rv; go(r.from); if (r.from === 'scripts') A.
 A.reviewSort = async k => { await loadReviews(V.rv.script.id, k); render(); };
 A.reviewHelp = async id => { const r = V.rv.items.find(x => x.review_id === id); await API.reviews.helpful(id, !r.marked); r.helpful += r.marked ? -1 : 1; r.marked = !r.marked; render(); };
 A.reviewReport = id => { V.sheet = { k: 'reviewReport', id }; renderSheet(); };
+A.mateStar = async v => { const R = V.sum, m = R.mate, old = m.stars, paint = () => { const el = $('#mrate'); if (el) { el.innerHTML = mateForm(); const b = $(`#mrate [data-v="${m.stars || v}"]`); if (b) b.focus({ preventScroll: true }); } }; m.stars = +v; paint(); fx('#mrate .on svg', 'fx-star', 900); try { await API.playmatch.ratePlayer(R.session, +v); } catch (e) { m.stars = old; if (V.sum === R) paint(); failToast(e); } };
 A.star = v => { const [k, n] = v.split('|'); if (k === 'overall') V.rate.o = +n; else V.rate.a[k] = +n; paintRate(); const el = $(`#rate [data-v="${v}"]`); if (el) el.focus({ preventScroll: true }); fx(`#rate [data-v^="${k}|"].on svg`, 'fx-star', 900); };
 A.rateAgain = () => { V.rate.done = false; V.rate.had = true; paintRate(); };
 F.review = async () => {
