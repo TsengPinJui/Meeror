@@ -16,7 +16,7 @@ window.MEEROR_LEDGER = function (C) {
   /* 同一台裝置輪流玩時，只屬於其中一人的內容先收起來，由本人自己打開 */
   const shared = s => s.mine.length > 1, seen = s => x => !(x.only || []).length || !shared(s) || x.only.includes(L.seat);
   const veil = (s, l) => shared(s) ? s.mine.filter(a => a !== L.seat && l.some(x => (x.only || []).includes(a))).map(a => `<button class="ldveil" data-a="ldSeat" data-v="${a}">${ic('lock')}<span>只給${esc(s.names[a])}看的內容，本人再打開</span></button>`).join('') : '';
-  const onlyTag = (s, x) => x.author_only ? '<small class="ldonly">只有作者看得到</small>' : (x.only || []).length ? `<small class="ldonly">${shared(s) ? '只給' + esc(s.names[x.only[0]]) : '只有你知道'}</small>` : '';
+  const onlyTag = (s, x) => (x.only || []).length ? `<small class="ldonly">${shared(s) ? '只給' + esc(s.names[x.only[0]]) : '只有你知道'}</small>` : '';
 
   /* ---------- 狀態 ---------- */
   const signed = c => c.delta > 0 ? '+' + c.delta : String(c.delta).replace('-', '−'), moveText = c => c.delta ? signed(c) + (c.unit || '') : c.after;
@@ -128,7 +128,7 @@ window.MEEROR_LEDGER = function (C) {
   function turn(s) {
     const old = $('#ldfx'); if (old) old.remove(); if (!s || s.round < 2) return; const l = s.book.changes.filter(c => c.round === s.round && !(shared(s) && c.only.length)); if (!l.length) return; L.fresh[s.id] = true;
     const rank = { mark: 0, down: 1, up: 1, info: 2, set: 3 }, show = l.filter(c => c.kind === 'info' || c.animate).sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 3); if (!show.length) return;
-    const el = document.createElement('div'); el.id = 'ldfx'; el.setAttribute('role', 'status'); el.innerHTML = show.map((c, i) => `<p class="${c.tone}" style="--i:${i}"><span>${c.kind === 'info' ? c.before ? '資訊更新' : '得知' : esc(c.name) + (c.of ? `<small>${esc(c.of)}</small>` : '')}</span><b>${esc(c.kind === 'info' ? c.name : moveText(c))}</b></p>`).join(''); $('#app').append(el);
+    const el = document.createElement('div'); el.id = 'ldfx'; el.setAttribute('role', 'status'); el.innerHTML = show.map((c, i) => `<p class="ldt-${c.tone}" style="--i:${i}"><span>${c.kind === 'info' ? c.before ? '資訊更新' : '得知' : esc(c.name) + (c.of ? `<small>${esc(c.of)}</small>` : '')}</span><b>${esc(c.kind === 'info' ? c.name : moveText(c))}</b></p>`).join(''); $('#app').append(el);
     if (show.some(c => c.tone === 'mark')) H.play('warn'); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), calm() ? 0 : 500); }, 3200);
   }
   return { use: (route, get) => { SRC[route] = get; }, turn, button };

@@ -90,7 +90,7 @@ window.MOCK_PLAY = function (x) {
   const stateOf = l => l.tale.state || (l.tale.state = AI().init(taleOf(l.room.script_id).script));
   /* 追蹤項目、數值與故事資訊（js/engine/tracks.js），跟著這一次故事走。bookOf 只含這個座位看得到的內容 */
   const TR = () => window.MeerorEngine.tracks, ledgerOf = l => l.tale.ledger || (l.tale.ledger = (x => TR().init(x, x.tracks, x.infos))(taleOf(l.room.script_id).script));
-  const bookOf = l => { const seat = seatOf(l), name = s => s === seat ? '你' : (l.room.seats[s] || {}).name || roleOf(l.room.script_id, s); return TR().view({ script: taleOf(l.room.script_id).script, state: stateOf(l), ledger: ledgerOf(l) }, { seats: seat ? [seat] : [], author: (work(l.room.script_id) || {}).creator_user_id === 'me', history: (l.tale.history || []).slice().reverse(), names: { A: name('A'), B: name('B') } }); };
+  const bookOf = l => { const seat = seatOf(l), name = s => s === seat ? '你' : (l.room.seats[s] || {}).name || roleOf(l.room.script_id, s); return TR().view({ script: taleOf(l.room.script_id).script, state: stateOf(l), ledger: ledgerOf(l) }, { seats: seat ? [seat] : [], history: (l.tale.history || []).slice().reverse(), names: { A: name('A'), B: name('B') } }); };
   /* 這次故事目前的背景：tale.scene 是背景庫上一次的結果，帶回去就會得到同一張圖 */
   /* scene 是共同的背景；兩人分開時，第二位玩家那邊另外存在 scene_b，會合就拿掉 */
   const SCN = () => window.Api.scenes, sceneNow = l => seatOf(l) === 'B' && l.tale.scene_b || l.tale.scene, sceneOf = l => sceneNow(l) ? { ...sceneNow(l).need, prev: sceneNow(l) } : (nowOf(l) || taleOf(l.room.script_id)).scene || taleOf(l.room.script_id).scene;

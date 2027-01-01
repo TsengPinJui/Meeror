@@ -44,7 +44,7 @@
       const row = await store.get('scripts', sid); if (!row) no('找不到這部劇本', 404); const s = { id: sid, owner_id: row.owner_id, status: row.status, parent_id: row.parent_id, parent_title: row.parent_title, canon: row.canon, source_id: row.source_id, created_at: row.created_at, updated_at: row.updated_at };
       for (const m of MULTI) { const r = m === 'basic' ? row : await store.get(S.MODULES[m].table, sid); s[m] = Object.assign(S.blank(m), r ? Object.fromEntries(Object.keys(S.MODULES[m].fields).filter(k => r[k] != null).map(k => [k, r[k]])) : {}); }
       s.characters = (await store.find('script_characters', { script_id: sid })).sort((a, b) => a.pos - b.pos).map(c => Object.assign({ id: c.id }, S.blank('characters'), Object.fromEntries(Object.keys(S.MODULES.characters.fields).filter(k => c[k] != null).map(k => [k, c[k]]))));
-      const rows = async t => (await store.find(t, { script_id: sid })).sort((a, b) => a.pos - b.pos); s.tracks = await rows('state_definitions'); s.infos = await rows('script_information');   // 追蹤項目與作者寫的故事資訊，和劇本一起鎖定
+      const rows = async t => (await store.find(t, { script_id: sid })).sort((a, b) => a.pos - b.pos); s.tracks = (await rows('state_definitions')).map(x => x.visibility === 'author' ? { ...x, visibility: 'ai' } : x); s.infos = await rows('script_information');   // 追蹤項目與作者寫的故事資訊，和劇本一起鎖定
       return s;
     }
     const own = async (u, sid) => { const s = await load(sid); if (s.owner_id !== u) no('只有作者可以查看或修改這部劇本', 403); return s; };
@@ -89,7 +89,7 @@
       return { background, id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
         players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen: need.filter(x => cur.some(d => d.seat === x)),
         rounds: rounds.map(r => ({ round: r.round, beats: r.beats, choices: r.choices, sides: sides(r), scene: r.scene, moves: (r.dice || {}).moves || [], params: r.params, decisions: dec.filter(d => d.round === r.round && (shown(d) || st.status !== 'playing')).map(d => ({ seat: d.seat, kind: d.kind, text: d.text })) })),
-        state: T.view(state, solo), book: TR.view({ script: s, state, ledger }, { seats: mine, author: s.owner_id === u, history, names: Object.fromEntries(players.map(p => [p.seat, p.user_id === u && mine.length === 1 ? '你' : S.shortName(p.name)])) }),
+        state: T.view(state, solo), book: TR.view({ script: s, state, ledger }, { seats: mine, history, names: Object.fromEntries(players.map(p => [p.seat, p.user_id === u && mine.length === 1 ? '你' : S.shortName(p.name)])) }),
         ending: state.ending_state.reached ? { type: state.ending_state.type, name: state.ending_state.name, reason: state.ending_state.reason } : null };
     }
     /* 這一次故事的追蹤項目與故事資訊 */
