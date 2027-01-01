@@ -42,11 +42,12 @@ window.MEEROR_STORIES = function (C) {
     const l = c.stories || [], at = c.meta.closing_at, un = l.filter(x => x.status !== 'waiting' && (!x.record_id || x.stale));
     return at ? `<div class="skclose" role="status"><p><b>${c.meta.gone ? '對方已註銷帳號' : c.meta.left_by === 'me' ? '你已退出' : esc(c.meta.name) + '已退出'}，聊天室還有 ${left(at)}關閉</b><span>關閉後，聊天內容和沒保存的故事都會刪除。${un.length ? `還有 ${un.length} 個故事沒保存。` : l.length ? '故事都保存好了。' : ''}</span></p>${un.length ? '<button class="btn sm" data-a="skAll">全部保存</button>' : ''}</div>` : '';
   };
-  /* 標題下面那一行（js/chat-bar.js）中間的故事：優先放進行中的。只有一個時點了直接打開，有好幾個時先列出來 */
+  /* 標題下面那一行（js/chat-bar.js）中間的故事：先放最近玩、還在進行的，再來是等人加入的，都結束了就放最近結束的（清單本來就照時間排，等人加入的在最前面）。
+     +幾個只算其他進行中的：等人加入的還沒開始，結束的點開才看得到。還有別的故事時有小箭頭，點了列出全部；只有一個時直接打開 */
   const okay = x => x.record_id && !x.stale;
   const chip = c => {
-    const l = c.stories || [], x = l.find(y => y.status === 'playing') || l[0], n = l.length; if (!x) return '';
-    return `<button ${n > 1 ? 'data-a="skList" aria-haspopup="dialog"' : `data-a="skItem" data-v="${esc(x.id)}"`} aria-label="${esc(x.title)}，${esc(state(x))}${okay(x) ? '，已保存' : ''}${n > 1 ? `。看這個聊天室的 ${n} 個故事` : ''}"><span><span class="th">${img(coverUrl(scriptById(x.script_id)), '')}${n > 1 ? `<em>+${n - 1}</em>` : ''}</span><span class="cb-t"><b>${esc(x.title)}</b><small>${esc(state(x))}${okay(x) ? `<i class="skok">${ic('starf')}</i>` : ''}</small></span></span></button>`;
+    const l = c.stories || [], x = l.find(y => y.status === 'playing') || l[0], n = l.length; if (!x) return ''; const more = l.filter(y => y !== x && y.status === 'playing').length;
+    return `<button ${n > 1 ? 'data-a="skList" aria-haspopup="dialog"' : `data-a="skItem" data-v="${esc(x.id)}"`} aria-label="${esc(x.title)}，${esc(state(x))}${okay(x) ? '，已保存' : ''}${more ? `。另外還有 ${more} 個進行中` : ''}${n > 1 ? `。看這個聊天室的全部 ${n} 個故事` : ''}"><span><span class="th">${img(coverUrl(scriptById(x.script_id)), '')}${more ? `<em>+${more}</em>` : ''}</span><span class="cb-t"><b>${esc(x.title)}</b><small>${esc(state(x))}${okay(x) ? `<i class="skok">${ic('starf')}</i>` : ''}</small></span>${n > 1 ? ic('down') : ''}</span></button>`;
   };
   A.skList = () => sheet({ k: 'skList' });
   SHEETS.skList = () => `<h3>這個聊天室的故事</h3><div class="stack" style="margin-top:10px">${((V.chat || {}).stories || []).map(x => `<button class="srow" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><span class="small mute">${esc(state(x))}${okay(x) ? '・已保存' : ''}</span></span>${ic('chev')}</button>`).join('')}</div>`;
