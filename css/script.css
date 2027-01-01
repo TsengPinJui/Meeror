@@ -3,7 +3,7 @@
 .tale{--ink2:#c6c8ce}
 .tale .subtop>b,.tale .rtop>b,.tale .rvt,.tale .dhead h1,.tale .read h1,.tale .skread h1,.tale .skend h2,.tale .skmine h2,.tale .read h2,.tale .rcard .rh{font-family:var(--serif);font-weight:500;font-synthesis:none;letter-spacing:.02em}
 .tale .subtop>b,.tale .rtop>b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tale .sec h2,.tale .skmine h2,.tale .pmh{font-size:19px}
+.tale .sec h2,.tale .skmine h2{font-size:19px}
 /* 不用藍紫色 */
 .tale .read h2{color:#fff;font-size:19px}.tale .rbars em{background:var(--paper)}.tale .rbars i{background:rgba(255,255,255,.14)}
 .tale .chain button{color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.4)}
@@ -33,11 +33,8 @@
 
 /* 房間大廳與等待 */
 .rfind{margin:14px 0 4px}.rfind .rsearch{margin:0}.rfind .btn{padding:0 14px;font-size:15px}
-.tale .wcover{aspect-ratio:16/10}.tale .wcover h1 small{display:block;margin-top:4px;font:400 13px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;letter-spacing:0;color:var(--ink2)}
-button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.wnote{text-align:center}
 /* 劇本匹配 */
-.tale .pmc{gap:8px;padding:14px 0}.tale .prec{padding:8px 0}.prec div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}.prec b{font-size:15px}
-.pmgot h3{margin:12px 0 0}.pmgot{margin-bottom:12px}.pmgot+.prec+.pparts{margin-top:8px}.onerow{margin:0 -20px}.onerow .chips{flex-wrap:nowrap;overflow-x:auto;padding:0 20px;scrollbar-width:none}.onerow .chip{flex:none}.onerow>p{padding:0 20px}
+.tale .prec{padding:8px 0}.prec div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}.prec b{font-size:15px}
 /* 房間：投票的比例條不能吃到選項文字的內距 */
 .vote .choice{padding:12px;margin-top:8px;border:1px solid rgba(255,255,255,.2);border-radius:4px}.vote .choice>span{padding-left:0}.vote .choice .bar{padding:0;position:absolute}.vote .choice.on{width:100%;margin-inline:0;padding-inline:12px;border-color:var(--paper)}
 .rdev summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.sstate li{padding:7px 0;font-size:15px}
@@ -75,15 +72,11 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 .frface{flex:none;padding:0;border-radius:50%;line-height:0;transition:transform .15s}.frface:active{transform:scale(.94)}.frrow .frface{box-shadow:0 0 0 2px rgba(255,255,255,.34)}.frrow .btn[disabled]{opacity:.72}
 .tale .sum .rcard+.rcard{margin-top:0;border-top:0}
 /* 等待畫面的邀請名單；結算頁收合的回顧與補充評價 */
-.wask .pmh{margin:10px 0 2px}.wask .srow .ract{font-size:14px;color:var(--ink2)}.tale .swrow{border-top:1px solid var(--dline)}
+.tale .swrow{border-top:1px solid var(--dline)}
 .sumfold{margin-top:22px;border-top:1px solid var(--dline)}.tale .sumfold .enode{border-width:0 0 1px;border-radius:0;padding:0;background:none}.sumfold summary small{margin-left:8px;font-weight:400;color:var(--ink2)}.sumfold summary svg{margin-left:auto}.sumfold .talkq li:first-child{border-top:0}.sumfold .talkq li:last-child{border-bottom:0}
 .ratemore summary{display:flex;align-items:center;min-height:44px;cursor:pointer;list-style:none;color:var(--ink2);font-size:15px}.ratemore summary::-webkit-details-marker{display:none}.ratemore summary svg{width:18px;height:18px;margin-left:6px}.ratemore[open] summary svg{transform:rotate(180deg)}
 /* 房間的自訂行動與等待 AI 寫下一輪（js/play.js） */
 .room .rown{margin:14px 22px 16px}.room .rset{margin:18px 22px 0}.room .stthink{font-family:var(--serif);font-size:calc(17px*var(--rs,1));color:#dfe0e4;text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 14px rgba(0,0,0,.55)}.beating .rown{pointer-events:none}
-.tale .wask.enode{border-width:1px 0 0;border-radius:0;padding:0;background:none}.sum .skbox{padding:0;border:0;background:none}
-.onerow+.swrow{margin-top:12px}
+.sum .skbox{padding:0;border:0;background:none}
 .sum .rcard+.sumfold{margin-top:0;border-top:0}
 /* 劇本匹配：選到的劇本的小封面 */
-.pmcov{display:flex;align-items:center;gap:12px;height:72px;margin-top:14px;overflow:hidden}.pmcov .th{flex:none;width:115px;height:72px;border-radius:4px;overflow:hidden}.pmcov .th img{display:block;width:100%;height:100%;object-fit:cover}.pmcov .grow{min-width:0}.pmcov b,.pmcov .small{display:block}.pmcov b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
-.pmcov.in{animation:pmcov .24s ease-out}.pmcov.swap>*{animation:pmcovs .2s ease-out}
-@keyframes pmcov{from{height:0;margin-top:0;opacity:0}}@keyframes pmcovs{from{opacity:0}}

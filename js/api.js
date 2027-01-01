@@ -11,7 +11,7 @@
  *                          { type:'invite', invite_id, status, room_id }
  *   friends              → { type:'accepted'|'received', user_id, name }               （被略過時不推播）
  *   lobby:<roomId>       → { type:'joined'|'confirmed'|'start', room }          （等待畫面）
- *   broadcasts           → { type:'change' }｜{ type:'joined', room_id, name, title }   （招募廣播有變動；joined 只推給房主）
+ *   broadcasts           → { type:'change' }｜{ type:'joined', room_id, name, title }   （招募廣播有變動；joined 只推給房主，cast 表示是看到招募廣播加入的）
  *   room:<roomId>        → { type:'vote', vote }                                （發起、票數、結束）
  *                          { type:'comment', channel, from, by, text }
  *                          { type:'player-left', seat, name, role }
@@ -134,7 +134,7 @@
       broadcasts: () => req('GET', '/broadcasts'),                                                            // [{ id, kind: open｜mine｜ready, room_id, host, mate, script, role, visibility, ends_at }]
       join: id => req('POST', '/rooms/' + id + '/join'),                                                      // 滿 2 人後拒絕。私人房間只有在招募廣播期間才能直接加入
       setVisibility: (id, visibility) => req('PUT', '/rooms/' + id + '/visibility', { visibility }),             // 開始前由房主切換：public｜private
-      confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 人在等待畫面時為 true，離開時為 false；連線中斷時伺服器也要改回 false。兩人都是 true 才開始
+      confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 按「準備」時為 true，離開等待畫面時為 false；連線中斷時伺服器也要改回 false。兩人都是 true 才開始
       quit: id => req('POST', '/rooms/' + id + '/quit'),
       enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事
@@ -168,8 +168,9 @@
       ratePlayer: (sessionId, stars) => req('PUT', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner-rating', { stars }),   // 1–5，只有一起玩到結束的人
       candidates: c => req('POST', '/playmatch/candidates', c),                                                // { scope: one｜many｜any, ids }
       profile: (userId, scriptId) => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '?script=' + encodeURIComponent(scriptId || '')),   // 只含公開資料
-      auto: (c, skip) => req('POST', '/playmatch/auto', { ...c, skip }), cancel: () => req('DELETE', '/playmatch/auto'),
-      propose: (userId, scriptId, confirmed, twin) => req('POST', '/playmatch/proposals', { userId, scriptId, confirmed, twin: !!twin })
+      auto: c => req('POST', '/playmatch/auto', c),   // 只配對也正在找人的玩家，找到就開好房間直接開始：{ status: found｜none｜cancelled, player, room }。room.status 是 playing，兩人的 twin 都是 false
+       cancel: () => req('DELETE', '/playmatch/auto'),
+      propose: (userId, scriptId) => req('POST', '/playmatch/proposals', { userId, scriptId })                // 推薦玩家：建立私人房間並邀請。對方答應後，兩人各自 confirm 才開始
     },
     reviews: {
       list: (id, sort) => req('GET', '/scripts/' + encodeURIComponent(id) + '/reviews?sort=' + (sort || 'new')),   // { script, summary, mine, items, can_review }
