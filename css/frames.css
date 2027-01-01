@@ -23,3 +23,9 @@
 @container (max-height:330px){.mrow.framed .mbio{-webkit-line-clamp:1}}
 @container (max-height:285px){.mrow.framed .mbio{display:none}}
 .pic.framed .kmore{top:68px;right:auto;left:16px;align-items:flex-start;justify-content:flex-start}.mone .pic.framed .kmore{left:64px}
+/* 矮螢幕：框佔掉上下空間，收緊行距；還是放不下就少一列，不讓框切到標籤 */
+@container (max-height:246px){.mrow.framed .mis{max-height:28px}}
+@container (max-height:222px){.mrow.framed .mr-in{gap:2px;padding:30px 18px 13px 12px}}
+@container (max-height:200px){.mrow.framed .mis{display:none}}
+@container (max-height:170px){.mrow.framed .mcs{display:none}}
+.mrow.framed .mtags{flex:none}
