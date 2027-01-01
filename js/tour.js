@@ -13,7 +13,7 @@ window.MEEROR_TOUR = function (C) {
     ['match', '.acts3', '遇見合得來的人', '一次看一位。先看對方的卡片和符合幾個條件，再用這三個按鍵選擇。選錯可以從照片右上角反悔，也可以換一組人。上方還有精選、喜歡我和探索。'],
     ['persona', '.holo', 'Persona 和 Twin', 'Persona 是 AI 對你的理解，記錄你的個性、喜好和相處方式。Twin 是依照它建立的 AI 分身，說話像你，但一定會標示自己是 AI。', 'overview'],
     ['persona', '.pswcard', 'Persona 只給 AI 用', '這段由 AI 整理，全文只有你看得到，不能直接修改。想補充時，點對話框圖示去和 Twin 聊聊，或匯入更多資料。', 'overview'],
-    ['persona', '.pdesc.row', '匯入你的人格', '把提示詞交給 ChatGPT、Gemini 或 Claude，再貼回它的回答。要留下哪些內容由你決定。', 'overview'],
+    ['persona', '.pdesc.row', '匯入你的人格', `把提示詞交給 ${window.MeerorEngine.importer.AIS}，再貼回它的回答。要留下哪些內容由你決定。`, 'overview'],
     ['persona', '.frow', '個人資料', '年齡、背景和相處風格都在「資料與權限」。全部自願填寫，每項下方會寫出目前用在哪裡。', 'detail'],
     ['persona', '.legend', '隱私權限', '每一項都能設為公開、僅 Twin 可用或完全私人。一開始只公開最基本的資料，隨時可以改。', 'detail'],
     ['persona', '#pt-card', '換你打開看看', '點亮起來的「卡片編輯」，看看別人眼中的你。', 'overview', { tap: 'card', label: '打開卡片編輯' }],

@@ -353,5 +353,5 @@ window.MEEROR_STUDIO = function (C) {
   /* 刪除還沒公開的作品時，引擎裡的設定和試玩紀錄一起刪除 */
   const removeWork = id => X.remove(id);
   const playing = () => AS && AS.st.status === 'playing' ? { genres: scriptById(AS.st.script_id).genres } : null;   // 背景音樂用
-  return { ready: () => !known || ai.ai.ready, refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, sceneNow };
+  return { ready: () => !known || ai.ai.ready, refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, title: () => AS ? AS.st.title : '', sceneNow };
 };

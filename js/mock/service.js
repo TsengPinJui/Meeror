@@ -6,7 +6,7 @@
  * 接上真實後端後可整個刪除。
  * ===================================================================== */
 window.MockApi = (function () {
-  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day;
+  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints;
   const KEY = 'meeror.mockdb.v1';
   const clone = o => JSON.parse(JSON.stringify(o));
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -487,7 +487,7 @@ window.MockApi = (function () {
   function emptied(old) {
     const d = fresh(), self = clone(D.chats.find(x => x.type === 'twin-self')); d.persona = { gender: '', descPriv: 'twin', desc: '', traits: [], fields: d.persona.fields.map(f => Object.assign(f, { value: '' })) };
     return Object.assign(d, { user: Object.assign({}, old.user, { isNew: false }), profile: R.blankProfile(old.user.name), ideal: fillIdeal({ conditions: [] }), works: d.works.filter(w => w.creator_user_id !== 'me'), progress: {}, favs: [], demoFavs: [], likesIn: [], chats: [Object.assign(self, { msgs: [], unread: 0 })],
-      onboarding: { persona: '', stories: '', tour: 'done', twin: 'done' }, blocked: old.blocked, reports: old.reports, gone: old.gone, cleared: true });
+      onboarding: { persona: '', stories: '', tour: 'done', twin: 'done' }, hints: old.hints, blocked: old.blocked, reports: old.reports, gone: old.gone, cleared: true });
   }
   /* 示範動態與通知：清空內容後不再出現，提到已註銷的人的也拿掉 */
   const demo = l => db.cleared ? [] : clone(l).filter(x => !(db.gone || []).some(id => { const p = D.candidates.concat(D.players).find(o => o.id === id); return p && JSON.stringify(x).includes(p.name); }));
@@ -497,10 +497,15 @@ window.MockApi = (function () {
   function chatPreview(c) { const m = rowsOf(c).pop(); return !m && c.flower ? c.flower.by === 'me' ? '你送了花，可以先傳訊息' : '送了一朵花給你' : m ? (c.type === 'group' && m.sender_id !== 'me' ? nameOf(m.sender_id) + '：' : '') + R.preview(m, m.type === 'invite' && (work(m.content.script) || {}).title) : ''; }
   const sensitive = /見面|地址|住哪|電話|承諾|答應|交往|在一起|錢|借/;
 
+  function hints() {
+    db.hints = HINT.clean(db.hints || HINT.fresh(DAY.shift(DAY.today(), -HINT.RULES.start)), DAY.today()); const c = !db.hints.done.twin && db.chats.find(x => x.type === 'twin-self');
+    if (c && db.messages.some(m => m.room_id === c.id && m.sender_id === 'me' && !m.by_twin)) db.hints = HINT.mark(db.hints, 'twin', 'done', '', DAY.today()); return db.hints;
+  }
+
   const api = {
     auth: {
       async login({ email }) { await wait(); const back = db.user && db.user.email === email; if (!back) db.user = { name: R.fitName(email.split('@')[0]) || '旅人', email }; if (!back && !db.profile.own) db.profile.nickname = R.blankProfile(db.user.name).nickname; save(); return { user: db.user, token: 'mock' }; },
-      async signup({ name, email }) { await wait(); if (R.nameErr(name)) throw R.bad(R.nameErr(name)); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.profile = R.blankProfile(db.user.name); db.chats.forEach(split); seedFlowers(); db.onboarding = { persona: '', stories: '' }; save(); return { user: db.user, token: 'mock' }; },
+      async signup({ name, email }) { await wait(); if (R.nameErr(name)) throw R.bad(R.nameErr(name)); db = fresh(); await clearPics(); db.user = { name: name || '旅人', email, isNew: true }; db.profile = R.blankProfile(db.user.name); db.chats.forEach(split); seedFlowers(); db.onboarding = { persona: '', stories: '' }; db.hints = HINT.fresh(DAY.today()); save(); return { user: db.user, token: 'mock' }; },
       async oauth() { return { unavailable: true }; },        // 原型沒有串接第三方登入
       async forgot() { await wait(); return { ok: true }; },   // 不會寄信
       async logout() { db.user = null; save(); },
@@ -532,7 +537,7 @@ window.MockApi = (function () {
         const desc = `我住在${v('city') || '台灣'}，平常喜歡${v('interests') || '探索新事物'}。${v('mbti') ? '朋友說我很有 ' + v('mbti') + ' 的味道：' : ''}理性、好奇，也重視深度交流。比起熱鬧的場合，我更喜歡和少數人慢慢聊，一起把一段故事走完。`;
         return { desc, traits: db.persona.traits };
       },
-      async importParse(text) { await wait(900); return clone(D.importResult); },   // 原始文字不保存
+      async importParse(text) { await wait(600); return IMP.parse(text); },   // 原始文字不保存
       /* Twin 可以對別人說的 Persona：只有公開的欄位 */
       async publicView() {
         await wait(150);
@@ -580,6 +585,12 @@ window.MockApi = (function () {
       /* 舊版本機資料沒有這筆紀錄：曾跳過故事喜好的人補上提醒，其餘不提醒 */
       async get() { return clone(db.onboarding || (db.interests && db.interests.skipped ? { persona: 'done', stories: 'skipped' } : null)); },
       async save(d) { db.onboarding = clone(d); save(); return true; }
+    },
+    /* 小提示的紀錄。第一次讀取時建立：舊帳號從昨天起算，今天就可以出現；已經和 Twin 說過話的人不再提示 */
+    hints: {
+      async get() { return clone(hints()); },
+      async mark(id, event, spot) { db.hints = HINT.mark(hints(), id, event, spot, DAY.today()); save(); return clone(db.hints); },
+      async set(on) { db.hints = HINT.turn(hints(), !!on, DAY.today()); save(); return clone(db.hints); }
     },
     home: { async feed() { return demo(D.feed); }, async notifications() { closeDue(); return friends.received().concat(db.chats.filter(c => c.closing_at && !(db.blocked || []).includes(c.userId)).map(c => { const n = shelfRows().filter(x => x.room_id === c.id).length; return { t: `和${c.name}的聊天室還有 ${T.leftText(c.closing_at)}關閉${n ? `，裡面有 ${n} 個暫存的故事` : ''}`, time: '關閉前可以保存或下載', chat: c.id }; }), demo(D.notifications)); }, 
       /* 還沒玩完的私人故事，最近玩的在前面，round 是目前第幾輪。輪數沒有上限，不提供總數 */
