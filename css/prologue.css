@@ -1,0 +1,31 @@
+/* 等待時先看的劇本背景與前情提要（js/prologue-view.js）：等待畫面、劇本房間、AI 故事與手冊共用 */
+.prs section+section{margin-top:26px}.prs h2{margin:0 0 6px;font:500 calc(20px*var(--rs,1))/1.5 var(--serif);font-synthesis:none;letter-spacing:.03em;color:#fff}
+.prs h3{margin:14px 0 2px;font-size:calc(14px*var(--rs,1));font-weight:500;color:#c9ced8}.prs h3 small{margin-left:10px;font-size:1em;font-weight:400}
+:is(.prs,.asbeats .prs) :is(p,li){font-family:inherit;font-weight:400;font-size:calc(17px*var(--rs,1));line-height:calc(1.85*var(--rl,1));letter-spacing:0;color:#f0f0f2;line-break:strict;overflow-wrap:anywhere;text-wrap:pretty}
+:is(.prs,.asbeats .prs) p+p{margin-top:8px}:is(.prs,.asbeats .prs) .era{font-size:calc(15px*var(--rs,1));color:#c9ced8}
+.prs ul{margin:0;padding:0;list-style:none}.prs li{position:relative;padding-left:16px}.prs li+li{margin-top:6px}.prs li::before{content:"";position:absolute;left:2px;top:calc(.925em*var(--rl,1) - 2px);width:5px;height:5px;border-radius:50%;background:var(--ac,#c9ced8)}
+.prs :is(.who,.did) li{padding-left:0}.prs :is(.who,.did) li::before{display:none}.prs :is(.who,.did) b{margin-right:10px;font-weight:700;color:#fff}.prs .did b{font-weight:500;color:#c9ced8}
+.prs .prnone{color:#d2d6e0}
+
+/* ---------- 找玩伴與等同伴：文字自己捲動，兩道光、狀態和按鍵固定在下面 ---------- */
+.prol.reads{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:44px;text-shadow:var(--sh);-webkit-mask-image:linear-gradient(#000 calc(100% - 48px),transparent);mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}.prol.reads::-webkit-scrollbar{display:none}
+.prol.reads:focus-visible{outline:2px solid #bcd9ff;outline-offset:-4px;border-radius:8px}.prol .prs{margin-top:26px}.prol.reads .prs p{margin-top:0;text-shadow:inherit}.prol.reads .prs p+p{margin-top:8px}
+.prol.reads+.lights{flex:0 0 166px;min-height:0}@container (max-height:640px){.prol.reads+.lights{flex-basis:148px}}
+#app:has(.prol.reads) #scape::after{background:linear-gradient(180deg,rgba(8,9,13,.74) 0,rgba(8,9,13,.68) 52%,rgba(8,9,13,.44) 74%,rgba(8,9,13,.9))}
+#app:has(.going .prol.reads) #scape::after{background:linear-gradient(180deg,rgba(8,9,13,.66) 0,rgba(8,9,13,.42) 30%,rgba(8,9,13,.12) 48%,rgba(8,9,13,.42) 74%,rgba(8,9,13,.86))}
+@media (prefers-reduced-motion:no-preference){
+/* 背景要馬上看得到，所以標題下面的簡介也不再一句一句慢慢出現 */
+.fresh .prol.reads span{animation-duration:.5s;animation-delay:calc(var(--n)*.1s)}
+.finding .prol.reads+.lights .orb.me{animation-name:wanderlow}@keyframes wanderlow{0%,100%{transform:none}25%{transform:translate(26cqw,-16px)}50%{transform:translate(50cqw,4px)}75%{transform:translate(20cqw,22px)}}
+}
+
+/* ---------- 故事裡 ---------- */
+.story .prs{margin-top:14px}.story .prs.back{margin:0 0 20px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,.2)}.asbody>.prs{padding:18px 20px 0;text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 14px rgba(0,0,0,.55)}
+.prfold>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;list-style:none;font-size:15px;color:#d2d6e0}.prfold>summary::-webkit-details-marker{display:none}.prfold>summary svg{width:18px;height:18px;margin-left:6px}.prfold[open]>summary svg{transform:rotate(180deg)}
+.prfold .prs{margin:2px 0 18px;padding-left:14px;border-bottom:0;border-left:2px solid var(--ac,rgba(255,255,255,.4))}.prfold .prs :is(p,li){font-size:calc(16px*var(--rs,1))}.prfold .prs h2{font-size:calc(17px*var(--rs,1))}.prfold .prs.back h2{display:none}
+.room .prfold>summary,.asbody>.prfold>summary{text-shadow:0 1px 2px rgba(0,0,0,.6)}.asbody>.prfold{margin:6px 20px 0}
+/* 最下面的狀態：看到哪裡都在，不蓋住最後一行 */
+.goslot:has(.prbar){bottom:calc(10px + env(safe-area-inset-bottom));margin-top:20px}.prbar{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:8px 16px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(18,20,28,.94);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45)}.room .prbar{margin:0 22px}
+.prbar>:is(p,div){flex:1 1 0;min-width:0;overflow-wrap:anywhere}.prbar .stthink,.room .prbar .stthink{padding:6px 0;text-shadow:none}.prbar .btn{flex:none;min-height:44px;min-width:88px}.prbar b{font-size:17px}.prbar #pr-left{display:block;font-size:14px;color:#dfe0e4;font-variant-numeric:tabular-nums}.prbar #pr-left.low{color:#ffb0a2}.prbar #pr-left:empty{display:none}
+.prbar.rdy{border-color:rgba(241,238,232,.6)}
+#app:has(.prbar)>.beathint{bottom:calc(84px + env(safe-area-inset-bottom))}

@@ -2044,6 +2044,7 @@ A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pre
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
 const PC = { LOGO, CN, duo, duoMe, READ, readBtn, TIPS, qm, H, FEEL, MUSIC, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+PC.PRO = window.MEEROR_PROLOGUE(PC);   // 等待時先看的劇本背景與前情提要（js/prologue-view.js）
 PC.LED = window.MEEROR_LEDGER(PC);   // 遊玩中的狀態、資訊、筆記與紀錄（js/ledger.js）
 PC.TURN = window.MEEROR_TURN(PC);   // 「行動」鍵，以及同伴離開、回來、角色死亡時的提示（js/turn-view.js）
 const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;

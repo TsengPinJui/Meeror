@@ -53,7 +53,7 @@ window.MEEROR_LEDGER = function (C) {
   }
   function infoTab(s) {
     const all = s.book.info.filter(seen(s)), cats = [...new Map(all.map(i => [i.cat, i.cat_label]))]; if (L.icat && !cats.some(c => c[0] === L.icat)) L.icat = ''; const f = s.state.facts;
-    return `${all.length > 5 || L.q ? `<div class="rsearch">${ic('search')}<input class="inp" type="search" enterkeyhint="search" maxlength="20" value="${esc(L.q)}" placeholder="搜尋人物、地點或線索" aria-label="搜尋資訊" data-i="ldFind"></div>` : ''}${chips('ldICat', [['', '全部'], ...cats], L.icat)}<div id="ld-info">${infoRows(s)}</div>${veil(s, s.book.info)}
+    return `${s.about ? C.PRO.fold('about|' + s.id, '劇本背景', s.about()) : ''}${all.length > 5 || L.q ? `<div class="rsearch">${ic('search')}<input class="inp" type="search" enterkeyhint="search" maxlength="20" value="${esc(L.q)}" placeholder="搜尋人物、地點或線索" aria-label="搜尋資訊" data-i="ldFind"></div>` : ''}${chips('ldICat', [['', '全部'], ...cats], L.icat)}<div id="ld-info">${infoRows(s)}</div>${veil(s, s.book.info)}
       ${f.length && !L.icat ? `<section><h4>目前已知的事</h4>${f.map(x => plain(x.key, x.value)).join('')}</section>` : ''}${s.book.locked ? `<p class="ldlock">${ic('lock')}還有 ${s.book.locked} 則資訊沒有解鎖</p>` : ''}`;
   }
 

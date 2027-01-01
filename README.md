@@ -49,6 +49,7 @@ js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與�
 js/stories.js          我的故事、閱讀頁、故事分享、聊天室的暫存故事與關閉倒數；樣式在 css/stories.css
 js/engine/library.js  劇本庫「優先顯示」的排序，以及個人卡片推薦劇本的上限；瀏覽器與伺服器共用
 js/engine/turns.js    雙人故事的輪次：三輪逾時、回來、自己繼續、角色死亡，房間與伺服器共用
+js/engine/prologue.js 等待時可以放哪些文字：劇本背景只取公開介紹的欄位，前情提要只用自己看過的內容
 js/engine/mates.js    一起玩完幾場才能看同伴的個人卡片：場數（GAMES）與怎麼算一場，瀏覽器與伺服器共用
 js/engine/stories.js   故事紀錄的規則：全文、分享時遮蔽、下載文字、72 小時期限，瀏覽器與伺服器共用
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
@@ -67,6 +68,7 @@ test/                 引擎與伺服器的測試
 js/play.js            劇本房間、劇本匹配與推薦玩家的畫面與流程，由 app.js 啟動
 js/turn-view.js       每一輪的「行動」鍵，以及同伴離開、回來、角色死亡時的提示，房間和 AI 故事共用；樣式在 css/turns.css
 js/scape.js           選劇本、找玩伴、等同伴共用的全螢幕場景與兩道光；樣式在 css/scape.css
+js/prologue-view.js  等待時先看的劇本背景與前情提要：等同伴、等第一輪、接續故事與手冊共用；樣式在 css/prologue.css
 js/scene-view.js      劇本背景的亮度、色調、霧氣與模糊
 admin/                背景素材後台，只給管理者用的獨立頁面，App 不載入。公開的網站不要放這個資料夾，由伺服器在 /admin/ 提供
 js/cast.js            招募廣播：發送，以及首頁、劇本庫、聊天列表頂端的跑馬燈；樣式在 css/cast.css
@@ -132,12 +134,12 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | reviews.list / submit / remove | GET /scripts/:id/reviews、PUT / DELETE /scripts/:id/reviews/mine | 回傳 `{ summary, mine, items, can_review }`；**資格必須由後端以完成紀錄檢查**。每人每部作品一則有效評價，更新時保留 `history` |
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
 | scripts.viewed | POST /me/script-views | 打開劇本介紹時記一筆，內容 `{ script_id }`，只用於本人的推算 |
-| scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件 |
+| scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件。等同伴與等第一輪時也會先讀，給玩家看劇本背景；讀不到時照原本的畫面走 |
 | scenes.resolve | POST /scenes/resolve | 傳場景需求，回傳背景與 `scene_asset_id`、`asset_uri`、`aspect_ratio`、`match_score` |
 | （後台專用，App 不呼叫） | /admin/scenes/… | 背景素材後台，完整路徑見 `admin/engine.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb` |
 | rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入。同伴到了以後，兩人各按一次「準備」（confirm）才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
-| rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。私人房間必須拒絕觀戰 |
+| rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。`sync` 是有人進入這一輪，這時才開始倒數。私人房間必須拒絕觀戰 |
 | rooms.choose | POST /rooms/:id/choice | `{ nodeId, index }` 選自己那三個 AI 選項，或 `{ nodeId, text }` 自訂行動（200 字內）。回傳 `{ mine, others, rule }`，同伴的處境 `facing`、選擇 `t` 與那邊的劇情 `lines` 到這時才給；`auto` 表示沒有回應、由 AI 代選。選完之前伺服器不能把同伴的處境與選項交給對方 |
 | rooms.advance | POST /rooms/:id/advance | 由 AI 寫下一輪，一次寫出兩邊，回傳這位玩家看得到的部分 `{ id, round, scene, lines, facing, choices, asking, end, state }`。觀戰者另外拿到 `groups`（兩位玩家各自的處境與選項）。同時呼叫只能寫一次；失敗時選擇要保留，可以再呼叫 |
 | rooms.ai | GET /status | AI 是否可用。不可用時畫面說明原因，不開始故事 |
@@ -233,6 +235,11 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 房主離開：等待中會關閉房間；公開房間開始後，玩家離開就不能再回來。玩家斷線與主動離開還沒有區分。
 - 思考時間：作者可選 30、60、90、120、180、300 秒。延長以每輪每位玩家各一次計算。單人劇本與同一台裝置輪流玩沒有強制的倒數。
 - 送出行動（使用者 2027-01-01 確認）：選項與自訂行動都要按「行動」才送出。點選項只是選起來，再點一次取消；開始打字就改成送出自己寫的。選起來但沒有按「行動」不算送出。
+- 等待時先看的內容（使用者 2027-01-02 提出：載入第一輪和等待夥伴期間，先載入前情提要或劇本背景）。規則在 `js/engine/prologue.js`，只整理已經有的資料，不多呼叫 AI，也不為了顯示文字多等：
+  - 新的故事看劇本背景：找玩伴、等同伴、AI 寫第一輪時都在，AI 創作的劇本與重玩也一樣。內容只取公開的劇本介紹：這個世界、會遇到的人（名稱與身分）、要記住的規則、你扮演、要做的事。不放開場與接下來的劇情、角色個性與秘密、作者的自由補充、隱藏內容、結局，也不寫另一位玩家的身分；觀戰的人看不到任何一位玩家的身分。
+  - 接續的故事看前情提要：AI 還在寫下一輪時放在最上面，內容是最近 3 輪的選擇和目前的情況。那一輪早就寫好、不用等時直接進去，前情提要收成一行。
+  - 第一輪寫好時，人還在最上面就直接開始；已經往下看的就留在原處，最下面出現「第一輪寫好了」和「開始」。房間在有人進入這一輪時才開始倒數；倒數已經在走時，同一個位置會顯示剩幾秒，時間到就直接進去。開始之後，第一輪的最上面和手冊的「資訊」都能再打開劇本背景。
+  - 暫定：還沒決定是哪一部時（多個或不限劇本），先列出最多 6 部可能會玩到的劇本簡介；用邀請碼加入沒有公開的劇本時，只寫自己扮演誰，並說明作者沒有公開背景；回顧 3 輪、往下捲超過 24 像素才算在看。
 - 逾時（使用者 2027-01-01 確認），規則在 `js/engine/turns.js`，房間與連線的 AI 故事相同：
   - 第一輪：倒數完沒有送出也沒有延長就算逾時，由 AI 替他選最保守的行動。
   - 連續第二輪：前 40 秒照常等，最後 20 秒問同伴「AI 代替選擇」或「繼續等待」；繼續等待到倒數完，一樣由 AI 選最保守的。
