@@ -89,15 +89,19 @@ window.MOCK_PLAY = function (x) {
   const mustAI = async () => { if (!(await model().ready()).ready) throw window.MeerorEngine.llm.fail('ai_unavailable'); };
   const newTale = () => ({ round: 0, due: true, state: null, rounds: [], events: [], decisions: [] }), nowOf = l => l.tale.rounds[l.tale.rounds.length - 1], choicesOf = l => l.tale.due ? [] : (nowOf(l) || {}).choices || [];
   const stateOf = l => l.tale.state || (l.tale.state = AI().init(taleOf(l.room.script_id).script));
-  const nodeOf = l => { const r = nowOf(l), e = stateOf(l).ending_state; return { id: 'r' + r.round, round: r.round, scene: r.scene, lines: r.beats.map(b => ({ who: b.who === 'narrator' ? 'host' : 'n:' + b.who, t: b.text })).concat(e.reached && e.reason ? { who: 'host', t: e.reason } : []), choices: r.choices.map(t => ({ t })), end: e.reached ? e.name : '', state: AI().view(stateOf(l)) }; };
+  /* 這次故事目前的背景：tale.scene 是背景庫上一次的結果，帶回去就會得到同一張圖 */
+  const SCN = () => window.Api.scenes, sceneOf = l => l.tale.scene ? { ...l.tale.scene.need, prev: l.tale.scene } : (nowOf(l) || taleOf(l.room.script_id)).scene || taleOf(l.room.script_id).scene;
+  const nodeOf = l => { const r = nowOf(l), e = stateOf(l).ending_state; return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), lines: r.beats.map(b => ({ who: b.who === 'narrator' ? 'host' : 'n:' + b.who, t: b.text })).concat(e.reached && e.reason ? { who: 'host', t: e.reason } : []), choices: r.choices.map(t => ({ t })), end: e.reached ? e.name : '', state: AI().view(stateOf(l)) }; };
   /* 寫下一輪。同時呼叫只會寫一次；失敗時 due 不變，選擇還在，可以再試 */
   function writeNext(l) {
     if (l.telling) return l.telling; if (!l.tale.due) return Promise.resolve(nodeOf(l));
     l.telling = (async () => {
       await mustAI(); const t = l.tale, x = taleOf(l.room.script_id), state = stateOf(l); l.abort = new AbortController();
-      const r = await AI().run(model(), { script: x.script, blueprint: x.blueprint, story: { mode: x.script.interaction.mode, round: t.round }, state, rounds: t.rounds, events: t.events, decisions: t.decisions }, l.abort.signal), n = r.round.round;
+      const r = await AI().run(model(), { script: x.script, blueprint: x.blueprint, story: { mode: x.script.interaction.mode, round: t.round }, state, rounds: t.rounds, events: t.events, decisions: t.decisions, scenes: await SCN().vocab().then(vocab => ({ vocab, now: t.scene && t.scene.need }), e => { console.warn(e.message); return null; }) }, l.abort.signal), n = r.round.round;
       if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled');   // 等 AI 的時候已經離開，選擇留著，回來再寫
-      const { beats, choices, scene } = r.round; Object.assign(t, { round: n, due: false, state: r.state, rounds: cut(t.rounds.concat({ round: n, beats, choices, scene }), AI().LIMIT.recent), events: cut(t.events.concat(r.events.map((e, i) => ({ round: n, seq: i, ...e }))), 60) });
+      const { beats, choices, scene } = r.round; try { const b = await SCN().resolve({ ...scene, prev: t.scene }); t.scene = b.session; if (SCN().note) await SCN().note({ story_id: l.session || l.room.id, script_id: l.room.script_id, round: n, result: b }); } catch (e) { console.warn('[背景庫]', e.message); }   // 挑不到背景也不影響劇情
+      if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled');
+      Object.assign(t, { round: n, due: false, state: r.state, rounds: cut(t.rounds.concat({ round: n, beats, choices, scene }), AI().LIMIT.recent), events: cut(t.events.concat(r.events.map((e, i) => ({ round: n, seq: i, ...e }))), 60) });
       l.node = 'r' + n; l.room.round = n; if (mineRooms().includes(l.room)) save(); return nodeOf(l);
     })().finally(() => { l.telling = null; });
     return l.telling;
@@ -126,7 +130,7 @@ window.MOCK_PLAY = function (x) {
       partner: mate ? { name: mate.name, hue: mate.hue, role: mate.role } : null, seats: SEATS.map(s => r.seats[s] && { seat: s, name: r.seats[s].name, role: r.seats[s].role, owner: r.seats[s].user_id === r.owner_id }),
       spectators: r.spectators || 0, round: l.tale.round || 1, state: AI().view(stateOf(l)), need: needs(l),
       /* now：目前這一輪；還在等 AI 寫的時候是 null，畫面先顯示開場，再呼叫 advance */
-      story: { roles: x.roles, partner: x.partner, questions: x.questions, now: l.tale.due ? null : nodeOf(l), intro: { id: 'r0', round: 0, scene: (nowOf(l) || x).scene || x.scene, lines: [{ who: 'host', t: x.blueprint.intro }], me: seat ? x.script.story[seat === 'A' ? 'player_a' : 'player_b'] : '' } } };
+      story: { roles: x.roles, partner: x.partner, questions: x.questions, now: l.tale.due ? null : nodeOf(l), intro: { id: 'r0', round: 0, scene: sceneOf(l), lines: [{ who: 'host', t: x.blueprint.intro }], me: seat ? x.script.story[seat === 'A' ? 'player_a' : 'player_b'] : '' } } };
   }
   /* ---------- 每輪思考時間：兩位玩家共用同一個期限，由伺服器計時 ---------- */
   const clockView = l => l.clock ? { node: l.clock.node, ends_at: l.clock.ends_at, total: l.clock.total, used: clone(l.clock.used) } : null;

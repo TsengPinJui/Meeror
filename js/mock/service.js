@@ -311,24 +311,6 @@ window.MockApi = (function () {
     }).filter(Boolean);
   }
 
-  /* ---------- 場景檢索（規格書 16.2） ---------- */
-  function resolveScene(need) {
-    let best = null, bestScore = 0;
-    D.sceneLibrary.forEach(a => {
-      let s = 0;
-      if (a.category === need.category) s += 5;
-      if (a.time_of_day === need.time_of_day) s += 2;
-      if (need.weather && a.weather === need.weather) s += 1;
-      if (a.mood === need.mood) s += 2;
-      (need.genre_tags || []).forEach(g => { if (a.genre_tags.includes(g)) s += 1; });
-      if (s > bestScore) { bestScore = s; best = a; }
-    });
-    if (best && bestScore >= 6) return { asset: clone(best), fallback: 'none', score: bestScore, source: 'library' };
-    const g = (need.genre_tags || []).find(x => D.genreDefaults[x]);
-    if (g) return { asset: clone(D.sceneLibrary.find(a => a.scene_asset_id === D.genreDefaults[g])), fallback: 'genre', score: bestScore, source: 'library' };
-    return { asset: null, fallback: 'neutral', score: bestScore, source: 'library' };
-  }
-
   /* ---------- 作品、授權與譜系（規格書 24） ---------- */
   const LIC = ['no_derive', 'derive_private', 'derive_public'];
   const official = s => Object.assign({ creator_user_id: 'meeror', parent_script_id: null, origin_script_id: s.id, derivation_depth: 0, license_policy: 'derive_public', publication_status: 'public', share_permission: true }, s);
@@ -701,11 +683,6 @@ window.MockApi = (function () {
       /* 瀏覽紀錄：打開劇本介紹時記一筆，只有本人的推算會用到。關閉個人化推薦時不記，看自己的作品也不記 */
       async viewed(id) { const w = work(id); if (db.twin.scriptPersonal === false || !w || w.creator_user_id === 'me') return { ok: false }; db.views[id] = new Date().toISOString(); save(); return { ok: true }; },
       async fav(id, on) { db.demoFavs = db.demoFavs.filter(x => x !== id); db.favs = db.favs.filter(x => x !== id); if (on) db.favs.push(id); save(); return on; }
-    },
-    scenes: {
-      async list() { return clone(D.sceneLibrary); },
-      async resolve(need) { await wait(120); return resolveScene(need); },
-      url: asset => asset ? window.MOCK_SCENES.toUrl(asset.asset_uri) : ''
     },
     rooms: {
       ...play.rooms,

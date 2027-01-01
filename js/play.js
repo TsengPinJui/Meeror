@@ -117,7 +117,6 @@ window.MEEROR_PLAY = function (C) {
   /* =====================================================================
    * 房間內：遊玩、觀戰、留言、投票、接替
    * ===================================================================== */
-  const FX = { '浪漫': 'saturate(1.1)', '緊張': 'contrast(1.1) brightness(.85)', '神秘': 'brightness(.85) saturate(.8)', '溫馨': 'saturate(1.05) brightness(1.05)', '危險': 'contrast(1.15) brightness(.8)' };
   const speaker = (R, w) => {
     if (w === 'host') return ['host', '主持人']; if (/^[np]:/.test(w)) return ['', w.slice(2) + '・劇中角色'];
     if (w === 'partner') { const p = R.as === 'spectator' ? R.seats[1] || R.left : R.partner; return ['', p ? p.name + '・' + p.role : (R.story.roles || {}).partner || '同伴']; } return ['', ''];
@@ -212,7 +211,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
       ${API.isMock ? `<details class="rdev"><summary>原型測試工具</summary>${swRow('模擬背景圖片載入失敗', '測試用：劇情與選項仍可正常操作', R.simFail, 'simFail')}
       ${API.isMock && R.as === 'player' && R.owner && pub && !R.left && R.phase === 'choose' ? '<button class="btn line block" style="margin-top:8px" data-a="simLeave">測試用：讓同伴離開</button>' : ''}
       ${API.isMock && R.as === 'player' && R.partner && R.clock && !R.clock.used[R.seat === 'A' ? 'B' : 'A'] ? '<button class="btn line block" style="margin-top:8px" data-a="simExtend">測試用：讓同伴延長時間</button>' : ''}
-      <p class="small" style="margin-top:12px">場景檢索結果</p><pre class="prompt" style="font-size:12px;margin-top:8px">${esc(JSON.stringify({ need: sc.need, result: sc.asset ? { scene_asset_id: sc.asset.scene_asset_id, source: sc.source, fallback: sc.fallback, usage_rights: sc.asset.usage_rights } : { fallback: 'neutral' } }, null, 2))}</pre></details>` : ''}`;
+      <p class="small" style="margin-top:12px">場景檢索結果</p><pre class="prompt" style="font-size:12px;margin-top:8px">${esc(JSON.stringify({ need: sc.need, result: sc.asset ? { scene_asset_id: sc.asset.scene_asset_id, source: sc.source, fallback: sc.fallback, match_score: sc.bg.match_score, effects: sc.bg.effects, usage_rights: sc.asset.usage_rights } : { fallback: 'neutral' } }, null, 2))}</pre></details>` : ''}`;
   };
   /* 只有公開房間離開後回不來，才需要先問；其他情況進度會保留，直接離開。想結束故事從「故事選單」 */
   SHEETS.exitRoom = () => { const R = V.room;
@@ -222,9 +221,9 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   async function openRoom(room, show) {
     const sc = scriptById(room.script_id), { now, intro } = room.story, story = { ...room.story, nodes: { r0: intro } }, first0 = now || intro; if (now) story.nodes[now.id] = now; let held = show ? [] : null, first = null;
     const unsub = API.realtime.subscribe('room:' + room.id, e => held ? held.push(e) : onRoomEvent(e));
-    if (show) { let ok = false; try { first = await API.scenes.resolve(first0.scene); await M.ready(API.scenes.url(first.asset)); ok = await show(); } finally { if (!ok) unsub(); } if (!ok) return; }
+    if (show) { let ok = false; try { first = await askScene(first0.scene); await M.ready(API.scenes.url(first.asset)); ok = await show(); } finally { if (!ok) unsub(); } if (!ok) return; }
     V.sheet = null; leaveWaiting();
-    const R = V.room = adoptRoom({ id: room.id, sid: room.story_id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, text: '', own: '', err: '', busy: false, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', fx: '' } }, room);
+    const R = V.room = adoptRoom({ id: room.id, sid: room.story_id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, text: '', own: '', err: '', busy: false, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', bg: null } }, room);
     if (room.tryout) R.log.push({ cls: 'sys', t: '作者試玩：同伴由程式模擬，不會建立房間。' }); else if (!room.solo && R.as === 'player') R.log.push({ cls: 'sys', t: `${room.type === 'private' ? '私人房間' : '公開房間'}：你和${R.partner.name}都到齊了，故事開始。` });
     R.unsub = unsub; freshRoute(); V.route = 'room';
     const p = room.progress; if (p) { R.log = p.log; R.picks = p.picks; }
@@ -240,7 +239,9 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   A.enterRoom = async (v, el, show) => { const [id, as] = v.split('|'); if (!await needAI()) return; try { await into(() => API.rooms.enter(id, as), doorOf(el), show); } catch (e) { if (show && show.off) return; failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };
   /* 單人劇本、作者試玩與接續私人進度直接進入；雙人劇本要先建立房間。resume 是要接續的故事編號，沒有就是全新的故事 */
   A.startRoom = async (v, el) => { const [id, , resume] = v.split('|'), s = await ensureScript(id); if (s.mode === '雙人' && !resume && !s.mine) return A.roomNew(id); if (!await needAI()) return; try { await into(() => API.rooms.solo(id, resume || ''), doorOf(el)); } catch (e) { failToast(e); } };
-  async function setScene(R, need, got) { const res = got || await API.scenes.resolve(need); if (V.room !== R) return false; R.scene = { asset: res.asset, fallback: res.fallback, source: res.source, url: API.scenes.url(res.asset), failed: false, fx: FX[need.mood] || 'none', need }; return true; }
+  /* 挑不到背景、或背景庫沒有回應時用中性背景，劇情照常進行 */
+  const NONE = { asset: null, fallback: 'neutral', source: 'library', background: { effects: {} } }, askScene = need => API.scenes.resolve(need).catch(e => { console.warn(e.message); return { ...NONE, session: { need } }; });
+  async function setScene(R, need, got) { const res = got || await askScene(need); if (V.room !== R) return false; R.scene = { asset: res.asset, fallback: res.fallback, source: res.source, url: API.scenes.url(res.asset), backup: API.scenes.url(res.background.backup_uri), failed: false, bg: res.background, need: { ...need, ...res.session.need, prev: undefined } }; return true; }
   /* 進入一輪。r0 是 AI 還在寫第一輪時的開場；resumed：接續進度時，這一輪的台詞已經在紀錄裡 */
   async function enterNode(nid, resumed, scene) {
     const R = V.room; if (!R) return; const node = R.story.nodes[nid], wait = !node.round; if (!await setScene(R, node.scene, scene)) return;

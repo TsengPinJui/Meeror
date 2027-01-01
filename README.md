@@ -49,14 +49,16 @@ js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器
   llm.js              模型接口
   service.js          權限與流程，ROUTES 是 API 的唯一定義
   store-browser.js    沒有伺服器時存在 localStorage
+  scenes.js           劇本背景庫：分類、標籤、檢索、換圖判斷與後台介面
 server/               可以獨立執行的伺服器（Node 內建 SQLite、模型供應商）
 test/                 引擎與伺服器的測試
 js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
+js/scene-view.js      劇本背景的亮度、色調、霧氣與模糊
+js/scene-admin.js     背景素材後台，樣式在 css/scenes.css
 js/cast.js            招募廣播：發送，以及首頁、劇本庫、聊天列表頂端的跑馬燈；樣式在 css/cast.css
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
   data.js             假人物、假劇本、場景素材清單、聊天紀錄
   tales.js            內建示範劇本的設定（世界、角色、目標、結局條件），劇情由 js/engine/story.js 逐輪寫出
-  scenes.js           場景代號對應到 assets/scenes 的圖片
   play.js             劇本房間與劇本匹配的模擬後端，暫定規則集中在最上方的 RULES。其他玩家是模擬的，劇情由接上的 AI 寫
   service.js          MockApi：用 localStorage 假裝資料庫、用計時器假裝即時推播
 ```
@@ -65,7 +67,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 1. `js/config.js`：`USE_MOCK: false`，填入 `API_BASE_URL`、`WS_URL`、`ASSET_BASE_URL`。
 2. 刪除 `js/mock/` 資料夾。
-3. 刪除 `index.html` 裡標註「模擬資料」的六行 `<script>`。
+3. 刪除 `index.html` 裡標註「模擬資料」的五行 `<script>`。
 4. 刪除 `js/app.js` 裡的 `mockLine()` 提示列（找 `mockLine` 即可，USE_MOCK 為 false 時本來就不會顯示）。
 
 畫面程式不需要改，只要後端回傳格式與 `js/mock/service.js` 相同。
@@ -99,7 +101,8 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.update / publish / delist / removeDraft | PATCH /scripts/:id、/publish、/delist、DELETE | 編輯、授權與發布。**授權繼承必須由後端檢查** |
 | scripts.adopt | POST /scripts/adopt | AI 劇本正式生成後放進「我的創作」。只存劇本庫需要的資料（`engine: 'ai'`），設定與故事由 studio 保存。授權不能比上游寬 |
 | scripts.recordPlay | POST /me/stories | AI 故事結束時記錄一次完成，取得評價資格 |
-| scenes.list | GET /scenes | 共用場景圖，創作時挑封面 |
+| scenes.list | GET /scenes | 可用的共用背景，創作時挑封面 |
+| scenes.vocab | GET /scenes/vocab | 後台目前的分類與標籤 |
 | studio.* | 見下方「劇本創作與 AI 遊玩」 | 路徑由 `js/engine/service.js` 的 ROUTES 產生 |
 | scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
@@ -114,7 +117,8 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
 | scripts.viewed | POST /me/script-views | 打開劇本介紹時記一筆，內容 `{ script_id }`，只用於本人的推算 |
 | scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件 |
-| scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
+| scenes.resolve | POST /scenes/resolve | 傳場景需求，回傳背景與 `scene_asset_id`、`asset_uri`、`aspect_ratio`、`match_score` |
+| sceneAdmin.* | /admin/scenes/… | 背景素材後台，完整路徑見 `js/engine/scenes.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb` |
 | rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入，雙方都確認才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
 | rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。私人房間必須拒絕觀戰 |
@@ -163,7 +167,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ALLOW_ORIGIN=https://你的網站 npm start
 ```
 
-其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
+其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。背景素材庫：`SCENE_ADMIN_CODE`（後台管理代碼，沒設定就沒有人能進後台）、`SCENE_DIR`（圖檔資料夾）、`SCENE_CDN_URL`（選填，圖片改由 CDN 提供）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
 
 **API**（都在 `/v1` 之下）
 
@@ -210,7 +214,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 品牌標示：會被傳出去的內容結尾放橫式 logo（圖上的英文字）與「鏡伴」（`brandMark`），包含故事卡片、劇本邀請、故事閱讀連結、劇本的閱讀與體驗連結；下載的故事檔以文字「由鏡伴 Meeror 保存」結尾。首頁與「我的」頂端有橫幅；聊天頁標題是圖示加「鏡伴」，劇本庫標題左邊放白色圖示；配對頁只放圖示，在四個分頁左邊。
 - 雙人選擇不同：提示詞要求 AI 整理成折衷的結果，尚未用真實模型驗證。
 - 下載：在 Artifact 裡要宣告 `downloads` 才能存檔，沒有時改為顯示全文供複製。原型的閱讀連結只能在同一台裝置打開。
-- 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
+- 背景檢索（`js/engine/scenes.js`）：劇本 AI 每輪只輸出場景需求，不能指定素材編號。地點、時段、天氣沒變就沿用同一張，氣氛改變只調整亮度、色調與霧氣。要換圖時依序找：標籤符合、同地點放寬標籤、同分類的相近氛圍或題材、分類預設、中性背景。圖片讀不到時改用分類預設，再不行用中性背景，劇情不中斷。
 - 每日更新：一律在 00:00 換日，時區暫定台灣時間，只由 `js/engine/day.js` 決定。換日時更新精選對象、推薦（依當時相容度重新發一組 10 位，昨天的選擇保留但不能再反悔）、探索與劇本推薦的排序、首頁各區塊、問候語、聊天列表的日期，Persona 每日整理也以此為準。App 開著跨過 00:00 會自動更新；正在看的完整卡片、聊天室、劇本和開著的面板不動，資料在背後換好。即時的不等換日：聊天、通知、喜歡與送花、個人資料與理想型的修改。以經過時間計算的不受影響：聊天室 72 小時、聊天紀錄 90 天、略過後 7 天。Twin 的每日次數與時間上限目前只有設定，之後實作時也用同一個換日。
 - 首頁今日精選：自訂入口上方，預設 6 張一起輪播，精選對象在前、精選劇本在後；標題旁可以只看其中一類，再點一次取消。自動輪播，也能用手滑動或點下方靠左的進度橫條；沒有暫停鍵，按住或滑動時會停，裝置開啟減少動態效果時不自動輪播。同一行右邊的滑桿圖示是自訂入口。精選對象和配對頁的精選是同一份名單，點進去開啟那個人的完整卡片。精選劇本暫定為劇本庫推薦順序的前 3 本。
 - 頁面頂端：配對頁最上面一行左邊是 logo 圖示，中間是四個分頁，右邊是理想型設定（拉桿圖示），固定在最上面；下方維持全站導覽列。從右上角進理想型設定，上方有「返回配對」，會回到原本的分頁，開著完整卡片時回到同一個人。條件明細的右上角也有理想型設定，點開「符合 N 項」才會出現；從那裡進去，理想型上方有「返回配對」，會回到同一個人並重新展開明細。條件改變後那個人不在名單裡時，改為說明並顯示新的名單。首頁和「我的」的橫幅不變。
@@ -260,6 +264,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 
 ## 注意
 
-- `js/mock/scenes.js` 的場景圖是原型自製圖片，正式上線前需換成具商用授權的素材，並在 `usage_rights` 記錄來源。
+- `assets/scenes/` 的 7 張場景圖是專案自製的程式算圖，狀態是「試用」、授權「未確認」。正式上線前要在背景素材後台確認授權並改成「啟用」，或換成其他已取得授權的圖。
+- 背景素材的內容安全由管理者人工確認，沒有自動審核。
 - 所有人物、劇本、配對結果都是虛構示範資料。
 - `safety` 操作在模擬模式下會寫入 `localStorage`，清除瀏覽器資料後即消失；檢舉回條只用於原型展示，並不代表有人收到或處理案件。

@@ -2,8 +2,8 @@
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), { createServer } = require('../server/index.js'), R = require('../js/engine/social.js'), fake = require('./fake-model.js');
 const SRC = fs.readFileSync(path.join(__dirname, '../js/api.js'), 'utf8');
 function client(base, token) {
-  const ls = { 'meeror.token': token }, win = { MEEROR_CONFIG: { USE_MOCK: false, API_BASE_URL: base }, MeerorEngine: { social: R, service: require('../js/engine/service.js'), stories: require('../js/engine/stories.js') } };
-  const ctx = vm.createContext({ window: win, localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => delete ls[k] }, fetch, console, setTimeout, location: {}, URL }); vm.runInContext(SRC, ctx); return win.Api;
+  const ls = { 'meeror.token': token }, win = { MEEROR_CONFIG: { USE_MOCK: false, API_BASE_URL: base }, MeerorEngine: { social: R, service: require('../js/engine/service.js'), stories: require('../js/engine/stories.js'), scenes: require('../js/engine/scenes.js') } };
+  const ctx = vm.createContext({ window: win, localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => delete ls[k] }, fetch, console, setTimeout, location: {}, URL, URLSearchParams, Blob }); vm.runInContext(SRC, ctx); return win.Api;
 }
 test('前端 API 對伺服器：簡介、Persona、聊天、AI 記憶', async t => {
   const server = createServer({ env: {}, file: ':memory:', model: fake() }); await new Promise(ok => server.listen(0, ok)); t.after(() => server.close());
@@ -18,4 +18,11 @@ test('前端 API 對伺服器：簡介、Persona、聊天、AI 記憶', async t 
   await B.chat.list(); const got = await B.chat.messages(id); assert.equal(got[0].who, 'partner-human'); assert.equal(got[0].ai_label, null);
   await A.memory.add('想學攝影'); const mem = await A.memory.list(); assert.equal(mem.length, 1); assert.equal((await B.memory.list()).length, 0); await A.memory.remove(mem[0].id); assert.equal((await A.memory.list()).length, 0);
   assert.ok(Array.isArray(await A.twin.log()));
+});
+
+test('前端 API 對伺服器：背景素材後台與故事背景', async t => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sc-')), s = createServer({ env: { SCENE_ADMIN_CODE: 'k', SCENE_DIR: dir }, model: fake(), file: ':memory:' }); await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }); const base = 'http://127.0.0.1:' + s.address().port + '/v1', tok = (await (await fetch(base + '/session', { method: 'POST' })).json()).token, { sceneAdmin: a, scenes: u } = client(base, tok);
+  assert.equal((await a.me()).admin, false); await assert.rejects(a.login({ code: 'x' }), /不正確/); await a.login({ code: 'k' }); assert.equal((await a.summary()).total, 7); assert.equal((await a.assets({ mood: 'tense', status: '', page: 1 })).total, 1);
+  const png = Buffer.alloc(64); Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]).copy(png); png.write('IHDR', 12); png.writeUInt32BE(1080, 16); png.writeUInt32BE(1920, 20); const f = await a.upload(new Uint8Array(png), 'image'); await a.addAssets({ items: [{ file: f.file, name: '山洞', category: 'nature', subcategory: 'cave', usage_rights: { source: 'a', license: 'b', scope: 'c' }, rights_status: 'confirmed', safety_checked: true, status: 'active' }] });
+  const r = await u.resolve({ category: 'nature', subcategory: 'cave' }); assert.equal(r.scene_asset_id, 'SC008'); assert.equal((await fetch(u.url(r.asset))).status, 200); assert.equal(u.url(r.background), u.url(r.asset)); assert.equal((await a.patchAssets({ ids: ['SC008'], set: { status: 'disabled' } })).updated, 1); await a.removeAsset('SC008'); await assert.rejects(a.asset('SC008'), /找不到/);
 });
