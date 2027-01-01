@@ -29,9 +29,9 @@ window.MEEROR_SCENE_ADMIN = function (C) {
   /* ---------- 畫面 ---------- */
   const TABS = [['home', '總覽'], ['assets', '素材'], ['tags', '分類與標籤'], ['try', '測試檢索']];
   function paint() {
-    if (!root) return; const w = $('.sawrap'), top = w.scrollTop, f = document.activeElement, keep = f && f.dataset && f.dataset.k && w.contains(f) ? [f.dataset.k, f.selectionStart] : null;
+    if (!root) return; const w = $('.sawrap'), top = w.scrollTop, opened = [...w.querySelectorAll('.sacat')].map(d => d.open), f = document.activeElement, keep = f && f.dataset && f.dataset.k && w.contains(f) ? [f.dataset.k, f.selectionStart] : null;
     w.innerHTML = `<header class="sahead"><button class="ibtn" data-do="close" aria-label="關閉背景素材庫">${ic('back')}</button><h1>背景素材庫</h1>${me && me.admin ? `<button class="btn sm" data-do="upload">${ic('plus')}新增素材</button>` : ''}</header>${!me ? `<p class="sanote">${esc(err || '讀取中')}</p>` : !me.admin ? login() : `${me.local ? '<p class="sanote sawarn">示範模式：素材和設定只存在這台裝置，沒有上傳到伺服器，其他人看不到。</p>' : ''}<nav class="satabs" aria-label="素材庫分頁">${TABS.map(([k, t]) => `<button data-do="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><main>${err ? `<p class="sanote">${esc(err)}</p>` : data || tab === 'try' ? { home, assets, tags, try: tryView }[tab]() : '<p class="sanote" role="status">讀取中</p>'}</main>`}`;
-    w.scrollTop = top; if (keep) { const e = w.querySelector(`[data-k="${keep[0]}"]`); if (e) { e.focus(); try { e.setSelectionRange(keep[1], keep[1]); } catch (x) {} } } paintPane();
+    w.querySelectorAll('.sacat').forEach((d, i) => { if (opened[i]) d.open = true; }); w.scrollTop = top; if (keep) { const e = w.querySelector(`[data-k="${keep[0]}"]`); if (e) { e.focus(); try { e.setSelectionRange(keep[1], keep[1]); } catch (x) {} } } paintPane();
   }
   const login = () => `<form class="salogin" data-f="login"><h2>管理者登入</h2><label class="f" for="sa-code">管理代碼</label><input class="inp" id="sa-code" name="code" type="password" autocomplete="off" required><button class="btn block">登入</button><p class="sanote">代碼由伺服器的 SCENE_ADMIN_CODE 設定。</p></form>`;
   function home() {
