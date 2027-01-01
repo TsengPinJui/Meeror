@@ -227,15 +227,15 @@
   /* 清空內容或註銷時，劇本創作與保存的故事也要一起清掉 */
   const onWipe = clear => [['persona', 'deleteAll'], ['auth', 'deleteAccount']].forEach(([k, f]) => { const wipe = window.Api[k][f]; window.Api[k][f] = async () => { await wipe(); await clear(); return { ok: true }; }; });
   const E = window.MeerorEngine, H = E.stories; let studioStore = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
-  /* 劇本背景庫（js/engine/scenes.js）。Api.scenes 給畫面用，Api.sceneAdmin 給素材後台用，介面都由 ROUTES 產生。
+  /* 劇本背景庫（js/engine/scenes.js）。素材後台是另一個頁面（admin/），這裡沒有後台介面。
    * asset_uri 有三種：完整網址（CDN、blob）、/scene-files/…（伺服器上的圖檔）、assets/…（跟著 App 的圖） */
   const sceneUrl = x => { const u = (x && typeof x === 'object' ? x.asset_uri : x) || ''; return !u || /^(https?|blob|data):/.test(u) ? u : u.startsWith('/scene-files/') ? remote + u : C.ASSET_BASE_URL + u; };
-  const PUBLIC = ['list', 'vocab', 'resolve'], share = (api, more) => { window.Api.scenes = { ...Object.fromEntries(PUBLIC.map(k => [k, api[k]])), url: sceneUrl, ...more }; window.Api.sceneAdmin = { ...Object.fromEntries(Object.keys(api).filter(k => !PUBLIC.includes(k)).map(k => [k, api[k]])), vocab: api.vocab, url: sceneUrl }; };
-  /* 沒有伺服器時，後台上傳的圖檔存在這台裝置的 IndexedDB */
-  const sceneDb = (mode, fn) => new Promise((ok, no) => { const r = indexedDB.open('meeror.scenes', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('f', mode), q = fn(t.objectStore('f')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); no(t.error); }; }; });
-  const blobs = {}, localFiles = { put: (k, b, type) => sceneDb('readwrite', s => s.put(new Blob([b], { type }), k)), remove: async k => { await sceneDb('readwrite', s => s.delete(k)); if (blobs[k]) URL.revokeObjectURL(blobs[k]); delete blobs[k]; }, async url(k) { if (!blobs[k]) { const b = await sceneDb('readonly', s => s.get(k)).catch(e => { console.warn(e.message); return null; }); if (b) blobs[k] = blobs[k] || URL.createObjectURL(b); } return blobs[k] || ''; } };
+  const share = (api, more) => { window.Api.scenes = { ...api, url: sceneUrl, ...more }; };
+  /* 沒有伺服器時，在同一個網站的後台上傳的圖檔存在這台裝置的 IndexedDB，這裡只讀 */
+  const sceneFile = k => new Promise((ok, no) => { const r = indexedDB.open('meeror.scenes', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const q = r.result.transaction('f').objectStore('f').get(k); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => { r.result.close(); no(q.error); }; }; });
+  const blobs = {}, localFiles = { async url(k) { if (!blobs[k]) { const b = await sceneFile(k).catch(e => { console.warn(e.message); return null; }); if (b) blobs[k] = blobs[k] || URL.createObjectURL(b); } return blobs[k] || ''; } };
   if (!remote) {
-    const store = studioStore = E.storeBrowser(localStorage), lib = E.scenes.create({ store, files: localFiles, trial: true, admin: { is: async () => true, local: true } }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system } });
+    const store = studioStore = E.storeBrowser(localStorage), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system } });
     /* 封面只能選跟著 App 的圖：上傳的圖只在這台裝置 */
     const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note });
     window.Api.studio = svc.forUser('me'); onWipe(() => store.clear());
@@ -244,12 +244,11 @@
     const session = async () => { const r = await fetch(remote + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: C.STUDIO_ACCESS_CODE || '' }) }), d = await r.json(); if (!r.ok) throw Object.assign(new Error(d.error), { user: true }); own = d.token; try { localStorage.setItem('meeror.studio.token', own); } catch (e) {} };
     const call = async (method, path, body, again) => {
       if (C.STUDIO_API_URL && !own) await session(); let r;
-      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
+      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined ? body : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
       if (r.status === 401 && C.STUDIO_API_URL && !again) { own = null; return call(method, path, body, true); }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status }); return d;
     };
-    const send = (m, p, a) => { const path = p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), d = a[0]; return m === 'GET' && d ? call(m, path + '?' + new URLSearchParams(Object.entries(d).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]))) : call(m, path, m === 'GET' || m === 'DELETE' ? undefined : d || {}); };
-    share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, (...a) => send(m, p, a)])), upload: (bytes, kind) => call('POST', '/admin/scenes/files?kind=' + (kind || 'image'), new Blob([bytes])) });
+    share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, d => call(m, p, m === 'GET' ? undefined : d || {})])) });
     window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   }
 

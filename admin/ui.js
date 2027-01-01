@@ -1,12 +1,14 @@
 /* =====================================================================
- * 鏡伴 Meeror｜背景素材後台：總覽、素材、分類與標籤、測試檢索
- * 蓋在 App 上面的獨立畫面，手機是一欄、電腦是多欄。網址加 #scene-admin 也能打開。
- * 資料一律經過 API.sceneAdmin；權限由伺服器檢查，這裡只決定要不要顯示登入。
+ * 鏡伴 Meeror｜背景素材後台的畫面：總覽、素材、分類與標籤、測試檢索
+ * 只給管理者用的獨立頁面（admin/index.html），不屬於 App，公開的網站不要放 admin/ 這個資料夾。
+ * 資料一律經過 admin/client.js；權限由伺服器檢查，這裡只決定要不要顯示登入。
  * 上傳前在瀏覽器裁成 9:16、1:1 或 16:9（只裁切、不拉伸）並重新編碼，照片裡的拍攝地點等資訊不會上傳。
  * ===================================================================== */
-window.MEEROR_SCENE_ADMIN = function (C) {
-  const { API, esc, ic } = C, X = API.sceneAdmin, SC = window.MeerorEngine.scenes, { STATUS, RIGHTS, KINDS, RATIOS, RATIO_ORDER, FILE } = SC;
-  let root = null, me = null, V = null, tab = 'home', data = null, err = '', busy = '', sel = new Set(), q = { page: 1, sort: 'new' }, pane = null, back = null, seq = 0, typing = 0;
+(function () {
+  const X = window.MeerorSceneAdmin, SC = window.MeerorEngine.scenes, { STATUS, RIGHTS, KINDS, RATIOS, FILE } = window.MeerorEngine.scenesAdmin, RATIO_ORDER = SC.RATIO_ORDER;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const IC = { plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 5l7 7-7 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>' }, ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+  let root = null, me = null, V = null, tab = 'home', data = null, err = '', busy = '', sel = new Set(), q = { page: 1, sort: 'new' }, pane = null, seq = 0, typing = 0;
   const $ = s => root.querySelector(s), opt = (l, v, blank) => (blank == null ? '' : `<option value="">${blank}</option>`) + l.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join(''), kn = l => l.map(x => [x.key, x.name]);
   const nameOf = (kind, k) => k === 'any' ? '不限' : ((V.tags[kind] || []).find(t => t.key === k) || {}).name || k || '未設定', catOf = a => { const c = V.categories.find(c => c.key === a.category); return { c: c ? c.name : a.category, s: c && a.subcategory ? (c.subs.find(s => s.key === a.subcategory) || {}).name || a.subcategory : '' }; };
   const subsOf = k => (V.categories.find(c => c.key === k) || { subs: [] }).subs, names = (kind, l) => l.map(k => nameOf(kind, k)).join('、') || '未設定', pill = a => `<span class="sapill ${a.status}">${STATUS[a.status] || a.status}</span>`, pic = a => `<img src="${esc(X.url(a.thumbnail_uri || a.asset_uri))}" alt="" loading="lazy">`;
@@ -17,11 +19,11 @@ window.MEEROR_SCENE_ADMIN = function (C) {
 
   /* ---------- 打開與讀取 ---------- */
   async function open() {
-    if (root) return; back = document.activeElement; root = document.createElement('div'); root.id = 'scene-admin'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', '背景素材庫'); root.innerHTML = '<div class="sawrap"></div><div class="sapane" hidden></div><p class="satoast" role="status"></p>'; document.body.append(root); const app = document.getElementById('app'); if (app) app.inert = true;
-    root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('submit', onSubmit); root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); pane ? closePane() : close(); } });
-    paint(); try { me = await X.me(); if (me.admin) await load(); } catch (e) { err = e.message; } if (root) { paint(); const b = $('.sahead button'); if (b) b.focus(); }
+    root = document.getElementById('scene-admin'); root.innerHTML = '<div class="sawrap"></div><div class="sapane" hidden></div><p class="satoast" role="status"></p>';
+    root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('submit', onSubmit); root.addEventListener('keydown', e => { if (e.key === 'Escape' && pane) closePane(); });
+    paint(); try { me = await X.me(); if (me.admin) await load(); } catch (e) { err = e.message; } paint();
   }
-  function close() { if (pane && pane.dirty && !confirmLeave()) return; dropItems(); root.remove(); root = null; pane = null; data = null; sel.clear(); const app = document.getElementById('app'); if (app) app.inert = false; if (location.hash === '#scene-admin') history.replaceState(null, '', location.pathname + location.search); if (back && back.isConnected) back.focus(); }
+  addEventListener('beforeunload', e => { if (pane && pane.dirty) e.preventDefault(); });
   async function load() { const n = ++seq; if (!V || tab === 'tags') V = await X.vocab(); const d = tab === 'home' ? await X.summary() : tab === 'assets' ? await X.assets(q) : {}; if (n === seq && root) { data = d; err = ''; if (d.page) q.page = d.page; } }
   const reload = async () => { try { await load(); } catch (e) { fail(e); } if (root) paint(); };
   const show = t => { tab = t; data = null; sel.clear(); paint(); return reload(); };
@@ -30,7 +32,7 @@ window.MEEROR_SCENE_ADMIN = function (C) {
   const TABS = [['home', '總覽'], ['assets', '素材'], ['tags', '分類與標籤'], ['try', '測試檢索']];
   function paint() {
     if (!root) return; const w = $('.sawrap'), top = w.scrollTop, opened = [...w.querySelectorAll('.sacat')].map(d => d.open), f = document.activeElement, keep = f && f.dataset && f.dataset.k && w.contains(f) ? [f.dataset.k, f.selectionStart] : null;
-    w.innerHTML = `<header class="sahead"><button class="ibtn" data-do="close" aria-label="關閉背景素材庫">${ic('back')}</button><h1>背景素材庫</h1>${me && me.admin ? `<button class="btn sm" data-do="upload">${ic('plus')}新增素材</button>` : ''}</header>${!me ? `<p class="sanote">${esc(err || '讀取中')}</p>` : !me.admin ? login() : `${me.local ? '<p class="sanote sawarn">示範模式：素材和設定只存在這台裝置，沒有上傳到伺服器，其他人看不到。</p>' : ''}<nav class="satabs" aria-label="素材庫分頁">${TABS.map(([k, t]) => `<button data-do="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><main>${err ? `<p class="sanote">${esc(err)}</p>` : data || tab === 'try' ? { home, assets, tags, try: tryView }[tab]() : '<p class="sanote" role="status">讀取中</p>'}</main>`}`;
+    w.innerHTML = `<header class="sahead"><h1>背景素材庫</h1>${me && me.admin ? `<button class="btn sm" data-do="upload">${ic('plus')}新增素材</button>` : ''}</header>${!me ? `<p class="sanote">${esc(err || '讀取中')}</p>` : !me.admin ? login() : `${me.local ? '<p class="sanote sawarn">還沒連上正式伺服器。這裡的素材和設定只存在這台裝置，不會更新到其他人的 App。</p>' : ''}<nav class="satabs" aria-label="素材庫分頁">${TABS.map(([k, t]) => `<button data-do="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><main>${err ? `<p class="sanote">${esc(err)}</p>` : data || tab === 'try' ? { home, assets, tags, try: tryView }[tab]() : '<p class="sanote" role="status">讀取中</p>'}</main>`}`;
     w.querySelectorAll('.sacat').forEach((d, i) => { if (opened[i]) d.open = true; }); w.scrollTop = top; if (keep) { const e = w.querySelector(`[data-k="${keep[0]}"]`); if (e) { e.focus(); try { e.setSelectionRange(keep[1], keep[1]); } catch (x) {} } } paintPane();
   }
   const login = () => `<form class="salogin" data-f="login"><h2>管理者登入</h2><label class="f" for="sa-code">管理代碼</label><input class="inp" id="sa-code" name="code" type="password" autocomplete="off" required><button class="btn block">登入</button><p class="sanote">代碼由伺服器的 SCENE_ADMIN_CODE 設定。</p></form>`;
@@ -109,7 +111,7 @@ window.MEEROR_SCENE_ADMIN = function (C) {
   const blank = () => ({ category: '', subcategory: '', time_of_day: 'any', weather: 'any', visual_style: V.tags.style[0] ? V.tags.style[0].key : '', mood: [], genre_tags: [], usage_rights: {}, rights_status: 'unconfirmed', safety_checked: false, status: 'draft' }), formOf = el => el.closest('[data-form]') && el.closest('[data-form]').dataset.form === 'try' ? need : pane && pane.d, flip = (l, v) => l.includes(v) ? l.filter(x => x !== v) : l.concat(v);
   const saved = async a => { pane = { k: 'view', title: a.name, a }; await reload(); };
   const DO = {
-    close, closePane, tab: v => show(v), filter: v => { const [k, x] = v.split(':'), y = v.slice(k.length + 1); q = { page: 1, sort: 'new' }; if (k && x) q[k] = y; return show('assets'); },
+    closePane, tab: v => show(v), filter: v => { const [k, x] = v.split(':'), y = v.slice(k.length + 1); q = { page: 1, sort: 'new' }; if (k && x) q[k] = y; return show('assets'); },
     qtag: v => { const [k, x] = v.split(':'); q[k] = flip((q[k] || '').split(',').filter(Boolean), x).join(','); q.page = 1; q.open = true; return reload(); }, clear: () => { q = { page: 1, sort: q.sort, q: q.q, open: true }; return reload(); }, page: v => { q.page = +v; $('.sawrap').scrollTop = 0; return reload(); },
     all: () => { const on = data.items.every(a => sel.has(a.scene_asset_id)); data.items.forEach(a => on ? sel.delete(a.scene_asset_id) : sel.add(a.scene_asset_id)); paint(); }, unpick: () => { sel.clear(); paint(); },
     async open(v) { const a = await X.asset(v); openPane({ k: 'view', title: a.name, a }); },
@@ -153,8 +155,5 @@ window.MEEROR_SCENE_ADMIN = function (C) {
         const r = await X.addAssets({ common: Object.fromEntries(META.map(x => [x, d[x]])), items: l.map(i => ({ file: i.file, thumb: i.thumb, name: i.name })) }); dropItems(); pane = null; tab = 'assets'; q = { page: 1, sort: 'new' }; await load(); toast(`已新增 ${r.items.length} 張素材`); });
     }
   }
-  /* 誰看得到入口：示範模式，或已經用管理代碼登入的人 */
-  const allowed = async () => { try { return (await X.me()).admin; } catch (e) { return false; } };
-  const byHash = () => { if (location.hash === '#scene-admin') open(); }; addEventListener('hashchange', byHash); byHash();
-  return { open, allowed };
-};
+  open();
+})();
