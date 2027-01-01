@@ -118,6 +118,7 @@ window.MEEROR_LEDGER = function (C) {
   SHEETS.ledger = () => { const s = src(); if (!s) return ''; const tabs = TABS.filter(t => t[0] !== 'notes' || s.notes); if (!tabs.some(t => t[0] === L.tab)) L.tab = 'state';
     return `<div class="ldtop"><h3 class="sr">手冊</h3><div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === L.tab}" class="${k === L.tab ? 'on' : ''}" data-a="ldTab" data-v="${k}">${t}</button>`).join('')}</div><button class="ibtn" data-a="ldDone" aria-label="回到劇情">${ic('close')}</button></div><div class="ld">${{ state: stateTab, info: infoTab, notes: notesTab, log: logTab }[L.tab](s)}</div>`; };
   A.ledger = () => { const s = src(); if (!s) return; if (L.sid !== s.id) { if (note) flush(); Object.assign(L, { sid: s.id, cat: '', icat: '', q: '', nq: '' }); list = null; note = null; } else if (!note) { list = null; } L.seat = ''; delete L.fresh[s.id]; [$('.lddot'), $('#ldfx')].forEach(el => el && el.remove()); H.play('tap'); V.sheet = { k: 'ledger' }; renderSheet(); };
+  C.openLog = () => { L.tab = 'log'; L.log = 'story'; A.ledger(); };   // 「查看紀錄」的捷徑
   A.ldDone = () => { flush(); return A.closeSheet(); };
   A.ldTab = k => { if (note) { rebase(note); flush(); } L.tab = k; if (k === 'notes' && !note) list = null; renderSheet(); const p = $('#sheet .panel'); if (p) p.scrollTop = 0; };
   A.ldCat = k => { L.cat = k; renderSheet(); }; A.ldICat = k => { L.icat = k; renderSheet(); }; A.ldLog = k => { L.log = k; renderSheet(); }; A.ldSeat = k => { L.seat = k; renderSheet(); };

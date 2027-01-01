@@ -1,0 +1,18 @@
+/* 每一輪的「行動」鍵，以及同伴離開、回來、角色死亡時的提示（js/turn-view.js）。房間與 AI 故事共用，底色都是深色場景 */
+.stcomp.gocomp{margin-bottom:6px}.room .rown{margin:14px 22px 12px}
+.gocomp.off textarea.inp{opacity:.5}.gocomp .btn:disabled{opacity:.45}
+.gohint{margin:0;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.76);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+/* 選起來、還沒送出：左邊一條線加淡底色，和揭曉後的實色分開 */
+.choice.on:not(.won):not(:disabled),.asopts button.on{box-shadow:inset 3px 0 0 var(--paper,#fff)}
+.asopts button{position:relative}.asopts button .key{display:inline-block;width:26px;font-family:var(--serif);font-style:normal;color:var(--ac,#b9c3ea)}
+.asopts button.on{background:rgba(255,255,255,.13);padding-inline:14px}
+.room :is(.goask,.gorecap,.goaway,.gofall){margin:16px 22px 0}.room .gonote{margin:14px 22px 0}
+.gonote,.goaway p{font-size:15px;line-height:1.6;color:#dfe0e4}.gonote .lnk{min-height:44px;margin-left:8px;color:#fff;text-decoration:underline;text-underline-offset:4px}
+:is(.goask,.gorecap,.gofall){padding:16px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(18,20,28,.92);color:#fff}
+.goslot{position:sticky;bottom:10px;z-index:5}.goask{box-shadow:0 10px 30px rgba(0,0,0,.45)}.asbody>.goslot{padding:0 20px}
+.goask b,.gorecap b{font-size:17px}.goask p,.gofall p{margin-top:6px;font-size:15px;line-height:1.6;color:#dfe0e4}.goask .row,.gofall .row{margin-top:14px;gap:10px}.goask .btn,.gofall .btn{min-height:48px;padding-inline:10px}
+.goleft{flex:none;font-size:15px;font-variant-numeric:tabular-nums;color:#ffb0a2}
+.gorecap ul{display:grid;gap:4px;margin:8px 0 12px;padding:0;list-style:none}.gorecap li{font-size:15px;line-height:1.6;overflow-wrap:anywhere}.gorecap li span{margin-right:8px;font-size:13.5px;color:rgba(255,255,255,.7)}.gorecap .btn svg{width:18px;height:18px}
+.goaway .btn{margin-top:12px}.gofall h2{font-family:var(--serif);font-weight:500;font-size:24px;line-height:1.4}
+.finale .gorecap{margin:0 0 14px;text-shadow:none}.finale .gorecap span{color:rgba(255,255,255,.7)}.finale .btn+.btn{margin-top:10px}.finale .goover{margin:-12px 0 20px;font-size:16px;line-height:1.7;color:#dfe0e4}
+.line .who .autot{margin-left:8px;padding:1px 6px;border:1px solid currentColor;border-radius:4px;font-style:normal;font-size:12px;opacity:.8}

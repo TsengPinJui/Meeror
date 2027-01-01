@@ -206,8 +206,10 @@ function render() {
   $('#app').className = (isDark() ? 'dark' : '') + (TALE[V.route] ? ' tale' : '') + (V.route === 'room' ? ' inroom' : '');
   const fn = VIEWS[V.route] || VIEWS.home;
   const draft = same && $('#msg-in'), dv = draft ? draft.value : '', df = draft && document.activeElement === draft, tray = same && $('.stk-grid') ? $('.stk-grid').scrollTop : 0;
+  const own = same && (document.activeElement || {}).id === 'go-own' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;   // 正在寫自訂行動時重畫，游標留在原處
   const was = same && M.capture(view); view.innerHTML = fn(); scMark(view); if (same) M.slide(view, was);
   if (dv || df) { const n = $('#msg-in'); if (n && !n.disabled) { n.value = dv; if (df) n.focus({ preventScroll: true }); } }
+  if (own && $('#go-own')) { $('#go-own').focus({ preventScroll: true }); $('#go-own').setSelectionRange(...own); }
   if (tray && $('.stk-grid')) $('.stk-grid').scrollTop = tray;
   const prev = shown; shown = V.route;
   rows.forEach(([k, x, y]) => { const el = view.querySelector(`[data-keep="${k}"]`); if (el) { el.scrollLeft = x; if (y) el.scrollTop = y; } });
@@ -1034,15 +1036,15 @@ VIEWS.summary = () => {
   const R = V.sum; if (!R) return '';
   const duo = R.picks.some(p => p.others.length);
   return `<div class="lib sumpage">${R.bg ? `<div class="sumbg" aria-hidden="true">${img(R.bg, '')}</div>` : ''}<div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b>${qm('summary')}</div>
-  <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
+  <div class="sum"><span class="badge dark">${R.by === 'away' ? '同伴沒有回來' : R.by === 'fallen' ? '角色死亡' : R.self ? R.mate && !R.alone ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
    ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次一起走過 <b style="color:#fff">${R.picks.length}</b> 輪，兩邊的選擇都留在故事裡。</p>` : ''}
    ${STORIES.keepBox(R.sid)}
    ${R.mate ? `<div class="rcard"><div id="frow">${FRIENDS.row(R)}</div><div id="mrate">${mateForm()}</div></div>` : ''}
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
    <div class="sumfold">${R.picks.length ? `<details class="enode"><summary>${duo ? '你們的選擇' : '這次的選擇'}<small>${R.picks.length} 輪</small>${ic('down')}</summary>
    ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 輪</p><div class="cmp">
-      <div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? p.mine ? esc(p.mine) : /^這部劇本由/.test(p.rule) ? '這一輪由同伴選擇' : '這一輪沒有選擇' : esc(p.mine || p.texts[p.me])}</div>
-      ${p.others.slice(0, 1).map(o => `<div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}</span><br>${esc(o.t || p.texts[o.idx] || '這一輪沒有選擇')}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
+      <div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : p.auto ? 'AI 替你選擇' : '你'}</span><br>${p.down ? '角色已經死亡' : p.me == null ? p.mine ? esc(p.mine) : /^這部劇本由/.test(p.rule) ? '這一輪由同伴選擇' : '這一輪沒有選擇' : esc(p.mine || p.texts[p.me])}</div>
+      ${p.others.slice(0, 1).map(o => `<div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}${o.auto ? '（AI 代選）' : ''}</span><br>${esc(o.t || p.texts[o.idx] || '這一輪沒有選擇')}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}</details>` : ''}
    ${(R.story.questions || []).length ? `<details class="enode"><summary>可以聊聊的問題${ic('down')}</summary><ul class="talkq">${R.story.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>` : ''}</div>
    <button class="btn glass block" style="margin-top:22px" data-a="go" data-v="scripts">再玩一本</button></div></div>`;
@@ -2090,6 +2092,7 @@ A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pre
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
 const PC = { LOGO, CN, duo, duoMe, READ, readBtn, TIPS, qm, H, FEEL, MUSIC, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 PC.LED = window.MEEROR_LEDGER(PC);   // 遊玩中的狀態、資訊、筆記與紀錄（js/ledger.js）
+PC.TURN = window.MEEROR_TURN(PC);   // 「行動」鍵，以及同伴離開、回來、角色死亡時的提示（js/turn-view.js）
 const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 /* ---------- 招募廣播：發送與頁面頂端的跑馬燈（js/cast.js） ---------- */
 const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
@@ -2097,7 +2100,7 @@ const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
 Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
 /* ---------- 我的故事、聊天室的暫存故事與分享（js/stories.js） ---------- */
-PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
+PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox; PC.keepStory = STORIES.keep;
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
 const ACCT = window.MEEROR_ACCOUNT(Object.assign(PC, { REC, loadAll })); PC.ACCT = ACCT;

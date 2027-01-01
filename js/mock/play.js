@@ -103,8 +103,8 @@ window.MOCK_PLAY = function (x) {
   /* 玩家拿到共同的劇情加自己那邊的；同伴的處境與選項要等選完才給。觀戰者兩邊都看得到 */
   function nodeOf(l) {
     const r = nowOf(l), e = stateOf(l).ending_state, seat = seatOf(l), own = x => sideNow(l, x), name = x => (l.room.seats[x] || {}).name || roleOf(l.room.script_id, x), watch = !!seat && isOut(l, seat), both = (!seat || watch) && r.sides;   // 角色死亡後留下來觀戰，兩邊都看得到
-    const lines = linesOf(r.beats).concat(both ? SEATS.filter(x => own(x).beats.length).flatMap(x => [{ who: 'side', t: name(x) + '那邊' }].concat(linesOf(own(x).beats))) : seat ? linesOf(own(seat).beats) : [], e.reached && e.reason ? { who: 'host', t: e.reason } : []);
-    return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), lines, turn: turnView(l), fallen: fallenOf(l), missed: missedOf(l), auto: l.tale.auto && l.tale.auto.round === r.round && l.tale.auto.seat !== seat ? { name: name(l.tale.auto.seat), t: l.tale.auto.text } : null, facing: seat ? own(seat).facing : '', choices: (seat ? needs(l).includes(seat) ? own(seat).choices : [] : r.choices).map(t => ({ t })), groups: both ? needs(l).filter(x => own(x).choices.length).map(x => ({ name: name(x), facing: own(x).facing, choices: own(x).choices })) : null, asking: asking(l), end: e.reached ? e.name : '', state: AI().view(stateOf(l), seat), book: bookOf(l) };
+    const lines = linesOf(r.beats).concat(both ? SEATS.filter(x => own(x).beats.length).flatMap(x => [{ who: 'side', t: (x === seat ? '你' : name(x)) + '那邊' }].concat(linesOf(own(x).beats))) : seat ? linesOf(own(seat).beats) : [], e.reached && e.reason ? { who: 'host', t: e.reason } : []);
+    return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), lines, need: needs(l), turn: turnView(l), fallen: fallenOf(l), missed: missedOf(l), auto: l.tale.auto && l.tale.auto.round === r.round ? { name: l.tale.auto.seat === seat ? '你' : name(l.tale.auto.seat), me: l.tale.auto.seat === seat, t: l.tale.auto.text } : null, facing: seat ? own(seat).facing : '', choices: (seat ? needs(l).includes(seat) ? own(seat).choices : [] : r.choices).map(t => ({ t })), groups: both ? needs(l).filter(x => own(x).choices.length).map(x => ({ name: name(x), facing: own(x).facing, choices: own(x).choices })) : null, asking: asking(l), end: e.reached ? e.name : '', state: AI().view(stateOf(l), seat), book: bookOf(l) };
   }
   /* 寫下一輪。同時呼叫只會寫一次；失敗時 due 不變，選擇還在，可以再試 */
   function writeNext(l) {
@@ -160,7 +160,7 @@ window.MOCK_PLAY = function (x) {
     if (q) later(key, Math.max(0, Date.parse(q.at) - Date.now()), () => askNow(l, q)); later(key, Math.max(0, Date.parse(c.ends_at) - Date.now()), () => timeUp(l));
   }
   const openTurn = l => { l.tale.turn = TN().open(turnOf(l), { need: needs(l), script: scriptOf(l), state: stateOf(l), sec: thinkOf(l.room.script_id), now: Date.now() }); l.clockAt = l.node; return !!l.tale.turn.clock; };
-  function startClock(l) { l.got = {}; l.closed = null; if (l.solo || l.vacant || !asking(l) || !openTurn(l)) return stopClock(l); armClock(l); tellClock(l); }
+  function startClock(l) { l.got = {}; l.closed = null; if (l.solo || l.vacant || !asking(l) || !openTurn(l)) { stopClock(l); return tellClock(l); } armClock(l); tellClock(l); }
   function extend(l, seat) {
     if (!clockView(l) || l.closed === l.node || l.got[seat]) throw new Error('這一輪已經結束'); if (!TN().canExtend(turnOf(l), seat)) throw new Error('這一輪已經延長過了');
     l.tale.turn = TN().extend(turnOf(l), seat); armClock(l); tellClock(l, l.room.seats[seat].name); tellTurn(l);

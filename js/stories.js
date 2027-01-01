@@ -24,6 +24,8 @@ window.MEEROR_STORIES = function (C) {
 
   /* ---------- 保存 ---------- */
   const save = async (kind, id) => { const r = await X.save({ kind, id }); kept[id] = r.id; return r; };
+  /* 結束並保存：不用再按一次。沒存成功也不影響結束，結算頁還能自己保存 */
+  const keep = async (kind, id) => { try { return await save(kind, id); } catch (e) { console.warn(e.message); return null; } };
   A.skKeep = attempt(async v => { const [kind, id] = v.split('|'); await save(kind, id); toast('已保存到我的故事'); if (C.keepMemory) await C.keepMemory(id); await reload(); if (V.sheet && V.sheet.k === 'skItem') V.sheet = null; render(); });
   A.skDown = attempt(async v => { const [kind, id] = v.split('|'); await download(kind === 'rec' ? await X.get(id) : await X.peek({ kind, id })); });
   /* 結算頁與 AI 故事結束時的保存區 */
@@ -168,5 +170,5 @@ window.MEEROR_STORIES = function (C) {
 
   /* 閱讀連結：網址 #story=代碼。還沒登入時先記著，進首頁後再打開 */
   async function openLink() { const m = /^#story=([\w-]+)$/.exec(location.hash); if (m) { V.storyLink = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } if (!V.storyLink || !S.user) return; const t = V.storyLink; V.storyLink = ''; return A.srShared(t); }
-  return { keepBox, loadChat, strip, leaveBtns, onRoom, rowNote, openLink };
+  return { keep, keepBox, loadChat, strip, leaveBtns, onRoom, rowNote, openLink };
 };
