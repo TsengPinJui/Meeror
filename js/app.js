@@ -183,7 +183,10 @@ const hLogo = dark => `<span class="hlogo${dark ? ' dk' : ''}"><img src="${dark 
 const BRAND_LAYOUT = 'stack';
 const sLogo = dark => `<span class="slogo${dark ? ' dk' : ''}"><img src="${dark ? LOGO.icon_dark : LOGO.icon_light}" alt=""><span>${CN}<img src="${dark ? LOGO.word_dark : LOGO.word_light}" alt="Meeror"></span></span>`;
 const barLogo = dark => (BRAND_LAYOUT === 'stack' ? sLogo : hLogo)(dark);
-const brandBar = (right, bell = true) => `<div class="brand">${barLogo(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
+// 首頁專用：同一列由左到右是圖示、鏡伴、Meeror。HOME_LOGO 改 'bar' 就跟「我」和聊天頁用一樣的排法
+const HOME_LOGO = 'line';
+const lLogo = dark => `<span class="llogo${dark ? ' dk' : ''}"><img src="${dark ? LOGO.icon_dark : LOGO.icon_light}" alt="">${CN}<img class="w" src="${dark ? LOGO.word_dark : LOGO.word_light}" alt="Meeror"></span>`;
+const brandBar = (right, bell = true, home = false) => `<div class="brand">${(home && HOME_LOGO === 'line' ? lLogo : barLogo)(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
 /* ---------- 版面 ---------- */
 const DARK = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
@@ -448,7 +451,7 @@ const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' :
 VIEWS.home = () => {
   const h = DAY.parts().h, hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const day = daySlides(), n = day.length;
-  return `${brandBar()}
+  return `${brandBar('', true, true)}
   <div class="hello"><h1>${hi}，${esc(RANGE.shortName((S.profile || {}).nickname || S.user.name))} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <section class="dayw" aria-label="今日精選"><div class="dayh"><h2>今日精選</h2><div class="dayt" role="group" aria-label="只看其中一類">${[['p', '精選對象'], ['s', '精選劇本']].map(([k, t]) => `<button aria-pressed="${V.htab === k}" class="${V.htab === k ? 'on' : ''}" data-a="htab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${n ? `<div class="hscroll dayc" data-keep="day-${V.htab}-${(S.daily || {}).day}">${day.join('')}</div>` : `<p class="dayno">${dayEmpty()}</p>`}
