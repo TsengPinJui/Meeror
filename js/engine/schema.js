@@ -66,7 +66,7 @@
     } },
     interaction: { table: 'script_interaction_configs', entity: 'ScriptInteractionConfig', label: '互動與輪次', hint: '每輪固定有三個 AI 選項和一個自訂行動，沒有總輪數上限。', fields: {
       mode: f('遊玩方式', 'pick', { options: [['solo', '單人'], ['duo', '雙人']], fallback: 'duo', ask: '這個故事要一個人玩，還是兩個人一起玩？' }),
-      decision: f('決策方式', 'pick', { options: [['both', '雙方都要選擇'], ['one', '由其中一方選擇']], duo: true, fallback: 'both', hint: '選「雙方」時，兩人都選完才會結算。' }),
+      decision: f('決策方式', 'pick', { options: [['both', '雙方都要選擇'], ['one', '由其中一方選擇']], duo: true, fallback: 'both', hint: '選「雙方」時，兩人各自面對自己的處境與選項，都選完才會往下寫。' }),
       decider: f('由誰選擇', 'pick', { one: true, options: [['A', '第一位玩家'], ['B', '第二位玩家']], duo: true, fallback: 'A' }),
       think_seconds: f('每輪思考時間', 'pick', { hint: 'AI 即時推進的故事在時間到時只會提醒，不會替玩家決定。', options: [30, 60, 90, 120, 180, 300].map(n => [String(n), n < 60 ? n + ' 秒' : n % 60 ? '1 分 30 秒' : n / 60 + ' 分鐘']), duo: true, fallback: '60' })
     } },
@@ -100,7 +100,7 @@
     stories: { cols: ['script_id', 'title', 'owner_id', 'mode', 'decision', 'decider', 'link', 'join_code', 'status', 'phase', 'round', 'ended_by', 'created_at', 'updated_at', 'room_id'], json: [] },   // room_id：暫存在哪一間聊天室，沒有就是空的
     story_players: { cols: ['story_id', 'seat', 'user_id', 'name', 'wants_end'], json: [] },
     story_states: { cols: ['story_id', 'story_state', 'character_state', 'quest_state', 'ending_state', 'summary', 'updated_at'], json: ['story_state', 'character_state', 'quest_state', 'ending_state'] },
-    story_rounds: { cols: ['story_id', 'round', 'result', 'beats', 'choices', 'scene', 'params', 'dice', 'created_at'], json: ['beats', 'choices', 'scene', 'params', 'dice'] },
+    story_rounds: { cols: ['story_id', 'round', 'result', 'beats', 'choices', 'scene', 'params', 'dice', 'created_at', 'sides'], json: ['beats', 'choices', 'scene', 'params', 'dice', 'sides'] },
     event_log: { cols: ['story_id', 'round', 'seq', 'summary', 'importance', 'people', 'random'], json: ['people'] },
     decision_log: { cols: ['story_id', 'round', 'seat', 'kind', 'choice', 'text', 'at'], json: [] }
   };

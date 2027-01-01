@@ -23,13 +23,14 @@
 
   function build(ai, ctx) {
     const duo = ctx && ctx.duo, len = LENGTH[ai.length] || LENGTH.standard, st = STYLE[ai.style] || STYLE.novel, pace = PACE[ai.pace] || PACE.balanced, auto = AUTONOMY[ai.autonomy] || AUTONOMY.mid, rnd = RANDOM[ai.randomness] || RANDOM.mid;
-    const pov = ai.pov === 'first' ? duo ? '第一人稱：旁白以「我們」敘述兩位玩家共同的經歷，需要分開時寫出各自的角色名稱或身分。' : '第一人稱：旁白以「我」敘述，「我」就是玩家扮演的角色。不要用「你」或「他」稱呼玩家。'
+    const pov = ai.pov === 'first' ? duo ? '第一人稱：共同的段落以「我們」敘述兩人一起的經歷；寫給某一位玩家的段落以「我」敘述，「我」就是那位玩家扮演的角色，另一位玩家用角色名稱或身分稱呼。不要用「你」。' : '第一人稱：旁白以「我」敘述，「我」就是玩家扮演的角色。不要用「你」或「他」稱呼玩家。'
       : '第三人稱：旁白以角色的名稱、身分或「他們」稱呼玩家扮演的角色，不要用「我」或「你」敘述。';
+    const max = duo ? Math.round(len[1] * 1.25) : len[1];   // 雙人要寫兩邊，總篇幅只多一點，等待時間才不會跟著加倍（暫定）
     return {
       setting: { pov: ai.pov, style: ai.style, length: ai.length, pace: ai.pace, detail: ai.detail, freedom: ai.freedom, autonomy: ai.autonomy, randomness: ai.randomness },
-      chars: { min: len[0], max: len[1] }, talk: { min: st.talk[0], max: st.talk[1] }, events: { min: pace.events[0], max: pace.events[1] },
+      chars: { min: len[0], max }, talk: { min: st.talk[0], max: st.talk[1] }, events: { min: pace.events[0], max: pace.events[1] },
       npc_moves: { min: auto.moves[0], max: auto.moves[1] }, random_event_chance: rnd.event, outcome_swing: rnd.swing,
-      directives: [pov, st.t, `文字篇幅：所有段落合計 ${len[0]} 到 ${len[1]} 個中文字。`, pace.t, DETAIL[ai.detail] || DETAIL.normal, FREEDOM[ai.freedom] || FREEDOM.moderate, auto.t]
+      directives: [pov, st.t, `文字篇幅：所有段落合計 ${len[0]} 到 ${max} 個中文字${duo ? '，包含共同的段落和兩位玩家各自的段落，兩人各自的份量相近' : ''}。`, pace.t, DETAIL[ai.detail] || DETAIL.normal, FREEDOM[ai.freedom] || FREEDOM.moderate, auto.t]
     };
   }
   /* 每輪由程式擲骰，模型只能照結果寫。score 越高，玩家這次的行動越順利；幅度由隨機性決定 */

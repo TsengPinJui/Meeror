@@ -28,24 +28,25 @@
   function leftText(at, now) { const m = Math.max(0, Math.ceil((+new Date(at) - +new Date(now == null ? Date.now() : now)) / 6e4)); return m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 && m < 1440 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`; }
 
   /* ---------- 把一次遊玩整理成同一種格式 ----------
-   * content 的 k：narr 旁白｜npc 劇中角色｜mate_say 同伴角色的劇本台詞｜mine 我的選擇｜mate 同伴的選擇｜rule 這一輪怎麼決定｜note 系統提示
+   * content 的 k：narr 旁白｜npc 劇中角色｜mate_say 同伴角色的劇本台詞｜mine 我的選擇｜mate 同伴的選擇｜away 同伴那邊的劇情｜rule 這一輪怎麼決定｜note 系統提示
    * same：採用的結果就是我的選擇。r：第幾輪 */
   function fromTree(x) {   // x：{ id, script, summary, cover, mode, log, picks, end, status, ended_by, mate, at }
     const mate = x.mate && x.mate.name || '', log = x.log || [], picks = (x.picks || []).filter(p => !p.before && p.me != null), out = []; let r = 1, n = 0;
     log.forEach((l, i) => {
       const next = log[i + 1], push = (k, who) => out.push(Object.assign({ k, t: l.t, r }, who ? { who } : {}));
-      if (l.cls === 'host') return push('narr');
+      if (l.cls === 'host') return push('narr'); if (l.cls === 'away') return push('away', mate || MATE);
       if (l.cls === 'me') { const p = picks[n++]; out.push({ k: 'mine', t: l.t, r, same: p ? p.me === p.decided : !x.mate }); return; }
-      if (l.cls === 'sys') { if (l.t.startsWith('結局：')) return; if (l.k === 'rule' || (!l.k && out.length && ['mine', 'mate'].includes(out[out.length - 1].k))) { push('rule'); r++; } else push('note'); return; }
+      if (l.cls === 'sys') { if (l.t.startsWith('結局：')) return; if (l.k === 'rule' || (!l.k && out.length && ['mine', 'mate'].includes(out[out.length - 1].k))) { if (l.t) push('rule'); r++; } else push('note'); return; }
       if (/・劇中角色$/.test(l.who || '')) return push('npc', l.who.replace(/・劇中角色$/, ''));
       push(l.k === 'mate' || (!l.k && next && next.cls === 'sys' && !next.t.startsWith('結局：')) ? 'mate' : 'mate_say', l.who || '');
     });
     return { source: 'tree', source_id: x.id, script_id: x.script_id, title: x.title, summary: x.summary || '', cover: x.cover || '', mode: x.mate ? 'duo' : 'solo', status: x.status, ended_by: x.ended_by || '', ending: x.end || '', ending_note: '', rounds: (x.picks || []).length, mates: mate ? [mate] : [], content: out, played_at: x.at };
   }
+  const awayLine = b => b.who === 'narrator' ? b.text : `${b.who}：「${b.text}」`;
   /* v 是引擎的 story()，已經拿掉隱藏內容與還沒結算的對方選擇。同一台裝置輪流玩時，第一個座位是本人，另一位是同伴 */
   function fromAI(v, meta) {
-    const seat = v.mine[0], nm = s => (v.players.find(p => p.seat === s) || {}).name || MATE, out = [];
-    v.rounds.forEach(r => { r.beats.forEach(b => out.push(b.who === 'narrator' ? { k: 'narr', t: b.text, r: r.round } : { k: 'npc', who: b.who, t: b.text, r: r.round })); r.decisions.forEach(d => out.push(d.seat === seat ? { k: 'mine', t: d.text, r: r.round, same: v.mode !== 'duo' } : { k: 'mate', who: nm(d.seat), t: d.text, r: r.round })); });
+    const seat = v.mine[0], nm = s => (v.players.find(p => p.seat === s) || {}).name || MATE, out = [], mine = r => b => out.push(b.who === 'narrator' ? { k: 'narr', t: b.text, r: r.round } : { k: 'npc', who: b.who, t: b.text, r: r.round });
+    v.rounds.forEach(r => { r.beats.forEach(mine(r)); Object.entries(r.sides || {}).sort(([a], [b]) => (b === seat) - (a === seat)).forEach(([s, x]) => s === seat ? x.beats.forEach(mine(r)) : x.beats.forEach(b => out.push({ k: 'away', who: nm(s), t: awayLine(b), r: r.round }))); r.decisions.forEach(d => out.push(d.seat === seat ? { k: 'mine', t: d.text, r: r.round, same: v.mode !== 'duo' } : { k: 'mate', who: nm(d.seat), t: d.text, r: r.round })); });
     return { source: 'ai', source_id: v.id, script_id: v.script_id, title: v.title, summary: (meta || {}).summary || '', cover: (meta || {}).cover || '', mode: v.mode, status: v.status, ended_by: v.ended_by || '', ending: v.ending ? v.ending.name : '', ending_note: v.ending ? v.ending.reason : '', rounds: v.round, mates: v.players.filter(p => p.seat !== seat).map(p => p.name), content: out, played_at: v.updated_at };
   }
 
@@ -73,7 +74,7 @@
   function toText(r) {
     const L = ['《' + r.title + '》', [r.mode === 'duo' && r.mates.length ? '和' + r.mates.join('、') + '一起玩' : '單人故事', `${r.rounds} 輪`, dateText(r.played_at)].filter(Boolean).join('　')]; let n = 0;
     if (r.summary) L.push('', r.summary);
-    r.content.forEach(c => { if (c.r !== n) { n = c.r; L.push('', `── 第 ${n} 輪 ──`); } L.push(c.k === 'npc' || c.k === 'mate_say' ? `${c.who}：「${c.t}」` : c.k === 'mine' ? `【你的選擇】${c.t}` : c.k === 'mate' ? `【${String(c.who).split('・')[0]}的選擇】${c.t}` : c.k === 'rule' || c.k === 'note' ? `（${c.t}）` : c.t); });
+    r.content.forEach(c => { if (c.r !== n) { n = c.r; L.push('', `── 第 ${n} 輪 ──`); } L.push(c.k === 'npc' || c.k === 'mate_say' ? `${c.who}：「${c.t}」` : c.k === 'mine' ? `【你的選擇】${c.t}` : c.k === 'mate' ? `【${String(c.who).split('・')[0]}的選擇】${c.t}` : c.k === 'away' ? `〔${String(c.who).split('・')[0]}那邊〕${c.t}` : c.k === 'rule' || c.k === 'note' ? `（${c.t}）` : c.t); });
     L.push('', '── ' + endText(r) + ' ──'); if (r.ending_note) L.push(r.ending_note); L.push('', '由鏡伴 Meeror 保存'); return L.join('\r\n');
   }
   const fileName = r => r.title.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) + '.txt';

@@ -74,11 +74,10 @@ window.MEEROR_FEEL = (function () {
     M.over(M.an(i, [{ transform: 'scale(.05)', opacity: .5 }, { transform: 'scale(1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' })).then(() => b.remove());
   }
 
-  /* ---------- 揭曉：選得一樣時兩個名字靠在一起，光掃過選項；不同時各往一邊 ---------- */
+  /* ---------- 揭曉：兩個人的選擇一起亮起來 ---------- */
   function reveal(root, who, live) {
-    const same = who.length > 1 && who.every(w => w.idx >= 0 && w.idx === who[0].idx), duo = who.length > 1; if (!duo) return;
-    const box = root.querySelector('.choices'); if (box) box.classList.add(same ? 'same' : 'split');
-    setTimeout(() => { if (!live()) return; H.play(same ? 'together' : 'apart'); const w = root.querySelector('.choice.won'); if (!w || M.calm()) return; if (same) { sweep(w); burst(w.querySelector('.ctags') || w, 'var(--ac)', 12); } }, M.calm() ? 0 : 720);
+    if (who.length < 2) return;
+    setTimeout(() => { if (!live()) return; H.play('together'); if (!M.calm()) root.querySelectorAll('.choice.won').forEach(sweep); }, M.calm() ? 0 : 720);
   }
   function sweep(el) { const i = document.createElement('i'); i.className = 'sweepfx'; el.append(i); M.over(M.an(i, [{ transform: 'translateX(-100%)' }, { transform: 'translateX(100%)' }], { duration: 700, delay: 160, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' })).then(() => i.remove()); }
 

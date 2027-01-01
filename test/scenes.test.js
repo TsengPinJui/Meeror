@@ -89,3 +89,10 @@ test('後台只在獨立頁面：App 沒有後台程式，沒設定管理代碼�
   for (const f of ['/server/index.js', '/admin/../server/index.js', '/admin/..%2fserver/index.js', '/js/api.js', '/meeror.db']) assert.equal((await fetch(on + f)).status, 404, f);
   const s = code => fetch(on + '/v1/session', { method: 'POST', body: JSON.stringify({ code }) }).then(r => r.status); assert.deepEqual([await s('x'), await s('k'), await s('door')], [403, 200, 200]);
 });
+test('雙人分開：各看各的背景，留在原地的不換圖；會合後再分開從共同的接續；刪除後兩份狀態都不見', async () => {
+  const BEACH = { scene_change: true, category: 'nature', subcategory: 'beach', time_of_day: 'dawn', mood: ['calm'] }, stay = { ...FOREST, scene_change: false }, g = game([FOREST]), id = await script(g.p, 'duo'), s = await g.p.startStory(id, { link: 'online' }); await g.p2.join({ code: s.join_code }); let a = await g.p.advance(s.id); const start = a.background.scene_asset_id;
+  const go = async (main, b) => { g.model.set({ round: v => { v.scene = main; v.sides.b.scene = b; } }); await g.p.choose(s.id, { index: 0 }); await g.p2.choose(s.id, { index: 0 }); a = await g.p.advance(s.id); return [a.background.scene_asset_id, (await g.p2.story(s.id)).background.scene_asset_id]; };
+  const [x, y] = await go(BEACH, stay); assert.notEqual(x, start); assert.equal(y, start, '留在原地的玩家不換圖'); assert.ok((await g.store.find('scene_usage_logs', {})).every(l => l.story_id === s.id));
+  const [m, n] = await go({ ...BEACH, scene_change: false }, null); assert.equal(m, x); assert.equal(n, x); assert.equal(await g.store.get('scene_sessions', s.id + ':B'), null); const [, z] = await go({ ...FOREST }, { ...BEACH, scene_change: false }); assert.equal(z, x, '再分開時接續共同的那一張');
+  await g.p.patch(id, 'license', { publication: 'private' }); await g.p.remove(id); assert.equal(await g.store.get('scene_sessions', s.id), null); assert.equal(await g.store.get('scene_sessions', s.id + ':B'), null);
+});

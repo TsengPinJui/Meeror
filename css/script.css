@@ -87,3 +87,9 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 .pmcov{display:flex;align-items:center;gap:12px;height:72px;margin-top:14px;overflow:hidden}.pmcov .th{flex:none;width:115px;height:72px;border-radius:4px;overflow:hidden}.pmcov .th img{display:block;width:100%;height:100%;object-fit:cover}.pmcov .grow{min-width:0}.pmcov b,.pmcov .small{display:block}.pmcov b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
 .pmcov.in{animation:pmcov .24s ease-out}.pmcov.swap>*{animation:pmcovs .2s ease-out}
 @keyframes pmcov{from{height:0;margin-top:0;opacity:0}}@keyframes pmcovs{from{opacity:0}}
+/* 雙人：同一個世界，各自的處境。facing 是自己此刻面對的事，away 是同伴那邊的劇情 */
+.room .facing{margin:20px 22px 2px;font-family:var(--serif);font-size:calc(18px*var(--rs,1));line-height:1.6;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}.choices.watch .facing{margin:14px 0 2px}.choices.watch .facing b{display:block;font-family:var(--sans,inherit);font-size:14px;font-weight:500;color:var(--ac)}
+.choice.mate small{display:block;margin-bottom:3px;font-size:13px;opacity:.72}.room .choices.shown .choice.mate{margin-top:14px}
+.line.away,.asbeats .away{padding-left:14px;border-left:2px solid var(--ac,rgba(255,255,255,.4));color:#d2d6e0}.line.sideh,.asbeats .sideh{margin-top:20px;font-size:14px;font-weight:500;color:var(--ac,#c9ced8)}
+.asbeats.asown{padding:0;margin-bottom:18px}
+.skaway{padding-left:14px;border-left:2px solid var(--dline);color:var(--ink2)}.skaway b{display:block;font-size:14px;font-weight:500}.skaway+.skaway b{display:none}

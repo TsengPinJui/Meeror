@@ -19,8 +19,8 @@
  *                          { type:'takeover', status:'approved', by, room, handover }
  *                          { type:'seat-filled', name, room }
  *                          { type:'clock', clock:{ node, ends_at, total, used }, by }   （開始、延長、停止計時；停止時 clock 為 null）
- *                          { type:'timeout', nodeId, me, twin, auto, others, decided, rule }   （只推給逾時的玩家；auto 表示作者設定由同伴選擇）
- *                          { type:'decided', nodeId, decided, rule }    （觀戰者收到玩家決定；選得不同時 decided 為 null）
+ *                          { type:'timeout', nodeId, me, auto, others, rule }   （只推給逾時的玩家；auto 表示作者設定由同伴選擇）
+ *                          { type:'decided', nodeId, picks, rule }    （觀戰者收到兩位玩家各自的行動）
  * ===================================================================== */
 (function () {
   const C = window.MEEROR_CONFIG || {};
@@ -134,17 +134,16 @@
       broadcasts: () => req('GET', '/broadcasts'),                                                            // [{ id, kind: open｜mine｜ready, room_id, host, mate, script, role, visibility, ends_at }]
       join: id => req('POST', '/rooms/' + id + '/join'),                                                      // 滿 2 人後拒絕。私人房間只有在招募廣播期間才能直接加入
       setVisibility: (id, visibility) => req('PUT', '/rooms/' + id + '/visibility', { visibility }),             // 開始前由房主切換：public｜private
-      confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 人在等待畫面時為 true，離開時為 false；連線中斷時伺服器也要改回 false。兩人都是 true 才開始
+      confirm: (id, on) => req('PUT', '/rooms/' + id + '/confirm', { on }),                                    // 人在等待畫面時為 true，離開時為 false；連線中斷時伺服器也要改回 false。兩人都是 true 才開始
       quit: id => req('POST', '/rooms/' + id + '/quit'),
       enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
-      choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。decided 為 null 表示兩人選得不同，由 AI 折衷
+      choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。回傳 { others, rule }，others 帶同伴的處境 facing、選擇 t 與那邊的劇情 lines
       advance: roomId => req('POST', '/rooms/' + roomId + '/advance'),                                        // 由 AI 寫下一輪，回傳 { id, round, scene, lines, choices, end, state }。失敗時選擇會保留，可以再呼叫一次
       ai: () => req('GET', '/status').then(r => r.ai),                                                        // { ready, reason }
       extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
-      setTwin: (roomId, on) => req('PUT', '/rooms/' + roomId + '/twin', { on }),                              // 這個房間逾時是否由自己的 Twin 代選
       startVote: (roomId, d) => req('POST', '/rooms/' + roomId + '/votes', d),                                 // 只有玩家：{ question, options, seconds, applies: choice｜none }
       endVote: roomId => req('POST', '/rooms/' + roomId + '/votes/end'),
       vote: (roomId, voteId, idx) => req('POST', '/rooms/' + roomId + '/votes/' + voteId, { idx }),            // 只有觀戰者
