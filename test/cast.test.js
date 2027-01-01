@@ -29,3 +29,8 @@ test('加入別人的招募；單人劇本、不是房主不能廣播；封鎖�
   await assert.rejects(rooms.broadcast({ roomId: c.room_id }), /房主/); await assert.rejects(rooms.broadcast({ scriptId: 's6' }), /雙人/);
   const b = await boot(db => { db.blocked = ['p4', 'p3']; }); assert.equal((await b.rooms.broadcasts()).length, 0);
 });
+test('開始前房主可以切換公開或私人；別人的房間不行', async () => {
+  const { rooms } = await boot(), r = await rooms.create('s1', 'private'), pub = async () => (await rooms.list('public')).some(x => x.id === r.id);
+  assert.equal(await pub(), false); assert.equal((await rooms.setVisibility(r.id, 'public')).visibility, 'public'); assert.equal(await pub(), true); assert.equal((await rooms.setVisibility(r.id, 'private')).visibility, 'private'); assert.equal(await pub(), false);
+  const o = (await rooms.list('public')).find(x => !x.is_owner); await assert.rejects(rooms.setVisibility(o.id, 'private'), /房主/);
+});

@@ -77,3 +77,5 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 /* 房間的自訂行動與等待 AI 寫下一輪（js/play.js） */
 .room .rown{margin:14px 22px 16px}.room .rset{margin:18px 22px 0}.room .stthink{font-family:var(--serif);font-size:calc(17px*var(--rs,1));color:#dfe0e4;text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 14px rgba(0,0,0,.55)}.beating .rown{pointer-events:none}
 .tale .wask.enode{border-width:1px 0 0;border-radius:0;padding:0;background:none}.sum .skbox{padding:0;border:0;background:none}
+.onerow+.swrow{margin-top:12px}
+.sum .rcard+.sumfold{margin-top:0;border-top:0}
