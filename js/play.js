@@ -121,10 +121,10 @@ window.MEEROR_PLAY = function (C) {
    * 房間內：遊玩、觀戰、留言、投票、接替
    * ===================================================================== */
   const speaker = (R, w) => {
-    if (w === 'host') return ['host', '主持人']; if (/^[np]:/.test(w)) return ['', w.slice(2) + '・劇中角色'];
+    if (w === 'host') return ['host', '主持人']; if (w === 'side') return ['sys sideh', '']; if (/^[np]:/.test(w)) return ['', w.slice(2) + '・劇中角色'];
     if (w === 'partner') { const p = R.as === 'spectator' ? R.seats[1] || R.left : R.partner; return ['', p ? p.name + '・' + p.role : (R.story.roles || {}).partner || '同伴']; } return ['', ''];
   };
-  const adoptRoom = (R, r) => Object.assign(R, { as: r.as, seat: r.seat, role: r.role, owner: r.is_owner, partner: r.partner, seats: r.seats, state: r.state, need: r.need, twin: r.twin, clock: r.clock });
+  const adoptRoom = (R, r) => Object.assign(R, { as: r.as, seat: r.seat, role: r.role, owner: r.is_owner, partner: r.partner, seats: r.seats, state: r.state, need: r.need, clock: r.clock });
   const voteRows = v => v.options.map((o, i) => { const pct = v.total ? Math.round(v.counts[i] / v.total * 100) : 0, spec = V.room.as === 'spectator' && !v.closed;
     return spec ? `<button class="choice ${V.room.myVote === i ? 'on' : ''}" data-a="vote" data-v="${i}" aria-pressed="${V.room.myVote === i}"><span class="bar" style="width:${pct}%"></span><span>${esc(o)}<span class="pct">${pct}%</span></span></button>`
       : `<div class="vrow"><div class="row between"><span>${esc(o)}</span><b class="pct">${pct}%</b></div><div class="b"><i class="bar" style="width:${pct}%"></i></div></div>`; }).join('');
@@ -147,12 +147,11 @@ window.MEEROR_PLAY = function (C) {
   const crowdPanel = R => { if (R.type !== 'public') return ''; const can = R.chan === 'public' || R.as === 'spectator';
     return `<section class="crowd" aria-label="留言"><div class="seg" role="tablist">${[['public', '公開頻道'], ['spectator', '觀戰頻道']].map(([k, t]) => `<button role="tab" aria-selected="${R.chan === k}" class="${R.chan === k ? 'on' : ''}" data-a="roomChan" data-v="${k}">${t}</button>`).join('')}</div><div class="comments" id="r-msgs">${crowdList(R)}</div>
       ${can ? `<form class="row" data-s="roomMsg"><input class="inp grow" id="msg-in" name="t" maxlength="100" autocomplete="off" placeholder="${R.chan === 'public' ? '在公開頻道留言' : '在觀戰頻道留言'}" aria-label="留言"><button class="ibtn" type="submit" aria-label="送出">${ic('send')}</button></form>` : '<p class="note">觀戰頻道只有觀戰者可以發言。</p>'}</section>`; };
-  /* 揭曉時標出每個人選了什麼；觀戰者只看得到採用的結果 */
+  /* 揭曉：自己的選項亮起來，下面接著同伴面對的事與選擇 */
 const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me ? 'me' : ''}">${esc(w.name)}</i>`).join('')}</i>` : '', whoOf = R => (R.reveal && R.reveal.who) || [];
-  const whoTags = (R, i) => tagsOf(whoOf(R).filter(w => w.idx === i));
-  /* 揭曉時的樣子：意見一致只亮那一項；選得不同時兩個人的選擇都亮，因為兩邊都會寫進折衷的結果 */
-  const shownAs = (R, i) => R.reveal.decided === i || (R.reveal.decided == null && whoOf(R).some(w => w.idx === i)) ? 'won' : R.reveal.decided == null && !whoOf(R).length ? '' : 'lost';
-  const ownRows = R => whoOf(R).filter(w => w.idx < 0).map(w => `<div class="choice won"><span>${tagsOf([w])}<em class="key">＋</em>${esc(w.t)}</span></div>`).join('');
+  const whoTags = (R, i) => tagsOf(whoOf(R).filter(w => w.me && w.idx === i));
+  const shownAs = (R, i) => whoOf(R).some(w => w.me && w.idx === i) ? 'won' : 'lost';
+  const ownRows = R => whoOf(R).filter(w => w.t && (!w.me || w.idx < 0)).map(w => `<div class="choice won ${w.me ? '' : 'mate'}"><span>${tagsOf([w])}${w.me ? '<em class="key">＋</em>' : w.facing ? `<small>${esc(w.facing)}</small>` : ''}${esc(w.t)}</span></div>`).join('');
   const mine = R => R.as === 'player' && R.need.includes(R.seat);
   const vacancy = R => {
     if (!R.left) return ''; const head = `<b>${esc(R.left.name)}（${esc(R.left.role)}）已離開</b>`;
@@ -164,7 +163,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   C.tint = a => `--ac:${TINT[a && a.scene_asset_id] || '#c9ced8'}`;
   /* 思考時間：平時是一條慢慢縮短的細線，最後 10 秒才加重 */
   const clockLeft = c => Math.max(0, Math.ceil((c.ends_at - Date.now()) / 1000)), mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
-  const clockHint = (R, n) => R.as === 'spectator' ? '玩家思考中' : n > 10 || !mine(R) ? '思考時間' : R.twin ? '逾時由你的 Twin 代選' : `逾時由${esc((R.partner || { name: '同伴' }).name)}決定`;
+  const clockHint = (R, n) => R.as === 'spectator' ? '玩家思考中' : n > 10 || !mine(R) ? '思考時間' : '沒有選的話，你的角色先維持原狀';
   function clockBar(R) {
     const c = R.clock; if (!c || c.node !== R.node || R.reveal || R.phase !== 'choose' || R.left) return ''; const n = clockLeft(c), used = R.as === 'player' && c.used[R.seat];
     return `<div class="clock ${n <= 10 ? 'low' : ''}"><i class="cl"><i style="width:${n / c.total * 100}%"></i></i><span class="ct" role="timer">${mmss(n)}</span><span class="ch">${clockHint(R, n)}</span>${R.as === 'player' ? `<button data-a="extend" ${used ? 'disabled' : ''}>${used ? '已延長' : '延長 60 秒'}</button>` : ''}</div>`;
@@ -176,8 +175,11 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   }, 500);
   A.extend = async () => { try { await API.rooms.extendTime(V.room.id); } catch (e) { failToast(e); } };
   A.simExtend = async () => { V.sheet = null; renderSheet(); try { await API.rooms.simulateExtend(V.room.id); } catch (e) { failToast(e); } };
-  A.roomTwin = async () => { const R = V.room; try { R.twin = await API.rooms.setTwin(R.id, !R.twin); renderSheet(); paintClock(); } catch (e) { failToast(e); } };
-  const lineHtml = l => `<div class="line ${l.cls}">${l.who && l.cls !== 'host' ? `<span class="who">${esc(l.who.replace('・劇中角色', ''))}</span>` : ''}${esc(l.t)}</div>`;
+  A.simIdle = async () => { V.sheet = null; renderSheet(); try { await API.rooms.simulateIdle(V.room.id); toast('同伴下一次不會選，等時間到就會繼續'); } catch (e) { failToast(e); } };
+  const lineHtml = l => !l.t ? '' : l.cls === 'away' ? `<div class="line away">${l.who ? `<span class="who">${esc(l.who)}</span>` : ''}${esc(l.t)}</div>` : `<div class="line ${l.cls}">${l.who && l.cls !== 'host' ? `<span class="who">${esc(l.who.replace('・劇中角色', ''))}</span>` : ''}${esc(l.t)}</div>`;
+  /* 同伴上一輪那邊的劇情。等 AI 的時間可能不夠讀完，下一輪開頭留一行可以打開 */
+  const lastAway = R => { let n = R.from - 1; const l = R.log; while (n >= 0 && (l[n].k === 'mate' || l[n].cls === 'me')) n--; const e = n + 1; while (n >= 0 && l[n].cls === 'away') n--; const a = l.slice(n + 1, e); return a.length ? `<details class="lastaway"${R.awayOpen === R.round ? ' open' : ''}><summary data-a="awayFold">回看${esc(a[0].who || '同伴那邊')}${ic('down')}</summary>${a.map((x, i) => lineHtml(i ? x : { ...x, who: '' })).join('')}</details>` : ''; };
+  A.awayFold = (v, el) => { const R = V.room, on = R.awayOpen !== R.round; R.awayOpen = on ? R.round : 0; el.parentNode.open = on; };
   /* 畫面只留這一輪的文字，之前的內容收在「前情」 */
   VIEWS.room = () => {
     const R = V.room; if (!R) return ''; const s = R.script, node = R.story.nodes[R.node] || {}, pub = R.type === 'public', spec = R.as === 'spectator', end = R.phase === 'end';
@@ -185,10 +187,11 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
     return `<div class="room ${end ? 'fin' : ''}" style="${C.tint(R.scene.asset)}"><div class="fg"><header class="rtop"><button class="ibtn" data-a="exitRoom" aria-label="離開房間">${ic('back')}</button>
        <div class="t"><b>${esc(s.title)}</b><span>${end ? '' : `<b class="rno">第 ${R.round} 輪</b>・`}${spec ? '觀戰中' : esc(R.role)}</span></div>${pub ? `<span class="eyes" aria-label="${R.spectators} 人觀戰">${ic('eye')}${R.spectators}</span>` : ''}${C.musicBtn()}<button class="ibtn" data-a="sheet" data-v="roomMenu" aria-label="房間選單">${ic('more')}</button></header>
      <div class="bgspace"></div>
-     <div class="story" aria-live="polite">${R.log.slice(R.from).filter(l => !(end && l.cls === 'sys' && l.t.startsWith('結局：'))).map(lineHtml).join('')}</div>
+     <div class="story" aria-live="polite">${['choose', 'end'].includes(R.phase) ? lastAway(R) : ''}${R.log.slice(R.from).filter(l => !(end && l.cls === 'sys' && l.t.startsWith('結局：'))).map(lineHtml).join('')}</div>
      ${end ? `<div class="finale"><span>結局</span><h1>${esc(R.endTitle)}</h1><button class="btn block" data-a="${spec ? 'leaveRoom' : 'toSummary'}">${spec ? '離開房間' : '回顧這段故事'}</button></div>` : ''}
-     ${!end && (node.choices || []).length && R.phase !== 'settle' ? `<div class="choices ${R.reveal ? 'shown' : ''}">${node.choices.map((c, i) => `<button class="choice ${R.reveal ? shownAs(R, i) : R.pick === i ? 'on' : ''}" ${choosing ? `data-a="choose" data-v="${i}"` : 'disabled'}><span>${whoTags(R, i)}<em class="key">${'ABCD'[i]}</em>${esc(c.t)}</span></button>`).join('')}${R.reveal ? ownRows(R) : ''}
-        ${R.reveal ? `<p class="ruled" role="status">${esc(R.reveal.rule)}</p>` : R.phase === 'wait' && R.pick === -1 ? `<p class="hintl">你的行動：${esc(R.own)}</p>` : ''}${!R.reveal && R.phase === 'wait' && !spec && !R.solo ? `<p class="hintl">等待${esc((R.partner || { name: '對方' }).name)}選擇…</p>` : ''}${!R.reveal && R.phase === 'choose' && !spec && !mine(R) ? `<p class="hintl">這部劇本由${esc((R.partner || { name: '同伴' }).name)}做選擇…</p>` : ''}</div>
+     ${!end && node.groups && R.phase !== 'settle' ? node.groups.map(g => `<div class="choices watch"><p class="facing"><b>${esc(g.name)}</b>${esc(g.facing)}</p>${g.choices.map((c, i) => `<div class="choice ${R.reveal ? R.reveal.picks.some(p => p.name === g.name && p.t === c) ? 'won' : 'lost' : ''}"><span><em class="key">${'ABCD'[i]}</em>${esc(c)}</span></div>`).join('')}</div>`).join('') + `<div id="r-clock">${clockBar(R)}</div>` : ''}
+     ${!end && !node.groups && node.asking && R.phase !== 'settle' ? `${node.facing && mine(R) ? `<p class="facing">${esc(node.facing)}</p>` : ''}<div class="choices ${R.reveal ? 'shown' : ''}">${node.choices.map((c, i) => `<button class="choice ${R.reveal ? shownAs(R, i) : R.pick === i ? 'on' : ''}" ${choosing ? `data-a="choose" data-v="${i}"` : 'disabled'}><span>${whoTags(R, i)}<em class="key">${'ABCD'[i]}</em>${esc(c.t)}</span></button>`).join('')}${R.reveal ? ownRows(R) : ''}
+        ${R.reveal && R.reveal.rule ? `<p class="ruled" role="status">${esc(R.reveal.rule)}</p>` : !R.reveal && R.phase === 'wait' && R.pick === -1 ? `<p class="hintl">你的行動：${esc(R.own)}</p>` : ''}${!R.reveal && R.phase === 'wait' && !spec && !R.solo ? `<p class="hintl">等待${esc((R.partner || { name: '對方' }).name)}選擇…</p>` : ''}${!R.reveal && R.phase === 'choose' && !spec && !mine(R) ? `<p class="hintl">這部劇本由${esc((R.partner || { name: '同伴' }).name)}做選擇…</p>` : ''}</div>
         ${choosing ? `<form class="stcomp rown" data-s="roomOwn"><label class="sr" for="r-own">自訂行動</label><textarea class="inp" id="r-own" rows="2" maxlength="200" placeholder="或者，寫下你自己的行動" data-i="roomOwn">${esc(R.text)}</textarea><button class="btn">行動</button></form>` : ''}<div id="r-clock">${clockBar(R)}</div>` : ''}
      ${R.phase === 'settle' && !R.left ? R.err ? `<div class="stnote rset" role="alert"><p>${esc(R.err)}</p><p class="note">${spec ? '再試一次會從這一輪繼續。' : '選擇已經存好，再試一次會從這裡繼續。'}</p><button class="btn sm" data-a="roomRetry">再試一次</button></div>` : `<p class="stthink rset" role="status">${!R.node || R.node === 'r0' ? '故事正在開始' : spec || !R.solo ? '故事正在回應兩個人的選擇' : '故事正在回應你的選擇'}</p>` : ''}
      ${vacancy(R)}<div id="r-vote">${votePanel(R)}</div>
@@ -204,9 +207,8 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   SHEETS.roomMenu = () => {
     const R = V.room, pub = R.type === 'public', sc = R.scene;
     return `<h3>故事選單</h3><p class="small mute">${R.solo ? '單人劇本' : pub ? '公開房間：開放觀戰、投票與留言' : '私人房間：只有受邀玩家，不開放觀戰'}。</p>
-      ${R.solo ? '' : `<ul class="sstate">${R.seats.map((p, i) => `<li><span>玩家 ${'AB'[i]}・${p ? esc(p.name) + (p.owner ? '（房主）' : '') : '空位'}</span><b>${p ? esc(p.role) : ''}</b></li>`).join('')}</ul><p class="note">房主只負責邀請、審核接替和關閉房間。${R.need.length < 2 ? '作者設定這部劇本只由其中一位玩家選擇。' : '每輪兩人各自選擇，選得不同時由 AI 折衷。'}</p>`}
+      ${R.solo ? '' : `<ul class="sstate">${R.seats.map((p, i) => `<li><span>玩家 ${'AB'[i]}・${p ? esc(p.name) + (p.owner ? '（房主）' : '') : '空位'}</span><b>${p ? esc(p.role) : ''}</b></li>`).join('')}</ul><p class="note">房主只負責邀請、審核接替和關閉房間。${R.need.length < 2 ? '作者設定這部劇本只由其中一位玩家選擇。' : '你們在同一個世界，各自面對自己的處境，只替自己的角色選。兩邊的選擇都會影響對方和這個世界。'}</p>`}
       ${pub ? swRow('遮蔽觀戰留言', '兩個頻道都不顯示觀戰者的留言', R.hideComments, 'hideComments') : ''}
-      ${mine(R) && !R.solo && !R.tryout ? swRow('逾時由我的 Twin 代選', 'Twin 只會從三個 AI 選項裡選，只在這個房間有效。關閉時，逾時由同伴決定', R.twin, 'roomTwin') : ''}
       ${C.READ.rows()}<div class="setgrp"><div>${C.feelRows()}</div></div>
       ${sc.failed ? '<p class="note">背景載入失敗，已改用中性背景，劇情照常進行</p>' : ''}
       ${R.as === 'player' && R.partner && !R.tryout ? '<button class="btn ghost block" style="margin-top:14px" data-a="rsSwitch">換到這個聊天室的其他故事</button>' : ''}
@@ -214,6 +216,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
       ${API.isMock ? `<details class="rdev"><summary>原型測試工具</summary>${swRow('模擬背景圖片載入失敗', '測試用：劇情與選項仍可正常操作', R.simFail, 'simFail')}
       ${API.isMock && R.as === 'player' && R.owner && pub && !R.left && R.phase === 'choose' ? '<button class="btn line block" style="margin-top:8px" data-a="simLeave">測試用：讓同伴離開</button>' : ''}
       ${API.isMock && R.as === 'player' && R.partner && R.clock && !R.clock.used[R.seat === 'A' ? 'B' : 'A'] ? '<button class="btn line block" style="margin-top:8px" data-a="simExtend">測試用：讓同伴延長時間</button>' : ''}
+      ${R.as === 'player' && R.partner && R.phase === 'choose' ? '<button class="btn line block" style="margin-top:8px" data-a="simIdle">測試用：讓同伴這一輪不選</button>' : ''}
       <p class="small" style="margin-top:12px">場景檢索結果</p><pre class="prompt" style="font-size:12px;margin-top:8px">${esc(JSON.stringify({ need: sc.need, result: sc.asset ? { scene_asset_id: sc.asset.scene_asset_id, source: sc.source, fallback: sc.fallback, match_score: sc.bg.match_score, effects: sc.bg.effects, usage_rights: sc.asset.usage_rights } : { fallback: 'neutral' } }, null, 2))}</pre></details>` : ''}`;
   };
   /* 只有公開房間離開後回不來，才需要先問；其他情況進度會保留，直接離開。想結束故事從「故事選單」 */
@@ -274,11 +277,13 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
     let res; try { res = await API.rooms.choose(R.id, nid, d); } catch (e) { if (V.room === R) { R.phase = 'choose'; R.pick = null; render(); failToast(e); } return; }
     if (V.room === R) return settleRound(R, nid, R.pick, res);
   }
-  /* 揭曉這一輪的選擇。i 為 null 表示沒有選（逾時沒有讓 Twin 代選，或作者設定由同伴選），-1 是自訂行動 */
-  async function settleRound(R, nid, i, res, twin) {
-    const cs = R.story.nodes[nid].choices, me = twin ? '你的 Twin' : '你', own = i == null ? '' : i < 0 ? R.own : cs[i].t; R.phase = 'wait'; R.pick = i;
-    R.picks.push({ me: i, mine: own, twin: !!twin, others: res.others, decided: res.decided, rule: res.rule, texts: cs.map(c => c.t) });
-    const add = (i == null ? [] : [{ cls: 'me', who: me + '・' + R.role, t: own }]).concat(res.others.map(o => ({ cls: '', k: 'mate', who: o.name + '・' + o.role, t: o.t })), { cls: 'sys', k: 'rule', t: res.rule });
+  /* 揭曉這一輪的選擇。i 為 null 表示沒有選（逾時，或作者設定由同伴選），-1 是自訂行動 */
+  async function settleRound(R, nid, i, res) {
+    const cs = R.story.nodes[nid].choices, me = '你', own = i == null ? '' : i < 0 ? R.own : cs[i].t; R.phase = 'wait'; R.pick = i;
+    R.picks.push({ me: i, mine: own, apart: res.others.length > 0, others: res.others.map(({ lines, ...o }) => o), decided: res.decided, rule: res.rule, texts: cs.map(c => c.t) });
+    /* 同伴那邊的劇情，選完才接上來；等 AI 寫下一輪的時候正好可以讀 */
+    const away = res.others.flatMap(o => (o.lines || []).map((l, n) => ({ cls: 'away', who: n ? '' : o.name + '那邊', t: l.who === 'host' ? l.t : `${l.who.slice(2)}：「${l.t}」` })));
+    const add = away.concat(i == null ? [] : [{ cls: 'me', who: me + '・' + R.role, t: own }], res.others.filter(o => o.t).map(o => ({ cls: '', k: 'mate', who: o.name + '・' + o.role, t: o.t })), { cls: 'sys', k: 'rule', t: res.rule });
     await keepProgress(R, add); if (V.room !== R) return;   // 先存好選擇，揭曉之後才接到畫面的文字裡
     if (res.others.length) { R.reveal = { decided: res.decided, rule: res.rule, who: (i == null ? [] : [{ name: me, me: true, idx: i, t: own }]).concat(res.others) }; const rv = R.reveal; render(); FEEL.reveal($('#view'), rv.who, () => V.room === R && R.reveal === rv); await M.wait(2300); if (V.room !== R) return; }
     R.log.push(...add); if (!res.others.length) { render(); await M.wait(500); } if (V.room === R) return proceed(R);
@@ -287,22 +292,22 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
     const R = V.room; if (!R) return;
     if (e.type === 'vote') { const old = R.vote; if (!old || old.id !== e.vote.id) R.myVote = null; R.vote = e.vote; return paintVote(old); }
     if (e.type === 'clock') { R.clock = e.clock; paintClock(); if (e.by) toast(e.by + '延長了 60 秒'); return; }
-    if (e.type === 'timeout') { if (e.nodeId === R.node && R.phase === 'choose') { if (!e.auto) toast(e.twin ? '時間到，由你的 Twin 代選' : '時間到'); settleRound(R, e.nodeId, e.me, e, e.twin).catch(console.error); } return; }
+    if (e.type === 'timeout') { if (e.nodeId === R.node && R.phase === 'choose') { if (!e.auto) toast('時間到'); settleRound(R, e.nodeId, e.me, e).catch(console.error); } return; }
     if (e.type === 'comment') { R.comments = R.comments.concat(e).slice(-60); const el = $('#r-msgs'); if (el) el.innerHTML = crowdList(R); return; }
     if (e.type === 'player-left') { H.play('warn'); R.left = e; R.applicants = []; R.asked = false; const o = R.seats.find(p => p && p.owner); R.ownerName = o ? o.name : ''; R.seats = R.seats.map(p => p && p.seat === e.seat ? null : p); if (R.as === 'player') R.partner = null; R.log.push({ cls: 'sys', t: `${e.name}（${e.role}）已離開，角色開放接替。` }); }
     else if (e.type === 'takeover-request') { if (R.left) R.applicants.push(e.applicant); }
     else if (e.type === 'seat-filled') { adoptRoom(R, e.room); R.left = null; R.log.push({ cls: 'sys', t: `房主同意由${e.name}接替，故事繼續。` }); }
     else if (e.type === 'decided' && e.nodeId === R.node && R.as === 'spectator') {
-      const cs = R.story.nodes[R.node].choices; R.reveal = { decided: e.decided, rule: e.rule }; R.picks.push({ me: e.decided, mine: e.decided == null ? '兩人選擇不同，由 AI 折衷' : cs[e.decided].t, others: [], decided: e.decided, before: true, rule: '', texts: cs.map(c => c.t) });
-      R.phase = 'wait'; setTimeout(() => { if (V.room !== R) return; R.log.push({ cls: 'sys', k: 'rule', t: e.decided == null ? e.rule : e.rule + '：' + cs[e.decided].t }); proceed(R); }, 1500);
+      R.reveal = { picks: e.picks, rule: e.rule }; R.picks.push({ me: null, mine: e.picks.map(p => `${p.name}：${p.t}`).join('／'), others: [], decided: null, before: true, apart: true, rule: '', texts: [] });
+      R.phase = 'wait'; setTimeout(() => { if (V.room !== R) return; R.log.push(...e.picks.map(p => ({ cls: '', k: 'mate', who: p.name + '・' + p.role, t: p.t })), { cls: 'sys', k: 'rule', t: e.rule }); proceed(R); }, 2200);
     }
-    else if (e.type === 'takeover') { H.play('ok'); adoptRoom(R, e.room); R.left = null; R.asked = false; R.phase = R.phase === 'settle' ? 'settle' : 'choose'; R.log.push({ cls: 'sys', t: `房主${e.by}同意了。你接替「${R.role}」，沿用原本的角色狀態與故事紀錄，從這一輪繼續。` }); toast('接替成功'); }
+    else if (e.type === 'takeover') { H.play('ok'); adoptRoom(R, e.room); R.left = null; R.asked = false; if (e.room.story.now) R.story.nodes[e.room.story.now.id] = e.room.story.now; R.phase = R.phase === 'settle' ? 'settle' : 'choose'; R.log.push({ cls: 'sys', t: `房主${e.by}同意了。你接替「${R.role}」，沿用原本的角色狀態與故事紀錄，從這一輪繼續。` }); toast('接替成功'); }
     if (V.route === 'room') render();
   }
   /* 投票 */
   A.vote = async i => { const R = V.room, was = R.myVote; H.play('tap'); R.myVote = +i; document.querySelectorAll('#r-vote .choice').forEach((b, n) => { b.classList.toggle('on', n === +i); b.setAttribute('aria-pressed', n === +i); }); try { await API.rooms.vote(R.id, R.vote.id, +i); } catch (e) { R.myVote = was; failToast(e); } };
   A.voteNew = () => { const R = V.room; if (R.vote && !R.vote.closed) return toast('目前的投票結束後，才能發起下一個'); const cs = (R.story.nodes[R.node].choices || []).map(c => c.t.slice(0, 30)); sheet({ k: 'voteNew', opts: cs, n: Math.max(2, cs.length) }); };
-  SHEETS.voteNew = s => `<h3>發起觀戰投票</h3><p class="small mute">觀戰者投票後，由你和同伴決定要不要採用。</p><form class="stack" data-s="voteNew" novalidate><label class="f" for="vq">題目</label><input class="inp" id="vq" name="q" maxlength="40" value="這一輪要怎麼選？">
+  SHEETS.voteNew = s => `<h3>發起觀戰投票</h3><p class="small mute">觀戰者投票後，由你決定要不要採用。</p><form class="stack" data-s="voteNew" novalidate><label class="f" for="vq">題目</label><input class="inp" id="vq" name="q" maxlength="40" value="這一輪我該怎麼做？">
     <fieldset class="vopts"><legend class="f">選項（2 到 4 個）</legend>${[0, 1, 2, 3].map(i => `<input class="inp" name="o" maxlength="30" value="${esc(s.opts[i] || '')}" placeholder="選項 ${i + 1}${i > 1 ? '（選填）' : ''}" aria-label="選項 ${i + 1}">`).join('')}</fieldset>
     <div class="two2"><div><label class="f" for="vs">時間</label><select class="inp" id="vs" name="s"><option value="30">30 秒</option><option value="60" selected>1 分鐘</option><option value="120">2 分鐘</option><option value="300">5 分鐘</option></select></div><div><label class="f" for="va">適用決策</label><select class="inp" id="va" name="a"><option value="choice">這一輪的選擇</option><option value="none">一般意見</option></select></div></div>
     <p class="note ferr" id="v-err" role="alert"></p><button class="btn block" type="submit">開始投票</button></form>`;

@@ -79,4 +79,11 @@
 .room .rown{margin:14px 22px 16px}.room .rset{margin:18px 22px 0}.room .stthink{font-family:var(--serif);font-size:calc(17px*var(--rs,1));color:#dfe0e4;text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 14px rgba(0,0,0,.55)}.beating .rown{pointer-events:none}
 .sum .skbox{padding:0;border:0;background:none}
 .sum .rcard+.sumfold{margin-top:0;border-top:0}
-/* 劇本匹配：選到的劇本的小封面 */
+/* 雙人：同一個世界，各自的處境。facing 是自己此刻面對的事，away 是同伴那邊的劇情 */
+.room .facing{margin:20px 22px 2px;font-family:var(--serif);font-size:calc(18px*var(--rs,1));line-height:1.6;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}.choices.watch .facing{margin:14px 0 2px}.choices.watch .facing b{display:block;font-family:var(--sans,inherit);font-size:14px;font-weight:500;color:var(--ac)}
+.choice.mate small{display:block;margin-bottom:3px;font-size:13px;opacity:.72}.room .choices.shown .choice.mate{margin-top:14px}
+.line.away,.asbeats .away{padding-left:14px;border-left:2px solid var(--ac,rgba(255,255,255,.4));color:#d2d6e0}.line.sideh,.asbeats .sideh{margin-top:20px;font-size:14px;font-weight:500;color:var(--ac,#c9ced8)}
+.asbeats.asown{padding:0;margin-bottom:18px}
+.skaway{padding-left:14px;border-left:2px solid var(--dline);color:var(--ink2)}.skaway b{display:block;font-size:14px;font-weight:500}.skaway+.skaway b{display:none}
+/* 同伴上一輪那邊的劇情，收成一行，想看再打開 */
+.room .lastaway{margin:0 0 14px}.room .lastaway summary{display:flex;align-items:center;min-height:44px;cursor:pointer;list-style:none;font-size:15px;color:#d2d6e0;text-shadow:0 1px 2px rgba(0,0,0,.6)}.room .lastaway summary::-webkit-details-marker{display:none}.room .lastaway summary svg{width:18px;height:18px;margin-left:6px}.room .lastaway[open] summary svg{transform:rotate(180deg)}

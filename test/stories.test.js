@@ -36,7 +36,7 @@ test('伺服器：聊天室裡一起玩、退出倒數、保存、關閉後刪�
   const st = await ok(a('POST', `/scripts/${id}/stories`, { link: 'online', name: '小安', room_id: room })), st2 = await ok(a('POST', `/scripts/${id}/stories`, { link: 'online', name: '小安', room_id: room })); assert.notEqual(st.id, st2.id);
   assert.equal((await c('POST', '/stories/join', { code: st.join_code })).code, 404); const wait = await ok(b('GET', `/chats/${room}/stories`)); assert.equal(wait.length, 2); assert.equal((await c('GET', `/chats/${room}/stories`)).code, 404);
   await ok(b('POST', '/stories/join', { code: wait.find(x => x.id === st.id).join_code, name: '阿哲' })); await ok(a('POST', `/stories/${st.id}/advance`, {})); await ok(a('POST', `/stories/${st.id}/choices`, { text: '推開門' })); assert.equal((await ok(a('GET', '/stories/' + st.id))).phase, 'choosing');   // 等另一位
-  await ok(b('POST', `/stories/${st.id}/choices`, { text: '把門鎖上' })); await ok(b('POST', `/stories/${st.id}/advance`, {})); assert.match(JSON.stringify(model.calls.at(-1)), /折衷/);
+  await ok(b('POST', `/stories/${st.id}/choices`, { text: '把門鎖上' })); await ok(b('POST', `/stories/${st.id}/advance`, {})); assert.match(JSON.stringify(model.calls.at(-1)), /不能只採用其中一方/);
   assert.equal((await ok(a('GET', `/chats/${room}/stories`))).filter(x => x.status === 'playing' && x.round === 2).length, 1); assert.equal((await ok(a('GET', `/chats/${other}/stories`))).length, 0);
 
   await ok(b('PUT', `/chats/${room}/twin-mode`, { mode: 'takeover' })); await ok(b('POST', `/chats/${room}/messages`, { content: { text: '嗨' } })); assert.equal((await c('POST', `/chats/${room}/leave`, {})).code, 404);

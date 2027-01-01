@@ -1020,28 +1020,27 @@ VIEWS.edit = () => {
     <div><label class="f" for="wk-d">簡介</label><textarea class="inp" id="wk-d" name="desc" maxlength="200">${esc(w.desc)}</textarea></div>
     <div><p class="f">類型與人數</p><p>${esc(w.genres.join('・'))}・${esc(w.mode)}</p></div>
     ${w.mode === '雙人' ? `<div><label class="f" for="wk-s">每輪思考時間</label><select class="inp" id="wk-s" name="think">${[30, 60, 90, 120, 180, 300].map(n => `<option value="${n}" ${n === (w.think_seconds || 60) ? 'selected' : ''}>${PC.secText(n)}${n === 60 ? '（預設）' : ''}</option>`).join('')}</select><p class="note">兩位玩家每次選擇前可以思考的時間。玩家每輪可以各延長一次 60 秒。</p></div>` : ''}
-    ${w.mode === '雙人' ? `<div><label class="f" for="wk-k">每輪由誰選擇</label><select class="inp" id="wk-k" name="decide">${[['both', '雙方都要選擇'], ['A', '只由第一位玩家選擇'], ['B', '只由第二位玩家選擇']].map(([k, l]) => `<option value="${k}" ${k === (t.decision === 'one' ? t.decider : 'both') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="note">雙方選得不同時，AI 會整理成折衷的結果。</p></div>` : ''}
+    ${w.mode === '雙人' ? `<div><label class="f" for="wk-k">每輪由誰選擇</label><select class="inp" id="wk-k" name="decide">${[['both', '雙方都要選擇'], ['A', '只由第一位玩家選擇'], ['B', '只由第二位玩家選擇']].map(([k, l]) => `<option value="${k}" ${k === (t.decision === 'one' ? t.decider : 'both') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="note">兩人在同一個世界，各自面對自己的處境與選項，兩邊的選擇都會影響故事。</p></div>` : ''}
     <h2 class="etitle">故事設定</h2><p class="note">劇情由 AI 依玩家的選擇逐輪寫出，每輪三個選項加一個自訂行動。修改會從下一個新的故事開始套用。</p>
     ${area('bg', '世界背景', back, 800)}${area('opening', '故事起點', t.opening, 500)}${area('goal', '核心目標', t.goal, 200)}
     <div class="cfoot row efoot"><button class="btn grow" type="submit">${w.publication_status === 'draft' ? '儲存草稿' : '儲存'}</button><button class="btn glass" type="submit" name="then" value="play">試玩</button><button class="btn glass" type="submit" name="then" value="publish">授權與發布</button></div></form></div>`;
 };
 /* ---------- 結算頁 ---------- */
 TIPS.summary = ['結算', '保存的故事在「我的故事」，可以重讀、下載和分享，也會出現在「共同回憶」。', '遊玩紀錄預設不公開。', '給同伴的評分會計入玩家評分，對方只看得到平均，不會知道是誰評的。', '直接離開不會被當成不喜歡。也可以在設定關閉依劇本行為的個人化推薦。'];
-const agree = p => p.others.length > 0 && p.me >= 0 && p.me != null && p.others.every(o => o.idx === p.me);   // 自訂行動（-1）各寫各的，不算一致
+const agree = p => !p.apart && p.others.length > 0 && p.me >= 0 && p.me != null && p.others.every(o => o.idx === p.me);   // 自訂行動（-1）各寫各的，不算一致
 VIEWS.summary = () => {
   const R = V.sum; if (!R) return '';
-  const same = R.picks.filter(p => p.others.length && !p.twin && agree(p)).length;
   const duo = R.picks.some(p => p.others.length);
   return `<div class="lib sumpage">${R.bg ? `<div class="sumbg" aria-hidden="true">${img(R.bg, '')}</div>` : ''}<div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b>${qm('summary')}</div>
   <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
-   ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次共玩了 ${R.picks.length} 輪，其中 <b style="color:#fff">${same}</b> 次意見一致。</p>` : ''}
+   ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次一起走過 <b style="color:#fff">${R.picks.length}</b> 輪，兩邊的選擇都留在故事裡。</p>` : ''}
    ${STORIES.keepBox(R.sid)}
    ${R.mate ? `<div class="rcard"><div id="frow">${FRIENDS.row(R)}</div><div id="mrate">${mateForm()}</div></div>` : ''}
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
    <div class="sumfold">${R.picks.length ? `<details class="enode"><summary>${duo ? '你們的選擇' : '這次的選擇'}<small>${R.picks.length} 輪</small>${ic('down')}</summary>
    ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 輪</p><div class="cmp">
-      <div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? p.mine ? esc(p.mine) : /^這部劇本由/.test(p.rule) ? '這一輪由同伴選擇' : '逾時，沒有選擇' : esc(p.mine || p.texts[p.me])}</div>
-      ${p.others.slice(0, 1).map(o => `<div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}</span><br>${esc(o.t || p.texts[o.idx])}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
+      <div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? p.mine ? esc(p.mine) : /^這部劇本由/.test(p.rule) ? '這一輪由同伴選擇' : '這一輪沒有選擇' : esc(p.mine || p.texts[p.me])}</div>
+      ${p.others.slice(0, 1).map(o => `<div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}</span><br>${esc(o.t || p.texts[o.idx] || '這一輪沒有選擇')}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}</details>` : ''}
    ${(R.story.questions || []).length ? `<details class="enode"><summary>可以聊聊的問題${ic('down')}</summary><ul class="talkq">${R.story.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>` : ''}</div>
    <button class="btn glass block" style="margin-top:22px" data-a="go" data-v="scripts">再玩一本</button></div></div>`;

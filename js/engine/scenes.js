@@ -81,9 +81,10 @@
   }
   /* 給劇本 AI 的說明。只有分類與標籤，不提素材編號；清單來自後台，新增分類後 AI 就會用 */
   const FORMAT = '{"scene_change":true,"turning_point":false,"scene_description":"一句話描述畫面","category":"","subcategory":"","time_of_day":"","weather":"","mood":[""],"genre_tags":[""],"visual_style":"","visual_effects":{"brightness":"low|normal|high","fog":false,"particles":true,"blur":false}}';
+  const nowText = now => `目前的背景：${[now.category, now.subcategory, now.time_of_day, now.weather].filter(Boolean).join('/') || '未指定'}，氛圍 ${now.mood.join('、') || '未指定'}。`;
   function guide(vocab, now) {
     const V = vocab || seedVocab(), l = a => a.map(x => x.key + x.name).join('、'), T = V.tags;
-    return `scene 是這一輪結束時玩家眼前的畫面，用來挑背景圖。${now ? `目前的背景：${[now.category, now.subcategory, now.time_of_day, now.weather].filter(Boolean).join('/') || '未指定'}，氛圍 ${now.mood.join('、') || '未指定'}。` : '還沒有背景，scene_change 填 true。'}
+    return `scene 是這一輪結束時玩家眼前的畫面，用來挑背景圖。${now ? nowText(now) : '還沒有背景，scene_change 填 true。'}
 - 地點、時段或天氣真的改變時 scene_change 才是 true。還在同一個地方就填 false，不要因為換了一輪就改成 true；只是氣氛不同時也填 false，改 mood 和 visual_effects。
 - 劇情重大轉折、同一個地方看起來完全不同時，scene_change 和 turning_point 都填 true。
 - 下面的欄位只填代號（英文部分），沒有適合的填空字串。不要寫圖片或素材編號。
@@ -184,15 +185,16 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
     const system = {
       vocab, sweep,
       async brief(story_id) { try { const s = await store.get('scene_sessions', story_id); return { vocab: await vocab(), now: s ? s.need : null }; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
-      /* 一輪結算後呼叫：決定背景，回傳要和這一輪一起寫入的資料。need 是 clean 過的需求 */
-      async plan({ story_id, script_id, round, need }) {
+      /* 一輪結算後呼叫：決定背景，回傳要和這一輪一起寫入的資料。need 是 clean 過的需求。
+         雙人分開時第二位玩家的狀態另外存一份：from 是還沒有自己的狀態時接續哪一份，log_id 是使用紀錄要寫的故事編號 */
+      async plan({ story_id, script_id, round, need, from, log_id }) {
         try {
-          const prev = await store.get('scene_sessions', story_id), r = await step(prev, need), at = now(), s = r.session, ops = [put('scene_sessions', { ...s, id: story_id, script_id, round: r.search || !prev ? round : prev.round, updated_at: at })];
-          if (r.search) ops.push(put('scene_usage_logs', { id: rid('su'), asset_id: s.asset_id, story_id, script_id, round, reason: r.reason, level: s.level, match_score: s.match_score, category: s.need.category, subcategory: s.need.subcategory, created_at: at }));
+          const prev = await store.get('scene_sessions', story_id) || (from ? await store.get('scene_sessions', from) : null), r = await step(prev, need), at = now(), s = r.session, ops = [put('scene_sessions', { ...s, id: story_id, script_id, round: r.search || !prev ? round : prev.round, updated_at: at })];
+          if (r.search) ops.push(put('scene_usage_logs', { id: rid('su'), asset_id: s.asset_id, story_id: log_id || story_id, script_id, round, reason: r.reason, level: s.level, match_score: s.match_score, category: s.need.category, subcategory: s.need.subcategory, created_at: at }));
           return { ops, scene: { ...need, scene_asset_id: s.asset_id, reason: r.reason, level: s.level, match_score: s.match_score } };
         } catch (e) { console.warn('[背景庫]', e.message); return { ops: [], scene: need }; }
       },
-      /* 同一個故事的每位玩家讀到同一份狀態，所以看到同一張圖 */
+      /* 讀同一份狀態的玩家看到同一張圖 */
       async view(story_id) { try { await init(); const s = await store.get('scene_sessions', story_id); return s ? await background(s, s.asset_id ? await one(s.asset_id) : null) : null; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
       /* 故事不在這個資料庫時（操作版的內建劇本），只記下用了哪張圖。r 是 resolve 的結果 */
       async note({ story_id, script_id, round, result: r }) { if (r && r.changed) await store.batch([put('scene_usage_logs', { id: rid('su'), asset_id: r.scene_asset_id, story_id, script_id, round, reason: r.reason, level: r.background.level, match_score: r.match_score, category: r.session.need.category, subcategory: r.session.need.subcategory, created_at: now() })]); },
@@ -220,5 +222,5 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
     const core = { store, files, trial, now, put, del, rid, serial, init, tagOps, vocab, all, one, usable, out };   // 給素材後台用（admin/engine.js）
     return { api, system, core, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   }
-  return { TABLES, INDEX, LIBRARY, ROUTES, KINDS, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, decide, score, search, effectsFor, create, UserError, no };
+  return { TABLES, INDEX, LIBRARY, ROUTES, KINDS, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, nowText, decide, score, search, effectsFor, create, UserError, no };
 });
