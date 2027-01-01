@@ -22,7 +22,7 @@ window.MEEROR_PROFILE = function (C) {
   const refresh = async () => { S.profile = await API.profile.get(); return S.profile; };
 
   /* ---------- 查看個人檔案 ---------- */
-  VIEWS.user = () => { const u = V.up || {}, p = u.p; return `<div class="psoc">${subTop(u.me ? '別人看到的你' : '個人簡介', 'data-a="upBack"')}<div class="pad">${!p ? '<p class="empty">載入中…</p>' : `${u.me ? `<p class="note">${p.bio_draft ? '你還沒寫簡介，別人目前看到的是系統草稿。' : '只會顯示你在個人簡介打開的項目。'}</p>` : ''}${full(p)}${u.me ? `<button class="btn block" style="margin-top:16px" data-a="pfOpen">${ic('edit')}編輯個人簡介</button>` : '<p class="note" style="margin-top:12px">這是對方自己決定公開的內容。</p>'}`}</div></div>`; };
+  VIEWS.user = () => { const u = V.up || {}, p = u.p; return `<div class="psoc">${subTop(u.me ? '別人看到的你' : '個人簡介', 'data-a="upBack"')}<div class="pad">${!p ? '<div class="spinrow"><i class="spin" role="status" aria-label="載入中"></i></div>' : `${u.me ? `<p class="note">${p.bio_draft ? '你還沒寫簡介，別人目前看到的是系統草稿。' : '只會顯示你在個人簡介打開的項目。'}</p>` : ''}${full(p)}${u.me ? `<button class="btn block" style="margin-top:16px" data-a="pfOpen">${ic('edit')}編輯個人簡介</button>` : '<p class="note" style="margin-top:12px">這是對方自己決定公開的內容。</p>'}`}</div></div>`; };
   async function openUser(id, back) {
     const me = id === 'me'; V.up = { me, id, back }; try { const p = await (me ? API.profile.preview() : API.profile.of(id)); V.up = { me, id, back, p }; go('user'); } catch (e) { V.up = null; failToast(e); }
   }

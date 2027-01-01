@@ -38,13 +38,20 @@ html,body{height:100%;margin:0}#app{position:relative;height:100%;max-width:480p
 @keyframes bt-star{0%,25%{transform:scale(0) rotate(-45deg);opacity:0}32%{transform:scale(1.25);opacity:1}39%,80%{transform:scale(.8);opacity:1}94%,100%{transform:scale(.3);opacity:0}}
 @keyframes bt-disc{0%,25%{opacity:0}34%,84%{opacity:1}97%,100%{opacity:0}}
 #boot.open{pointer-events:none}#boot.open .l,#boot.open .r{transition:transform .55s cubic-bezier(.6,0,.3,1)}#boot.open .l{transform:translateX(-101%)}#boot.open .r{transform:translateX(101%)}#boot.open .mid,#boot.open p{opacity:0;transition:opacity .18s}
+/* 短時間內再回來（.q）：黑底只有 logo，一道反光掃過，約半秒。反光用混色只染亮的地方，不用遮罩圖 */
+#boot.q{background:#080a12}#boot.q .mid{top:43%}#boot.q .lg{left:calc(var(--u)*-31);top:calc(var(--u)*-36);width:calc(var(--u)*62)}#boot.q .cn,#boot.q .w{left:calc(var(--u)*-19);width:calc(var(--u)*38)}#boot.q .cn{top:calc(var(--u)*37)}#boot.q .w{top:calc(var(--u)*58.4)}#boot.q p{color:#b9c6e0;animation:bt-late .3s .8s both}
+#boot .glint{inset:0;overflow:hidden;mix-blend-mode:multiply}#boot .glint i{top:-10%;bottom:-10%;left:-70cqw;width:60cqw;background:linear-gradient(90deg,#fff,#2f86ff 36%,#cfe5ff 50%,#2f86ff 64%,#fff);animation:bt-glint .52s .03s cubic-bezier(.3,.1,.6,1) both}
+#boot.q.open{opacity:0;transition:opacity .16s linear}#boot.q.pass{pointer-events:none}
+@keyframes bt-glint{from{transform:skewX(-18deg)}to{transform:translateX(200cqw) skewX(-18deg)}}@keyframes bt-late{from{opacity:0}}
 #boot.calm *{animation:none!important;transition:none!important}#boot.calm .hl i{transform:rotate(180deg)}#boot.calm .hr i{transform:rotate(-180deg)}#boot.calm .al,#boot.calm .ar{display:none}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="boot"><i class="l"></i><i class="r"></i><div class="mid" aria-hidden="true"><i class="disc"></i><img class="lg" src="assets/logo/icon_glow.webp" alt=""><span class="hl"><i></i></span><span class="hr"><i></i></span><span class="al"><i></i></span><span class="ar"><i></i></span><svg class="star" viewBox="-50 -50 100 100"><path fill="#fff" d="M0-48Q5-5 48 0Q5 5 0 48Q-5 5-48 0Q-5-5 0-48Z"/></svg><svg class="cn" viewBox="0 0 1955 951"><path fill="currentColor" d="M420 70H931V161H420ZM394 252H948V345H394ZM498 178 595 158Q606 180 616 208Q625 235 630 255L529 279Q526 259 517 230Q508 202 498 178ZM750 158 859 177Q844 208 830 235Q817 262 806 282L714 262Q724 240 734 210Q745 180 750 158ZM545 565V609H803V565ZM545 453V496H803V453ZM445 379H908V683H445ZM524 660H636Q633 716 621 762Q609 807 584 842Q558 877 513 904Q468 931 396 951Q391 937 380 920Q370 902 358 886Q346 869 334 859Q393 846 429 828Q465 811 484 787Q504 763 512 732Q521 700 524 660ZM83 258H372V358H83ZM37 431H402V532H37ZM45 589 122 569Q134 611 144 660Q154 708 157 743L76 765Q75 728 66 680Q57 631 45 589ZM24 817Q74 810 137 799Q200 788 270 776Q341 763 411 750L420 850Q323 870 224 890Q126 910 47 926ZM322 562 408 582Q396 625 384 669Q371 713 360 744L287 725Q294 702 300 673Q307 644 313 614Q319 585 322 562ZM172 298H276V836L172 855ZM693 663H804V822Q804 843 807 846Q812 851 821 851Q825 851 831 851Q837 851 841 851Q845 851 850 850Q854 849 857 848Q863 844 867 827Q869 817 870 796Q870 776 870 749Q886 762 914 776Q941 791 964 798Q961 827 958 854Q954 881 949 894Q942 909 932 918Q923 927 909 934Q898 939 882 941Q865 943 851 943Q842 943 832 943Q821 943 810 943Q800 943 792 943Q774 943 753 937Q732 931 719 919Q706 906 700 886Q693 865 693 819ZM198 2 286 43Q257 102 218 160Q179 219 134 270Q89 322 43 360Q41 346 33 322Q25 299 16 274Q7 250 0 236Q56 195 110 133Q164 71 198 2ZM155 132 205 46Q249 66 292 92Q334 118 372 145Q409 172 434 196L376 291Q351 266 315 238Q279 209 238 182Q196 154 155 132ZM593 26 698 0Q713 22 726 50Q740 79 746 101L637 132Q631 110 618 80Q606 50 593 26ZM1565 22H1686V948H1565ZM1342 325H1914V436H1342ZM1301 570H1955V681H1301ZM1338 96 1439 58Q1457 91 1474 128Q1490 166 1504 202Q1517 238 1522 267L1414 310Q1409 282 1398 245Q1386 208 1370 169Q1355 130 1338 96ZM1811 51 1934 93Q1917 131 1898 170Q1879 208 1860 243Q1842 278 1826 306L1728 267Q1743 238 1758 200Q1774 162 1788 123Q1803 84 1811 51ZM1238 11 1349 47Q1315 132 1268 216Q1222 301 1168 376Q1115 452 1058 509Q1053 494 1042 471Q1031 448 1018 424Q1005 400 995 386Q1043 340 1088 280Q1134 220 1172 151Q1210 82 1238 11ZM1141 287 1255 173V174V945H1141Z"/></svg><img class="w" src="assets/logo/word_dark.webp" alt=""></div><p role="status" aria-label="鏡伴 Meeror 載入中">載入中</p></div>
-  <script>/* 關掉動態效果時不動；太久沒載好就說一聲 */ (b => { let off = matchMedia('(prefers-reduced-motion: reduce)').matches; try { off = off || localStorage.getItem('meeror.motion') === '0'; } catch (e) {} b.classList.toggle('calm', off); setTimeout(() => { const p = b.isConnected && b.querySelector('p'); if (p) { p.removeAttribute('aria-label'); p.textContent = '網路有點慢，再等一下'; } }, 8000); })(document.getElementById('boot'));</script>
+  <script>/* 30 分鐘內用過就換成短版；關掉動態效果時不動；太久沒載好就說一聲 */ (b => { let off = matchMedia('(prefers-reduced-motion: reduce)').matches, ago = 1 / 0; try { off = off || localStorage.getItem('meeror.motion') === '0'; ago = Date.now() - (+localStorage.getItem('meeror.seen') || 0); } catch (e) {} b.classList.toggle('calm', off);
+    window.MEEROR_QUICK = el => { const m = el.querySelector('.mid'); m.querySelectorAll('.disc,.hl,.hr,.al,.ar,.star').forEach(x => x.remove()); el.querySelectorAll('.l,.r').forEach(x => x.remove()); m.querySelector('.lg').src = 'assets/logo/icon_dark_large.webp'; m.insertAdjacentHTML('afterend', '<div class="glint" aria-hidden="true"><i></i></div>'); el.classList.add('q'); };
+    if (ago >= 0 && ago < 18e5) window.MEEROR_QUICK(b); setTimeout(() => { const p = b.isConnected && b.querySelector('p'); if (p) { p.removeAttribute('aria-label'); p.textContent = '網路有點慢，再等一下'; } }, 8000); })(document.getElementById('boot'));</script>
   <!-- 其他樣式檔放在載入畫面後面，才不會擋住它 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,8 +69,10 @@ html,body{height:100%;margin:0}#app{position:relative;height:100%;max-width:480p
   <link rel="stylesheet" href="css/feel.css">
   <link rel="stylesheet" href="css/script.css">
   <link rel="stylesheet" href="css/cast.css">
+  <link rel="stylesheet" href="css/scape.css">
   <link rel="stylesheet" href="css/reading.css">
   <div id="stage" aria-hidden="true"></div>
+  <div id="scape" aria-hidden="true"></div>
   <div id="atmos" aria-hidden="true"></div>
   <div id="cast" role="region" aria-label="招募廣播" hidden></div>
   <main id="view" aria-live="off"></main>
@@ -111,6 +120,7 @@ html,body{height:100%;margin:0}#app{position:relative;height:100%;max-width:480p
 <script src="js/reading.js"></script>
 <script src="js/music.js"></script>
 <script src="js/tour.js"></script>
+<script src="js/scape.js"></script>
 <script src="js/play.js"></script>
 <script src="js/cast.js"></script>
 <script src="js/studio.js"></script>

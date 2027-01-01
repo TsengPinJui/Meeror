@@ -7,7 +7,7 @@ window.MEEROR_PLAY = function (C) {
   const { H, FEEL, M, API, S, V, VIEWS, SHEETS, A, F, $, esc, ic, av, img, TIPS, qm, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, openChat, closeChat, startRate, sleep, fx, calm, freshRoute } = C;
   const sheet = s => { V.sheet = s; renderSheet(); }, show = r => { V.sheet = null; freshRoute(); go(r); };
   const swRow = (t, d, on, a, v) => `<div class="row between swrow"><span class="grow"><b>${t}</b><br><span class="small mute">${d}</span></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${t}" data-a="${a}"${v ? ` data-v="${v}"` : ''}></button></div>`;
-  const duos = () => S.scripts.concat(S.works.filter(w => !S.scripts.some(s => s.id === w.id))).filter(s => s.engine !== 'ai' && s.mode === '雙人' && s.publication_status !== 'draft' && s.rights.play);
+  const duos = () => S.scripts.concat(S.works.filter(w => !S.scripts.some(s => s.id === w.id))).filter(s => s.engine !== 'ai' && s.mode === '雙人' && s.publication_status !== 'draft' && s.rights.play); C.duos = duos; const SCAPE = window.MEEROR_SCAPE(C);
   const visTag = r => `<span class="badge dark">${ic(r.visibility === 'public' ? 'users' : 'lock')}${r.visibility === 'public' ? '公開' : '私人'}</span>`;
 
   /* 劇情由 AI 逐輪寫出，沒有接上時不開始，直接說明原因 */
@@ -28,9 +28,9 @@ window.MEEROR_PLAY = function (C) {
   };
   const roomsBody = () => RL.err ? '<div class="empty"><p>房間列表沒有載入成功</p><button class="btn sm glass" data-a="roomsReload">再試一次</button></div>' : !RL.list ? '<div class="skel" aria-label="載入中"><i></i><i></i><i></i></div>' : RL.list.length ? RL.list.map(roomRow).join('') : `<div class="empty"><p>${RL.q ? '找不到符合的房間' : RL.tab === 'mine' ? '你還沒有加入任何房間' : '目前沒有公開房間'}</p>${RL.q ? '' : '<button class="btn sm glass" data-a="roomNew">建立房間</button>'}</div>`;
   const paintRooms = () => { const el = $('#rm-list'); if (el) el.innerHTML = roomsBody(); };
-  VIEWS.rooms = () => `<div class="lib">${subTop('房間大廳', 'data-a="go" data-v="scripts"', `${qm('rooms')}<button class="ibtn" data-a="roomsReload" aria-label="重新整理">${ic('redo')}</button>`)}<div class="pad">
+  VIEWS.rooms = () => `<div class="lib rooms">${subTop('房間大廳', 'data-a="go" data-v="scripts"', `${qm('rooms')}<button class="ibtn" data-a="roomsReload" aria-label="重新整理">${ic('redo')}</button>`)}<div class="pad">
     <div class="tabs" role="tablist">${[['public', '公開房間'], ['mine', '我的房間']].map(([k, t]) => `<button role="tab" aria-selected="${RL.tab === k}" class="${RL.tab === k ? 'on' : ''}" data-a="roomTab" data-v="${k}">${t}</button>`).join('')}</div>
-    <div class="row rfind"><div class="rsearch grow">${ic('search')}<input class="inp" data-i="roomQ" value="${esc(RL.q)}" placeholder="劇本名稱或房號" aria-label="搜尋房間"></div><button class="btn" data-a="roomNew">${ic('plus')}建立房間</button></div><div id="rm-list">${roomsBody()}</div></div></div>`;
+    <div class="row rfind"><div class="rsearch grow">${ic('search')}<input class="inp" data-i="roomQ" value="${esc(RL.q)}" placeholder="劇本名稱或房號" aria-label="搜尋房間"></div><button class="btn" data-a="roomNew">${ic('plus')}建立房間</button></div><div id="rm-list">${roomsBody()}</div>${C.recs()}</div></div>`;
   A.roomsOpen = v => { RL.tab = v === 'mine' ? 'mine' : 'public'; RL.q = v && v !== 'mine' ? v : ''; RL.list = null; RL.err = false; show('rooms'); return loadRooms(); };
   A.roomTab = k => { RL.tab = k; RL.list = null; RL.err = false; render(); return loadRooms(); };
   A.roomsReload = async () => { if (await loadRooms()) toast('已更新房間列表'); };
@@ -41,63 +41,66 @@ window.MEEROR_PLAY = function (C) {
       toast(r.status === 'waiting' ? '你目前沒有這部劇本的體驗授權' : '房間已滿');
     } catch (e) { failToast(e); if (V.route === 'rooms') loadRooms(); }
   };
-  /* 建立房間：點一下就開好，先是私人房間，邀請名單與「公開房間」開關都在等待畫面 */
+  /* 建立房間：點一下就開好，先是私人房間，邀請名單與「公開房間」開關都收在等待畫面的按鍵裡 */
   let making = false;
   A.roomNew = async id => { if (!id) return sheet({ k: 'roomNew' }); if (making) return; making = true; try { if (await needAI()) waitIn(await API.rooms.create(id, 'private')); } catch (e) { failToast(e); } finally { making = false; } };
   SHEETS.roomNew = () => `<h3>選一部雙人劇本</h3><div class="stack">${duos().map(w => `<button class="srow" data-a="roomNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・${esc(w.stage)}</span></span>${ic('chev')}</button>`).join('')}</div>`;
 
-  /* ---------- 等待畫面：發出邀請、加入或接受邀請就是同意，人在這個畫面就算準備好，兩人都在就開始。離開時取消準備 ---------- */
+  /* ---------- 等待畫面：邀請、公開房間與招募廣播都走這裡。同伴到了以後，兩人各按一次「準備」才開始；離開時取消準備 ----------
+   * 即時配對不經過這裡，找到人就直接開始（見最下面）。畫面在 js/scape.js */
   function waitIn(r) {
-    const from = V.route === 'waiting' ? V.wrFrom : V.route; leaveWaiting(r.id); S.other[r.script.id] = r.script; V.wr = r; V.wrFrom = from; V.wrFail = false; V.wrAsk = null; V.wrOff = API.realtime.subscribe('lobby:' + r.id, onLobby); show('waiting'); API.rooms.watch(r.id).catch(console.warn);
+    const from = V.route === 'waiting' ? V.wrFrom : V.route; leaveWaiting(r.id); S.other[r.script.id] = r.script; V.wr = r; V.wrGo = ''; V.wrFrom = from; V.wrAsk = null; V.wrOff = API.realtime.subscribe('lobby:' + r.id, onLobby); SCAPE.forget(); show('waiting'); API.rooms.watch(r.id).catch(console.warn);
     if (r.status === 'playing') return A.enterRoom(r.id + '|player');
-    if (!r.seats.find(s => s.me).ok) A.roomOk(); if (r.is_owner && r.seats.some(s => s.empty)) loadAsk(r);
+    if (r.is_owner && mateOf(r).empty) loadAsk(r);
   }
-  const mateOf = r => r.seats.find(s => !s.me);
+  const mateOf = r => r.seats.find(s => !s.me), meOf = r => r.seats.find(s => s.me);
   /* 沒邀請任何人的私人房間，離開就關閉，不留在「我的房間」 */
   async function leaveWaiting(next) {
     const r = V.wr; if (V.wrOff) V.wrOff(); V.wrOff = null; V.wr = null; if (!r || r.id === next || r.status !== 'waiting') return; const m = mateOf(r);
-    try { if (r.is_owner && m.empty && !m.invited && !r.cast && r.visibility === 'private') await API.rooms.quit(r.id); else if (r.seats.find(s => s.me).ok) await API.rooms.confirm(r.id, false); } catch (e) { console.warn(e.message); }
+    try { if (r.is_owner && m.empty && !m.invited && !r.cast && r.visibility === 'private') await API.rooms.quit(r.id); else if (meOf(r).ok) await API.rooms.confirm(r.id, false); } catch (e) { console.warn(e.message); }
   }
   function onLobby(e) {
-    if (!V.wr || V.route !== 'waiting') return; const mate = e.room.seats.find(s => !s.me && !s.empty);
-    if (e.type === 'start') { H.play('together'); showWr(e.room); setTimeout(() => { if (V.route === 'waiting' && V.wr && V.wr.id === e.room.id) openCover(show => A.enterRoom(e.room.id + '|player', null, show)); }, calm() ? 700 : 1000); return; }
-    if (e.type === 'joined' && mate) { H.play('ok'); toast(mate.name + '加入了'); } showWr(e.room);
+    if (!V.wr || V.route !== 'waiting' || V.wrGo) return; if (e.type === 'start') return begin(e.room);
+    const was = mateOf(V.wr).empty, mate = mateOf(e.room); if (was && !mate.empty) { V.sheet = null; H.play('ok'); } showWr(e.room); if (was && !mate.empty) SCAPE.pop();
   }
-  /* 更新等待畫面：剛確認的座位亮起來，雙方都確認時兩個座位依序亮 */
   function showWr(r) {
-    const old = V.wr, key = x => x.status + x.seats.map(s => [s.name, s.ok, s.invited, s.twin].join()).join('|') + !!x.cast + x.visibility; V.wr = r; if (old && key(old) === key(r)) return;
-    const go = r.status === 'playing', lit = r.seats.map((s, i) => s.ok && (go || !old || !old.seats[i].ok)); render();
-    lit.forEach((on, i) => { if (on) fx(`.wseat:nth-child(${i + 1})`, go && i ? 'fx-seat2' : 'fx-seat', 1100); });
+    if (V.wrGo) return; if (r.status === 'playing') return begin(r);
+    const old = V.wr, key = x => x.status + x.seats.map(s => [s.name, s.ok, s.invited].join()).join('|') + !!x.cast + x.visibility; V.wr = r; if (!old || key(old) !== key(r)) render();
   }
-  /* 故事封面從等待畫面放大成全螢幕，房間準備好後淡出 */
-  function openCover(enter) { return M.gate(M.pick($('.wcover')), enter); }
+  /* 兩人都準備好了 */
+  async function begin(r) {
+    if (V.wrGo) return; V.wrGo = r.id; V.wr = r; V.sheet = null; render(); const live = () => V.route === 'waiting' && V.wrGo === r.id; await SCAPE.pause(700); if (live()) await walk(r.id, live);
+  }
+  /* 兩道光相遇，走進雕花鏡框，到故事裡。等太久先返回，或沒有載入成功時，房間還留在「我的房間」 */
+  async function walk(id, live) {
+    await SCAPE.meet(live); if (!live()) return; await M.gate(SCAPE.src(), sh => A.enterRoom(id + '|player', null, sh)); if (!live()) return; const s = V.sheet; A.roomsOpen('mine'); if (s) sheet(s);
+  }
   const secText = C.secText = n => n < 60 ? n + ' 秒' : n % 60 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : n / 60 + ' 分鐘';
-  /* Twin 代選要由玩家自己打開才算同意，每次都從關閉開始；匹配或加入房間都不會自動取得 */
-  TIPS.waiting = () => { const r = V.wr || { think_seconds: 60 }; return ['開始之前', '兩個人都在這個畫面時，故事就會開始。先離開的話，會等你回來。', '公開房間會出現在大廳，其他人可以自己加入或觀戰；私人房間不開放觀戰。', `每輪思考時間 ${secText(r.think_seconds)}，每人每輪可以延長一次 60 秒。`, 'Twin 只有在你打開時，才會在這個房間逾時代選。']; };
-  const twinRow = (on, a) => swRow('逾時由 Twin 代選', '關閉時，逾時由同伴決定', on, a);
-  /* 邀請名單直接放在等待畫面，點一下就送出 */
+  TIPS.waiting = () => { const r = V.wr || { think_seconds: 60 }; return ['開始之前', '同伴到了以後，兩個人都按「準備」，故事就會開始。', '公開房間會出現在大廳，其他人可以自己加入或觀戰；私人房間不開放觀戰。', `每輪思考時間 ${secText(r.think_seconds)}，每人每輪可以延長一次 60 秒。`]; };
+  /* 可以邀請的人：聊過天的，加上推薦玩家 */
   async function loadAsk(r) {
     const known = S.chats.filter(x => x.type === 'human' && x.userId && !x.flower && !x.closing_at).map(x => ({ id: x.userId, name: x.name, hue: x.hue, tag: '聊過天' })), c = await API.playmatch.candidates({ scope: 'one', ids: [r.script.id] }).catch(e => { console.warn(e.message); return { list: [] }; });
-    if (!V.wr || V.wr.id !== r.id) return; V.wrAsk = known.concat(c.list.filter(p => p.eligible && !known.some(k => k.id === p.id)).map(p => ({ id: p.id, name: p.name, hue: p.hue, tag: `劇本契合度${p.score == null ? '未知' : ' ' + p.score + '%'}` }))); if (V.route === 'waiting') render();
+    if (!V.wr || V.wr.id !== r.id) return; V.wrAsk = known.concat(c.list.filter(p => p.eligible && !known.some(k => k.id === p.id)).map(p => ({ id: p.id, name: p.name, hue: p.hue, tag: `劇本契合度${p.score == null ? '未知' : ' ' + p.score + '%'}` }))); if (V.sheet && V.sheet.k === 'wrAsk') renderSheet();
   }
-  const askList = (r, invited) => `${invited ? `<details class="enode wask"><summary>改邀其他人${ic('down')}</summary>` : '<section class="wask"><h2 class="pmh">邀請誰一起玩？</h2>'}${r.cast ? `<button class="srow caste" data-a="castStop" data-v="${r.id}" aria-label="招募廣播中，點一下停止"><i>${ic('horn')}</i><span class="grow"><b>招募廣播中</b></span><span class="ract">停止</span></button>` : C.CAST.entry(r.script.id, true)}
-    ${!V.wrAsk ? '<div class="skel" aria-label="載入中"><i></i><i></i></div>' : V.wrAsk.map(p => { const on = p.name === invited; return `<button class="srow" data-a="roomAskOne" data-v="${esc(p.id)}" ${on ? 'disabled' : ''}>${av(p.name, p.hue, 44)}<span class="grow"><b>${esc(p.name)}</b><span class="small mute">${on ? '已邀請' : esc(p.tag)}</span></span>${ic(on ? 'tick' : 'send')}</button>`; }).join('')}${invited ? '</details>' : '</section>'}`;
+  SHEETS.wrAsk = () => { const r = V.wr; if (!r) return ''; const invited = mateOf(r).invited;
+    return `<h3>邀請</h3>${r.cast ? `<button class="srow caste" data-a="castStop" data-v="${r.id}" aria-label="招募廣播中，點一下停止"><i>${ic('horn')}</i><span class="grow"><b>招募廣播中</b></span><span class="ract">停止</span></button>` : C.CAST.entry(r.script.id, true)}
+    ${!V.wrAsk ? '<div class="skel" aria-label="載入中"><i></i><i></i></div>' : V.wrAsk.map(p => { const on = p.name === invited; return `<button class="srow" data-a="roomAskOne" data-v="${esc(p.id)}" ${on ? 'disabled' : ''}>${av(p.name, p.hue, 44)}<span class="grow"><b>${esc(p.name)}</b><span class="small mute">${on ? '已邀請' : esc(p.tag)}</span></span>${ic(on ? 'tick' : 'send')}</button>`; }).join('')}`; };
+  SHEETS.wrMore = () => { const r = V.wr; if (!r) return ''; const m = mateOf(r);
+    return `<div class="hqm"><h3>房間設定</h3>${qm('waiting')}</div>${r.is_owner && m.empty && !m.invited ? swRow('公開房間', '其他人可以自己加入和觀戰', r.visibility === 'public', 'waitPub') : ''}<p class="rcode"><span>房號</span><b>${esc(r.id.toUpperCase())}</b></p><button class="tlink" data-a="roomQuit">${r.is_owner ? '關閉房間' : '離開房間'}</button>`; };
   VIEWS.waiting = () => {
-    const r = V.wr; if (!r) return ''; const me = r.seats.find(s => s.me), mate = mateOf(r), going = r.status === 'playing', ask = r.is_owner && !going && mate.empty;
-    return `<div class="lib">${subTop('等待開始', 'data-a="wrBack"', visTag(r) + qm('waiting'))}<div class="pad stack">
-      <div class="wcover">${img(coverUrl(r.script), '')}<h1>${esc(r.script.title)}<small>房號 ${esc(r.id.toUpperCase())}</small></h1></div>
-      <div class="wseats">${r.seats.map(s => `<div class="wseat ${s.ok ? 'ok' : ''}">${s.empty ? `<span class="wempty">${ic('user')}</span>` : av(s.name, s.hue, 56)}<b>${s.empty ? s.invited ? '已邀請' + esc(s.invited) : '等待玩家' : esc(s.name) + (s.me ? '（你）' : '')}</b><span class="small mute">${esc(s.role)}</span>${s.empty ? '' : `<span class="small ${s.ok ? 'okt' : 'mute'}">${s.ok ? s.twin ? '準備好了・Twin 可代選' : '準備好了' : s.me ? '準備中' : '暫時不在'}</span>`}</div>`).join('')}</div>
-      ${going ? '<p class="wgo" role="status">兩人都到齊了，故事開始</p>' : `${V.wrFail ? '<button class="btn block" data-a="roomOk">準備好了</button>' : ''}${r.twin_ready ? twinRow(me.twin, 'waitTwin') : ''}${ask ? (mate.invited ? '' : swRow('公開房間', '其他人可以自己加入和觀戰', r.visibility === 'public', 'waitPub')) + askList(r, mate.invited) : ''}<button class="tlink" data-a="roomQuit">${r.is_owner ? '關閉房間' : '離開房間'}</button>`}</div></div>`;
+    const r = V.wr; if (!r) return ''; const me = meOf(r), m = mateOf(r), nm = esc(m.name || ''), busy = m.invited || r.cast || r.visibility === 'public';
+    const status = V.wrGo ? '故事開始' : !m.empty ? me.ok ? `等${nm}準備` : m.ok ? `${nm}準備好了` : `${nm}到了` : m.invited ? `已邀請${esc(m.invited)}，等對方答應` : r.cast ? '招募廣播中' : r.visibility === 'public' ? '公開房間，等人加入' : r.is_owner ? '等你邀請同伴' : '等同伴回來';
+    const act = V.wrGo ? '' : !m.empty ? me.ok ? '' : '<button class="btn" data-a="roomOk">準備</button>' : r.is_owner ? `<button class="btn ${busy ? 'glass' : ''}" data-a="sheet" data-v="wrAsk">${ic('send')}${busy ? '邀請其他人' : '邀請'}</button>` : '';
+    return SCAPE.lights({ s: r.script, back: V.wrGo ? '' : 'wrBack', head: V.wrGo ? '' : `${C.musicBtn()}<button class="ibtn" data-a="sheet" data-v="wrMore" aria-label="房間設定">${ic('more')}</button>`, me, mate: { name: m.name || m.invited, on: !m.empty, ok: m.ok }, status, act });
   };
-  const upWr = async f => { const id = V.wr.id; try { const r = await f(id); if (V.wr && V.wr.id === r.id) { V.wrFail = false; showWr(r); } } catch (e) { if (V.wr && V.wr.id === id) { V.wrFail = !V.wr.seats.find(s => s.me).ok; render(); } failToast(e); } };
-  A.roomOk = async () => { const id = V.wr.id, ok = await needAI(); if (!V.wr || V.wr.id !== id) return; if (!ok) { V.wrFail = true; return render(); } return upWr(() => API.rooms.confirm(id, true, false)); };
-  A.waitTwin = () => { const on = !V.wr.seats.find(s => s.me).twin; return upWr(id => API.rooms.confirm(id, true, on)); };
+  const upWr = async f => { const id = V.wr.id; try { const r = await f(id); if (V.wr && V.wr.id === r.id) { showWr(r); if (V.sheet) renderSheet(); } return true; } catch (e) { failToast(e); return false; } };
+  let okBusy = false; A.roomOk = async () => { if (okBusy || !V.wr) return; okBusy = true; try { const id = V.wr.id, ok = await needAI(); if (ok && V.wr && V.wr.id === id) await upWr(() => API.rooms.confirm(id, true)); } finally { okBusy = false; } };
   A.waitPub = () => { const to = V.wr.visibility === 'public' ? 'private' : 'public'; return upWr(async id => { const r = await API.rooms.setVisibility(id, to); if (to === 'public') API.rooms.watch(id).catch(console.warn); return r; }); };
   const wrTo = f => f === 'rooms' ? A.roomsOpen(RL.tab) : show(['home', 'pmatch'].includes(f) ? f : 'scripts');
   A.wrBack = async () => { const f = V.wrFrom; await leaveWaiting(); return wrTo(f); };
   A.roomQuit = async () => { const r = V.wr, f = V.wrFrom; V.wr = null; if (V.wrOff) V.wrOff(); V.wrOff = null; try { await API.rooms.quit(r.id); toast(r.is_owner ? '房間已關閉' : '已離開房間'); } catch (e) { failToast(e); } return wrTo(f); };
-  A.roomAskOne = async id => { await upWr(x => API.rooms.invite(x, id)); };
-  C.waitIn = waitIn; C.showWr = showWr; C.duos = duos;
+  A.roomAskOne = async id => { if (await upWr(x => API.rooms.invite(x, id))) { V.sheet = null; renderSheet(); } };
+  C.waitIn = waitIn; C.showWr = showWr;
 
   /* ---------- 聊天室裡的房間邀請 ---------- */
   C.inviteCard = m => {
@@ -174,6 +177,9 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   A.simExtend = async () => { V.sheet = null; renderSheet(); try { await API.rooms.simulateExtend(V.room.id); } catch (e) { failToast(e); } };
   A.simIdle = async () => { V.sheet = null; renderSheet(); try { await API.rooms.simulateIdle(V.room.id); toast('同伴下一次不會選，等時間到就會繼續'); } catch (e) { failToast(e); } };
   const lineHtml = l => !l.t ? '' : l.cls === 'away' ? `<div class="line away">${l.who ? `<span class="who">${esc(l.who)}</span>` : ''}${esc(l.t)}</div>` : `<div class="line ${l.cls}">${l.who && l.cls !== 'host' ? `<span class="who">${esc(l.who.replace('・劇中角色', ''))}</span>` : ''}${esc(l.t)}</div>`;
+  /* 同伴上一輪那邊的劇情。等 AI 的時間可能不夠讀完，下一輪開頭留一行可以打開 */
+  const lastAway = R => { let n = R.from - 1; const l = R.log; while (n >= 0 && (l[n].k === 'mate' || l[n].cls === 'me')) n--; const e = n + 1; while (n >= 0 && l[n].cls === 'away') n--; const a = l.slice(n + 1, e); return a.length ? `<details class="lastaway"${R.awayOpen === R.round ? ' open' : ''}><summary data-a="awayFold">回看${esc(a[0].who || '同伴那邊')}${ic('down')}</summary>${a.map((x, i) => lineHtml(i ? x : { ...x, who: '' })).join('')}</details>` : ''; };
+  A.awayFold = (v, el) => { const R = V.room, on = R.awayOpen !== R.round; R.awayOpen = on ? R.round : 0; el.parentNode.open = on; };
   /* 畫面只留這一輪的文字，之前的內容收在「前情」 */
   VIEWS.room = () => {
     const R = V.room; if (!R) return ''; const s = R.script, node = R.story.nodes[R.node] || {}, pub = R.type === 'public', spec = R.as === 'spectator', end = R.phase === 'end';
@@ -181,7 +187,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
     return `<div class="room ${end ? 'fin' : ''}" style="${C.tint(R.scene.asset)}"><div class="fg"><header class="rtop"><button class="ibtn" data-a="exitRoom" aria-label="離開房間">${ic('back')}</button>
        <div class="t"><b>${esc(s.title)}</b><span>${end ? '' : `<b class="rno">第 ${R.round} 輪</b>・`}${spec ? '觀戰中' : esc(R.role)}</span></div>${pub ? `<span class="eyes" aria-label="${R.spectators} 人觀戰">${ic('eye')}${R.spectators}</span>` : ''}${C.musicBtn()}<button class="ibtn" data-a="sheet" data-v="roomMenu" aria-label="房間選單">${ic('more')}</button></header>
      <div class="bgspace"></div>
-     <div class="story" aria-live="polite">${R.log.slice(R.from).filter(l => !(end && l.cls === 'sys' && l.t.startsWith('結局：'))).map(lineHtml).join('')}</div>
+     <div class="story" aria-live="polite">${['choose', 'end'].includes(R.phase) ? lastAway(R) : ''}${R.log.slice(R.from).filter(l => !(end && l.cls === 'sys' && l.t.startsWith('結局：'))).map(lineHtml).join('')}</div>
      ${end ? `<div class="finale"><span>結局</span><h1>${esc(R.endTitle)}</h1><button class="btn block" data-a="${spec ? 'leaveRoom' : 'toSummary'}">${spec ? '離開房間' : '回顧這段故事'}</button></div>` : ''}
      ${!end && node.groups && R.phase !== 'settle' ? node.groups.map(g => `<div class="choices watch"><p class="facing"><b>${esc(g.name)}</b>${esc(g.facing)}</p>${g.choices.map((c, i) => `<div class="choice ${R.reveal ? R.reveal.picks.some(p => p.name === g.name && p.t === c) ? 'won' : 'lost' : ''}"><span><em class="key">${'ABCD'[i]}</em>${esc(c)}</span></div>`).join('')}</div>`).join('') + `<div id="r-clock">${clockBar(R)}</div>` : ''}
      ${!end && !node.groups && node.asking && R.phase !== 'settle' ? `${node.facing && mine(R) ? `<p class="facing">${esc(node.facing)}</p>` : ''}<div class="choices ${R.reveal ? 'shown' : ''}">${node.choices.map((c, i) => `<button class="choice ${R.reveal ? shownAs(R, i) : R.pick === i ? 'on' : ''}" ${choosing ? `data-a="choose" data-v="${i}"` : 'disabled'}><span>${whoTags(R, i)}<em class="key">${'ABCD'[i]}</em>${esc(c.t)}</span></button>`).join('')}${R.reveal ? ownRows(R) : ''}
@@ -235,8 +241,8 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   }
   async function into(get, src, show) { if (src) return M.gate(src, s => into(get, null, s)); if (!show) V.sheet = null; if (V.route === 'chatroom') closeChat(); if (V.room) leaveRoom(); const room = await get(); if (!show) leaveWaiting(); await ensureScript(room.script_id); await openRoom(room, show); }
   /* 從面板或列表直接走進故事時，入口從那張封面打開 */
-  const doorOf = el => { if (!el || V.route === 'waiting') return null; const box = el.closest('.panel') ? $('#sheet .poster') : el.closest('.rmrow') || el.closest('.cover'); return M.pick(box); };
-  A.enterRoom = async (v, el, show) => { const [id, as] = v.split('|'); if (!await needAI()) return; try { await into(() => API.rooms.enter(id, as), doorOf(el), show); } catch (e) { if (show && show.off) return; failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };
+  const doorOf = el => { if (!el || V.route === 'waiting' || V.route === 'seek') return null; const box = el.closest('.panel') ? $('#sheet .poster') : el.closest('.rmrow') || el.closest('.cover'); return M.pick(box); };
+  A.enterRoom = async (v, el, show) => { const [id, as] = v.split('|'); if (!await needAI()) return; try { await into(() => API.rooms.enter(id, as), doorOf(el), show); } catch (e) { if (show && show.off) return; failToast(e); if (V.route === 'waiting' || V.route === 'seek') return A.roomsOpen('mine'); } };
   /* 單人劇本、作者試玩與接續私人進度直接進入；雙人劇本要先建立房間。resume 是要接續的故事編號，沒有就是全新的故事 */
   A.startRoom = async (v, el) => { const [id, , resume] = v.split('|'), s = await ensureScript(id); if (s.mode === '雙人' && !resume && !s.mine) return A.roomNew(id); if (!await needAI()) return; try { await into(() => API.rooms.solo(id, resume || ''), doorOf(el)); } catch (e) { failToast(e); } };
   /* 挑不到背景、或背景庫沒有回應時用中性背景，劇情照常進行 */
@@ -343,61 +349,53 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   /* =====================================================================
    * 劇本匹配：找一起玩的真人玩家
    * ===================================================================== */
-  const PM = { scope: 'any', ids: [], res: null, set: { show: true, profile: true }, skip: [] }, LV = { high: '高', mid: '中', low: '低', unknown: '未知' };
-  const crit = () => ({ scope: PM.scope, ids: PM.ids }), ready = () => PM.scope === 'any' || PM.ids.length > 0;
-  const partsRow = (p, brief) => { const no = brief ? [] : p.parts.filter(x => x.level === 'unknown'); return `<ul class="pparts">${p.parts.filter(x => x.level !== 'unknown').map(x => `<li class="${x.level}">${x.label}<b>${LV[x.level]}</b></li>`).join('')}${no.length ? `<li class="unknown">未知：${no.map(x => x.label).join('、')}</li>` : ''}</ul>`; };
-  TIPS.pmatch = ['劇本匹配', '找真人玩家一起玩劇本。', '劇本契合度和交友配對的相容度是兩套分數，互不影響。', '玩家評分 3 星以上且劇本完成率 50% 以上的人優先，再依契合度排序。新玩家不受影響。', '對方答應後就會開始。', '不會自動取得任何人的 AI Twin 授權，也不會公開 Persona 的私有資料。'];
+  /* 兩條路：即時配對找到人就直接開始；想自己挑人，就從推薦玩家邀請，對方答應後一起進房間，兩人準備好才開始 */
+  const PM = { scope: 'one', ids: [], cur: '', set: { show: true, profile: true } };
+  const crit = () => PM.scope === 'any' ? { scope: 'any', ids: [] } : { scope: PM.scope, ids: PM.scope === 'one' ? [PM.cur] : PM.ids };
+  TIPS.pmatch = ['劇本匹配', '只找目前在線、也在找人玩的玩家，找到就直接開始。', '選了多個或不限劇本時，優先玩兩個人都收藏的，再來是共同想玩的。', '玩家評分 3 星以上且劇本完成率 50% 以上的人優先，再依劇本契合度排序。新玩家不受影響。', '想自己挑人，可以從首頁、劇本庫或劇本房間下面的「推薦玩家」邀請。', '不會自動取得任何人的 AI Twin 授權，也不會公開 Persona 的私有資料。'];
   const recRow = r => `<dl class="prec"><div><dt>劇本完成率</dt><dd>${r.completion ? `<b>${r.completion.rate}%</b><small>${r.completion.total} 場</small>` : '<span>尚無紀錄</span>'}</dd></div><div><dt>玩家評分</dt><dd>${r.rating ? `<b>${ic('starf')}${r.rating.avg.toFixed(1)}</b><small>${r.rating.count} 人</small>` : '<span>尚無紀錄</span>'}</dd></div></dl>`;
-  const pmCard = p => `<article class="pmc"><div class="row">${av(p.name, p.hue, 52)}<div class="grow"><b>${esc(p.name)}</b><span class="small mute">${p.online ? '<i class="on"></i>在線' : '目前不在線'}</span></div><div class="pfit"><b>${p.score == null ? '未知' : p.score + '%'}</b><span>劇本契合度</span></div></div>
-    <p class="small">${p.shared.length ? '共同想玩：' + p.shared.slice(0, 3).map(s => `《${esc(s.title)}》`).join('') : p.eligible ? '還沒有共同喜歡的劇本' : '對方沒有這些劇本的體驗授權'}</p>${recRow(p.record)}${partsRow(p)}
-    <div class="row"><button class="btn sm glass grow" data-a="pmProfile" data-v="${p.id}" ${p.profile_open ? '' : 'disabled'}>${p.profile_open ? '查看簡介' : '未開放簡介'}</button><button class="btn sm grow" data-a="pmAsk" data-v="${p.id}" ${p.eligible ? '' : 'disabled'}>邀請一起玩</button></div></article>`;
-  const pmList = () => { if (!ready()) return '<p class="note">先選劇本，就會列出適合的玩家。</p>'; const r = PM.res; if (PM.err) return '<div class="empty"><p>玩家名單沒有載入成功</p><button class="btn sm glass" data-a="pmReload">再試一次</button></div>'; if (!r) return '<div class="skel" aria-label="尋找中"><i></i><i></i><i></i></div>'; if (r.hidden) return `<p class="empty">${r.hidden === 'me' ? '你關閉了「顯示匹配契合者」，不會列出候選玩家。仍可使用即時配對。' : '這部劇本的作者不開放列出候選玩家，請使用即時配對。'}</p>`;
-    return (r.restricted && r.restricted.length ? `<p class="note">作者不開放列出候選玩家的劇本沒有列入：${r.restricted.map(t => `《${esc(t)}》`).join('')}</p>` : '') + (r.list.map(pmCard).join('') || '<p class="empty">目前沒有符合的玩家</p>'); };
-  const paintPm = () => { const el = $('#pm-list'); if (el) el.innerHTML = pmList(); };
-  let pmN = 0; async function loadPm() { const n = ++pmN; PM.res = null; PM.err = false; paintPm(); if (!ready()) return; let r = null; try { r = await API.playmatch.candidates(crit()); } catch (e) { console.warn(e.message); } if (n === pmN) { PM.res = r; PM.err = !r; paintPm(); } }
-  A.pmReload = () => loadPm();
-  /* 選了劇本就在下面顯示它的小封面，幫忙確認沒選錯。一次一張：最後點的那部；換一部時高度不變 */
-  const pickedCover = () => { const id = PM.scope === 'any' ? '' : PM.ids[PM.ids.length - 1] || '', was = PM.cov || ''; PM.cov = id; if (!id) return ''; const w = scriptById(id);
-    return `<div class="pmcov${calm() || id === was ? '' : was ? ' swap' : ' in'}" role="status"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc((w.genres || []).join('・'))}</span></span></div>`; };
-  VIEWS.pmatch = () => `<div class="lib">${subTop('劇本匹配', 'data-a="go" data-v="scripts"', `${qm('pmatch')}<button class="ibtn" data-a="sheet" data-v="pmSet" aria-label="匹配隱私設定">${ic('gear')}</button>`)}<div class="pad">
-    <h2 class="pmh">想玩什麼</h2><div class="seg" role="radiogroup" aria-label="匹配條件">${[['one', '單一劇本'], ['many', '多個劇本'], ['any', '不限劇本']].map(([k, t]) => `<button role="radio" aria-checked="${PM.scope === k}" class="${PM.scope === k ? 'on' : ''}" data-a="pmScope" data-v="${k}">${t}</button>`).join('')}</div>
-    ${PM.scope === 'any' ? '<p class="note" style="margin-top:12px">只找目前在線的同好，配對到後再選玩哪一部。</p>' : `<div class="chips" style="margin-top:12px" role="group" aria-label="劇本">${duos().map(s => `<button class="chip ${PM.ids.includes(s.id) ? 'on' : ''}" aria-pressed="${PM.ids.includes(s.id)}" data-a="pmPick" data-v="${s.id}">${esc(s.title)}</button>`).join('')}</div>${pickedCover()}`}
-    <button class="btn block" style="margin-top:16px" data-a="pmAuto" ${ready() ? '' : 'disabled'}>${ic('bolt')}即時配對</button><h2 class="pmh">或自己挑選玩家</h2><div id="pm-list">${pmList()}</div></div></div>`;
-  A.pmOpen = async id => { PM.scope = id ? 'one' : 'any'; PM.ids = id ? [id] : []; PM.skip = []; PM.cov = ''; [PM.set, PM.rec] = await Promise.all([API.playmatch.settings(), API.playmatch.myRecord()]); show('pmatch'); return loadPm(); };
-  A.pmScope = k => { PM.scope = k; if (k === 'one') PM.ids = PM.ids.slice(0, 1); render(); return loadPm(); };
-  A.pmPick = id => { const on = PM.ids.includes(id); PM.ids = PM.scope === 'one' ? on ? [] : [id] : on ? PM.ids.filter(x => x !== id) : PM.ids.concat(id); render(); return loadPm(); };
+  VIEWS.pmatch = () => SCAPE.pickView(PM);
+  A.pmOpen = id => { if (id) { PM.scope = 'one'; PM.cur = id; } return show('pmatch'); };
+  A.pmScope = k => { if (PM.scope === k) return; PM.scope = k; if (k === 'many' && !PM.ids.length) PM.ids = [PM.cur]; H.play('tick'); SCAPE.mode(); };
+  A.pmPick = id => { PM.ids = PM.ids.includes(id) ? PM.ids.filter(x => x !== id) : PM.ids.concat(id); H.play('tick'); SCAPE.marks(); };
+  /* 點小封面：換到那一部。多個劇本時順便選起來，再點一次取消 */
+  A.pmCover = id => { const many = PM.scope === 'many', here = SCAPE.cover(id); if (many && (here || !PM.ids.includes(id))) A.pmPick(id); };
+
+  /* ---------- 推薦玩家：放在首頁、劇本庫與房間大廳的最下面。點頭像看簡介，點「邀請」就送出卡片上寫的那一部 ---------- */
+  C.recs = () => { const l = S.mates || [];
+    return `<section class="mates" aria-label="推薦玩家"><div class="sec"><h2>推薦玩家</h2><button class="ibtn" data-a="pmSetOpen" aria-label="推薦玩家的隱私設定">${ic('gear')}</button></div>${l.length ? `<div class="hscroll" data-keep="recs">${l.map(p => `<article class="pcard"><button class="mface" data-a="pmProfile" data-v="${esc(p.id)}" aria-label="看${esc(p.name)}的簡介" ${p.profile_open ? '' : 'disabled'}>${av(p.name, p.hue, 64)}</button><b>${esc(p.name)}</b><p class="mute">契合度 ${p.score == null ? '未知' : p.score + '%'}</p><p class="pw">《${esc(p.script.title)}》</p><button class="btn sm" data-a="pmSend" data-v="${esc(p.id)}|${esc(p.script.id)}" aria-label="邀請${esc(p.name)}一起玩《${esc(p.script.title)}》">邀請</button></article>`).join('')}</div>` : `<p class="mute small none">${S.matesOff ? '你關閉了「顯示匹配契合者」，所以不會列出玩家。' : '目前沒有可以推薦的玩家。'}</p>`}</section>`; };
+  A.pmSetOpen = async () => { [PM.set, PM.rec] = await Promise.all([API.playmatch.settings(), API.playmatch.myRecord()]); sheet({ k: 'pmSet' }); };
   SHEETS.pmSet = () => `<h3>匹配隱私</h3>${swRow('顯示匹配契合者', '關閉後不列出候選玩家，你也不會出現在別人的候選名單', PM.set.show, 'pmToggle', 'show')}${swRow('允許他人查看個人簡介', '別人可以看到你在個人簡介公開的內容', PM.set.profile, 'pmToggle', 'profile')}${PM.rec ? `<h4 class="qh">別人看到的你</h4>${recRow(PM.rec)}<p class="note">玩到結局、完成目標或任務，或雙方同意結束，都算玩到結束。因同伴離開而結束的場次不列入。</p>` : ''}<p class="note">劇本作者有另外限制時，以作者的設定為準。Persona 不會顯示給其他玩家。</p>`;
-  A.pmToggle = async k => { PM.set = await API.playmatch.saveSettings({ ...PM.set, [k]: !PM.set[k] }); renderSheet(); await refreshMates(); if (V.route === 'pmatch') return loadPm(); };
-  const known = id => ((PM.res || {}).list || []).concat(S.mates || []).find(p => p.id === id);
+  A.pmToggle = async k => { PM.set = await API.playmatch.saveSettings({ ...PM.set, [k]: !PM.set[k] }); await refreshMates(); render(); };
+  const known = id => (S.mates || []).find(p => p.id === id);
   A.pmProfile = async id => { const p = known(id); try { sheet({ k: 'pmProfile', p: await API.playmatch.profile(id, p && p.script && p.script.id), ask: p && p.eligible }); } catch (e) { failToast(e); } };
   SHEETS.pmProfile = ({ p, ask }) => `<div class="row" style="margin-bottom:12px">${C.PROFILE.face(p.card.avatar, p.name, 60)}<div><h3 style="margin:0">${esc(p.name)}</h3><span class="small mute">${p.online ? '在線' : '目前不在線'}</span></div></div>${recRow(p.record)}<div class="pview" style="margin-top:12px">${C.PROFILE.body(p.card)}</div>
     <h4 class="qh">遊玩風格</h4><p>${esc(p.style.join('、'))}</p>${p.favs.length ? `<h4 class="qh">想玩的劇本</h4><p>${p.favs.map(t => `《${esc(t)}》`).join('')}</p>` : ''}${ask ? `<button class="btn block" style="margin-top:18px" data-a="pmAsk" data-v="${p.id}">邀請一起玩</button>` : ''}`;
   /* 只有一部能玩時點「邀請一起玩」就送出；有好幾部時，點哪一部就送出哪一部 */
   A.pmAsk = id => { const p = known(id); if (!p || !p.script) return toast('對方目前沒有可以一起玩的劇本'); return p.scripts.length > 1 ? sheet({ k: 'pmAsk', p }) : A.pmSend(p.id + '|' + p.script.id); };
   SHEETS.pmAsk = s => `<h3>和${esc(s.p.name)}玩哪一部？</h3><div class="stack">${s.p.scripts.map(w => `<button class="srow" data-a="pmSend" data-v="${esc(s.p.id)}|${esc(w.id)}"><span class="th">${img(coverUrl(scriptById(w.id)), '')}</span><span class="grow"><b>${esc(w.title)}</b></span>${ic('send')}</button>`).join('')}</div>`;
-  const pickScript = (p, id) => p.scripts.length > 1 ? `<div class="chips" role="radiogroup" aria-label="選擇劇本">${p.scripts.map(s => `<button class="chip ${s.id === id ? 'on' : ''}" role="radio" aria-checked="${s.id === id}" data-a="pmScript" data-v="${s.id}">${esc(s.title)}</button>`).join('')}</div>` : `<p>《${esc(p.script.title)}》</p>`;
-  A.pmScript = id => { V.sheet.id = id; renderSheet(); };
-  let asking = false; const propose = async (...a) => { if (asking) return; asking = true; try { if (await needAI()) waitIn(await API.playmatch.propose(...a)); } catch (e) { failToast(e); } finally { asking = false; } };
-  A.pmSend = v => { const [uid, sid] = v.split('|'); return propose(uid, sid, true, false); };
-  /* 即時配對 */
-  A.pmAuto = async () => {
-    if (!await needAI()) return;
-    const s = { k: 'pmFind', st: 'search' }; sheet(s); let r; try { r = await API.playmatch.auto(crit(), PM.skip); } catch (e) { if (V.sheet === s) V.sheet = null; renderSheet(); return failToast(e); }
-    if (V.sheet !== s) return; if (r.status === 'found') Object.assign(s, { st: 'found', p: r.player, id: r.player.script.id }); else s.st = 'none'; renderSheet();
-  };
-  A.pmStop = async () => { await API.playmatch.cancel(); V.sheet = null; renderSheet(); };
-  A.pmNext = () => { PM.skip.push(V.sheet.p.id); return A.pmAuto(); };
-  A.pmRetry = () => { PM.skip = []; return A.pmAuto(); };
-  A.pmTwin = () => { V.sheet.twin = !V.sheet.twin; renderSheet(); };
-  A.pmYes = () => { const s = V.sheet; return propose(s.p.id, s.id, true, !!s.twin); };
-  /* 從劇本直接配對這一部，不用先到匹配頁 */
-  A.pmNow = id => { PM.scope = 'one'; PM.ids = [id]; PM.skip = []; return A.pmAuto(); };
-  SHEETS.pmFind = s => s.st === 'search' ? `<div class="pmwait" aria-live="polite"><i class="spin"></i><h3>正在尋找在線玩家</h3><button class="btn line block" data-a="pmStop">取消</button></div>`
-    : s.st === 'none' ? `<h3>目前沒有合適的在線玩家</h3><div class="stack" style="margin-top:14px"><button class="btn block" data-a="pmRetry">再找一次</button>${PM.scope === 'one' && PM.ids[0] ? C.CAST.entry(PM.ids[0]) : ''}</div>`
-      : `<div class="row pmgot">${av(s.p.name, s.p.hue, 60)}<div class="grow"><h3>找到${esc(s.p.name)}</h3><p class="small mute">劇本契合度${s.p.score == null ? '未知' : ' ' + s.p.score + '%'}</p></div></div>${recRow(s.p.record)}${partsRow(s.p, true)}<div class="onerow" data-keep="pmrow" style="margin-top:12px">${pickScript(s.p, s.id)}</div>${S.twin && (S.twin.paused || S.twin.revoked) ? '' : twinRow(s.twin, 'pmTwin')}<div class="stack" style="margin-top:10px"><button class="btn block" data-a="pmYes">一起玩</button><button class="btn ghost block" data-a="pmNext">換一位</button></div>`;
+  let asking = false; A.pmSend = async v => { if (asking) return; asking = true; const [uid, sid] = v.split('|'); try { if (await needAI()) { const r = await API.playmatch.propose(uid, sid); H.play('ok'); waitIn(r); } } catch (e) { failToast(e); } finally { asking = false; } };
 
-  async function refreshMates() { const r = await API.playmatch.candidates({ scope: 'any' }).catch(e => { console.warn(e); return { list: [] }; }); S.mates = r.list.filter(p => p.eligible); }
+  /* ---------- 即時配對：找到人就直接開始，不再確認，也不經過等待畫面 ---------- */
+  let seeking = false; A.pmAuto = async () => {
+    if (seeking) return; seeking = true; try { if (!await needAI()) return; } finally { seeking = false; }
+    const s = V.sk = { st: 'find', id: PM.scope === 'many' && !PM.ids.includes(PM.cur) ? PM.ids[0] : PM.cur || (duos()[0] || {}).id, crit: crit(), from: V.route === 'seek' && V.sk ? V.sk.from : V.route }, live = () => V.sk === s && V.route === 'seek'; SCAPE.forget(); show('seek');
+    let r; try { r = await API.playmatch.auto(s.crit); } catch (e) { if (live()) { failToast(e); A.skBack(); } return; }
+    if (!live()) return; if (r.status !== 'found') { s.st = 'none'; return render(); }
+    S.other[r.room.script.id] = r.room.script; Object.assign(s, { st: 'found', id: r.room.script.id, p: r.player }); H.play('ok'); render(); SCAPE.pop(); await SCAPE.pause(1900); if (live()) await walk(r.room.id, live);
+  };
+  VIEWS.seek = () => { const s = V.sk; if (!s) return ''; const got = s.st === 'found', one = s.crit.scope === 'one', w = got || one ? scriptById(s.id) : null;
+    return SCAPE.lights({ s: w, back: got ? '' : 'skBack', head: got ? '' : C.musicBtn(), cls: s.st === 'find' ? 'finding' : '', me: {}, mate: { name: got ? s.p.name : '', on: got },
+      status: got ? `找到${esc(s.p.name)}<small>劇本契合度${s.p.score == null ? '未知' : ' ' + s.p.score + '%'}</small>` : s.st === 'find' ? '正在找一起玩的人' : '目前沒有合適的在線玩家',
+      act: got ? '' : s.st === 'find' ? '<button class="tlink" data-a="skBack">取消</button>' : `<button class="btn" data-a="pmAuto">再找一次</button>${one ? C.CAST.entry(s.id) : ''}` }); };
+  A.skBack = () => wrTo((V.sk || {}).from);
+  const stopSeek = () => { const s = V.sk; V.sk = null; if (s && s.st === 'find') API.playmatch.cancel().catch(e => console.warn(e.message)); };
+  /* 從劇本直接配對這一部，不用先到匹配頁 */
+  A.pmNow = id => { PM.scope = 'one'; PM.cur = id; return A.pmAuto(); };
+
+  async function refreshMates() { const r = await API.playmatch.candidates({ scope: 'any' }).catch(e => { console.warn(e); return { list: [] }; }); S.mates = r.list.filter(p => p.eligible && p.script); S.matesOff = r.hidden === 'me'; }
   $('#view').addEventListener('scroll', () => { if (V.route === 'room') FEEL.depth($('#view'), $('#stage')); }, { passive: true });
   const sceneNow = () => V.room && V.room.scene.need, still = () => { $('#stage').style.translate = ''; };
-  return { leaveRoom, leaveWaiting, refreshMates, sceneNow, still };
+  const scape = () => SCAPE.sync(V.route === 'waiting' ? V.wr && V.wr.script.id : V.sk && V.sk.id);
+  return { leaveRoom, leaveWaiting, stopSeek, scape, refreshMates, sceneNow, still };
 };

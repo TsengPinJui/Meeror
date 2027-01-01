@@ -1,6 +1,6 @@
 /* 立體全息人體：WebGL 即時繪製，不使用外部函式庫。
  * MEEROR_BODY3D.mount(slot, {sex, fill}) 把同一張畫布放進目前的畫面；scan() 讓一面鏡子掃過身體一次；lit(部位) 讓部位亮一下。
- * mirror(slot, {sex, fill}) 是第一次生成 Persona 的完整演出：人站在鏡前，倒影成形，鏡面掃過後成為一模一樣的另一位。
+ * mirror(slot, {sex, fill}) 是第一次生成 Persona 的完整演出：人站在鏡前，鏡面先起霧，被擦亮後倒影成形，鏡面掃過後成為一模一樣的另一位。
  * 平時只會緩慢轉動。離開畫面、切到背景時停止繪製。減少動態效果時只畫靜止的一張。 */
 (() => {
   const COL = {   // 暗部、主色、亮部（0 到 1）
@@ -47,12 +47,15 @@
   /* 鏡子（kd 0）與腳下的光（kd 1）。fx：不透明度、反光位置、霧、波紋經過的秒數 */
   const GV = `attribute vec2 a;uniform float kd,ox;varying vec2 L;${VIEW}${RECT}
   void main(){vec3 p=kd<.5?vec3(mr.x,mh.x+a.y*(mr.w+.08),mr.y+a.x*(mr.z+.08)):vec3(ox+a.x*.34,0.,a.y*.34);L=kd<.5?p.zy:a;W=p;gl_Position=toClip(toView(p),0.);}`;
-  const GF = `precision highp float;varying vec2 L;varying vec3 W;uniform float kd;uniform vec4 fx;uniform vec3 ea,eb,gc,gs,gm,c1,c2;uniform float lw;${RECT}
+  const GF = `precision highp float;varying vec2 L;varying vec3 W;uniform float kd;uniform vec4 fx;uniform float wp;uniform vec3 ea,eb,gc,gs,gm,c1,c2;uniform float lw;${RECT}
+  /* 霧被擦開的地方。wp 從 0 到 1：四道來回的筆跡由上往下，邊緣柔軟 */
+  float wiped(vec2 n){float o=0.;for(int i=0;i<4;i++){float k=float(i),d=mod(k,2.)<.5?1.:-1.,hd=-1.5+3.2*clamp(wp*4.-k,0.,1.),y=.74-.5*k+.13*n.x*d+.03*sin(n.x*7.+k*2.);
+    o=max(o,(1.-smoothstep(.2,.4,abs(n.y-y)))*(1.-smoothstep(hd-.3,hd,n.x*d)));}return o;}
   void main(){if(kd>.5){float r=length(L),g=(exp(-r*r*7.)*.5+exp(-pow((r-.62)*26.,2.))*.7+exp(-pow((r-.82)*30.,2.))*.3)*fx.x*step(r,1.);gl_FragColor=vec4(mix(c1,c2,.35)*g,0.);return;}
   float e=edge(L),v=(L.y-mh.x)/mr.w*.5+.5;float mt=dot(L,vec2(.927,-.375))*3.+fx.y*.55;mt=pow(.5+.5*sin(mt*6.283),3.)*.75+pow(.5+.5*sin(mt*10.7+1.),6.)*.45;vec3 col=mix(ea,eb,clamp(mt,0.,1.));vec3 o=vec3(0.);float al=0.;
-  if(e<0.){vec2 q=L-vec2(mr.y,mh.x);float r=length(q*vec2(1.,.8)),R=fx.w*.75,wv=fx.w<0.?0.:exp(-pow((r-R)*9.,2.))*sin((r-R)*70.)*exp(-fx.w*1.3);
+  if(e<0.){vec2 q=L-vec2(mr.y,mh.x);float fg=fx.z*(1.-wiped(q/mr.zw)),r=length(q*vec2(1.,.8)),R=fx.w*.75,wv=fx.w<0.?0.:exp(-pow((r-R)*9.,2.))*sin((r-R)*70.)*exp(-fx.w*1.3);
     float s=q.x*.927-q.y*.375-fx.y+wv*.03,b=exp(-s*s*160.)*.34+exp(-pow((s+.13)*34.,2.))*.22;
-    al=.30+fx.z*.38;o=gc*al*(.7+.6*v)+gs*(b+max(wv,0.)*.34)+gm*fx.z*(.16+.08*v)+col*exp(e*30.)*.14;}
+    al=.30+fg*.62;o=gc*al*(.7+.6*v)+gs*(b+max(wv,0.)*.34)+gm*fg*(.50+.12*v)+col*exp(e*30.)*.14;}
   float ln=1.-smoothstep(lw*.42,lw*.62,abs(e));o=mix(o,col,ln);al=max(al,ln);o+=ea*exp(-abs(e)*48.)*.30*(1.-ln)*step(0.,e);
   gl_FragColor=vec4(o,al)*fx.x;}`;
 
@@ -82,7 +85,7 @@
     const w = cv.width, h = cv.height, m = S.glass || { x: 9, z: 0, hw: 0, a: 0 }, c = Math.cos(S.cam), s = Math.sin(S.cam), ey = .4159, ez = 4.2 * .9903, H = (m.h || MIR.h) / 2;   // 眼睛在世界座標的位置
     const both = p => { const u = p.u; gl.useProgram(p); gl.uniform1f(u.cam, S.cam); gl.uniform1f(u.asp, h / w); gl.uniform1f(u.zm, S.zoom); gl.uniform4f(u.mr, m.x, m.z, m.hw, H); gl.uniform3f(u.mh, m.h ? .5 : H - .05, Math.min(MIR.round, m.hw), 0); ['c1', 'c2'].forEach((k, i) => gl.uniform3fv(u[k], st.col[i + 1])); return u; };
     gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
-    const flat = (kd, a, x) => { const u = both(G); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.uniform1f(u.kd, kd); gl.uniform1f(u.ox, x || 0); gl.uniform1f(u.lw, MIR.line); [['ea', 'edgeA'], ['eb', 'edgeB'], ['gc', 'glass'], ['gs', 'shine'], ['gm', 'mist']].forEach(([k, n]) => gl.uniform3fv(u[k], MIR[n])); gl.uniform4f(u.fx, a, m.shine || 0, m.fog || 0, m.wave == null ? -1 : m.wave);
+    const flat = (kd, a, x) => { const u = both(G); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.uniform1f(u.kd, kd); gl.uniform1f(u.ox, x || 0); gl.uniform1f(u.lw, MIR.line); gl.uniform1f(u.wp, m.wipe || 0); [['ea', 'edgeA'], ['eb', 'edgeB'], ['gc', 'glass'], ['gs', 'shine'], ['gm', 'mist']].forEach(([k, n]) => gl.uniform3fv(u[k], MIR[n])); gl.uniform4f(u.fx, a, m.shine || 0, m.fog || 0, m.wave == null ? -1 : m.wave);
       gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); gl.depthMask(true); };
     gl.disable(gl.DEPTH_TEST); S.who.forEach(o => { if (o.floor) flat(1, o.floor, o.x); }); gl.enable(gl.DEPTH_TEST);
     let u; const body = () => { u = both(P); gl.bindBuffer(gl.ARRAY_BUFFER, vert[0]); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(u.mx, st.mix); gl.uniform3fv(u.c0, st.col[0]); gl.uniform3f(u.eye, -s * ez, ey + .5, c * ez); gl.uniform4fv(u.fl, st.fill); gl.uniform4fv(u.pu, st.pulse); };
@@ -111,7 +114,7 @@
     const t = o.t, r = o.r0 == null ? -1 : t - o.r0, f = o.f0 == null ? 0 : ease((t - o.f0) / .7), d = MIR.gap, turn = ease((r - 1.45) / 1), out = ease((r - .65) / 1.05), gone = ease((r - 1.45) / .4);
     const near = lerp(d, .27, turn), front = r < 0 ? formed(t) * (1 - f) : lerp(formed(o.r0), 1.12, ease(r / .75)), ghost = ease((t - .55) / .7) * (1 - f), cam = lerp(MIR.cam, 0, turn), sway = .035 * Math.sin(t * 1.1) * (1 - turn);
     const beat = r >= .55 ? r - .55 : r >= 0 ? r : t > FORM ? (t - FORM) % 2.6 : t - .5;
-    return { cam, zoom: lerp(MIR.zoom, .86, turn), glass: { x: out * (d + .30), z: d * Math.cos(MIR.cam) / Math.sin(MIR.cam), hw: MIR.hw * ease(t / .6), a: Math.min(1, t * 5) * (1 - gone), shine: t < 1.6 ? lerp(-.75, .75, ease(t / 1.6)) : r >= 0 ? lerp(-.75, .75, ease(r / 1.4)) : .75, fog: Math.max((1 - ease((t - .3) / 1.2)) * .7, f * .8), wave: f ? null : beat },
+    return { cam, zoom: lerp(MIR.zoom, .86, turn), glass: { x: out * (d + .30), z: d * Math.cos(MIR.cam) / Math.sin(MIR.cam), hw: MIR.hw * ease(t / .6), a: Math.min(1, t * 5) * (1 - gone), shine: t < 1.6 ? lerp(-.75, .75, ease(t / 1.6)) : r >= 0 ? lerp(-.75, .75, ease(r / 1.4)) : .75, fog: f ? f * .5 : 1 - ease((t - 1.75) / .45), wipe: f ? 0 : cl((t - .65) / 1.15), wave: f ? null : beat },
       who: [{ twin: 1, x: near, yaw: lerp(-Math.PI / 2 - sway, -.3, turn), front, ghost, floor: ghost * .75, touch: r > .65 ? 1 - gone : 0, wob: .006 * ghost * (1 - out) * Math.exp(-Math.max(0, beat) * 1.4) }, { x: -near, yaw: lerp(Math.PI / 2 + sway, .3, turn), floor: 1 }] };
   }
   const target = () => ({ mix: st.k === 'm' ? 0 : st.k === 'f' ? 1 : .5, col: COL[st.k] });

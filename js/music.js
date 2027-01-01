@@ -36,7 +36,7 @@ window.MEEROR_MUSIC = (function () {
   /* 畫面每次更新時呼叫：genres 為 null 表示不在故事裡 */
   function scene(genres) { const g = genres ? pick(genres) : ''; if (g === want) return; want = g; if (g && ctx) open(); sync(); }
   async function toggle() { on = !on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} if (on) open(); return (await sync()) !== false; }
-  addEventListener('click', e => { if (on && (want || (e.target.closest && e.target.closest('[data-a=startRoom],[data-a=roomOk],[data-a=roomNew],[data-a=roomPick],[data-a=roomAskOne],[data-a=goRoom],[data-a=inviteYes],[data-a=castJoin],[data-a=pmSend],[data-a=pmYes],[data-a=stPlayAsk],[data-a=stResume],[data-s=stPlay] button,[data-s=stJoin] button')))) { const fresh = !ctx; open(); if (fresh) sync(); } }, true);
+  addEventListener('click', e => { if (on && (want || (e.target.closest && e.target.closest('[data-a=startRoom],[data-a=roomOk],[data-a=roomNew],[data-a=roomPick],[data-a=roomAskOne],[data-a=goRoom],[data-a=inviteYes],[data-a=castJoin],[data-a=pmSend],[data-a=pmAuto],[data-a=pmOpen],[data-a=pmNow],[data-a=pmCover],[data-a=pmScope],[data-a=stPlayAsk],[data-a=stResume],[data-s=stPlay] button,[data-s=stJoin] button')))) { const fresh = !ctx; open(); if (fresh) sync(); } }, true);
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else if (on && want) ctx.resume().catch(() => {}); });
   return { scene, toggle, on: () => on, pick, listen: f => { onState = f; }, debug: () => ({ on, want, state: ctx && ctx.state, playing: now && now.g, gain: now && now.gain.gain.value }) };
 })();
