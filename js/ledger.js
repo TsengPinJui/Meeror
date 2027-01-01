@@ -16,7 +16,7 @@ window.MEEROR_LEDGER = function (C) {
   /* 同一台裝置輪流玩時，只屬於其中一人的內容先收起來，由本人自己打開 */
   const shared = s => s.mine.length > 1, seen = s => x => !(x.only || []).length || !shared(s) || x.only.includes(L.seat);
   const veil = (s, l) => shared(s) ? s.mine.filter(a => a !== L.seat && l.some(x => (x.only || []).includes(a))).map(a => `<button class="ldveil" data-a="ldSeat" data-v="${a}">${ic('lock')}<span>只給${esc(s.names[a])}看的內容，本人再打開</span></button>`).join('') : '';
-  const onlyTag = (s, x) => x.author_only ? '<small class="ldonly">只有作者看得到</small>' : (x.only || []).length ? `<small class="ldonly">${shared(s) ? '只給' + esc(s.names[x.only[0]]) : '只有你知道'}</small>` : '';
+  const onlyTag = (s, x) => (x.only || []).length ? `<small class="ldonly">${shared(s) ? '只給' + esc(s.names[x.only[0]]) : '只有你知道'}</small>` : '';
 
   /* ---------- 狀態 ---------- */
   const signed = c => c.delta > 0 ? '+' + c.delta : String(c.delta).replace('-', '−'), moveText = c => c.delta ? signed(c) + (c.unit || '') : c.after;

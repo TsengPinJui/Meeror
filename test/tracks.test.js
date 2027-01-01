@@ -35,8 +35,8 @@ test('沒有對應事件或原因的變化不採用；開場不更新；通過�
 test('關係分方向：甲對乙和乙對甲各自存，只有自己看得到自己的', async () => {
   const x = mk(), id = await begin(x), sid = await start(x, id), [a, b] = await round(x, sid, (v, p) => ({ ...v, tracks: [{ n: no(p, '信任', '第一位玩家對第二位玩家'), to: 20, why: '對方沒有回答', e: 1 }] })); assert.equal(val(a, '信任', '你對阿哲'), 20); assert.equal(a.book.tracks.filter(t => t.name === '信任').length, 1); assert.equal(val(b, '信任', '你對小安'), 50); assert.ok(!b.book.changes.some(c => c.name === '信任'));
 });
-test('只給 AI 與只給作者的項目：玩家拿不到，連名稱都沒有', async () => {
-  const x = mk(), id = await begin(x), sid = await start(x, id), [a, b] = await round(x, sid, (v, p) => ({ ...v, tracks: [{ n: no(p, '警戒'), to: '高', why: '有人報警', e: 1 }] })); for (const v of [a, b]) assert.ok(!JSON.stringify(v.book).includes('警戒')); assert.ok(!JSON.stringify(b.book).includes('伏筆')); assert.ok(a.book.tracks.find(t => t.name === '伏筆').author_only); assert.equal((await x.store.find('story_track_values', { story_id: sid })).find(r => r.category === 'world' && r.value === '高').round, 2);
+test('只給 AI 的項目：玩家拿不到，連名稱都沒有；作者自己玩也一樣', async () => {
+  const x = mk(), id = await begin(x), sid = await start(x, id), [a, b] = await round(x, sid, (v, p) => ({ ...v, tracks: [{ n: no(p, '警戒'), to: '高', why: '有人報警', e: 1 }] })); for (const v of [a, b]) assert.ok(!JSON.stringify(v.book).includes('警戒')); for (const v of [a, b]) assert.ok(!JSON.stringify(v.book).includes('伏筆')); assert.equal((await x.store.find('story_track_values', { story_id: sid })).find(r => r.category === 'world' && r.value === '高').round, 2);
 });
 test('資訊：未解鎖只給數量，不給標題與內容；條件達成才公開；只給一方的另一方看不到', async () => {
   const x = mk(), id = await begin(x), sid = await start(x, id); let a = await x.u.story(sid), b = await x.v.story(sid); assert.deepEqual(a.book.info.map(i => i.title), ['鐘塔']); assert.equal(a.book.locked, 1); assert.ok(!/密道|售票亭|警徽/.test(JSON.stringify(a.book))); assert.ok(b.book.info.some(i => i.title === '警徽' && i.only.join() === 'B'));
