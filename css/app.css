@@ -633,6 +633,9 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .mini-cover{width:calc((100% - 36px)/3.25);min-width:104px;text-align:left;color:#fff}
 .mini-cover .im{display:block;aspect-ratio:3/4;background:#1b1c20;border-radius:4px;overflow:hidden}
 .mini-cover img{width:100%;height:100%;object-fit:cover;display:block}
+/* 劇本標籤：一行淡字，放不下時整個詞換行 */
+.stags{display:block;margin-top:4px;font-size:13.5px;line-height:1.5;letter-spacing:.04em;color:rgba(236,239,248,.72)}.stags i{font-style:normal;white-space:nowrap}.stags i:not(:last-child)::after{content:"・"}.stags .m{margin-right:.3em}.stags .m svg{width:1.3em;height:1.3em;vertical-align:-.26em}
+.mini-cover .stags{margin-top:2px;font-size:12px;letter-spacing:0;color:var(--dmute)}
 .mini-cover .tx{display:block;padding:8px 0 4px}
 .mini-cover b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.35;font-weight:500}
 .mini-cover small{display:block;margin-top:2px;color:var(--dmute);font-size:12px}

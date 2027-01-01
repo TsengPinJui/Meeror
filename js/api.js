@@ -104,7 +104,7 @@
       get: id => req('GET', '/scripts/' + encodeURIComponent(id)),
       lineage: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/lineage'),   // { script, ancestors, derivatives }
       adopt: d => req('POST', '/scripts/adopt', d),                                 // AI 劇本正式生成後放進「我的創作」，內容由 studio 保存
-      markPlayed: id => req('POST', '/me/played', { script_id: id }),              // AI 劇本開始遊玩時記一筆，給「我玩過」用
+      markPlayed: id => req('POST', '/me/played', { script_id: id }),              // AI 劇本開始遊玩時記一筆，給劇本庫的「玩過沒」篩選用
       recordPlay: d => req('POST', '/me/stories', d),                              // AI 劇本玩到結束：{ script_id, end, picks }，取得評價資格
       update: (id, d) => req('PATCH', '/scripts/' + encodeURIComponent(id), d),
       publish: id => req('POST', '/scripts/' + encodeURIComponent(id) + '/publish'),
