@@ -53,7 +53,8 @@ js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器
   scenes.js           劇本背景庫：分類、標籤、檢索、換圖判斷與後台介面
 server/               可以獨立執行的伺服器（Node 內建 SQLite、模型供應商）
 test/                 引擎與伺服器的測試
-js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
+js/play.js            劇本房間、劇本匹配與推薦玩家的畫面與流程，由 app.js 啟動
+js/scape.js           選劇本、找玩伴、等同伴共用的全螢幕場景與兩道光；樣式在 css/scape.css
 js/scene-view.js      劇本背景的亮度、色調、霧氣與模糊
 admin/                背景素材後台，只給管理者用的獨立頁面，App 不載入。公開的網站不要放這個資料夾，由伺服器在 /admin/ 提供
 js/cast.js            招募廣播：發送，以及首頁、劇本庫、聊天列表頂端的跑馬燈；樣式在 css/cast.css
@@ -120,7 +121,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件 |
 | scenes.resolve | POST /scenes/resolve | 傳場景需求，回傳背景與 `scene_asset_id`、`asset_uri`、`aspect_ratio`、`match_score` |
 | （後台專用，App 不呼叫） | /admin/scenes/… | 背景素材後台，完整路徑見 `admin/engine.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb` |
-| rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入，雙方都確認才開始 |
+| rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入。同伴到了以後，兩人各按一次「準備」（confirm）才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
 | rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。私人房間必須拒絕觀戰 |
 | rooms.choose | POST /rooms/:id/choice | `{ nodeId, index }` 選 AI 的選項，或 `{ nodeId, text }` 自訂行動（200 字內）。回傳 `{ others, decided, rule }`，兩人選得不同時 `decided` 為 null，由 AI 在下一輪折衷 |
@@ -130,7 +131,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.requestEnd / cancelEnd | POST、DELETE /rooms/:id/end-requests | 雙人提前結束要雙方同意，回傳 `{ agreed, by }`。`rooms.finish` 必須檢查 |
 | rooms.startVote / endVote / vote / comment | /rooms/:id/votes、/rooms/:id/comments | 只有玩家能發起與提前結束投票，只有觀戰者能投票；留言分 `public` 與 `spectator` 頻道 |
 | rooms.requestTakeover / decideTakeover | /rooms/:id/takeover | 觀戰者申請、房主審核。交接內容只有角色、故事狀態與進度，不得包含前玩家的 Persona、測驗、偏好、記憶或聊天 |
-| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、候選名單、即時配對、公開簡介、邀請。分數與交友配對分開計算。每位玩家帶 `record: { completion, rating }`，沒有紀錄為 null |
+| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、推薦玩家名單（candidates）、即時配對（auto）、公開簡介、邀請（propose）。`auto` 只配對雙方都正在找人的玩家，找到就建立 `playing` 的私人房間並回傳 `{ status: 'found', player, room }`；已取消的搜尋不能建立房間。`propose` 建立私人房間並送出邀請，不代為準備。分數與交友配對分開計算。每位玩家帶 `record: { completion, rating }`，沒有紀錄為 null |
 | playmatch.ratePlayer | PUT /play-sessions/:id/partner-rating | `{ stars: 1–5 }`，伺服器要確認兩人一起玩到結束，每場一次，可以修改 |
 | chat.list / messages / send / read / twinMode / twinAll / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
 | chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
@@ -193,7 +194,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 
 劇本匹配與劇本房間的規則以產品規格書第 11、12 章為準，原型已依已確認規則實作。以下是規格還沒定案、原型先採用的做法（暫定）：
 
-- 招募廣播：最多 10 分鐘，每人同時一則，有人加入、開始或關閉房間就結束。第一位加入的人成為玩伴，不用房主審核，雙方確認後才開始。私人房間也能廣播，仍不開放觀戰。內容只有暱稱、劇本、類型，不能自己打字。封鎖的人和沒有體驗授權的劇本不會出現
+- 招募廣播：最多 10 分鐘，每人同時一則，有人加入、開始或關閉房間就結束。第一位加入的人成為玩伴，不用房主審核，兩人都按「準備」後才開始。私人房間也能廣播，仍不開放觀戰。內容只有暱稱、劇本、類型，不能自己打字。封鎖的人和沒有體驗授權的劇本不會出現
 - 多人劇本：玩家上限改為 2 人後，《霧之記憶》與舊的多人作品改成雙人，原設定留在 `legacy`，可以還原。
 - 每輪決策：三個 AI 選項加一個自訂行動。意見一致就採用，不一致時由 AI 整理成折衷的結果。作者可以改成只由其中一位玩家選擇。房主沒有額外的決策權，投票只供參考。
 - 留言：公開頻道玩家與觀戰者都能發言，觀戰頻道只有觀戰者能發言；玩家遮蔽時兩個頻道的觀戰留言都隱藏。
@@ -203,6 +204,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 思考時間：作者可選 30、60、90、120、180、300 秒。延長以每輪每位玩家各一次計算。沒有同意 Twin 代選時，逾時的那一輪由同伴決定。同伴離開時暫停計時，單人劇本沒有倒數。
 - 所有劇本都是同一種玩法（使用者 2027-01-01 確認）：內建示範劇本也由 AI 逐輪寫出，不再有預先寫好的分支，用「第 N 輪」顯示，不顯示總數。以前固定分支的進度與作品會自動轉換：已經發生的劇情和選擇保留，接下來由 AI 寫。沒有接上 AI 時不能開始，畫面會說明原因，不用寫好的內容代替。創作區生成的雙人 AI 劇本還不能用房間大廳與找玩伴。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
+- 找玩伴有兩條路（使用者 2027-01-01 確認）：「即時配對」找到人就直接開始，不再確認，也不經過等待畫面；想自己挑人，就從首頁、劇本庫與房間大廳底部的「推薦玩家」邀請，對方同意後一起進房間，兩人都按「準備」才開始。公開房間、招募廣播與聊天室邀請也要準備（暫定）。選了多個或不限劇本時，玩兩人都收藏的，沒有就選共同想玩的，再沒有就選對方收藏的（暫定）
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。「共同想玩」要雙方都有興趣才列（已確認）：都收藏，或都喜歡同一個類型；主動選的劇本算自己想玩；一方收藏、另一方喜歡該類型也算（暫定）；都收藏的排最前，邀請時預選第一部。後端 `POST /playmatch/candidates` 與 `/playmatch/auto` 的 `shared` 要用同一套判定。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每次遊玩各自一份；重玩同一部劇本是全新的故事，不會覆蓋原本的進度。公開房間有其他玩家，不能中途續玩。
 - 故事機制：選擇與分支只記在當次故事，不寫回劇本。聊天室是暫存空間，可以有多個故事、隨時切換。任一方退出後 72 小時關閉，刪除聊天內容與沒保存的故事；存進「我的故事」的不受影響。單人故事不套用這個期限。
