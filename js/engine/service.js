@@ -6,8 +6,8 @@
  * ROUTES 同時產生伺服器的路由與前端的 HTTP 呼叫，介面只定義一次。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks); }
-})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns); }
+})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN) {
   const ROUTES = [
     ['GET', '/status', 'status'],
     ['GET', '/scripts', 'list'], ['POST', '/scripts', 'create'], ['GET', '/scripts/:id', 'get'], ['DELETE', '/scripts/:id', 'remove'],
@@ -18,7 +18,7 @@
     ['POST', '/scripts/:id/interview/skip', 'skip'], ['POST', '/scripts/:id/interview/facts', 'setFact'], ['POST', '/scripts/:id/interview/finish', 'finishInterview'], ['POST', '/scripts/:id/interview/apply', 'applyInterview'],
     ['POST', '/scripts/:id/generate', 'generate'], ['POST', '/scripts/:id/revise', 'revise'], ['GET', '/scripts/:id/public', 'publicView'],
     ['GET', '/stories', 'myStories'], ['GET', '/scripts/:id/stories', 'stories'], ['POST', '/scripts/:id/stories', 'startStory'], ['POST', '/stories/join', 'join'], ['GET', '/stories/:id', 'story'],
-    ['POST', '/stories/:id/choices', 'choose'], ['POST', '/stories/:id/timeout', 'timeout'], ['POST', '/stories/:id/advance', 'advance'], ['POST', '/stories/:id/end', 'end']
+    ['POST', '/stories/:id/choices', 'choose'], ['POST', '/stories/:id/timeout', 'timeout'], ['POST', '/stories/:id/extend', 'extend'], ['POST', '/stories/:id/away', 'answerAway'], ['POST', '/stories/:id/back', 'comeBack'], ['POST', '/stories/:id/fallen', 'fallen'], ['POST', '/stories/:id/advance', 'advance'], ['POST', '/stories/:id/end', 'end']
   ];
   const CHARS = 'abcdefghjkmnpqrstuvwxyz23456789', MULTI = Object.entries(S.MODULES).filter(([, M]) => !M.many).map(([m]) => m);
   class UserError extends Error { constructor(message, status) { super(message); this.status = status || 400; this.user = true; } }
@@ -74,20 +74,32 @@
     const clip = t => { const s = S.text(t, 1000); if (!s) no('請先輸入內容'); return s; };
 
     /* ---------- 遊玩 ---------- */
-    const needed = st => st.mode === 'solo' ? ['A'] : st.decision === 'one' ? [st.decider || 'A'] : ['A', 'B'];
+    /* 同一個故事的選擇、逾時與回來依序處理，兩個人同時按才不會互相蓋掉 */
+    const queue = new Map(), inTurn = (key, fn) => { const p = (queue.get(key) || Promise.resolve()).catch(() => {}).then(fn); queue.set(key, p); p.catch(() => {}).then(() => { if (queue.get(key) === p) queue.delete(key); }); return p; };
+    const timed = st => st.mode === 'duo' && st.link === 'online', secOf = (st, s) => timed(st) ? +s.interaction.think_seconds || 60 : 0;
+    /* 這一輪的狀態：{ s 劇本, state, turn, need 等誰選, chosen 誰選好了 }。有這個功能以前就開始的那一輪沒有期限，用開始的時間補上 */
+    async function roundOf(st) {
+      const s = await load(st.script_id), state = await store.get('story_states', st.id), old = !st.turn && st.round && st.phase === 'choosing', base = TN.clean(st.turn), need = TN.needOf(s, state, base), turn = old ? TN.open(base, { need, script: s, state, sec: secOf(st, s), now: st.updated_at }) : base;
+      const done = (await store.find('decision_log', { story_id: st.id, round: st.round })).map(x => x.seat); return { s, state, turn, need, chosen: need.filter(x => done.includes(x)) };
+    }
+    /* AI 替沒有回應的人選：用寫選項時就標好的那一個，不必再問一次 AI */
+    async function autoRows(st, seats) { const r = await store.get('story_rounds', `${st.id}:${st.round}`); return seats.map(seat => { const p = TN.safePick(T.sideOf(r, seat)); return put('decision_log', { id: `${st.id}:${st.round}:${seat}`, story_id: st.id, round: st.round, seat, kind: 'auto', choice: p.idx, text: p.text, at: now() }); }); }
     const nameOf = (v, blank) => { const n = S.text(v, S.NAME_RAW).replace(/\s+/g, ' '), e = S.nameErr(n); if (e) no(e); return n || blank; };
     const seatsOf = (players, u) => players.filter(p => p.user_id === u).map(p => p.seat);
     async function openStory(u, stid) { const st = await store.get('stories', stid); if (!st) no('找不到這個故事', 404); const players = (await store.find('story_players', { story_id: stid })).sort((a, b) => a.seat < b.seat ? -1 : 1), mine = seatsOf(players, u); if (!mine.length) no('你沒有參與這個故事', 403); return { st, players, mine }; }
     /* 玩家看到的內容。不包含隱藏內容、角色秘密、結局條件與對方還沒結算的選擇 */
     async function viewStory(u, stid) {
-      const { st, players, mine } = await openStory(u, stid), state = await store.get('story_states', stid), rounds = (await store.find('story_rounds', { story_id: stid })).sort((a, b) => a.round - b.round), dec = await store.find('decision_log', { story_id: stid }), s = await load(st.script_id), ledger = await ledgerOf(stid, s), history = (await store.find('state_history', { story_id: stid })).sort((a, b) => b.round - a.round || a.seq - b.seq).slice(0, 80), need = needed(st), cur = dec.filter(d => d.round === st.round);
+      const { st, players, mine } = await openStory(u, stid), state = await store.get('story_states', stid), rounds = (await store.find('story_rounds', { story_id: stid })).sort((a, b) => a.round - b.round), dec = await store.find('decision_log', { story_id: stid }), { s, turn, need, chosen } = await roundOf(st), ledger = await ledgerOf(stid, s), history = (await store.find('state_history', { story_id: stid })).sort((a, b) => b.round - a.round || a.seq - b.seq).slice(0, 80), fallen = (T.view(state).fallen || []).map(x => ({ ...x, out: TN.out(s, state, x.seat), stay: turn.stay[x.seat] == null ? null : !!turn.stay[x.seat] })), watching = mine.length === 1 && TN.out(s, state, mine[0]);
       const shown = d => d.round < st.round || st.phase === 'settling' || (mine.length === 1 && mine.includes(d.seat));
-      /* 各自的部分：自己的隨時看得到，對方的等這一輪都選完才看得到 */
-      const open = (r, x) => mine.includes(x) || r.round < st.round || st.status !== 'playing' || st.phase === 'settling', sides = r => r.sides ? Object.fromEntries(['A', 'B'].filter(x => open(r, x)).map(x => { const { beats, choices, facing, place } = r.sides[x]; return [x, { beats, choices, facing, place }]; })) : null;
+      /* 各自的部分：自己的隨時看得到，對方的等這一輪都選完才看得到。角色死亡、留下來觀戰的人兩邊都看得到 */
+      const open = (r, x) => watching || mine.includes(x) || r.round < st.round || st.status !== 'playing' || st.phase === 'settling', sides = r => r.sides ? Object.fromEntries(['A', 'B'].filter(x => open(r, x)).map(x => { const { beats, choices, facing, place } = r.sides[x]; return [x, { beats, choices, facing, place }]; })) : null;
       const last = rounds[rounds.length - 1], solo = mine.length === 1 ? mine[0] : '', apart = solo === 'B' && T.sideOf(last, 'B').scene;
       const background = opt.scenes ? (apart && await opt.scenes.view(stid + ':B')) || await opt.scenes.view(stid) : null;   // 背景跟著故事走，兩人在一起時讀到同一張，分開時第二位玩家讀自己那邊的
       return { background, id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
-        players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen: need.filter(x => cur.some(d => d.seat === x)),
+        players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen, fallen,
+        /* 雙人的輪次：倒數、要不要問同伴、誰自己繼續。now 給畫面校正時鐘用。missed 是上次親自選擇之後，AI 替自己選了什麼 */
+        now: now(), turn: st.mode === 'duo' ? { clock: turn.clock, ask: st.status === 'playing' && st.phase === 'choosing' ? TN.ask(turn, need, chosen) : null, answer: turn.answer, solo: turn.solo, back: turn.back, paused: timed(st) && st.phase === 'choosing' && TN.paused(turn, need) } : null,
+        missed: mine.length === 1 ? TN.recap(dec, mine[0]) : [],
         rounds: rounds.map(r => ({ round: r.round, beats: r.beats, choices: r.choices, sides: sides(r), scene: r.scene, moves: (r.dice || {}).moves || [], params: r.params, decisions: dec.filter(d => d.round === r.round && (shown(d) || st.status !== 'playing')).map(d => ({ seat: d.seat, kind: d.kind, text: d.text })) })),
         state: T.view(state, solo), book: TR.view({ script: s, state, ledger }, { seats: mine, history, names: Object.fromEntries(players.map(p => [p.seat, p.user_id === u && mine.length === 1 ? '你' : S.shortName(p.name)])) }),
         ending: state.ending_state.reached ? { type: state.ending_state.type, name: state.ending_state.name, reason: state.ending_state.reason } : null };
@@ -98,12 +110,15 @@
       return lock('story:' + st.id, async () => {
         const sid = st.id, cur = await store.get('stories', sid); if (cur.status !== 'playing' || cur.phase !== 'settling') return;
         await mustAI(); const script = await load(cur.script_id), bp = await store.get('script_blueprints', cur.script_id), state = await store.get('story_states', sid), rounds = (await store.find('story_rounds', { story_id: sid })).sort((a, b) => a.round - b.round);
-        const events = (await store.find('event_log', { story_id: sid })).sort((a, b) => a.round - b.round || a.seq - b.seq), decisions = (await store.find('decision_log', { story_id: sid })).sort((a, b) => a.round - b.round || (a.seat < b.seat ? -1 : 1)), ledger = await ledgerOf(sid, script);
-        const r = await T.run(model, { script, blueprint: bp, story: cur, state, ledger, rounds, events, decisions, scenes: opt.scenes ? { ...await opt.scenes.brief(sid), now_b: cur.mode === 'duo' ? ((await opt.scenes.brief(sid + ':B')) || {}).now : null } : null }, undefined, rnd), done = r.state.ending_state.reached, at = now();
+        const events = (await store.find('event_log', { story_id: sid })).sort((a, b) => a.round - b.round || a.seq - b.seq), decisions = (await store.find('decision_log', { story_id: sid })).sort((a, b) => a.round - b.round || (a.seat < b.seat ? -1 : 1)), ledger = await ledgerOf(sid, script), turn = TN.next(cur.turn, script, state);
+        const r = await T.run(model, { script, blueprint: bp, story: cur, turn, state, ledger, rounds, events, decisions, scenes: opt.scenes ? { ...await opt.scenes.brief(sid), now_b: cur.mode === 'duo' ? ((await opt.scenes.brief(sid + ':B')) || {}).now : null } : null }, undefined, rnd), done = r.state.ending_state.reached, at = now();
+        await inTurn(sid, async () => {
         const still = await store.get('stories', sid); if (!still || still.status !== 'playing') return;   // 等待 AI 時故事已經結束，或聊天室已經關閉
         const bg = opt.scenes ? await opt.scenes.plan({ story_id: sid, script_id: cur.script_id, round: r.round.round, need: r.round.scene }) : { ops: [], scene: r.round.scene }, b = (r.round.sides || {}).B, bgB = opt.scenes && b && b.scene ? await opt.scenes.plan({ story_id: sid + ':B', script_id: cur.script_id, round: r.round.round, need: b.scene, from: sid, log_id: sid }) : { ops: opt.scenes ? [del('scene_sessions', sid + ':B')] : [] };   // 會合後刪掉第二位玩家的那一份，下次分開從共同的重新接續
-        await store.batch([...bg.ops, ...bgB.ops, ...TR.toOps(sid, r.ledger, ledger, at, script.tracks, r.history), put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, sides: null, ...r.round, scene: bg.scene, result: '', created_at: at }),
-          ...r.events.map((e, i) => put('event_log', { id: `${sid}:${r.round.round}:${i}`, story_id: sid, round: r.round.round, seq: i, ...e })), put('stories', { ...cur, round: r.round.round, phase: done ? 'ended' : 'choosing', status: done ? 'completed' : 'playing', ended_by: done ? 'ending' : '', updated_at: at })]);
+        /* 等 AI 的時候按了「回到故事」，或角色死亡後選了要不要留下，寫回去時不能蓋掉 */
+        const late = TN.clean(still.turn), opened = TN.open(turn, { need: TN.needOf(script, r.state, turn), script, state: r.state, sec: secOf(cur, script), now: at }), next = { ...opened, stay: late.stay, back: opened.solo && late.back !== TN.clean(cur.turn).back ? late.back : '' };
+        await store.batch([...bg.ops, ...bgB.ops, ...(r.auto && cur.round ? [put('decision_log', { id: `${sid}:${cur.round}:${r.auto.seat}`, story_id: sid, round: cur.round, seat: r.auto.seat, kind: 'auto', choice: -1, text: r.auto.text, at })] : []), ...TR.toOps(sid, r.ledger, ledger, at, script.tracks, r.history), put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, sides: null, ...r.round, scene: bg.scene, result: '', created_at: at }),
+          ...r.events.map((e, i) => put('event_log', { id: `${sid}:${r.round.round}:${i}`, story_id: sid, round: r.round.round, seq: i, ...e })), put('stories', { ...still, turn: next, round: r.round.round, phase: done ? 'ended' : 'choosing', status: done ? 'completed' : 'playing', ended_by: done ? 'ending' : '', updated_at: at })]); });
       });
     }
 
@@ -284,24 +299,50 @@
       },
       async story(u, stid) { return viewStory(u, stid); },
       /* d：{ seat?, index } 選 AI 的選項，或 { seat?, text } 自訂行動。指定玩家都選完才會進入結算 */
-      async choose(u, stid, d) {
-        const { st, players, mine } = await openStory(u, stid); if (st.status !== 'playing' || st.phase !== 'choosing') no('現在不能選擇', 409); const need = needed(st), seat = (d && d.seat) || mine.find(x => need.includes(x)); if (!mine.includes(seat)) no('不能替另一位玩家選擇', 403); if (!need.includes(seat)) no('這部劇本由另一位玩家做決定', 403);
-        if (d.round != null && +d.round !== st.round) no('這一輪已經結算了', 409); const key = `${stid}:${st.round}:${seat}`; if (await store.get('decision_log', key)) no('這一輪已經選好了', 409); const r = await store.get('story_rounds', `${stid}:${st.round}`), custom = S.text(d.text, T.LIMIT.choice), i = Number(d.index), text = custom || (Number.isInteger(i) ? T.sideOf(r, seat).choices[i] : ''); if (!text) no('請選一個行動');
-        const row = put('decision_log', { id: key, story_id: stid, round: st.round, seat, kind: custom ? 'custom' : 'ai', choice: custom ? -1 : i, text, at: now() }); await store.batch([row]);
-        const done = (await store.find('decision_log', { story_id: stid, round: st.round })).map(x => x.seat); if (need.every(x => done.includes(x)) && (await store.get('stories', stid)).round === st.round) await store.batch([put('stories', { ...st, phase: 'settling', updated_at: now() })]); void players; return viewStory(u, stid);
-      },
-      /* 思考時間到了，由還在線上的人請伺服器往下走。沒有選的人不會被代選，時間由伺服器判斷。d：{ round } */
-      async timeout(u, stid, d) {
-        const { st } = await openStory(u, stid); if (st.status !== 'playing' || st.link !== 'online' || st.phase !== 'choosing' || (d && d.round != null && +d.round !== st.round)) return viewStory(u, stid);
-        const sec = +(await load(st.script_id)).interaction.think_seconds; if (Date.parse(now()) - Date.parse(st.updated_at) < sec * 1000) no('時間還沒到', 409); await store.batch([put('stories', { ...st, phase: 'settling', updated_at: now() })]); return viewStory(u, stid);
-      },
+      async choose(u, stid, d) { return inTurn(stid, async () => {
+        const { st, mine } = await openStory(u, stid); if (st.status !== 'playing' || st.phase !== 'choosing') no('現在不能選擇', 409); let { s, state, turn, need, chosen } = await roundOf(st); const seat = (d && d.seat) || mine.find(x => need.includes(x)) || mine[0]; if (!mine.includes(seat)) no('不能替另一位玩家選擇', 403);
+        if (TN.out(s, state, seat)) no('這個角色已經死亡，不能再行動', 403); if (turn.solo && turn.solo !== seat) no('同伴正在自己繼續，按「回到故事」後從下一輪接上', 409); if (!need.includes(seat)) no('這部劇本由另一位玩家做決定', 403);
+        if (d.round != null && +d.round !== st.round) no('這一輪已經結算了', 409); const key = `${stid}:${st.round}:${seat}`, was = await store.get('decision_log', key); if (was) no(was.kind === 'auto' ? 'AI 剛剛已經替你選擇了，下一輪就能接上' : '這一輪已經選好了', 409); const r = await store.get('story_rounds', `${stid}:${st.round}`), custom = S.text(d.text, T.LIMIT.choice), i = Number(d.index), text = custom || (Number.isInteger(i) ? T.sideOf(r, seat).choices[i] : ''); if (!text) no('請選一個行動');
+        turn = TN.chose(turn, seat); chosen = chosen.concat(seat); const all = need.every(x => chosen.includes(x)); if (!all && !turn.clock) turn = TN.open(turn, { need, script: s, state, sec: secOf(st, s), now: now() });   // 停下來等人時，有人回來選了，重新開始倒數
+        await store.batch([put('decision_log', { id: key, story_id: stid, round: st.round, seat, kind: custom ? 'custom' : 'ai', choice: custom ? -1 : i, text, at: now() }), put('stories', { ...st, turn, ...(all ? { phase: 'settling' } : {}), updated_at: now() })]); return viewStory(u, stid);
+      }); },
+      /* 倒數完了，由還在線上的人請伺服器往下走。沒有選的人由 AI 選最保守的行動；時間由伺服器判斷。d：{ round } */
+      async timeout(u, stid, d) { return inTurn(stid, async () => {
+        const { st } = await openStory(u, stid); if (st.status !== 'playing' || !timed(st) || st.phase !== 'choosing' || (d && d.round != null && +d.round !== st.round)) return viewStory(u, stid);
+        const { turn, need, chosen } = await roundOf(st); if (!turn.clock) return viewStory(u, stid); if (!TN.due(turn, now())) no('時間還沒到', 409); const miss = need.filter(x => !chosen.includes(x));
+        await store.batch([...await autoRows(st, miss), put('stories', { ...st, turn: TN.missed(turn, miss, !chosen.length && !turn.answer), phase: 'settling', updated_at: now() })]); return viewStory(u, stid);
+      }); },
+      /* 延長這一輪的時間，每人每輪一次。兩位玩家共用同一個期限 */
+      async extend(u, stid, d) { return inTurn(stid, async () => {
+        const { st, mine } = await openStory(u, stid), { turn, chosen } = await roundOf(st), seat = mine[0]; if (st.status !== 'playing' || st.phase !== 'choosing' || !turn.clock || (d && d.round != null && +d.round !== st.round) || TN.due(turn, now())) no('這一輪已經結束', 409); if (chosen.includes(seat)) no('你已經選好了', 409); if (!TN.canExtend(turn, seat)) no('這一輪已經延長過了', 409);
+        await store.batch([put('stories', { ...st, turn: TN.extend(turn, seat) })]); return viewStory(u, stid);
+      }); },
+      /* 同伴連續沒有回應時，在場的人怎麼決定。d：{ round, answer }，answer：ai、wait（第二輪），solo、end（第三輪起） */
+      async answerAway(u, stid, d) { return inTurn(stid, async () => {
+        const { st, mine } = await openStory(u, stid); if (st.status !== 'playing' || st.phase !== 'choosing' || (d && d.round != null && +d.round !== st.round)) return viewStory(u, stid); const { turn, need, chosen } = await roundOf(st), q = TN.ask(turn, need, chosen), a = d && d.answer;
+        if (!q || !mine.includes(q.to)) no('同伴已經回來，或這一輪已經結束', 409); if (!TN.ANSWERS[q.kind].includes(a)) no('沒有這個選項'); if (now() < q.at) no('再等同伴一下', 409); const all = need.every(x => x === q.seat || chosen.includes(x)), save = (t, more, rows = []) => store.batch([...rows, put('stories', { ...st, turn: t, ...more, updated_at: now() })]);
+        if (a === 'wait') await save({ ...turn, answer: 'wait' });
+        else if (a === 'ai') await save({ ...TN.missed(turn, [q.seat]), answer: 'ai' }, all ? { phase: 'settling' } : {}, await autoRows(st, [q.seat]));
+        else if (a === 'solo') await save(TN.goSolo(turn, q.to), chosen.includes(q.to) ? { phase: 'settling' } : {});
+        else await save({ ...turn, answer: 'end' }, { status: 'completed', phase: 'ended', ended_by: 'away' });
+        return viewStory(u, stid);
+      }); },
+      /* 離開的人回來了。同伴正在自己繼續時，下一輪接上；兩個人都離開而停下來時，從這一輪重新倒數 */
+      async comeBack(u, stid) { return inTurn(stid, async () => {
+        const { st, mine } = await openStory(u, stid); if (st.status !== 'playing') return viewStory(u, stid); const { s, state, turn, need } = await roundOf(st), seat = mine[0]; if (TN.out(s, state, seat)) no('這個角色已經死亡，不能再行動', 403);
+        const t = turn.solo ? TN.comeBack(turn, seat) : st.phase === 'choosing' && TN.paused(turn, need) ? TN.open(TN.chose(turn, seat), { need, script: s, state, sec: secOf(st, s), now: now() }) : null; if (t) await store.batch([put('stories', { ...st, turn: t })]); return viewStory(u, stid);
+      }); },
+      /* 角色死亡、劇本又沒有復活環節：d.stay 是留在房間觀戰，否則是退出遊戲。位置都保留，別人不能取代，之後也能再回來看 */
+      async fallen(u, stid, d) { return inTurn(stid, async () => {
+        const { st, mine } = await openStory(u, stid), { s, state, turn } = await roundOf(st), seat = mine.find(x => TN.out(s, state, x)); if (!seat) no('你的角色還在故事裡'); await store.batch([put('stories', { ...st, turn: { ...turn, stay: { ...turn.stay, [seat]: !!(d && d.stay) } } })]); return viewStory(u, stid);
+      }); },
       /* 進行結算並產生下一輪。失敗時停在 settling，玩家的選擇保留，可以再呼叫一次 */
       async advance(u, stid) { const { st } = await openStory(u, stid); if (st.phase === 'settling') await advanceStory(st); return viewStory(u, stid); },
-      /* 玩家自己結束。連線的雙人故事要兩位都同意；d.cancel 收回 */
-      async end(u, stid, d) {
-        const { st, players, mine } = await openStory(u, stid); if (st.status !== 'playing') return viewStory(u, stid); const next = players.map(p => mine.includes(p.seat) ? { ...p, wants_end: d && d.cancel ? 0 : 1 } : p), ops = next.map(p => put('story_players', p));
-        if (next.every(p => p.wants_end)) ops.push(put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'player', updated_at: now() })); await store.batch(ops); return viewStory(u, stid);
-      }
+      /* 玩家自己結束。連線的雙人故事要兩位都同意；d.cancel 收回。角色已經死亡、或離開而由同伴自己繼續的人，不需要他同意 */
+      async end(u, stid, d) { return inTurn(stid, async () => {
+        const { st, players, mine } = await openStory(u, stid); if (st.status !== 'playing') return viewStory(u, stid); const { s, state, turn } = await roundOf(st), free = x => TN.out(s, state, x) || !!turn.solo && turn.solo !== x, next = players.map(p => mine.includes(p.seat) ? { ...p, wants_end: d && d.cancel ? 0 : 1 } : p), ops = next.map(p => put('story_players', p));
+        if (next.some(p => p.wants_end) && next.every(p => p.wants_end || free(p.seat))) ops.push(put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'player', updated_at: now() })); await store.batch(ops); return viewStory(u, stid);
+      }); }
     };
     /* 聊天室還開著、而且自己在裡面，才能在那裡開始或加入故事。由聊天室的模組檢查 */
     const mustRoom = async (u, room) => { if (!opt.room) no('這裡沒有聊天室'); await opt.room(u, room); };
@@ -318,7 +359,7 @@
       async wipeRoom(room) { const l = await store.find('stories', { room_id: room }); for (const st of l) await store.batch(await wipe(st.id)); await wiped(l.map(st => st.id)); return l.length; }
     };
     /* 平均體驗輪數：只計算已經結束、至少玩過一輪的故事 */
-    async function stats(sid) { const l = (await store.find('stories', { script_id: sid, status: 'completed' })).filter(x => x.round > 0 && x.ended_by !== 'left'); return { finished: l.length, avg_rounds: l.length ? Math.round(l.reduce((a, b) => a + b.round, 0) / l.length * 10) / 10 : null }; }
+    async function stats(sid) { const l = (await store.find('stories', { script_id: sid, status: 'completed' })).filter(x => x.round > 0 && !['left', 'away'].includes(x.ended_by)); return { finished: l.length, avg_rounds: l.length ? Math.round(l.reduce((a, b) => a + b.round, 0) / l.length * 10) / 10 : null }; }
     function canonOf(s) { return S.text([s.canon, `《${s.basic.title}》`, ...['era', 'geography', 'background', 'conflict', 'rules', 'limits'].filter(k => !S.isEmpty(s.world[k])).map(k => S.MODULES.world.fields[k].label + '：' + S.show(S.MODULES.world.fields[k], s.world[k]))].filter(Boolean).join('\n'), 1200); }
     /* 訪談中的設定暫時組成劇本，給 AI 整理時參考；不寫入資料庫 */
     function build(s, facts) { const o = JSON.parse(JSON.stringify(s)); Object.entries(facts).forEach(([p, f]) => { const { m, name, k } = I.split(p); if (m !== 'characters') o[m][k] = f.value; else { let c = o.characters.find(c => c.name === name); if (!c) { c = { ...S.blank('characters'), name }; o.characters.push(c); } c[k] = f.value; } }); return o; }

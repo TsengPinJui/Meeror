@@ -8,8 +8,8 @@
  * 劇本的遊玩紀錄不在這裡，StorySession 與 StoryEvent 對應 schema.js 的 stories、story_rounds、event_log、decision_log。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./day.js')); else root.MeerorEngine.social = make(root.MeerorEngine.schema, root.MeerorEngine.day);
-})(typeof self !== 'undefined' ? self : this, function (SCHEMA, DAY) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./day.js'), require('./library.js')); else root.MeerorEngine.social = make(root.MeerorEngine.schema, root.MeerorEngine.day, root.MeerorEngine.library);
+})(typeof self !== 'undefined' ? self : this, function (SCHEMA, DAY, LIB) {
   const bad = m => Object.assign(new Error(m), { user: true });
   const text = (v, max) => Array.from(String(v == null || typeof v === 'object' ? '' : v).replace(/\r/g, '').trim()).slice(0, max).join('');
   const line = (v, max) => text(String(v == null || typeof v === 'object' ? '' : v).replace(/\s+/g, ' '), max);
@@ -17,7 +17,7 @@
 
   /* ---------- 資料表 ---------- */
   const TABLES = {
-    user_profiles: { cols: ['nickname', 'avatar', 'bio', 'basics', 'recent', 'topics', 'interests', 'genres', 'genresFrom', 'tags', 'extras', 'photos', 'ideal', 'own', 'autoBio', 'updated_at'], json: ['photos', 'ideal', 'genres', 'avatar', 'basics', 'topics', 'interests', 'tags', 'extras', 'own', 'autoBio'] },   // UserProfile，id 是使用者
+    user_profiles: { cols: ['nickname', 'avatar', 'bio', 'basics', 'recent', 'topics', 'interests', 'genres', 'genresFrom', 'tags', 'extras', 'photos', 'ideal', 'own', 'autoBio', 'updated_at', 'recs'], json: ['recs', 'photos', 'ideal', 'genres', 'avatar', 'basics', 'topics', 'interests', 'tags', 'extras', 'own', 'autoBio'] },   // UserProfile，id 是使用者
     profile_drafts: { cols: ['content', 'updated_at'], json: ['content'] },                                                              // 還沒公開的卡片草稿，id 是使用者。只有本人讀得到
     personas: { cols: ['description', 'desc_priv', 'traits', 'updated_at'], json: ['traits'] },                                          // Persona，id 是使用者
     persona_fields: { cols: ['user_id', 'field', 'value', 'updated_at'], json: [] },
@@ -54,7 +54,7 @@
   /* 卡片上填了但沒有公開的年薪與學校，包含草稿。Twin 送出訊息前用來檢查，不交給 Twin */
   const hiddenBasics = (now, draft) => [['income', '萬元'], ['school']].flatMap(([k, unit]) => { const get = p => ((p || {}).basics || {})[k] || {}, a = get(now), b = get(draft); return [...new Set([a, b].map(x => x.value).filter(v => v && !(a.show && a.value === v)))].map(value => ({ value, unit, min: 2, priv: 'private' })); });
   const { NAME_HINT, nameErr, fitName, shortName } = SCHEMA, LIMIT = { nickname: SCHEMA.NAME_RAW, bio: 300, recent: 80, topics: 5, topic: 24, interests: 12, tags: 8, word: 12, extras: 5, extraLabel: 12, extraValue: 80, avatar: 120000, photos: 6, photosMin: 3, ideal: 40, idealValue: 200 };
-  const blankProfile = nickname => ({ nickname: line(nickname, LIMIT.nickname) || '新朋友', avatar: { kind: 'art', hue: 220 }, bio: '', recent: '', topics: [], basics: Object.fromEntries(PROFILE_BASICS.map(b => [b.id, { value: '', show: false }])), interests: [], genres: [], genresFrom: '', tags: [], extras: [], photos: [], ideal: [], own: false, autoBio: true });
+  const blankProfile = nickname => ({ nickname: line(nickname, LIMIT.nickname) || '新朋友', avatar: { kind: 'art', hue: 220 }, bio: '', recent: '', topics: [], basics: Object.fromEntries(PROFILE_BASICS.map(b => [b.id, { value: '', show: false }])), interests: [], genres: [], genresFrom: '', recs: [], tags: [], extras: [], photos: [], ideal: [], own: false, autoBio: true });
   function cleanAvatar(a) {
     if (a && a.kind === 'photo') {
       if (typeof a.photo !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.photo)) throw bad('頭像格式不正確');
@@ -77,7 +77,7 @@
       basics[b.id] = { value: v, show: !!(v && x.show) };
     });
     const photos = photosOf(d).slice(0, LIMIT.photos).map(a => { if (!a || a.kind !== 'photo') throw bad('照片格式不正確'); return cleanAvatar(a); });
-    return { nickname, avatar: photos[0] || cleanAvatar(d.avatar), photos, ideal: cleanIdeal(d.ideal), bio: text(d.bio, LIMIT.bio), recent: line(d.recent, LIMIT.recent), topics: uniq(d.topics, LIMIT.topics, LIMIT.topic), basics, interests: uniq(d.interests, LIMIT.interests, LIMIT.word), genres: cleanGenres(d.genres), genresFrom: cleanGenres(d.genres).length && ['act', 'persona'].includes(d.genresFrom) ? d.genresFrom : '', tags: uniq(d.tags, LIMIT.tags, LIMIT.word),
+    return { nickname, avatar: photos[0] || cleanAvatar(d.avatar), photos, ideal: cleanIdeal(d.ideal), bio: text(d.bio, LIMIT.bio), recent: line(d.recent, LIMIT.recent), topics: uniq(d.topics, LIMIT.topics, LIMIT.topic), basics, interests: uniq(d.interests, LIMIT.interests, LIMIT.word), genres: cleanGenres(d.genres), genresFrom: cleanGenres(d.genres).length && ['act', 'persona'].includes(d.genresFrom) ? d.genresFrom : '', recs: LIB.cleanRecs(d.recs), tags: uniq(d.tags, LIMIT.tags, LIMIT.word),
       extras: (Array.isArray(d.extras) ? d.extras : []).map(x => ({ label: line(x && x.label, LIMIT.extraLabel), value: line(x && x.value, LIMIT.extraValue) })).filter(x => x.label && x.value).slice(0, LIMIT.extras), own: true, autoBio: d.autoBio !== false };
   }
   /* 公開前的檢查：照片至少 3 張。以前公開過、照片較少的卡片仍可更新，只是不能再變少 */
@@ -105,7 +105,7 @@
     return Object.assign({}, p, p.own ? {} : { basics: d.basics, interests: d.interests }, { bio: auto ? d.bio : p.bio, bio_draft: auto, topics: ask.length ? ask : own, topics_draft: !!ask.length });
   }
   /* 別人看到的個人簡介。用白名單組成，沒有打開顯示的項目連欄位名稱都不會回傳 */
-  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: shortName(p.nickname), avatar: p.avatar, photos: photosOf(p).length ? photosOf(p).slice() : [p.avatar], ideal: cleanIdeal(p.ideal), bio: p.bio || '', bio_draft: !!p.bio_draft, recent: p.recent || '', topics: (p.topics || []).slice(), topics_draft: !!p.topics_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), genres: cleanGenres(p.genres), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
+  const publicProfile = (id, p0, persona) => { const p = persona ? effectiveProfile(p0, persona) : p0; return { id, nickname: shortName(p.nickname), avatar: p.avatar, photos: photosOf(p).length ? photosOf(p).slice() : [p.avatar], ideal: cleanIdeal(p.ideal), bio: p.bio || '', bio_draft: !!p.bio_draft, recent: p.recent || '', topics: (p.topics || []).slice(), topics_draft: !!p.topics_draft, basics: PROFILE_BASICS.filter(b => p.basics[b.id] && p.basics[b.id].show && p.basics[b.id].value).map(b => ({ id: b.id, label: b.label, value: String(p.basics[b.id].value), unit: b.unit })), interests: (p.interests || []).slice(), genres: cleanGenres(p.genres), recs: LIB.cleanRecs(p.recs), tags: (p.tags || []).slice(), extras: (p.extras || []).map(x => ({ label: x.label, value: x.value })) }; };
 
   /* 推算喜歡的劇本類型。先看本人在劇本庫的行為：acts 每部劇本一筆 { genres, view, fav, play }，同一部重複瀏覽只算一次。
      不到 ACT.min 部就算資料不足，改用公開的興趣推。權重、門檻與對照表都是暫定值 */

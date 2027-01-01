@@ -24,6 +24,8 @@ window.MEEROR_STORIES = function (C) {
 
   /* ---------- 保存 ---------- */
   const save = async (kind, id) => { const r = await X.save({ kind, id }); kept[id] = r.id; return r; };
+  /* 結束並保存：不用再按一次。沒存成功也不影響結束，結算頁還能自己保存 */
+  const keep = async (kind, id) => { try { return await save(kind, id); } catch (e) { console.warn(e.message); return null; } };
   A.skKeep = attempt(async v => { const [kind, id] = v.split('|'); await save(kind, id); toast('已保存到我的故事'); if (C.keepMemory) await C.keepMemory(id); await reload(); if (V.sheet && V.sheet.k === 'skItem') V.sheet = null; render(); });
   A.skDown = attempt(async v => { const [kind, id] = v.split('|'); await download(kind === 'rec' ? await X.get(id) : await X.peek({ kind, id })); });
   /* 結算頁與 AI 故事結束時的保存區 */
@@ -100,7 +102,7 @@ window.MEEROR_STORIES = function (C) {
   A.srBack = () => { const f = V.sr.from; if (V.sr.back) { V.sr = V.sr.back; C.freshRoute(); return render(); } if (f === 'mystories') return A.myStories(); if (f === 'chatroom') return S.chats.some(c => c.id === V.sr.chat) ? openChat(V.sr.chat) : go('chat'); go(f === 'sread' ? 'home' : f); };
   const para = t => String(t).split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
   const body = (r, own) => { let n = 0; return r.content.map(c => { const h = c.r !== n && (n = c.r) ? `<h4 class="skround">第 ${n} 輪</h4>` : '';
-    return h + (c.k === 'npc' || c.k === 'mate_say' ? `<p class="say"><b>${esc(c.who)}</b>${esc(c.t)}</p>` : c.k === 'mine' ? `<p class="skpick"><b>${own ? '你的選擇' : '分享者的選擇'}</b>${esc(c.t)}</p>` : c.k === 'mate' ? `<p class="skpick"><b>${esc(String(c.who).split('・')[0])}的選擇</b>${esc(c.t)}</p>` : c.k === 'away' ? `<p class="skaway"><b>${esc(String(c.who).split('・')[0])}那邊</b>${esc(c.t)}</p>` : c.k === 'rule' || c.k === 'note' ? `<p class="note">${esc(c.t)}</p>` : para(c.t)); }).join(''); };
+    return h + (c.k === 'npc' || c.k === 'mate_say' ? `<p class="say"><b>${esc(c.who)}</b>${esc(c.t)}</p>` : c.k === 'mine' ? `<p class="skpick"><b>${own ? c.auto ? 'AI 替你選擇' : '你的選擇' : '分享者的選擇'}</b>${esc(c.t)}</p>` : c.k === 'mate' ? `<p class="skpick"><b>${c.auto ? `AI 替${esc(String(c.who).split('・')[0])}選擇` : `${esc(String(c.who).split('・')[0])}的選擇`}</b>${esc(c.t)}</p>` : c.k === 'away' ? `<p class="skaway"><b>${esc(String(c.who).split('・')[0])}那邊</b>${esc(c.t)}</p>` : c.k === 'rule' || c.k === 'note' ? `<p class="note">${esc(c.t)}</p>` : para(c.t)); }).join(''); };
   VIEWS.sread = () => {
     const d = V.sr; if (!d) return `<div class="lib">${subTop('故事', 'data-a="myStories"')}</div>`; const r = d.r, own = d.mode === 'mine' || d.mode === 'temp', shared = !own;
     return `<div class="lib longread">${subTop(d.mode === 'preview' ? '分享後別人看到的樣子' : shared ? '分享的故事' : '我的故事', 'data-a="srBack"', C.readBtn + (d.mode === 'mine' ? `<button class="ibtn" data-a="srMore" aria-label="更多">${ic('more')}</button>` : ''))}
@@ -168,5 +170,5 @@ window.MEEROR_STORIES = function (C) {
 
   /* 閱讀連結：網址 #story=代碼。還沒登入時先記著，進首頁後再打開 */
   async function openLink() { const m = /^#story=([\w-]+)$/.exec(location.hash); if (m) { V.storyLink = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } if (!V.storyLink || !S.user) return; const t = V.storyLink; V.storyLink = ''; return A.srShared(t); }
-  return { keepBox, loadChat, strip, leaveBtns, onRoom, rowNote, openLink };
+  return { keep, keepBox, loadChat, strip, leaveBtns, onRoom, rowNote, openLink };
 };
