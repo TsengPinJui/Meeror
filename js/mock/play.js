@@ -45,10 +45,10 @@ window.MOCK_PLAY = function (x) {
   const mySeat = r => SEATS.find(s => r.seats[s] && r.seats[s].user_id === 'me') || null, count = r => SEATS.filter(s => r.seats[s]).length;
   const keep = r => { if (!mineRooms().includes(r)) { const i = open.indexOf(r); if (i >= 0) open.splice(i, 1); mineRooms().unshift(r); } save(); };
   const drop = r => { db().rooms = mineRooms().filter(o => o !== r); save(); };
+  const roundNow = p => p.tale ? p.tale.round + (p.tale.due ? 1 : 0) : p.picks.length + 1;
   /* 招募廣播：跟著房間走，房間還缺人、還沒開始、時間沒到才算有效。示範房間的廣播不會到期 */
   const casting = r => !!r.cast && r.status === 'waiting' && count(r) < RULES.MAX_PLAYERS && (r.cast.demo || r.cast.ends_at > Date.now());
   const castEnd = r => r.cast.demo ? Date.now() + RULES.CAST_MS : r.cast.ends_at, castPing = more => emit('broadcasts', Object.assign({ type: 'change' }, more));
-  const roundNow = p => p.tale ? p.tale.round + (p.tale.due ? 1 : 0) : p.picks.length + 1;
   function view(r) {
     const seat = mySeat(r), n = count(r), p = (progOf(r) || {}).p, cont = seat && p;
     return { id: r.id, script: present(work(r.script_id)), visibility: r.visibility, status: r.status, round: cont ? roundNow(p) : r.round,

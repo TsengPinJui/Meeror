@@ -42,7 +42,8 @@ window.MEEROR_CAST = function (C) {
   /* 和邀請一個人一樣，點一下就發送到全服，不再確認。放在各個邀請清單的最上面，只有能建立房間的雙人劇本才有 */
   const entry = (script, room) => !C.duos().some(s => s.id === script) ? '' : `<button class="srow caste" data-a="${room ? 'castRoom' : 'castNew'}"${room ? '' : ` data-v="${esc(script)}"`}><i>${ic('horn')}</i><span class="grow"><b>發送招募廣播</b></span>${ic('send')}</button>`;
   let busy = false;
-  async function send(d) { if (busy) return; busy = true; try { const r = await API.rooms.broadcast(d); H.play('ok'); V.sheet = null; if (V.route === 'waiting' && V.wr && V.wr.id === r.id) { C.showWr(r); renderSheet(); } else C.waitIn(r); toast('已發送到全服'); } catch (e) { failToast(e); } finally { busy = false; } }
+  async function send(d) { if (busy) return; busy = true; try { if (!(await API.rooms.ai()).ready) { V.sheet = { k: 'noAI' }; return renderSheet(); }   // 沒有接上 AI 就不能開始，先不招募
+    const r = await API.rooms.broadcast(d); H.play('ok'); V.sheet = null; if (V.route === 'waiting' && V.wr && V.wr.id === r.id) { C.showWr(r); renderSheet(); } else C.waitIn(r); toast('已發送到全服'); } catch (e) { failToast(e); } finally { busy = false; } }
   A.castRoom = () => send({ roomId: V.wr.id });
   A.castNew = id => { if (id) return send({ scriptId: id }); V.sheet = { k: 'castNew' }; renderSheet(); };   // 從首頁入口進來還沒有劇本，選了哪一部就直接發送
   SHEETS.castNew = () => `<h3>招募哪一部劇本的玩伴？</h3><div class="stack">${C.duos().map(w => `<button class="srow" data-a="castNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・${esc(w.stage)}</span></span>${ic('send')}</button>`).join('')}</div>`;
