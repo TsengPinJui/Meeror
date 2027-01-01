@@ -58,7 +58,8 @@
       stages: f('階段目標', 'list', { max: 120, limit: 8, ph: '一行一個' }),
       conflict: f('主要衝突', 'long', { max: 300, ask: '阻止玩家達成目標的是什麼？' }),
       events: f('重要事件', 'list', { max: 160, limit: 10, ph: '一行一個，依大致順序排列' }),
-      death: f('角色死亡', 'pick', { options: YESNO, ask: '故事裡可以有角色死亡嗎？' }),
+      death: f('角色死亡', 'pick', { options: YESNO, ask: '故事裡可以有角色死亡嗎？', hint: '包含玩家扮演的角色。沒有選的話，由劇情決定。' }),
+      revival: f('復活環節', 'long', { max: 300, ph: '例如：同伴在天亮前敲響鐘樓的鐘，就能把人喚回來', hint: '玩家的角色死亡後可以怎麼回來。留空就是沒有復活，那位玩家可以退出遊戲，或留在房間觀戰，位置不會被別人取代。' }),
       betrayal: f('背叛', 'pick', { options: YESNO, ask: '角色可以背叛玩家嗎？' }),
       leave: f('角色離場', 'pick', { options: YESNO, ask: '重要角色可以中途離開故事嗎？' }),
       endings: f('結局條件', 'endings', { limit: 8, hidden: true, ask: '你希望故事可以怎麼結束，又要達成什麼條件？', hint: '不需要每一種都有。沒有設定時，AI 會依劇情自然收尾。' }),
@@ -68,7 +69,7 @@
       mode: f('遊玩方式', 'pick', { options: [['solo', '單人'], ['duo', '雙人']], fallback: 'duo', ask: '這個故事要一個人玩，還是兩個人一起玩？' }),
       decision: f('決策方式', 'pick', { options: [['both', '雙方都要選擇'], ['one', '由其中一方選擇']], duo: true, fallback: 'both', hint: '選「雙方」時，兩人各自面對自己的處境與選項，都選完才會往下寫。' }),
       decider: f('由誰選擇', 'pick', { one: true, options: [['A', '第一位玩家'], ['B', '第二位玩家']], duo: true, fallback: 'A' }),
-      think_seconds: f('每輪思考時間', 'pick', { hint: 'AI 即時推進的故事在時間到時只會提醒，不會替玩家決定。', options: [30, 60, 90, 120, 180, 300].map(n => [String(n), n < 60 ? n + ' 秒' : n % 60 ? '1 分 30 秒' : n / 60 + ' 分鐘']), duo: true, fallback: '60' })
+      think_seconds: f('每輪思考時間', 'pick', { hint: '兩人各用各的裝置時，時間到還沒選的人，由 AI 替他選最保守的行動。同一台裝置輪流玩時只會提醒。', options: [30, 60, 90, 120, 180, 300].map(n => [String(n), n < 60 ? n + ' 秒' : n % 60 ? '1 分 30 秒' : n / 60 + ' 分鐘']), duo: true, fallback: '60' })
     } },
     ai: { table: 'script_ai_configs', entity: 'ScriptAIConfig', label: 'AI 敘事設定', hint: '決定 AI 每一輪怎麼寫、寫多少，以及能自由發揮到什麼程度。', fields: {
       pov: f('敘事視角', 'pick', { options: [['first', '第一人稱'], ['third', '第三人稱']], fallback: 'third' }),
@@ -97,7 +98,7 @@
     script_blueprints: { cols: ['script_id', 'intro', 'tone', 'agendas', 'seeds', 'issues', 'provider', 'created_at'], json: ['agendas', 'seeds', 'issues'] },
     interview_sessions: { cols: ['script_id', 'owner_id', 'status', 'facts', 'guesses', 'skipped', 'asked', 'question', 'grim', 'created_at', 'updated_at'], json: ['facts', 'guesses', 'skipped', 'asked', 'question'] },
     interview_messages: { cols: ['session_id', 'seq', 'role', 'text', 'edited'], json: [] },
-    stories: { cols: ['script_id', 'title', 'owner_id', 'mode', 'decision', 'decider', 'link', 'join_code', 'status', 'phase', 'round', 'ended_by', 'created_at', 'updated_at', 'room_id'], json: [] },   // room_id：暫存在哪一間聊天室，沒有就是空的
+    stories: { cols: ['script_id', 'title', 'owner_id', 'mode', 'decision', 'decider', 'link', 'join_code', 'status', 'phase', 'round', 'ended_by', 'created_at', 'updated_at', 'room_id', 'turn'], json: ['turn'] },   // room_id：暫存在哪一間聊天室，沒有就是空的。turn：逾時、離開與回來（turns.js）
     story_players: { cols: ['story_id', 'seat', 'user_id', 'name', 'wants_end'], json: [] },
     story_states: { cols: ['story_id', 'story_state', 'character_state', 'quest_state', 'ending_state', 'summary', 'updated_at'], json: ['story_state', 'character_state', 'quest_state', 'ending_state'] },
     story_rounds: { cols: ['story_id', 'round', 'result', 'beats', 'choices', 'scene', 'params', 'dice', 'created_at', 'sides'], json: ['beats', 'choices', 'scene', 'params', 'dice', 'sides'] },

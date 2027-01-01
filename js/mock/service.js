@@ -346,7 +346,7 @@ window.MockApi = (function () {
   }
   /* 平均體驗輪數：只算玩到結束、至少一輪的紀錄。示範評價的玩家沒有遊玩紀錄，用 js/mock/tales.js 的示範輪數代替；AI 劇本的紀錄在 js/engine */
   function roundStats(w) {
-    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && ((x.picks || []).length || x.rounds)).map(x => x.picks.length || x.rounds), t = taleOf(w.id);
+    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && !['away', 'fallen'].includes(x.ended_by) && ((x.picks || []).length || x.rounds)).map(x => x.picks.length || x.rounds), t = taleOf(w.id);
     if (t && t.rounds) sampleReviews.filter(r => r.script_id === w.id).forEach(() => n.push(t.rounds));
     return { finished: n.length, avg_rounds: r1(mean(n)) };
   }
