@@ -70,6 +70,14 @@
 /* 結算頁的同伴：點頭像看個人卡片，右邊加朋友（js/friends.js） */
 .frrow{display:flex;align-items:center;gap:12px;margin-bottom:16px}.frrow .av{flex:none}.frrow .grow{min-width:0}.frrow .grow b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frrow .grow .small{display:block;margin-top:2px}.frrow .btn,.feed .btn{flex:none}
 .frface{flex:none;padding:0;border-radius:50%;line-height:0;transition:transform .15s}.frface:active{transform:scale(.94)}.frrow .frface{box-shadow:0 0 0 2px rgba(255,255,255,.34)}.frrow .btn[disabled]{opacity:.72}
+/* 一起玩完的場數還不夠看卡片：頭像右下角一把鎖，場數用小圓點 */
+.frface{position:relative}.frface>i{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#2b3350;box-shadow:0 1px 4px rgba(0,0,0,.35)}.frface>i svg{width:13px;height:13px;stroke-width:2.2}
+.frrow .frface.new{box-shadow:0 0 0 2px var(--paper),0 0 18px 3px rgba(241,238,232,.55)}
+.frpips{display:inline-flex;gap:5px;flex:none}.frpips i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}.frpips i.on{background:currentColor}
+#frmore:empty{display:none}.frmore{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--dline)}.frmore .grow{min-width:0}.frmore b{display:block;font-size:16px}.frmore .small{display:flex;align-items:center;gap:8px;margin-top:4px}.frmore .btn{flex:none}
+.frlock{text-align:center}.frlock .frpips{gap:10px;margin:4px 0 14px;color:var(--blue)}.frlock .frpips i{width:14px;height:14px}.dk .frlock .frpips{color:var(--paper,#dfe8ff)}.frlock p{margin-top:8px}
+.frnote{display:flex;align-items:center;gap:8px;margin-top:14px;padding:12px 14px;border-radius:12px;background:#f1f6ff;color:#44506a;font-size:14.5px}.frnote svg{flex:none;width:18px;height:18px}.dk .frnote{background:rgba(255,255,255,.08);color:var(--dmute)}
+[data-a=userOpen] small{margin-left:8px;font-weight:400;opacity:.75}
 .tale .sum .rcard+.rcard{margin-top:0;border-top:0}
 /* 等待畫面的邀請名單；結算頁收合的回顧與補充評價 */
 .tale .swrow{border-top:1px solid var(--dline)}

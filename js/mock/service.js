@@ -561,7 +561,7 @@ window.MockApi = (function () {
       async compose(d) { const L = window.MeerorEngine.llm; return R.composeCard({ model: L.artifact(window), ask: L.ask }, clone(d), db.persona, db.twin, scriptActs()); },
       async preview() { return R.publicProfile('me', clone(db.profile), db.persona); },
       async of(id) {
-        const p = D.candidates.concat(D.players).find(x => x.id === id); if (!p || !visible(p)) throw new Error('找不到這位使用者'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介');
+        const p = D.candidates.concat(D.players).find(x => x.id === id); if (!p || !visible(p)) throw new Error('找不到這位使用者'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); friends.must(id);   // 玩劇本認識的人，要一起玩完幾場才看得到
         return Object.assign(clone(R.publicProfile(id, p.card)), { hue: p.hue, online: !!p.online });
       }
     },
@@ -741,7 +741,7 @@ window.MockApi = (function () {
       async list() {
         closeDue(); if (purge()) save();
         return db.chats.filter(c => !(db.blocked || []).includes(c.userId) && !flowerHidden(c)).map(c => { const l = rowsOf(c), last = l[l.length - 1], at = last ? last.sent_at : c.created_at;
-          return { id: c.id, pinned: c.type === 'twin-self', gone: !!c.gone, userId: c.gone ? null : c.userId, type: c.type, name: c.name, hue: c.hue, members: c.members, unread: l.filter(m => (m.sender_id !== 'me' || c.type === 'twin-self' && m.by_twin) && m.sent_at > (c.read_at || '')).length || (c.flower && c.flower.by === 'mate' && c.flower.at > (c.read_at || '') ? 1 : 0), flower: c.flower ? { by: c.flower.by, sent: c.flower.sent } : null, last_at: at, time: R.ago(at), preview: chatPreview(c), count: l.length, mode: c.mode, partnerTwin: partnerTwin(c), closing_at: c.closing_at || null, left_by: c.left_by || '' }; }).sort((a, b) => b.pinned - a.pinned || (a.last_at < b.last_at ? 1 : -1));
+          return { id: c.id, pinned: c.type === 'twin-self', gone: !!c.gone, userId: c.gone ? null : c.userId, lock: c.type === 'human' && c.userId && !c.gone ? friends.gate(c.userId).lock : null, type: c.type, name: c.name, hue: c.hue, members: c.members, unread: l.filter(m => (m.sender_id !== 'me' || c.type === 'twin-self' && m.by_twin) && m.sent_at > (c.read_at || '')).length || (c.flower && c.flower.by === 'mate' && c.flower.at > (c.read_at || '') ? 1 : 0), flower: c.flower ? { by: c.flower.by, sent: c.flower.sent } : null, last_at: at, time: R.ago(at), preview: chatPreview(c), count: l.length, mode: c.mode, partnerTwin: partnerTwin(c), closing_at: c.closing_at || null, left_by: c.left_by || '' }; }).sort((a, b) => b.pinned - a.pinned || (a.last_at < b.last_at ? 1 : -1));
       },
       async messages(id) { closeDue(); const c = db.chats.find(x => x.id === id); return c ? Promise.all(rowsOf(c).map(async m => m.type === 'image' ? Object.assign(viewOf(c, m), { url: await picUrl(m.content.image) }) : viewOf(c, m))) : []; },
       async uploadImage(id, blob) { const k = 'img' + Date.now().toString(36) + rnd(1000); pics[k] = URL.createObjectURL(blob); await idb('readwrite', o => o.put(blob, k)).catch(e => console.warn('圖片只保留到這次關閉為止', e)); return k; },

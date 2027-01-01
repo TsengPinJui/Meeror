@@ -36,7 +36,7 @@ js/tracks-form.js     創作最後一步「狀態與資訊」
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/profile.js          卡片編輯與查看別人的公開簡介
 js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯共用；樣式在 css/card.css
-js/friends.js          玩完後加朋友、點頭像看個人卡片（聊天室也是）、通知裡的朋友邀請；模擬後端在 js/mock/friends.js
+js/friends.js          玩完後加朋友、點頭像看個人卡片（聊天室也是）、還差幾場的提示與再來一場、通知裡的朋友邀請；模擬後端在 js/mock/friends.js
 js/account.js          刪除 AI 記憶、刪除我的所有資料、註銷帳號：三種範圍與確認步驟
 js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
 js/engine/day.js       換日：全 app 唯一判斷「今天」的地方，時區只改這裡的 ZONE，瀏覽器與伺服器共用
@@ -45,6 +45,7 @@ js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與�
 js/stories.js          我的故事、閱讀頁、故事分享、聊天室的暫存故事與關閉倒數；樣式在 css/stories.css
 js/engine/library.js  劇本庫「優先顯示」的排序，以及個人卡片推薦劇本的上限；瀏覽器與伺服器共用
 js/engine/turns.js    雙人故事的輪次：三輪逾時、回來、自己繼續、角色死亡，房間與伺服器共用
+js/engine/mates.js    一起玩完幾場才能看同伴的個人卡片：場數（GAMES）與怎麼算一場，瀏覽器與伺服器共用
 js/engine/stories.js   故事紀錄的規則：全文、分享時遮蔽、下載文字、72 小時期限，瀏覽器與伺服器共用
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
   schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
@@ -140,7 +141,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.requestEnd / cancelEnd | POST、DELETE /rooms/:id/end-requests | 雙人提前結束要雙方同意，回傳 `{ agreed, by }`。`rooms.finish` 必須檢查 |
 | rooms.startVote / endVote / vote / comment | /rooms/:id/votes、/rooms/:id/comments | 只有玩家能發起與提前結束投票，只有觀戰者能投票；留言分 `public` 與 `spectator` 頻道 |
 | rooms.requestTakeover / decideTakeover | /rooms/:id/takeover | 觀戰者申請、房主審核。交接內容只有角色、故事狀態與進度，不得包含前玩家的 Persona、測驗、偏好、記憶或聊天 |
-| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、推薦玩家名單（candidates）、即時配對（auto）、公開簡介、邀請（propose）。`auto` 只配對雙方都正在找人的玩家，找到就建立 `playing` 的私人房間並回傳 `{ status: 'found', player, room }`；已取消的搜尋不能建立房間。`propose` 建立私人房間並送出邀請，不代為準備。分數與交友配對分開計算。每位玩家帶 `record: { completion, rating }`，沒有紀錄為 null |
+| playmatch.* | /playmatch/... | 劇本匹配：隱私設定、推薦玩家名單（candidates）、即時配對（auto）、公開簡介、邀請（propose）。`auto` 只配對雙方都正在找人的玩家，找到就建立 `playing` 的私人房間並回傳 `{ status: 'found', player, room }`；已取消的搜尋不能建立房間。`propose` 建立私人房間並送出邀請，不代為準備；對方婉拒時推播 `lobby:<id>` 的 `declined`，邀請收回、房間留著。`scriptsWith`（GET /playmatch/players/:id/scripts）列出兩個人都有授權的雙人劇本 `[{ id, title, done }]`。玩家簡介在一起玩完的場數不夠時 `card` 是 null，只給紀錄、風格和想玩的劇本。分數與交友配對分開計算。每位玩家帶 `record: { completion, rating }`，沒有紀錄為 null |
 | playmatch.ratePlayer | PUT /play-sessions/:id/partner-rating | `{ stars: 1–5 }`，伺服器要確認兩人一起玩到結束，每場一次，可以修改 |
 | chat.list / messages / send / read / twinMode / twinAll / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
 | chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
@@ -148,14 +149,14 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | stories.inRoom / unsaved / peek | GET /chats/:id/stories、GET /me/unsaved-stories、POST /me/unsaved-stories/read | 聊天室裡的暫存故事、還沒保存的故事、保存前先讀 |
 | stories.list / get / save / remove | GET、POST /me/saved-stories、GET、DELETE /me/saved-stories/:id | 我的故事。保存的內容由伺服器自己產生，不採用前端送來的全文 |
 | stories.preview / setLink / chatLink / open / stopLink | POST …/preview、PUT …/link、POST …/chat-links、GET、DELETE /story-links/:id | 閱讀分享，只能讀。**劇本授權與遮蔽必須由後端檢查** |
-| friends.mate / add / respond / card | GET /play-sessions/:id/partner、POST /friends/requests、POST /friends/requests/:userId、GET /friends/:id/card | 玩完後加朋友。`status`：none｜sent｜received｜friend｜unavailable，**雙方都同意才成為朋友並開啟聊天室**。被略過時仍回傳 sent，不通知邀請的人。資格以完成紀錄檢查；封鎖或檢舉時一併取消，也不能再邀請或看卡片。卡片只含公開資料，並遵守本人與劇本作者的限制 |
+| friends.mate / add / respond / card | GET /play-sessions/:id/partner、POST /friends/requests、POST /friends/requests/:userId、GET /friends/:id/card | 玩完後加朋友。`status`：none｜sent｜received｜friend｜unavailable，**雙方都同意才成為朋友並開啟聊天室**。被略過時仍回傳 sent，不通知邀請的人。資格以完成紀錄檢查；封鎖或檢舉時一併取消，也不能再邀請或看卡片。卡片只含公開資料，並遵守本人與劇本作者的限制。**看卡片的場數由後端檢查**，規則見下面「看同伴的個人卡片」：場數不夠時回傳 `lock: { left, need }`（拒絕時放在錯誤裡，狀態碼 403），因為其他原因看不到時 `lock` 是 null。mate 另外帶 `online`、`unlocked`（這一場剛好讓卡片開放時的場數，否則是 0）、`again`（還能再邀他玩） |
 | safety.listBlocked / block / unblock / report | GET /safety/blocks、POST /safety/blocks、DELETE /safety/blocks/:userId、POST /safety/reports | 聊天室安全選單、封鎖清單與檢舉原因 |
 
 理想型每項條件的格式：`{ condition_id, category, condition_type: range｜choice｜multi｜select｜tags｜shared｜text, selected_value, min_value, max_value, preference_level: must_have｜nice_to_have｜no_preference, is_public }`。畫面依 schema 產生，新增條件只要在 schema 加一筆；新增輸入類型才需要在 `js/app.js` 的 `ICTL` 加元件。`compat` 定義每個選項的可接受範圍（核心 1、可接受 0.8、邊界 0.5），對應表在 `js/mock/data.js`，為暫定值。標籤用 `aliases` 合併同義詞。無偏好、沒有內容或選「不限／都可以」的條件不參與篩選與計分。
 
 配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
-即時推播頻道（WebSocket，格式 `{ channel, data }`）：`matches`（matched，送花後對方回應）、`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
+即時推播頻道（WebSocket，格式 `{ channel, data }`）：`matches`（matched，送花後對方回應）、`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start、declined、left）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
 
 ## 劇本創作與 AI 遊玩
 
@@ -238,6 +239,14 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 所有劇本都是同一種玩法（使用者 2027-01-01 確認）：內建示範劇本也由 AI 逐輪寫出，不再有預先寫好的分支，用「第 N 輪」顯示，不顯示總數。以前固定分支的進度與作品會自動轉換：已經發生的劇情和選擇保留，接下來由 AI 寫。沒有接上 AI 時不能開始，畫面會說明原因，不用寫好的內容代替。創作區生成的雙人 AI 劇本還不能用房間大廳與找玩伴。點數與系統找人接替都已寫進規格書 V1.9，但還沒有製作；連續沒有回應的處理改用下面「逾時」的規則。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
 - 找玩伴有兩條路（使用者 2027-01-01 確認）：「即時配對」找到人就直接開始，不再確認，也不經過等待畫面；想自己挑人，就從首頁、劇本庫與房間大廳底部的「推薦玩家」邀請，對方同意後一起進房間，兩人都按「準備」才開始。公開房間、招募廣播與聊天室邀請也要準備（暫定）。選了多個或不限劇本時，玩兩人都收藏的，沒有就選共同想玩的，再沒有就選對方收藏的（暫定）
+- 看同伴的個人卡片（使用者 2027-01-02 確認）：玩劇本認識的人，同一位同伴一起玩完 2 場才能看；玩完第 1 場時，結算頁引導兩人再來一場。場數與怎麼算一場只寫在 `js/engine/mates.js`，要改場數只改 `GAMES`。
+  - 每一條路都由後端檢查：結算頁與聊天室的頭像、「更多」選單、往左滑、破冰話題、朋友邀請的通知、推薦玩家、申請接替時的一行簡介，以及伺服器的 `GET /users/:id/profile`。
+  - 結算頁的提示在評分下面，不會蓋住保存與評分；按「再來一場」選一部兩人都能玩的劇本，接著走推薦玩家的邀請。對方婉拒、離開或不在線時房間留著，可以再邀或改邀其他人，返回會回到結算頁。讓卡片開放的那一場，同一個位置改成「看卡片」。
+  - 暫定：哪一部劇本都算，誰邀誰都算，這個規則上線以前玩完的也算。走到結局、雙方同意結束、其中一位的角色死亡後離開，都算一場；同伴中途離開、「結束並保存」、最後由一個人「自己繼續」走完的，以及作者試玩都不算。
+  - 暫定：加朋友仍是玩完 1 場就可以，成為朋友也要滿 2 場才看得到卡片。在配對頁認識的人卡片本來就公開，不受影響。
+  - 暫定：推薦玩家點頭像，場數不夠時只顯示完成率、評分、遊玩風格與想玩的劇本。
+  - 本人關閉「允許他人查看個人簡介」、劇本作者關閉「開放查看候選玩家簡介」、封鎖或檢舉時，照舊看不到，也不會說再玩幾場。一起玩完的每一場都來自作者關閉的劇本時，從別的地方也看不到。給同伴 1 或 2 星時不顯示再來一場。
+  - 伺服器每完成一個兩人連線的故事，就在 `play_pairs` 記一筆是哪兩位和時間，沒有故事內容，故事或聊天室刪除後仍然保留；註銷帳號時要一起刪除。聊天室由加朋友開啟時，`openRoom` 第三個參數傳 `'story'`，配對成功的不用傳。
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。「共同想玩」要雙方都有興趣才列（已確認）：都收藏，或都喜歡同一個類型；主動選的劇本算自己想玩；一方收藏、另一方喜歡該類型也算（暫定）；都收藏的排最前，邀請時預選第一部。後端 `POST /playmatch/candidates` 與 `/playmatch/auto` 的 `shared` 要用同一套判定。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每次遊玩各自一份；重玩同一部劇本是全新的故事，不會覆蓋原本的進度。公開房間有其他玩家，不能中途續玩。
 - 故事機制：選擇與分支只記在當次故事，不寫回劇本。聊天室是暫存空間，可以有多個故事、隨時切換。任一方退出後 72 小時關閉，刪除聊天內容與沒保存的故事；存進「我的故事」的不受影響。單人故事不套用這個期限。

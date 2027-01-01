@@ -22,7 +22,7 @@ test('對方沒有接受時，看到的仍是已邀請；沒開放的卡片看�
   const { friends, later } = await boot([['a', 'p5']]); await friends.add('a'); later(9e8); const m = await friends.mate('a'); assert.deepEqual([m.status, m.card], ['sent', false]); await assert.rejects(friends.card('p5', 'a'));
 });
 test('沒玩完、作者試玩、沒一起玩過的人都不能加，也不能拿別場的紀錄看卡片', async () => {
-  const { friends } = await boot([['a', 'p1', { status: 'playing' }], ['b', 'p1', { tryout: true }], ['c', 'p2']]);
+  const { friends } = await boot([['a', 'p1', { status: 'playing' }], ['b', 'p1', { tryout: true }], ['c', 'p2'], ['d', 'p2', { script_id: 's1' }]]);
   for (const id of ['a', 'b', 'x']) { assert.equal(await friends.mate(id), null); await assert.rejects(friends.add(id)); await assert.rejects(friends.card('p1', id)); } await assert.rejects(friends.card('p1', 'c')); await assert.rejects(friends.card('p1'));
   const c = await friends.card('p2', 'c'); assert.equal(c.nickname, '小米'); assert.ok(!JSON.stringify(c).includes('persona'));
 });
@@ -33,6 +33,6 @@ test('封鎖或檢舉後邀請取消，不能加也看不到卡片', async () =>
   assert.ok((await home.notifications()).some(n => n.friend)); await safety.report('p2', '其他'); assert.ok(!(await home.notifications()).some(n => n.friend)); await assert.rejects(friends.respond('p2', true));
 });
 test('對方先邀請：略過後可以再加，接受就成為朋友', async () => {
-  const rec = { list: [], sent: [], received: [{ userId: 'p4', at: '2026-12-31T00:00:00Z' }, { userId: 'p6', at: '2026-12-31T00:00:00Z' }] }, { friends, home } = await boot([['a', 'p4'], ['b', 'p6']], rec);
+  const TWO = [['a', 'p4'], ['a2', 'p4'], ['b', 'p6']], rec = { list: [], sent: [], received: [{ userId: 'p4', at: '2026-12-31T00:00:00Z' }, { userId: 'p6', at: '2026-12-31T00:00:00Z' }] }, { friends, home } = await boot(TWO, rec);
   assert.equal((await friends.mate('a')).status, 'received'); assert.ok((await friends.card('p4')).nickname); assert.equal((await friends.respond('p4', false)).status, 'none'); assert.equal((await friends.add('b')).status, 'friend'); assert.ok(!(await home.notifications()).some(n => n.friend));
 });

@@ -24,7 +24,7 @@
     persona_field_permissions: { cols: ['user_id', 'field', 'level', 'updated_at'], json: [] },                                          // PersonaFieldPermission
     twins: { cols: ['name', 'mimic', 'style', 'told', 'updated_at'], json: ['mimic', 'style', 'told'] },                                 // Twin：名字與說話方式
     twin_authorizations: { cols: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'dailyCount', 'dailyMinutes', 'boundaries', 'memory', 'scriptPersonal', 'updated_at'], json: ['paused', 'revoked', 'autoChat', 'contact', 'offline', 'boundaries', 'memory', 'scriptPersonal'] },   // TwinAuthorization：能做什麼
-    chat_rooms: { cols: ['kind', 'pair_key', 'created_at', 'left_by', 'closing_at', 'flower'], json: ['flower'] },                                                        // kind：human｜twin-self
+    chat_rooms: { cols: ['kind', 'pair_key', 'created_at', 'left_by', 'closing_at', 'flower', 'met'], json: ['flower'] },                                                 // kind：human｜twin-self。met：match 在配對頁認識（空白也是）｜story 一起玩劇本後加朋友
     chat_members: { cols: ['room_id', 'user_id', 'mode', 'read_at'], json: [] },                                                         // 每個人在每間聊天室各自的模式
     chat_messages: { cols: ['room_id', 'sender_id', 'type', 'content', 'sent_at', 'by_twin', 'ai_label', 'status', 'visible_to'], json: ['content', 'by_twin'] },
     twin_activity_logs: { cols: ['owner_id', 'room_id', 'partner_id', 'message_id', 'at', 'mode', 'action', 'replied', 'taken_over', 'stop_reason'], json: ['replied', 'taken_over'] },

@@ -11,6 +11,7 @@
  *                          { type:'invite', invite_id, status, room_id }
  *   friends              → { type:'accepted'|'received', user_id, name }               （被略過時不推播）
  *   lobby:<roomId>       → { type:'joined'|'confirmed'|'start', room }          （等待畫面）
+ *                          { type:'declined'|'left', room, name }               （受邀的人婉拒，或同伴在開始前離開；邀請收回，房間留著）
  *   broadcasts           → { type:'change' }｜{ type:'joined', room_id, name, title }   （招募廣播有變動；joined 只推給房主，cast 表示是看到招募廣播加入的）
  *   room:<roomId>        → { type:'vote', vote }                                （發起、票數、結束）
  *                          { type:'comment', channel, from, by, text }
@@ -35,7 +36,7 @@
       headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
       body: body === undefined ? undefined : JSON.stringify(body)
     });
-    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'API ' + res.status + ' ' + path); }
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw Object.assign(new Error(e.error || 'API ' + res.status + ' ' + path), { lock: e.lock || null }); }   // lock：一起玩完的場數還不夠，見 friends
     return res.status === 204 ? null : res.json();
   }
   function setToken(t) { token = t; uid = null; try { t ? localStorage.setItem('meeror.token', t) : localStorage.removeItem('meeror.token'); } catch (e) {} }
@@ -171,7 +172,8 @@
       myRecord: () => req('GET', '/playmatch/me/record'),                                                    // { completion: { rate, done, total }｜null, rating: { avg, count }｜null }
       ratePlayer: (sessionId, stars) => req('PUT', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner-rating', { stars }),   // 1–5，只有一起玩到結束的人
       candidates: c => req('POST', '/playmatch/candidates', c),                                                // { scope: one｜many｜any, ids }
-      profile: (userId, scriptId) => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '?script=' + encodeURIComponent(scriptId || '')),   // 只含公開資料
+      profile: (userId, scriptId) => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '?script=' + encodeURIComponent(scriptId || '')),   // 只含公開資料。一起玩完的場數還不夠時 card 是 null，lock 見 friends
+      scriptsWith: userId => req('GET', '/playmatch/players/' + encodeURIComponent(userId) + '/scripts'),      // 兩個人都有授權的雙人劇本 [{ id, title, done }]，還沒一起玩過的在前
       auto: c => req('POST', '/playmatch/auto', c),   // 只配對也正在找人的玩家，找到就開好房間直接開始：{ status: found｜none｜cancelled, player, room }。room.status 是 playing，兩人的 twin 都是 false
        cancel: () => req('DELETE', '/playmatch/auto'),
       propose: (userId, scriptId) => req('POST', '/playmatch/proposals', { userId, scriptId })                // 推薦玩家：建立私人房間並邀請。對方答應後，兩人各自 confirm 才開始
@@ -200,12 +202,14 @@
       twinWelcome: async () => (await req('POST', '/chats/twin/welcome')).id,        // 新手引導結束後由自己的 Twin 開場
       openWith: name => req('POST', '/chats', { with: name })
     },
-    /* 玩完後加朋友：雙方都同意才成為朋友並開啟聊天室。伺服器只認一起玩到結束的完成紀錄 */
+    /* 玩完後加朋友：雙方都同意才成為朋友並開啟聊天室。伺服器只認一起玩到結束的完成紀錄。
+     * 玩劇本認識的人，要一起玩完 2 場才能看個人卡片（js/engine/mates.js）。看不到是因為場數不夠時，回傳 lock: { left 還差幾場, need }，拒絕時也放在錯誤裡；
+     * 對方或劇本作者關閉、封鎖時 lock 是 null，畫面就不會說再玩幾場。聊天列表與朋友邀請的通知也帶 lock */
     friends: {
-      mate: sessionId => req('GET', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner'),           // { user_id, name, hue, status: none｜sent｜received｜friend｜unavailable, card }。被拒絕時仍回傳 sent
+      mate: sessionId => req('GET', '/play-sessions/' + encodeURIComponent(sessionId) + '/partner'),           // { user_id, name, hue, online, status: none｜sent｜received｜friend｜unavailable, card, lock, unlocked, again }。被拒絕時仍回傳 sent。unlocked 是這一場剛好讓卡片開放時的場數，again 是還能再邀他玩
       add: sessionId => req('POST', '/friends/requests', { session_id: sessionId }),                           // 對方已經邀請我時，直接成為朋友。回傳 { status }
       respond: (userId, accept) => req('POST', '/friends/requests/' + encodeURIComponent(userId), { accept }),   // 略過時不通知對方
-      card: (userId, sessionId) => req('GET', '/friends/' + encodeURIComponent(userId) + '/card?session=' + encodeURIComponent(sessionId || ''))   // 只含公開資料；要一起玩過或對方正在邀請我
+      card: (userId, sessionId) => req('GET', '/friends/' + encodeURIComponent(userId) + '/card?session=' + encodeURIComponent(sessionId || ''))   // 只含公開資料；要一起玩過或對方正在邀請我，而且場數夠了
     },
     safety: {
       listBlocked: () => req('GET', '/safety/blocks'),

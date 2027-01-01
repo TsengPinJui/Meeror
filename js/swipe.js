@@ -7,7 +7,8 @@
  * 「精選」（試做）：左右滑先翻卡片，翻到最後一位再滑一次才到「推薦」，在第一位往右滑回劇本庫「單人」；
  * 從「推薦」滑回來時停在最後一位，從「單人」進來時停在第一位。
  * 聊天列表自己的分頁（全部、個人）不加。
- * 聊天室：往右滑回到聊天列表，等於按左上角的返回，不是選單裡會倒數關閉的「退出聊天室」；往左滑看對方的個人卡片，等於點頭像，
+ * 聊天室：往右滑回到聊天列表，等於按左上角的返回，不是選單裡會倒數關閉的「退出聊天室」；往左滑看對方的個人卡片，等於點頭像；
+ * 一起玩完的場數還不夠時，滑到底會滑回來並說明還差幾場。
  * 在卡片上往右滑回到聊天室。自己的 Twin 和群組沒有「對方」，往左滑只會彈回來。打字的那一列、貼圖、長按選字都不觸發。
  * 不觸發的地方：螢幕左右邊緣（留給 Android 返回手勢）、拉桿、輸入框、可拖曳的項目、
  * 精選正在翻牌或起霧時的卡片（手指在擦霧）、橫向卡片列（今日精選、大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
@@ -31,7 +32,7 @@ window.MEEROR_SWIPE = function (C) {
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs', before: CHAT }),
     scripts: () => V.stab === 'fav' ? { tabs: ['fav'], on: 'fav', bar: '.libtabs', before: LIB('rec', '為你推薦'), after: MATCH('top', '精選') } : ({ tabs: ['rec', 'duo', 'solo'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true, before: HOME, after: MATCH('top', '精選') }),
     match: () => !V.mview ? { tabs: ['top', 'rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true, row: '.mtop', before: LIB('solo', '單人'), after: CHAT } : null,
-    chatroom: () => { const c = V.chat && V.chat.meta; return c ? { tabs: ['chatroom'], on: 'chatroom', text: true, before: { ...(V.fromSc ? HOME : CHAT), tap: '.chead [data-a=go]' }, after: c.type === 'human' && c.userId ? { r: 'mcard', t: '個人卡片', i: 'user', cls: '', act: () => A.userOpen(c.userId) } : null } : null; },
+    chatroom: () => { const c = V.chat && V.chat.meta; return c ? { tabs: ['chatroom'], on: 'chatroom', text: true, before: { ...(V.fromSc ? HOME : CHAT), tap: '.chead [data-a=go]' }, after: c.type === 'human' && c.userId ? { r: 'mcard', t: c.lock ? `還差 ${c.lock.left} 場` : '個人卡片', i: c.lock ? 'lock' : 'user', cls: '', act: () => A.userOpen(c.userId) } : null } : null; },
     mcard: () => V.mcard && V.mcard.chat ? { tabs: ['mcard'], on: 'mcard', text: true, before: { r: 'chatroom', t: '聊天', i: 'chat', cls: '', act: () => A.frBack() } } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };

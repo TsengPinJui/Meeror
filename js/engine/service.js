@@ -6,8 +6,8 @@
  * ROUTES 同時產生伺服器的路由與前端的 HTTP 呼叫，介面只定義一次。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns); }
-})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates); }
+})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT) {
   const ROUTES = [
     ['GET', '/status', 'status'],
     ['GET', '/scripts', 'list'], ['POST', '/scripts', 'create'], ['GET', '/scripts/:id', 'get'], ['DELETE', '/scripts/:id', 'remove'],
@@ -84,6 +84,8 @@
     }
     /* AI 替沒有回應的人選：用寫選項時就標好的那一個，不必再問一次 AI */
     async function autoRows(st, seats) { const r = await store.get('story_rounds', `${st.id}:${st.round}`); return seats.map(seat => { const p = TN.safePick(T.sideOf(r, seat)); return put('decision_log', { id: `${st.id}:${st.round}:${seat}`, story_id: st.id, round: st.round, seat, kind: 'auto', choice: p.idx, text: p.text, at: now() }); }); }
+    /* 兩個人用連線一起玩完：記下是哪兩位，之後用來算能不能看對方的個人卡片。算不算數由 mates.js 判斷，故事刪除時這筆留著 */
+    async function paired(st, ended_by, turn) { if (!MT.counts({ status: 'completed', ended_by, alone: !!TN.clean(turn).solo })) return []; const u = [...new Set((await store.find('story_players', { story_id: st.id })).map(p => p.user_id))]; return u.length === 2 ? [put('play_pairs', { id: st.id, pair_key: MT.pairKey(...u), at: now() })] : []; }
     const nameOf = (v, blank) => { const n = S.text(v, S.NAME_RAW).replace(/\s+/g, ' '), e = S.nameErr(n); if (e) no(e); return n || blank; };
     const seatsOf = (players, u) => players.filter(p => p.user_id === u).map(p => p.seat);
     async function openStory(u, stid) { const st = await store.get('stories', stid); if (!st) no('找不到這個故事', 404); const players = (await store.find('story_players', { story_id: stid })).sort((a, b) => a.seat < b.seat ? -1 : 1), mine = seatsOf(players, u); if (!mine.length) no('你沒有參與這個故事', 403); return { st, players, mine }; }
@@ -117,7 +119,7 @@
         const bg = opt.scenes ? await opt.scenes.plan({ story_id: sid, script_id: cur.script_id, round: r.round.round, need: r.round.scene }) : { ops: [], scene: r.round.scene }, b = (r.round.sides || {}).B, bgB = opt.scenes && b && b.scene ? await opt.scenes.plan({ story_id: sid + ':B', script_id: cur.script_id, round: r.round.round, need: b.scene, from: sid, log_id: sid }) : { ops: opt.scenes ? [del('scene_sessions', sid + ':B')] : [] };   // 會合後刪掉第二位玩家的那一份，下次分開從共同的重新接續
         /* 等 AI 的時候按了「回到故事」，或角色死亡後選了要不要留下，寫回去時不能蓋掉 */
         const late = TN.clean(still.turn), opened = TN.open(turn, { need: TN.needOf(script, r.state, turn), script, state: r.state, sec: secOf(cur, script), now: at }), next = { ...opened, stay: late.stay, back: opened.solo && late.back !== TN.clean(cur.turn).back ? late.back : '' };
-        await store.batch([...bg.ops, ...bgB.ops, ...(r.auto && cur.round ? [put('decision_log', { id: `${sid}:${cur.round}:${r.auto.seat}`, story_id: sid, round: cur.round, seat: r.auto.seat, kind: 'auto', choice: -1, text: r.auto.text, at })] : []), ...TR.toOps(sid, r.ledger, ledger, at, script.tracks, r.history), put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, sides: null, ...r.round, scene: bg.scene, result: '', created_at: at }),
+        await store.batch([...bg.ops, ...bgB.ops, ...(done ? await paired(still, 'ending', turn) : []), ...(r.auto && cur.round ? [put('decision_log', { id: `${sid}:${cur.round}:${r.auto.seat}`, story_id: sid, round: cur.round, seat: r.auto.seat, kind: 'auto', choice: -1, text: r.auto.text, at })] : []), ...TR.toOps(sid, r.ledger, ledger, at, script.tracks, r.history), put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, sides: null, ...r.round, scene: bg.scene, result: '', created_at: at }),
           ...r.events.map((e, i) => put('event_log', { id: `${sid}:${r.round.round}:${i}`, story_id: sid, round: r.round.round, seq: i, ...e })), put('stories', { ...still, turn: next, round: r.round.round, phase: done ? 'ended' : 'choosing', status: done ? 'completed' : 'playing', ended_by: done ? 'ending' : '', updated_at: at })]); });
       });
     }
@@ -341,7 +343,7 @@
       /* 玩家自己結束。連線的雙人故事要兩位都同意；d.cancel 收回。角色已經死亡、或離開而由同伴自己繼續的人，不需要他同意 */
       async end(u, stid, d) { return inTurn(stid, async () => {
         const { st, players, mine } = await openStory(u, stid); if (st.status !== 'playing') return viewStory(u, stid); const { s, state, turn } = await roundOf(st), free = x => TN.out(s, state, x) || !!turn.solo && turn.solo !== x, next = players.map(p => mine.includes(p.seat) ? { ...p, wants_end: d && d.cancel ? 0 : 1 } : p), ops = next.map(p => put('story_players', p));
-        if (next.some(p => p.wants_end) && next.every(p => p.wants_end || free(p.seat))) ops.push(put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'player', updated_at: now() })); await store.batch(ops); return viewStory(u, stid);
+        if (next.some(p => p.wants_end) && next.every(p => p.wants_end || free(p.seat))) ops.push(...await paired(st, 'player', turn), put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'player', updated_at: now() })); await store.batch(ops); return viewStory(u, stid);
       }); }
     };
     /* 聊天室還開著、而且自己在裡面，才能在那裡開始或加入故事。由聊天室的模組檢查 */
@@ -353,6 +355,8 @@
     async function wipe(stid) { const ops = [del('stories', stid), del('story_states', stid), ...(opt.scenes ? [...await opt.scenes.wipe(stid), ...await opt.scenes.wipe(stid + ':B')] : [])]; for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log', 'story_track_values', 'state_history', 'story_information', 'story_information_permissions']) (await store.find(t, { story_id: stid })).forEach(r => ops.push(del(t, r.id))); return ops; }
     /* 給聊天室的模組呼叫，沒有網址 */
     const system = {
+      /* 兩個人一起玩完幾場 */
+      async together(a, b) { return a === b ? 0 : (await store.find('play_pairs', { pair_key: MT.pairKey(a, b) })).length; },
       /* 有人退出：進行中的故事停在目前的地方，內容留到聊天室關閉 */
       async stopRoom(room) { const l = await store.find('stories', { room_id: room, status: 'playing' }); if (l.length) await store.batch(l.map(st => put('stories', { ...st, status: 'completed', phase: 'ended', ended_by: 'left', updated_at: now() }))); return l.length; },
       /* 聊天室關閉：暫存在裡面的故事全部刪除。自己保存的副本在 story_records，不受影響 */
