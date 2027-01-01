@@ -37,7 +37,7 @@
 button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.wnote{text-align:center}
 /* 劇本匹配 */
 .tale .pmc{gap:8px;padding:14px 0}.tale .prec{padding:8px 0}.prec div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}.prec b{font-size:15px}
-.pmgot h3{margin:0}.pmgot{margin-bottom:12px}.pmgot+.prec+.pparts{margin-top:8px}.onerow{margin:0 -20px}.onerow .chips{flex-wrap:nowrap;overflow-x:auto;padding:0 20px;scrollbar-width:none}.onerow .chip{flex:none}.onerow>p{padding:0 20px}
+.pmgot h3{margin:12px 0 0}.pmgot{margin-bottom:12px}.pmgot+.prec+.pparts{margin-top:8px}.onerow{margin:0 -20px}.onerow .chips{flex-wrap:nowrap;overflow-x:auto;padding:0 20px;scrollbar-width:none}.onerow .chip{flex:none}.onerow>p{padding:0 20px}
 /* 房間：投票的比例條不能吃到選項文字的內距 */
 .vote .choice{padding:12px;margin-top:8px;border:1px solid rgba(255,255,255,.2);border-radius:4px}.vote .choice>span{padding-left:0}.vote .choice .bar{padding:0;position:absolute}.vote .choice.on{width:100%;margin-inline:0;padding-inline:12px;border-color:var(--paper)}
 .rdev summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.sstate li{padding:7px 0;font-size:15px}
