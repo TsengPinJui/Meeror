@@ -9,6 +9,7 @@
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make(require('./social.js'), require('./day.js')); else (root.MeerorEngine = root.MeerorEngine || {}).personaAi = make(root.MeerorEngine.social, root.MeerorEngine.day);
 })(typeof self !== 'undefined' ? self : this, function (R, DAY) {
+  const NO_BASIS = 'Persona 還沒有可以用的資料。先補充幾項，或把需要的項目設為 Twin 可用';
   const MAX = 40, NEW = 6, LEN = 60, DESC = 400, DAYS = 7, TRIES = 3, { ZONE, dayOf, shift } = DAY;
   const norm = t => String(t || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase(), len = t => Array.from(t).length;
   /* 不從聊天記下來的主題，和 Twin「不談的話題」用同一份定義 */
@@ -75,7 +76,7 @@
   async function composeIdeal(ai, { schema, ideal, persona, auth }) {
     if (R.stopped(auth)) throw R.bad('Twin 已暫停或撤銷授權，恢復後才能幫你填');
     const seen = R.twinView(persona, auth, []), src = seen.say.concat(seen.know);
-    if (!src.length) throw R.bad('Persona 還沒有可以用的資料。先補充幾項，或把需要的項目設為 Twin 可用');
+    if (!src.length) throw R.bad(NO_BASIS);
     const defs = schema.conditions.filter(d => !NEVER.includes(d.condition_id) && ['choice', 'multi', 'tags', 'shared'].includes(d.condition_type)), ready = (await ai.model.ready()).ready, l = ready ? await byModel(ai, defs, src) : byRules(defs, src);
     const items = l.map(x => { const d = defs.find(y => y.condition_id === x.id), c = ideal.conditions.find(y => y.condition_id === x.id), set = filled(d, c); return { ...x, label: d.label, had: set && c.by !== 'twin', same: set && JSON.stringify(many(d) ? c.selected_value.slice().sort() : c.selected_value || '') === JSON.stringify(many(d) ? x.value.slice().sort() : x.value) }; });
     return { ai: ready, items: items.filter(x => !x.same).map(({ same, ...x }) => x) };
@@ -84,5 +85,5 @@
   function applyIdeal(ideal, items) {
     return { ...ideal, conditions: ideal.conditions.map(c => { const x = items.find(i => i.id === c.condition_id); return !x ? c : { ...c, selected_value: x.value, by: 'twin', ...(c.preference_level === 'no_preference' ? { preference_level: 'nice_to_have', is_public: false } : {}) }; }) };
   }
-  return { MAX, DAYS, TRIES, ZONE, NEVER, dayOf, shift, pendingDays, ownWords, allowed, organize, composeIdeal, applyIdeal, filled };
+  return { NO_BASIS, MAX, DAYS, TRIES, ZONE, NEVER, dayOf, shift, pendingDays, ownWords, allowed, organize, composeIdeal, applyIdeal, filled };
 });

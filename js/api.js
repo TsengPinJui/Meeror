@@ -69,7 +69,7 @@
       get: () => req('GET', '/persona'),
       save: p => req('PUT', '/persona', p),
       generate: () => req('POST', '/persona/generate'),
-      importParse: text => req('POST', '/persona/import/parse', { text }),       // 原始文字解析後不保存
+      importParse: text => req('POST', '/persona/import/parse', { text }),       // 回傳一項一項的資料（js/engine/import.js 的 parse），原始文字不保存
       publicView: () => req('GET', '/persona/public-preview'),                    // 後端依權限過濾
       exportData: () => req('GET', '/persona/export'),
       organize: () => Promise.resolve({ status: 'server' }),                      // 每日整理由伺服器排程執行，畫面只讀結果（get 的 learned 與 digest）
@@ -90,6 +90,7 @@
     twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },   // name?: 自訂名稱，最多 12 字，只有本人看得到
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
     onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, tour?: done｜skipped, twin?: done｜skipped, hidden? }；沒有紀錄回傳 null
+    hints: { get: () => req('GET', '/hints'), mark: (id, event, spot) => req('POST', '/hints', { id, event, spot }), set: on => req('PUT', '/hints', { on }) },   // 小提示出現與關閉的紀錄，規則在 js/engine/hints.js。id：twin｜import；event：shown｜opened｜closed｜done，或不分種類的 quiet。三個都回傳紀錄
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue'),
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {

@@ -4,12 +4,13 @@
  * system 裡的方法給伺服器自己的其他模組用，沒有網址：
  *   openRoom 由配對成功時呼叫，玩完劇本加朋友時第三個參數傳 'story'；openFlower 由送花時呼叫；twinContext 與 twinPost 由產生 Twin 回覆的程式呼叫；purge 與 organizeAll 由排程呼叫。
  * ===================================================================== */
-const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js'), PA = require('../js/engine/persona-ai.js'), ST = require('../js/engine/stories.js'), MT = require('../js/engine/mates.js');
+const R = require('../js/engine/social.js'), { UserError } = require('../js/engine/service.js'), { ask } = require('../js/engine/llm.js'), PA = require('../js/engine/persona-ai.js'), IMP = require('../js/engine/import.js'), HINT = require('../js/engine/hints.js'), ST = require('../js/engine/stories.js'), MT = require('../js/engine/mates.js');
 const no = (m, s) => { throw new UserError(m, s); }, now = () => new Date().toISOString(), put = (t, row) => ({ put: t, row });
 
 const ROUTES = [
   ['GET', '/profile', 'profile'], ['PUT', '/profile/draft', 'saveDraft'], ['DELETE', '/profile/draft', 'dropDraft'], ['POST', '/profile/publish', 'publish'], ['POST', '/profile/compose', 'compose'], ['GET', '/users/:id/profile', 'cardOf'],
-  ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['DELETE', '/persona/learned/:id', 'forget'], ['GET', '/persona/public-preview', 'personaPublic'],
+  ['GET', '/persona', 'persona'], ['PUT', '/persona', 'savePersona'], ['DELETE', '/persona/learned/:id', 'forget'], ['GET', '/persona/public-preview', 'personaPublic'], ['POST', '/persona/import/parse', 'importParse'],
+  ['GET', '/hints', 'hints'], ['POST', '/hints', 'markHint'], ['PUT', '/hints', 'setHints'],
   ['GET', '/twin/settings', 'twin'], ['PUT', '/twin/settings', 'saveTwin'], ['GET', '/twin/log', 'twinLog'],
   ['GET', '/twin/memories', 'memories'], ['POST', '/twin/memories', 'addMemory'], ['DELETE', '/twin/memories/:id', 'removeMemory'], ['DELETE', '/twin/memory', 'clearMemory'],
   ['GET', '/chats', 'chats'], ['PUT', '/chats/twin-mode', 'modeAll'], ['GET', '/chats/:id/messages', 'messages'], ['POST', '/chats/:id/messages', 'send'], ['POST', '/chats/:id/read', 'read'], ['PUT', '/chats/:id/twin-mode', 'mode'], ['POST', '/chats/:id/leave', 'leave']
@@ -39,6 +40,12 @@ function create({ store, model, together = async () => 0, clock = Date.now, zone
     if (!R.MODES.includes(mode)) no('沒有這個模式'); const s = await seat(u, room); if (s.room.kind !== 'human') no('這個聊天室沒有 Twin 模式'); if (s.room.closing_at) no(R.CLOSING, 409); if (s.room.flower) no(R.FLOWER_TWIN, 409);
     const act = R.modeAction(s.me.mode, mode); await store.batch([put('chat_members', { ...s.me, mode })].concat(act ? [log(s, u, { mode, action: act })] : [])); return { mode };
   }
+  const today = () => PA.dayOf(clock(), zone), saveHints = async (u, state) => { await store.batch([put('user_hints', { id: u, state, updated_at: at() })]); return state; };
+  /* 沒有紀錄的人從註冊那天算起；已經和自己的 Twin 說過話的人不再提示 */
+  async function loadHints(u) {
+    const row = await store.get('user_hints', u), made = row ? null : store.users.since && store.users.since(u), s = HINT.clean(row ? row.state : HINT.fresh(made ? PA.dayOf(Date.parse(made), zone) : today()), today()); if (s.done.twin) return s;
+    for (const x of await store.find('chat_members', { user_id: u })) { const r = await store.get('chat_rooms', x.room_id); if (r && r.kind === 'twin-self' && (await store.find('chat_messages', { room_id: r.id })).some(m => m.sender_id === u && !m.by_twin)) return saveHints(u, HINT.mark(s, 'twin', 'done', '', today())); } return s;
+  }
   const api = {
     async profile(u) { const p = await loadProfile(u); const mine = await store.get('profile_drafts', u); return Object.assign(p, { draft: R.draftProfile(await loadPersona(u)), pending: mine ? mine.content : null }); },
     /* 卡片草稿另存一張表，profileOf 不讀它，所以別人和別人的 Twin 都拿不到。按公開才寫進 user_profiles */
@@ -60,6 +67,14 @@ function create({ store, model, together = async () => 0, clock = Date.now, zone
       return loadPersona(u);
     },
     async personaPublic(u) { const p = await loadPersona(u); return { fields: p.fields.filter(f => f.priv === 'public' && f.value).map(f => ({ label: f.label, value: f.value, unit: f.unit })), desc: p.descPriv === 'public' ? p.desc : '' }; },
+
+    /* 讀其他 AI 的回答，只回傳整理好的項目，原文不保存；要留下哪些由本人勾選後另外存 */
+    importParse: async (u, d) => IMP.parse(d && d.text),
+
+    /* 小提示的紀錄。出現、關閉、做過都記在帳號上，換裝置也一樣 */
+    hints: u => lock('hints:' + u, () => loadHints(u)),
+    markHint: (u, d) => lock('hints:' + u, async () => saveHints(u, HINT.mark(await loadHints(u), d.id, d.event, d.spot, today()))),
+    setHints: (u, d) => lock('hints:' + u, async () => saveHints(u, HINT.turn(await loadHints(u), !!d.on, today()))),
 
     /* 刪掉一則從聊天整理出來的內容 */
     async forget(u, id) { return lock('digest:' + u, async () => { const d = await store.get('persona_digests', u), l = d ? d.learned || [] : []; if (!l.some(x => x.id === id)) no('找不到這則內容', 404); await store.batch([put('persona_digests', { ...d, learned: l.filter(x => x.id !== id) })]); return loadPersona(u); }); },
