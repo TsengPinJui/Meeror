@@ -2,7 +2,7 @@
  * 鏡面效果：
  * 反光：滑動時一道柔光斜斜掃過卡片或封面，停下時光在外面，不留在臉和標題上。精選（js/picks.js）和劇本庫的大封面共用。
  * 漣漪：點劇本庫的大封面，手指按住時封面微微壓下，放開就彈回、短震一下，同時從手指的地方泛起漣漪，再打開劇本介紹。
- * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的雕花鏡子，背後是深藍星空和雲，鏡面映著發光的 logo，光沿著鏡框順時針繞，繞完一圈而且劇本載入好了，鏡中才現出場景、往裡面走進去；還沒載好就繼續繞。取代原本的拱門（js/motion.js 的 gate）。
+ * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的雕花鏡子，背後是深藍星空和雲。浮到定位時劇本已經載好，就直接往裡面走進去；還沒載好，鏡面才映出發光的 logo、光沿著鏡框順時針繞，一載好就現出場景走進去，不等它繞完。取代原本的拱門（js/motion.js 的 gate）。
  *   裝置不支援 WebGL，或圖片放在沒有開放 CORS 的網域時，同樣的演出只是沒有水波；圖片完全讀不到才用原本的拱門。
  * 打開保存的故事來讀是另一種演出：翻開書本（js/book.js）。
  * 減少動態效果時都不播。反光只移動位置；漣漪畫在一張畫布上，結束就釋放。
@@ -11,9 +11,9 @@ window.MEEROR_MIRROR = function (C) {
   const { M, H, $, calm } = C;
   /* OUT 光完全離開卡片的位置；RIPPLE 點封面的微波；LEAD 微波開始後多久打開介紹；PRESS 按下時縮到多小（和 css/picks.css 一致）；SHARP 畫布解析度上限 */
   const OUT = 43.4, RIPPLE = 1100, LEAD = 360, PRESS = .97, SHARP = 1.5, app = $('#app');
-  /* 進入鏡子的時間（毫秒）：RISE 封面開始浮到中間、UP 浮到定位、RUN 光圈開始繞、TURN 一圈多久、LAP 繞完第一圈、WALK 走進鏡子要多久。載得快時全程約 3.2 秒
-     HINT 繞完第一圈後再等多久才寫「正在準備故事」、LONG 總共等多久後可以先返回、SHOT 場景的圖最多等多久（沒有圖也能玩） */
-  const RISE = 260, UP = 900, RUN = 860, TURN = 1450, LAP = RUN + TURN, WALK = 900, HINT = 500, LONG = 10000, SHOT = 6000;
+  /* 進入鏡子的時間（毫秒）：RISE 封面開始浮到中間、UP 浮到定位、TURN 光圈繞一圈多久、WALK 走進鏡子要多久。已經載好時全程約 1.3 秒
+     HINT 從點下去起等多久才寫「正在準備故事」、LONG 總共等多久後可以先返回、SHOT 場景的圖最多等多久（沒有圖也能玩） */
+  const RISE = 120, UP = 620, TURN = 1450, WALK = 700, HINT = 2000, LONG = 10000, SHOT = 6000;
 
   /* ---------- 反光。p：離正中間幾張，-1 是左邊那張 ---------- */
   const at = p => `translateX(${((Math.abs(p) < .002 ? 1 : p > 0 ? 1 - 2 * p : -1 - 2 * p) * OUT).toFixed(2)}%)`;
@@ -104,13 +104,14 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
     box.append(fx.cv, rig); let big = 1; const open = k => (W / 2) ** 2 + Math.max(0, H0 / 2 - (glass.h - glass.w) / 2 * k) ** 2 < (glass.w / 2 * k) ** 2 && glass.h * k > H0 && glass.w * k > W; while (!open(big)) big += .05; big *= 1.06;      // 圓弧要大到蓋住畫面上面兩個角，鏡框才完全退到畫面外
     const note = box.querySelector('.mwait'), say = note.firstChild, back = note.lastChild, name = box.querySelector('.pname'), nw = Math.round(w * .38); Object.assign(name.style, { top: to.y + h + 24 + 'px', width: nw + 'px' }); note.style.top = to.y + h + 24 + nw * .78 + 18 + 'px';
     /* t 從點下去算起，k 從開始走進鏡子算起 */
+    let lit = 0;   // 到定位時還沒載好，logo 和光圈才從這時開始出現
     const draw = (t, k) => {
-      const u = inOut(part(t, RISE, UP)), v = part(k, 0, WALK), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), dip = (1 - PRESS) * Math.sin(Math.PI * part(t, 0, RISE)), f = { x: from.x + from.w * dip / 2, y: from.y + from.h * dip / 2, w: from.w * (1 - dip), h: from.h * (1 - dip) }, mix = n => f[n] + (glass[n] - f[n]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
+      const l = lit ? part(t, lit, lit + 240) : 0, u = inOut(part(t, RISE, UP)), v = part(k, 0, WALK), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), dip = (1 - PRESS) * Math.sin(Math.PI * part(t, 0, RISE)), f = { x: from.x + from.w * dip / 2, y: from.y + from.h * dip / 2, w: from.w * (1 - dip), h: from.h * (1 - dip) }, mix = n => f[n] + (glass[n] - f[n]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
       const b = v ? { x: cx - glass.w * s / 2, y: cy - glass.h * s / 2, w: glass.w * s, h: glass.h * s } : { x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h') };
       const m = { ...b }; if (v) { const l = Math.max(b.x, -2), tp = Math.max(b.y, -2), e = Math.min(b.x + b.w, W + 2), bt = Math.min(b.y + b.h, H0 + 2); Object.assign(b, { x: l, y: tp, w: e - l, h: bt - tp }); }      // 超出畫面後貼齊邊緣，停下時正好是整個場景
       fx.draw({ box: b, m, r: 8 * u * s, top: m.w / 2 * u, c: k ? [cx, cy] : c0, t: k ? part(k, 0, WALK + 420) : part(t, 0, 1200), z: 1 + .1 * Math.sin(Math.PI * v) });
-      veil.style.opacity = part(t, 60, 620); name.style.opacity = part(t, RUN - 190, RUN + 120) * (1 - part(k, 0, 260)); face.style.opacity = 1 - part(k, 40, 380); rig.style.opacity = part(t, RUN - 190, RUN + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, RUN - 190, RUN + 120)))).toFixed(4)})`;
-      if (k < 320) ha.draw(Math.max(0, t - RUN) / TURN, part(k, 0, 260));
+      veil.style.opacity = part(t, 60, 620); name.style.opacity = l * (1 - part(k, 0, 260)); face.style.opacity = l * (1 - part(k, 40, 380)); rig.style.opacity = part(t, UP - 190, UP + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, UP - 190, UP + 120)))).toFixed(4)})`;
+      if (k < 320) ha.draw(lit ? (t - lit) / TURN : 0, lit ? part(k, 0, 260) : 0);
     };
     draw(0, 0); app.append(box); H.play('gate');
     let go = null, job = null, walk = 0, tapped = false, over = false, end; const t0 = performance.now(), ended = new Promise(r => { end = ok => { if (over) return; over = true; r(ok); if (go) go(ok); }; });
@@ -119,10 +120,10 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
     box.addEventListener('pointerdown', e => { if (!e.target.closest('button')) tapped = true; }); back.onclick = () => { show.off = true; H.stop(); end(false); };
     const tick = () => {
       if (over || !box.isConnected) return; const now = performance.now(), t = now - t0;
-      if (go && tapped) { H.stop(); draw(Math.max(t, LAP), WALK); return end(true); }
-      if (go && !walk && t >= LAP) { walk = now; H.play('walk'); }
+      if (go && tapped) { H.stop(); draw(Math.max(t, UP), WALK); return end(true); }
+      if (go && !walk && t >= UP) { walk = now; H.play('walk'); } else if (!go && !lit && t >= UP) { lit = t; H.play('lap'); }
       const k = walk ? now - walk : 0; draw(t, Math.min(k || (walk ? 1 : 0), WALK)); if (k >= WALK) return end(true);
-      const long = !go && t > LONG, text = go ? '' : long ? '載入比較久，可以再等一下' : tapped || t > LAP + HINT ? '正在準備故事' : ''; if (say.textContent !== text) say.textContent = text; if (back.hidden === long) back.hidden = !long;
+      const long = !go && t > LONG, text = go ? '' : long ? '載入比較久，可以再等一下' : tapped || t > HINT ? '正在準備故事' : ''; if (say.textContent !== text) say.textContent = text; if (back.hidden === long) back.hidden = !long;
       requestAnimationFrame(tick);
     };
     try { job = Promise.resolve(enter(show)); job.catch(() => {}).then(() => end(false)); requestAnimationFrame(tick); await ended; if (!show.off) await job; }
