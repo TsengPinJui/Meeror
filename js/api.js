@@ -11,6 +11,7 @@
  *                          { type:'invite', invite_id, status, room_id }
  *   friends              → { type:'accepted'|'received', user_id, name }               （被略過時不推播）
  *   lobby:<roomId>       → { type:'joined'|'confirmed'|'start', room }          （等待畫面）
+ *   broadcasts           → { type:'change' }｜{ type:'joined', room_id, name, title }   （招募廣播有變動；joined 只推給房主）
  *   room:<roomId>        → { type:'vote', vote }                                （發起、票數、結束）
  *                          { type:'comment', channel, from, by, text }
  *                          { type:'player-left', seat, name, role }
@@ -127,8 +128,13 @@
       invite: (id, userId) => req('POST', '/rooms/' + id + '/invites', { userId }),                           // 只有房主；伺服器檢查雙方體驗授權
       inviteByChat: (scriptId, chatId, visibility) => req('POST', '/rooms/chat-invites', { scriptId, chatId, visibility }),
       respondInvite: (inviteId, ok) => req('POST', '/room-invites/' + encodeURIComponent(inviteId), { accept: ok }),
-      join: id => req('POST', '/rooms/' + id + '/join'),                                                      // 滿 2 人後拒絕
-      confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 雙方都確認才開始
+      /* 招募廣播：{ roomId } 用現有的房間，{ scriptId } 先建立私人房間。伺服器限制每人同時一則、到期與滿員自動結束，並排除互相封鎖的人 */
+      broadcast: d => req('POST', '/broadcasts', d),                                                          // 只有房主。回傳房間摘要，cast 為 { ends_at }
+      stopBroadcast: roomId => req('DELETE', '/broadcasts/' + encodeURIComponent(roomId)),
+      broadcasts: () => req('GET', '/broadcasts'),                                                            // [{ id, kind: open｜mine｜ready, room_id, host, mate, script, role, visibility, ends_at }]
+      join: id => req('POST', '/rooms/' + id + '/join'),                                                      // 滿 2 人後拒絕。私人房間只有在招募廣播期間才能直接加入
+      setVisibility: (id, visibility) => req('PUT', '/rooms/' + id + '/visibility', { visibility }),             // 開始前由房主切換：public｜private
+      confirm: (id, on, twin) => req('PUT', '/rooms/' + id + '/confirm', { on, twin: !!twin }),                                    // 人在等待畫面時為 true，離開時為 false；連線中斷時伺服器也要改回 false。兩人都是 true 才開始
       quit: id => req('POST', '/rooms/' + id + '/quit'),
       enter: (id, as) => req('POST', '/rooms/' + id + '/enter', { as }),                                       // as：player｜spectator；私人房間拒絕觀戰
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事

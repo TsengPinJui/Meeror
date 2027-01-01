@@ -1,0 +1,14 @@
+/* 招募廣播：首頁、劇本庫、聊天列表頂端的跑馬燈。內容見 js/cast.js */
+#cast{--cbg:var(--soft);--cfg:#1f3f78;--cic:var(--blue);position:relative;z-index:2;flex:none;display:flex;align-items:center;padding-top:env(safe-area-inset-top);background:var(--cbg);color:var(--cfg);font-size:14px}
+#cast[hidden]{display:none}#cast:not([hidden])+#view{padding-top:0}
+.tale #cast{--cbg:var(--dsurf2);--cfg:var(--paper);--cic:var(--paper)}
+.chorn{flex:none;display:grid;place-items:center;width:42px;height:36px;padding-left:8px;color:var(--cic)}
+.crun{flex:1;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#0000,#000 14px,#000 calc(100% - 14px),#0000);mask-image:linear-gradient(90deg,#0000,#000 14px,#000 calc(100% - 14px),#0000)}
+.ctrk{display:flex;width:max-content;min-width:200%;animation:castrun 20s linear infinite}.cgrp{display:flex;flex:1 0 auto;min-width:50%}
+.crun:active .ctrk,.crun:hover .ctrk,.crun:focus-within .ctrk{animation-play-state:paused}
+.crun.still{overflow-x:auto;scrollbar-width:none}.still .ctrk{min-width:0;animation:none}
+.citm{flex:none;height:36px;padding:0 30px 0 12px;white-space:nowrap}.citm.ready span{text-decoration:underline;text-underline-offset:3px}.citm:focus-visible{outline-offset:-3px}
+.cx{flex:none;display:grid;place-items:center;width:44px;height:36px;opacity:.75}.cx svg{width:16px;height:16px}
+@keyframes castrun{to{transform:translateX(-50%)}}
+.caste{margin:10px 0}.caste>i{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(128,150,200,.16)}
+.castw{margin:12px 0}.castw .mute{display:block}.castn{margin:12px 0}

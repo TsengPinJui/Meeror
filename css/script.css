@@ -70,5 +70,12 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 .frrow{display:flex;align-items:center;gap:12px;margin-bottom:16px}.frrow .av{flex:none}.frrow .grow{min-width:0}.frrow .grow b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frrow .grow .small{display:block;margin-top:2px}.frrow .btn,.feed .btn{flex:none}
 .frface{flex:none;padding:0;border-radius:50%;line-height:0;transition:transform .15s}.frface:active{transform:scale(.94)}.frrow .frface{box-shadow:0 0 0 2px rgba(255,255,255,.34)}.frrow .btn[disabled]{opacity:.72}
 .tale .sum .rcard+.rcard{margin-top:0;border-top:0}
+/* 等待畫面的邀請名單；結算頁收合的回顧與補充評價 */
+.wask .pmh{margin:10px 0 2px}.wask .srow .ract{font-size:14px;color:var(--ink2)}.tale .swrow{border-top:1px solid var(--dline)}
+.sumfold{margin-top:22px;border-top:1px solid var(--dline)}.tale .sumfold .enode{border-width:0 0 1px;border-radius:0;padding:0;background:none}.sumfold summary small{margin-left:8px;font-weight:400;color:var(--ink2)}.sumfold summary svg{margin-left:auto}.sumfold .talkq li:first-child{border-top:0}.sumfold .talkq li:last-child{border-bottom:0}
+.ratemore summary{display:flex;align-items:center;min-height:44px;cursor:pointer;list-style:none;color:var(--ink2);font-size:15px}.ratemore summary::-webkit-details-marker{display:none}.ratemore summary svg{width:18px;height:18px;margin-left:6px}.ratemore[open] summary svg{transform:rotate(180deg)}
 /* 房間的自訂行動與等待 AI 寫下一輪（js/play.js） */
 .room .rown{margin:14px 22px 16px}.room .rset{margin:18px 22px 0}.room .stthink{font-family:var(--serif);font-size:calc(17px*var(--rs,1));color:#dfe0e4;text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 14px rgba(0,0,0,.55)}.beating .rown{pointer-events:none}
+.tale .wask.enode{border-width:1px 0 0;border-radius:0;padding:0;background:none}.sum .skbox{padding:0;border:0;background:none}
+.onerow+.swrow{margin-top:12px}
+.sum .rcard+.sumfold{margin-top:0;border-top:0}
