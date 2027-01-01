@@ -4,14 +4,24 @@
  * 別人的資料一律來自後端過濾後的 publicProfile，畫面不自行決定能不能看。
  * ===================================================================== */
 window.MEEROR_PROFILE = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, F, I, CH, $, esc, ic, av, subTop, toast, failToast, render, renderSheet, go, openChat } = C, R = window.MeerorEngine.social, L = R.LIMIT;
+  const { img, coverUrl, API, S, V, VIEWS, SHEETS, A, F, I, CH, $, esc, ic, av, subTop, toast, failToast, render, renderSheet, go, openChat } = C, R = window.MeerorEngine.social, LIB = window.MeerorEngine.library, L = R.LIMIT;
   const words = t => [...new Set(String(t || '').split(/[、,，;；\n]/).map(x => x.trim()).filter(Boolean))];
   /* 頭像：插畫或自己上傳的照片。照片只接受後端檢查過的 data: 圖片 */
   const face = (a, name, size) => a && a.kind === 'photo' ? `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(a.photo)}" alt="${esc(name || '')}的頭像"></div>` : av(name || '', (a || {}).hue, size);
   const chips = l => `<div class="ptags">${l.map(t => `<span>#${esc(t)}</span>`).join('')}</div>`;
   const basicsOf = p => p.basics.length ? `<dl class="pfields">${R.shownBasics(p.basics).map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
+  /* 推薦的劇本：先寫出最多兩個名稱（第二個放不下就不顯示），按右邊的書本往下展開，看到全部的封面與名稱。
+     名稱與封面讀目前公開的劇本庫，已經下架的不列出來。own 是自己的卡片編輯，封面不能點 */
+  const open = id => S.scripts.find(s => s.id === id), recsOf = p => LIB.cleanRecs(p.recs).map(open).filter(Boolean);
+  function recs(p, own) {
+    const l = recsOf(p), id = String(p.id || ''), on = V.recOpen === id; if (!l.length) return '';
+    return `<div class="precs${on ? ' on' : ''}"><h4>推薦的劇本</h4><div class="prow"><p class="prn">${l.slice(0, LIB.RECS.names).map(s => `<span>《${esc(s.title)}》</span>`).join('')}</p><button type="button" class="prb" data-a="recOpen" data-v="${esc(id)}" aria-expanded="${on}" aria-label="推薦的劇本，共 ${l.length} 部，看封面與名稱">${ic('book')}<span>${l.length}</span></button></div>
+      <div class="prg" ${on ? '' : 'hidden'}>${l.map(s => { const t = `<span class="im">${img(coverUrl(s), '')}</span><b>${esc(s.title)}</b>`; return own ? `<div class="prc">${t}</div>` : `<button type="button" class="prc" data-a="openScript" data-v="${esc(s.id)}">${t}</button>`; }).join('')}</div></div>`;
+  }
+  /* 只改這一段，不重畫整張卡片，所以滑動到一半的位置不會跳掉 */
+  A.recOpen = (id, el) => { const b = el.closest('.precs'), on = !b.classList.contains('on'); V.recOpen = on ? id : ''; b.classList.toggle('on', on); b.querySelector('.prg').hidden = !on; el.setAttribute('aria-expanded', on); if (on) b.querySelector('.prg').scrollIntoView({ block: 'nearest', behavior: C.calm() ? 'auto' : 'smooth' }); };
   /* 簡介的主要內容，配對推薦、聊天對象與候選名單共用 */
-  const body = (p, { bio = true, interests = true, recent = true } = {}) => `${bio ? `<p class="pbio">${esc(p.bio || '還沒有填寫簡介')}</p>` : ''}${recent ? now(p) : ''}${basicsOf(p)}${interests && p.interests.length ? `<h3>興趣</h3>${chips(p.interests)}` : ''}${(p.genres || []).length ? `<h3>喜歡的劇本類型</h3>${chips(p.genres)}` : ''}${p.tags.length ? `<h3>個人標籤</h3>${chips(p.tags)}` : ''}${p.extras.map(x => `<h3>${esc(x.label)}</h3><p>${esc(x.value)}</p>`).join('')}`;
+  const body = (p, { bio = true, interests = true, recent = true } = {}) => `${bio ? `<p class="pbio">${esc(p.bio || '還沒有填寫簡介')}</p>` : ''}${recent ? now(p) : ''}${basicsOf(p)}${interests && p.interests.length ? `<h3>興趣</h3>${chips(p.interests)}` : ''}${(p.genres || []).length ? `<h3>喜歡的劇本類型</h3>${chips(p.genres)}` : ''}${recs(p)}${p.tags.length ? `<h3>個人標籤</h3>${chips(p.tags)}` : ''}${p.extras.map(x => `<h3>${esc(x.label)}</h3><p>${esc(x.value)}</p>`).join('')}`;
   /* 眼睛看向右邊的微笑表情 */
   const LOOK = '<svg class="look" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#ffd35c"/><ellipse cx="9.6" cy="9.6" rx="2.6" ry="3" fill="#fff"/><ellipse cx="16.4" cy="9.6" rx="2.6" ry="3" fill="#fff"/><circle cx="10.9" cy="9.8" r="1.35" fill="#33260a"/><circle cx="17.7" cy="9.8" r="1.35" fill="#33260a"/><path d="M8.6 15.2c1.3 1.7 2.9 2.4 4.6 2.3 1.6-.1 3-.8 4-2.2" fill="none" stroke="#33260a" stroke-width="1.6" stroke-linecap="round"/></svg>';
   /* 最近與破冰話題：沒填的不顯示 */
@@ -33,7 +43,7 @@ window.MEEROR_PROFILE = function (C) {
    * 畫面照配對頁的樣子，點哪一塊就在原地改。修改自動暫存成草稿，按「公開」別人才看得到。
    * V.pc：{ d 表單內容, base 已公開的內容, open 正在編輯的區塊, st 暫存狀態, undo 魔法棒生成前的內容, busy } */
   const copy = o => JSON.parse(JSON.stringify(o)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const form = p => ({ nickname: p.nickname || '', avatar: copy(p.avatar), photos: copy(R.photosOf(p)), ideal: copy(p.ideal || []), bio: p.bio || '', recent: p.recent || '', topics: (p.topics || []).join('\n'), basics: Object.fromEntries(R.PROFILE_BASICS.map(b => [b.id, { value: '', show: false, ...(p.basics || {})[b.id] }])), interests: (p.interests || []).join('、'), genres: copy(p.genres || []), genresFrom: p.genresFrom || '', tags: (p.tags || []).join('、'), extras: copy(p.extras || []), autoBio: p.autoBio !== false });
+  const form = p => ({ nickname: p.nickname || '', avatar: copy(p.avatar), photos: copy(R.photosOf(p)), ideal: copy(p.ideal || []), bio: p.bio || '', recent: p.recent || '', topics: (p.topics || []).join('\n'), basics: Object.fromEntries(R.PROFILE_BASICS.map(b => [b.id, { value: '', show: false, ...(p.basics || {})[b.id] }])), interests: (p.interests || []).join('、'), genres: copy(p.genres || []), genresFrom: p.genresFrom || '', recs: LIB.cleanRecs(p.recs), tags: (p.tags || []).join('、'), extras: copy(p.extras || []), autoBio: p.autoBio !== false });
   const out = f => ({ ...f, avatar: f.photos[0] || (f.avatar && f.avatar.kind === 'art' ? f.avatar : null), topics: f.topics.split('\n'), interests: words(f.interests), tags: words(f.tags) }), tidy = f => R.cleanProfile(out(f), true);
   /* 目前公開的內容。還沒公開過的人，別人看到的是依公開 Persona 欄位整理的資料，從那裡開始改 */
   const live = () => { const p = S.profile, d = R.draftProfile(S.persona); return form(p.own ? p : { ...p, basics: d.basics, interests: d.interests }); };
@@ -59,8 +69,8 @@ window.MEEROR_PROFILE = function (C) {
     recent: ['最近', () => `<h3 class="pnow">${LOOK}最近</h3>${empty('點這裡寫最近的事。沒寫就不會顯示')}`, () => area('recent', LOOK + '最近', L.recent, '最近在忙什麼、迷上什麼', USE + '。留空就不顯示')],
     basics: ['基本資訊', () => `<h3>基本資訊</h3>${empty('點這裡選擇要公開的項目')}`, d => `<b>基本資訊</b>${R.PROFILE_BASICS.map(b => { const x = d.basics[b.id]; return `<div class="pfb"><label class="f" for="ce-${b.id}">${b.label}${b.unit ? `（${b.unit}）` : ''}</label><div class="row">${b.options ? `<select class="inp grow" id="ce-${b.id}" data-c="ceBasic" data-v="${b.id}" aria-describedby="ce-${b.id}-u"><option value="">未填寫</option>${b.options.map(o => `<option ${o === x.value ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input class="inp grow" id="ce-${b.id}" maxlength="${b.max || 3}" ${b.whole ? 'inputmode="numeric"' : ''} value="${esc(x.value)}" data-i="ceBasic" data-v="${b.id}" aria-describedby="ce-${b.id}-u">`}${swBtn(x.show, '顯示' + b.label, 'ceShow', b.id)}</div>${use((b.hint || '') + (x.value ? shows(x.show) : '還沒填寫，不會顯示'), `ce-${b.id}-u`)}</div>`; }).join('')}`],
     interests: ['興趣', () => `<h3>興趣</h3>${empty('點這裡填興趣')}`, d => `<label class="f" for="ce-interests">興趣（用頓號分開，最多 ${L.interests} 個）</label><input class="inp" id="ce-interests" value="${esc(d.interests)}" data-i="ce" data-v="interests" aria-describedby="ce-int-u">${use(USE, 'ce-int-u')}`],
-    genres: ['喜歡的劇本類型', () => `<h3>喜歡的劇本類型</h3>${empty('點這裡選類型。沒選就不會顯示')}`, d => { const l = liked().filter(x => !d.genres.includes(x)); return `<b id="ce-genres-l">喜歡的劇本類型</b><div class="chips cgen" role="group" aria-labelledby="ce-genres-l">${R.GENRES.map(x => { const on = d.genres.includes(x); return `<button type="button" class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-a="ceGenre" data-v="${x}">${x}</button>`; }).join('')}</div>${fromNote(d)}${use(USE + '。沒選就不顯示，也不影響相容度')}
-        ${l.length ? `<button type="button" class="btn line sm block" data-a="ceGenreLiked">帶入我的故事喜好：${l.join('、')}</button>` : ''}`; }],
+    genres: ['喜歡的劇本類型', () => `<h3>喜歡的劇本類型</h3>${empty('點這裡選類型和推薦的劇本。沒選就不會顯示')}`, d => { const l = liked().filter(x => !d.genres.includes(x)); return `<b id="ce-genres-l">喜歡的劇本類型</b><div class="chips cgen" role="group" aria-labelledby="ce-genres-l">${R.GENRES.map(x => { const on = d.genres.includes(x); return `<button type="button" class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-a="ceGenre" data-v="${x}">${x}</button>`; }).join('')}</div>${fromNote(d)}${use(USE + '。沒選就不顯示，也不影響相容度')}
+        ${l.length ? `<button type="button" class="btn line sm block" data-a="ceGenreLiked">帶入我的故事喜好：${l.join('、')}</button>` : ''}${recEdit(d)}`; }],
     bio: ['個人簡介', () => `<h3>個人簡介</h3>${empty('點這裡介紹自己')}`, d => `${area('bio', '個人簡介', L.bio, '用自己的話介紹自己', USE)}
         <div class="row between cauto"><span><b>沒寫時顯示系統草稿</b><br><span class="use">只用你公開的資料整理，適用簡介和破冰話題</span></span>${swBtn(d.autoBio, '沒寫時顯示系統草稿', 'ceAuto')}</div>`],
     topics: ['破冰話題', () => `<h3 class="pnow">破冰話題<small>我喜歡聊什麼</small></h3>${empty('點這裡寫喜歡聊的事。沒寫就不會顯示')}`, () => area('topics', '破冰話題（我喜歡聊什麼）', 0, `一行一個，最多 ${L.topics} 個，每個 ${L.topic} 字以內`, USE + '。配對成功後，對方可以點來開場')],
@@ -71,6 +81,8 @@ window.MEEROR_PROFILE = function (C) {
         ${l.map(x => { const on = d.ideal.some(y => y.id === x.id); return `<div class="pfb row between"><span class="grow"><b>${esc(x.label)}</b><small class="cid">${x.level === 'must' ? '必要' : '加分'}　${esc(x.value)}</small>${use(on ? USE : '不公開，只用來配對')}</span>${swBtn(on, '公開' + x.label, 'ceIdeal', x.id)}</div>`; }).join('') || empty('你還沒有設定理想型')}
         <button type="button" class="btn line sm block" data-a="toIdeal">前往理想型設定</button>`; }]
   };
+  /* 推薦的劇本：自己挑，最多 5 部。選過但現在沒有公開的留在清單裡，只有本人看得到，可以移除 */
+  const recEdit = d => `<b class="recl">推薦的劇本（${d.recs.length}/${LIB.RECS.max}）</b>${d.recs.map(id => { const s = open(id), t = s ? s.title : (C.scriptById(id).title || '這部劇本'); return `<div class="recw"><span class="th">${img(coverUrl(s || C.scriptById(id)), '')}</span><span class="grow"><b>${esc(t)}</b>${s ? '' : '<small>目前沒有公開，別人看不到</small>'}</span><button type="button" class="ibtn" data-a="ceRecDel" data-v="${esc(id)}" aria-label="不再推薦《${esc(t)}》">${ic('close')}</button></div>`; }).join('')}${use(USE + '。卡片上先顯示 2 個名稱，其他的點書本展開')}<button type="button" class="btn line sm block" data-a="ceRecs">${ic('book')}${d.recs.length ? '調整推薦的劇本' : '選擇推薦的劇本'}</button>`;
   /* 類型是怎麼推算的，只在自己的編輯頁顯示 */
   const fromNote = d => d.genresFrom ? use((d.genresFrom === 'act' ? '依你在劇本庫的瀏覽、收藏與遊玩紀錄推算' : '劇本庫的紀錄還不夠，依你公開的 Persona 資料推算') + '。這行只有你看得到') : '';
   /* 選過的故事喜好對應到的類型。只給本人參考，按了才放進草稿 */
@@ -174,6 +186,15 @@ window.MEEROR_PROFILE = function (C) {
   const setGenres = f => { V.pc.d.genres = R.GENRES.filter(f); V.pc.d.genresFrom = ''; touch(); render(); };
   A.ceGenre = v => { const l = V.pc.d.genres; setGenres(x => x === v ? !l.includes(x) : l.includes(x)); const b = $(`[data-a=ceGenre][data-v="${v}"]`); if (b) b.focus({ preventScroll: true }); };
   A.ceGenreLiked = () => { const l = V.pc.d.genres.concat(liked()); setGenres(x => l.includes(x)); };
+  /* 挑選推薦的劇本。清單是公開劇本庫；打字與勾選只更新清單，輸入框不會失去焦點 */
+  const recList = s => { const on = V.pc.d.recs, full = on.length >= LIB.RECS.max, q = s.q.trim(), l = S.scripts.filter(x => !q || (x.title + x.genres.join('')).includes(q));
+    return `<p class="use" role="status">已選 ${on.length} 部，最多 ${LIB.RECS.max} 部${full ? '。想換的話，先取消一部' : ''}</p>${l.length ? `<div class="prg pick">${l.map(x => { const k = on.includes(x.id); return `<button type="button" class="prc${k ? ' on' : ''}" aria-pressed="${k}" data-a="ceRec" data-v="${esc(x.id)}" ${full && !k ? 'disabled' : ''}><span class="im">${img(coverUrl(x), '')}${k ? `<i>${ic('tick')}</i>` : ''}</span><b>${esc(x.title)}</b></button>`; }).join('')}</div>` : '<p class="empty">找不到符合的劇本</p>'}`; };
+  SHEETS.ceRecs = s => `<h3>推薦的劇本</h3><div class="rsearch">${ic('search')}<input class="inp" type="search" enterkeyhint="search" maxlength="20" value="${esc(s.q)}" placeholder="劇本名稱或類型" aria-label="搜尋劇本" data-i="ceRecQ"></div><div id="ce-recs">${recList(s)}</div><div class="recdone"><button class="btn block" data-a="closeSheet">完成</button></div>`;
+  const paintRecs = () => { const e = $('#ce-recs'); if (e) e.innerHTML = recList(V.sheet); };
+  I.ceRecQ = el => { V.sheet.q = el.value; paintRecs(); };
+  A.ceRecs = () => { V.sheet = { k: 'ceRecs', q: '' }; renderSheet(); };
+  A.ceRec = id => { const r = LIB.toggleRec(V.pc.d.recs, id); if (r.full) return toast(`最多推薦 ${LIB.RECS.max} 部，先取消一部再選`); V.pc.d.recs = r.list; touch(); render(); paintRecs(); const b = $(`#ce-recs [data-v="${id}"]`); if (b) b.focus({ preventScroll: true }); };
+  A.ceRecDel = id => { V.pc.d.recs = V.pc.d.recs.filter(x => x !== id); touch(); render(); const b = $('[data-a=ceRecs]'); if (b) b.focus({ preventScroll: true }); };
   A.ceIdeal = id => { const d = V.pc.d, has = d.ideal.some(x => x.id === id), l = C.idealList(); d.ideal = l.filter(x => x.id === id ? !has : d.ideal.some(y => y.id === x.id)); touch(); render(); };
   A.ceIdealSync = () => { const d = V.pc.d; d.ideal = C.idealList().filter(x => d.ideal.some(y => y.id === x.id)); touch(); render(); };
 
@@ -196,5 +217,5 @@ window.MEEROR_PROFILE = function (C) {
   A.ceUndo = () => { V.pc.d = V.pc.undo; V.pc.undo = null; V.pc.open = ''; touch(); render(); toast('已復原'); };
   addEventListener('beforeunload', e => { if (waiting) { flush(); e.preventDefault(); e.returnValue = ''; } });
 
-  return { face, now, body, full, chips, refresh, idealOld, view, enter };
+  return { recs, face, now, body, full, chips, refresh, idealOld, view, enter };
 };

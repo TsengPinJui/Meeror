@@ -43,6 +43,7 @@ js/engine/day.js       換日：全 app 唯一判斷「今天」的地方，時�
 js/engine/persona-ai.js Persona 每日整理與理想型魔法棒的規則，瀏覽器與伺服器共用
 js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與紀錄的共用規則，瀏覽器與伺服器共用
 js/stories.js          我的故事、閱讀頁、故事分享、聊天室的暫存故事與關閉倒數；樣式在 css/stories.css
+js/engine/library.js  劇本庫「優先顯示」的排序，以及個人卡片推薦劇本的上限；瀏覽器與伺服器共用
 js/engine/stories.js   故事紀錄的規則：全文、分享時遮蔽、下載文字、72 小時期限，瀏覽器與伺服器共用
 js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器共用
   schema.js           劇本 8 個模組與其他資料表的唯一定義：欄位、選項、檢查規則
@@ -102,7 +103,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | match.deck / nextDeck / undo | GET、POST /match/deck、POST /match/deck/undo | 一組最多 10 位：`{ cards, done: [{ user, action, flower, status }], more, passed }`，`more` 是這一組以外還有幾位。nextDeck 換一組，多回傳 `{ changed, left }`。undo 撤銷這一組的上一個動作，配對成功的要拒絕。從推薦頁送出的 act 帶 `{ from: 'deck' }` |
 | match.daily / explore | GET /match/daily?day=、GET /match/explore | 精選對象，首頁與配對頁共用，最多 3 位：`{ day, none, items: [{ user, status: none｜liked｜matched }] }`，`none` 表示沒有人選。`day` 是今天的日期，後端要用 `js/engine/day.js` 核對，不能只相信畫面送來的值。explore 回傳目前可以出現的人，依相容度排序 |
 | match.likedMe | GET /match/liked-me | `[{ user, status: pending｜matched, kind: like｜flower, at }]`，`user` 與推薦結果同格式 |
-| scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }` |
+| scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }`。「優先顯示」另外需要 `published_at`（第一次公開的時間，下架後重新公開不變）與 `popular: { plays, favs }`（近 30 天開始玩的人數、目前收藏的人數） |
 | scripts 的 `rounds` | 同上 | `{ finished, avg_rounds }`，平均體驗輪數，只計算玩到結束的紀錄；沒有紀錄時為 null。劇本沒有總輪數，任何介面都不要回傳總數 |
 | scripts.update / publish / delist / removeDraft | PATCH /scripts/:id、/publish、/delist、DELETE | 編輯、授權與發布。**授權繼承必須由後端檢查** |
 | scripts.adopt | POST /scripts/adopt | AI 劇本正式生成後放進「我的創作」。只存劇本庫需要的資料（`engine: 'ai'`），設定與故事由 studio 保存。授權不能比上游寬 |
@@ -260,6 +261,8 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 劇本匹配與劇本房間：去背，大線條符號加小文字，左匹配右房間，整塊都能按。
 - 劇本標籤：每部劇本在標題下面用一行淡字標出人數與類型。人數是單色圖示（單人一個人形、雙人兩個人形，篩選面板的人數選項也有同樣的圖示），類型的用字和篩選面板一樣；大封面、小封面、詳情頁相同（`js/app.js` 的 `sTags`）。為了沉浸，不用底色或外框、不壓在圖上，遊玩時不顯示。
 - 劇本庫篩選：漏斗圖示的面板有人數（不限、雙人、單人）、玩過沒（不限、沒玩過、有玩過）、類型，可以同時套用。人數和分頁是同一件事：選雙人就切到「雙人共遊」，不限就是「為你推薦」，所以兩邊不會矛盾；在收藏裡選人數則留在收藏。切換分頁會保留另外兩項。「有玩過」包含還沒玩完的劇本。
+- 優先顯示（使用者 2027-01-01 確認）：篩選面板最上面可以選熱門、最新、評分，只換順序，不會藏起任何劇本，能和人數、玩過沒、類型、搜尋、收藏一起用。沒選就照原本的推薦順序（「有玩過」是最近玩的在前），再點一次取消。規則在 `js/engine/library.js`：最新看第一次公開的時間；評分看畫面上的平均星數，同分時評價多的在前，還沒有評價的排在最後；熱門是近 30 天開始玩的人數 ×3 加上收藏人數 ×2（比重與天數暫定）。下方「依你的興趣推薦」與「依關係階段」不受影響。人數是示範資料，`server/` 還沒有劇本庫，正式版由後端統計。
+- 推薦的劇本（`recs`，使用者 2027-01-01 確認）：放在個人卡片「喜歡的劇本類型」下面，本人從公開劇本庫挑，最多 5 部。卡片上先寫最多 2 個名稱，第二個放不下就不顯示；右邊的書本按鍵附總數，點了往下展開全部的封面與名稱，再點封面看劇本介紹。只存劇本編號，改名、換封面會跟著變，下架後別人就看不到，本人在編輯時可以移除。和其他欄位一樣先存成草稿，按「公開」別人才看得到；不影響相容度，魔法棒也不會改。
 - 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
 - 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 15 步，其中一步要使用者親自打開「卡片編輯」。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 群組聊天暫緩：`js/config.js` 的 `GROUP_CHAT` 為 false 時，介面不顯示群組分頁與群組聊天室，程式與示範資料保留。
