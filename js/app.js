@@ -1258,7 +1258,6 @@ const SHEETS = {
       ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的劇本類型。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div>` + feelRows() + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
       ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
       ${setGroup('隱私與安全', setRow('shield', '封鎖、檢舉與安全', 'sheet', 'safety') + setRow('import', '匯出我的人格資料', 'exportData'))}
-      ${V.sceneAdmin ? setGroup('管理', setRow('photo', '背景素材庫', 'sceneAdmin', '', API.isMock ? '所有劇本共用的背景圖。示範模式只存在這台裝置' : '所有劇本共用的背景圖')) : ''}
       ${setGroup('刪除資料', setRow('chip', '刪除 AI 記憶', 'sheet', 'delMem') + setRow('minus', '刪除我的所有資料', 'sheet', 'delAll', '', 'warn'))}
       <button class="btn line block" style="margin-top:20px" data-a="logout">登出</button>${ACCT.entry()}`; },
   exportData: s => `<h3>匯出人格資料</h3><p class="note">包含個人簡介、Persona、理想型、Twin 設定與紀錄，以及你送出的聊天訊息。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>${s.back ? `<button class="btn line block" style="margin-top:12px" data-a="sheet" data-v="${s.back}">返回</button>` : ''}`,
@@ -2092,8 +2091,6 @@ const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
-/* ---------- 背景素材後台（js/scene-admin.js）。只有示範模式或登入過的管理者看得到入口 ---------- */
-const SCENE_ADMIN = window.MEEROR_SCENE_ADMIN(PC); A.sceneAdmin = () => { V.sheet = null; renderSheet(); SCENE_ADMIN.open(); }; SCENE_ADMIN.allowed().then(ok => { V.sceneAdmin = ok; });
 /* ---------- 我的故事、聊天室的暫存故事與分享（js/stories.js） ---------- */
 PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */

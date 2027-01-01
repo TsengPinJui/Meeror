@@ -54,7 +54,7 @@ server/               可以獨立執行的伺服器（Node 內建 SQLite、模�
 test/                 引擎與伺服器的測試
 js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
 js/scene-view.js      劇本背景的亮度、色調、霧氣與模糊
-js/scene-admin.js     背景素材後台，樣式在 css/scenes.css
+admin/                背景素材後台，只給管理者用的獨立頁面，App 不載入。公開的網站不要放這個資料夾，由伺服器在 /admin/ 提供
 js/cast.js            招募廣播：發送，以及首頁、劇本庫、聊天列表頂端的跑馬燈；樣式在 css/cast.css
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
   data.js             假人物、假劇本、場景素材清單、聊天紀錄
@@ -118,7 +118,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.viewed | POST /me/script-views | 打開劇本介紹時記一筆，內容 `{ script_id }`，只用於本人的推算 |
 | scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件 |
 | scenes.resolve | POST /scenes/resolve | 傳場景需求，回傳背景與 `scene_asset_id`、`asset_uri`、`aspect_ratio`、`match_score` |
-| sceneAdmin.* | /admin/scenes/… | 背景素材後台，完整路徑見 `js/engine/scenes.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb` |
+| （後台專用，App 不呼叫） | /admin/scenes/… | 背景素材後台，完整路徑見 `admin/engine.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb` |
 | rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入，雙方都確認才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
 | rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。私人房間必須拒絕觀戰 |
@@ -167,7 +167,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ALLOW_ORIGIN=https://你的網站 npm start
 ```
 
-其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。背景素材庫：`SCENE_ADMIN_CODE`（後台管理代碼，沒設定就沒有人能進後台）、`SCENE_DIR`（圖檔資料夾）、`SCENE_CDN_URL`（選填，圖片改由 CDN 提供）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
+其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。背景素材庫：`SCENE_ADMIN_CODE`（後台管理代碼。設定後，用瀏覽器開伺服器網址加 `/admin/` 並輸入代碼就能進後台；沒設定就沒有這個頁面）、`SCENE_DIR`（圖檔資料夾）、`SCENE_CDN_URL`（選填，圖片改由 CDN 提供）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
 
 **API**（都在 `/v1` 之下）
 
@@ -266,7 +266,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 
 ## 注意
 
-- `assets/scenes/` 的 7 張場景圖是專案自製的程式算圖，狀態是「試用」、授權「未確認」。正式上線前要在背景素材後台確認授權並改成「啟用」，或換成其他已取得授權的圖。
+- `assets/scenes/` 的 7 張場景圖是專案自製的程式算圖，專案負責人 2027-01-01 確認可以正式使用，狀態是「啟用」。
 - 背景素材的內容安全由管理者人工確認，沒有自動審核。
 - 所有人物、劇本、配對結果都是虛構示範資料。
 - `safety` 操作在模擬模式下會寫入 `localStorage`，清除瀏覽器資料後即消失；檢舉回條只用於原型展示，並不代表有人收到或處理案件。
