@@ -45,7 +45,7 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
   const kinds = d => [d.fit >= RULE.fit && 'fit', d.script >= RULE.script && 'script', d.promo && 'promo'].filter(Boolean);
   const tag = (k, d, el) => ic(ICON[k]) + (k === 'script' && el.matches('.mpic') ? `劇本 ${d.script}%` : NAME[k](d)), node = (cls, html) => { const e = document.createElement('span'); e.className = cls; e.innerHTML = html; return e; };
   /* 進入鏡子時的鏡框：同一種銀藍雕花，上緣半圓、下緣方形，整面一張圖 */
-  const mirror = (cv, w, h) => load('arch', im => { const q = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = Math.round(w * q); cv.height = Math.round(h * q); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); });
+  const mirror = (cv, w, h, done) => load('arch', im => { const q = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = Math.round(w * q); cv.height = Math.round(h * q); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); if (done) done(im); });
   function carve(el, cv, k, w, h) {
     const id = [w, h, devicePixelRatio].join(); if (cv.dataset.size === id) return; cv.dataset.size = id;
     load(k, im => { if (cv.dataset.size !== id) return; vine(cv, im, k, w, h); el.classList.add('carved'); });
