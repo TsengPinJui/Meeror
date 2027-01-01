@@ -2,7 +2,7 @@
  * 鏡面效果：
  * 反光：滑動時一道柔光斜斜掃過卡片或封面，停下時光在外面，不留在臉和標題上。精選（js/picks.js）和劇本庫的大封面共用。
  * 漣漪：點劇本庫的大封面，從手指的地方泛起輕輕的微波，再打開劇本介紹。
- * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面鏡子，光沿著鏡框順時針繞一圈，再往鏡子裡走進去。取代原本的拱門（js/motion.js 的 gate）。
+ * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的鏡子，光沿著鏡框順時針繞一圈，再往鏡子裡走進去。取代原本的拱門（js/motion.js 的 gate）。
  *   裝置不支援 WebGL，或圖片放在沒有開放 CORS 的網域時，同樣的演出只是沒有水波；圖片完全讀不到才用原本的拱門。
  * 打開保存的故事來讀是另一種演出：翻開書本（js/book.js）。
  * 減少動態效果時都不播。反光只移動位置；漣漪畫在一張畫布上，結束就釋放。
@@ -28,16 +28,16 @@ window.MEEROR_MIRROR = function (C) {
 
   /* ---------- 微波與進入鏡子 ---------- */
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-  /* s 圖片、R 畫布、I 圖片大小、B 鏡面的範圍、Q 圓角、C 微波的中心、t 微波的進度（0 到 1，其他時候沒有波）、Z 圖片往前推多少 */
-  const FS = `precision highp float;uniform sampler2D s;uniform vec2 R,I,C;uniform vec4 B;uniform float t,W,Q,Z;
+  /* s 圖片、R 畫布、I 圖片大小、B 圖片鋪滿的範圍、M 鏡面的範圍、Q 下面兩角的圓角、T 上面兩角的圓角、C 微波的中心、t 微波的進度（0 到 1，其他時候沒有波）、Z 圖片往前推多少 */
+  const FS = `precision highp float;uniform sampler2D s;uniform vec2 R,I,C;uniform vec4 B,M;uniform float t,W,Q,T,Z;
 void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(q);vec2 n=q/max(d,1.);
  float reach=min(length(B.zw),420.*W),front=t*1.15*reach;
  float env=t>0.&&t<1.?smoothstep(front,front-70.*W,d)*exp(-d/(200.*W))*smoothstep(0.,.1,t)*(1.-smoothstep(.45,1.,t))*smoothstep(0.,34.*W,d):0.;
  float ph=(d-front)/(11.*W);vec2 off=n*sin(ph)*env*4.5*W,h=B.zw*.5,c=B.xy+h;
- vec2 e=abs(p-c)-h+Q;float a=1.-smoothstep(-.75,.75,length(max(e,0.))+min(max(e.x,e.y),0.)-Q);
+ vec2 g=p-M.xy-M.zw*.5;float r=g.y<0.?T:Q;vec2 e=abs(g)-M.zw*.5+r;float a=1.-smoothstep(-.75,.75,length(max(e,0.))+min(max(e.x,e.y),0.)-r);
  float k=max(B.z/I.x,B.w/I.y)*Z;vec3 o=texture2D(s,clamp((p-c+off)/(I*k)+.5,.001,.999)).rgb+vec3(.72,.83,1.)*max(0.,cos(ph))*env*.13;
  gl_FragColor=vec4(o*a,a);}`;
-  /* 準備畫布。draw({ box, r, c, t, z })：box 是鏡面的範圍，r 圓角，c 微波的中心，都以 app 的 px 為單位。不能用 WebGL 時照樣畫圖，只是沒有水波 */
+  /* 準備畫布。draw({ box, m, r, top, c, t, z })：box 是圖片鋪滿的範圍，m 是鏡面的範圍（沒有給就和 box 一樣），r 與 top 是下面和上面的圓角，c 微波的中心，都以 app 的 px 為單位。不能用 WebGL 時照樣畫圖，只是沒有水波 */
   function water(im, W, H, still) {
     const cv = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, SHARP), iw = im.naturalWidth, ih = im.naturalHeight; cv.className = 'mwater'; cv.setAttribute('aria-hidden', 'true'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
     const g = still ? null : cv.getContext('webgl', { alpha: true, antialias: false });
@@ -45,11 +45,11 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
       const p = g.createProgram(); [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, FS]].forEach(([t, src]) => { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); g.attachShader(p, s); }); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) || 'shader'); g.useProgram(p);
       g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const a = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
       g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]].forEach(([x, y]) => g.texParameteri(g.TEXTURE_2D, x, y));
-      const u = {}; ['R', 'I', 'B', 'Q', 'C', 't', 'Z', 'W'].forEach(n => { u[n] = g.getUniformLocation(p, n); }); g.uniform2f(u.R, cv.width, cv.height); g.uniform2f(u.I, iw, ih); g.uniform1f(u.W, k);
-      return { cv, draw: ({ box: b, r = 0, c, t = 0, z = 1 }) => { g.uniform4f(u.B, b.x * k, b.y * k, b.w * k, b.h * k); g.uniform1f(u.Q, r * k); g.uniform2f(u.C, c[0] * k, c[1] * k); g.uniform1f(u.t, t); g.uniform1f(u.Z, z); g.drawArrays(g.TRIANGLES, 0, 3); }, end: () => { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); } };
+      const u = {}; ['R', 'I', 'B', 'M', 'T', 'Q', 'C', 't', 'Z', 'W'].forEach(n => { u[n] = g.getUniformLocation(p, n); }); g.uniform2f(u.R, cv.width, cv.height); g.uniform2f(u.I, iw, ih); g.uniform1f(u.W, k);
+      return { cv, draw: ({ box: b, m = b, r = 0, top = r, c, t = 0, z = 1 }) => { g.uniform4f(u.M, m.x * k, m.y * k, m.w * k, m.h * k); g.uniform1f(u.T, top * k); g.uniform4f(u.B, b.x * k, b.y * k, b.w * k, b.h * k); g.uniform1f(u.Q, r * k); g.uniform2f(u.C, c[0] * k, c[1] * k); g.uniform1f(u.t, t); g.uniform1f(u.Z, z); g.drawArrays(g.TRIANGLES, 0, 3); }, end: () => { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); } };
     } catch (e) { console.warn('鏡面效果改用沒有水波的版本：', e.message); return water(im, W, H, true); }
     const x = cv.getContext('2d'); if (!x) return null;
-    return { cv, still: true, draw: ({ box: b, r = 0, z = 1 }) => { const q = Math.max(b.w / iw, b.h / ih) * z; x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); x.save(); x.beginPath(); if (x.roundRect) x.roundRect(b.x, b.y, b.w, b.h, r); else x.rect(b.x, b.y, b.w, b.h); x.clip(); x.drawImage(im, b.x + (b.w - iw * q) / 2, b.y + (b.h - ih * q) / 2, iw * q, ih * q); x.restore(); }, end: () => cv.remove() };
+    return { cv, still: true, draw: ({ box: b, m = b, r = 0, top = r, z = 1 }) => { const q = Math.max(b.w / iw, b.h / ih) * z; x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); x.save(); x.beginPath(); if (x.roundRect) x.roundRect(m.x, m.y, m.w, m.h, [top, top, r, r]); else x.rect(m.x, m.y, m.w, m.h); x.clip(); x.drawImage(im, b.x + (b.w - iw * q) / 2, b.y + (b.h - ih * q) / 2, iw * q, ih * q); x.restore(); }, end: () => cv.remove() };
   }
   /* 進度跟著 M.an 的時間走，所以和其他演出一樣，點一下就直接到最後。回傳有沒有播完（沒有被略過） */
   const play = (el, ms, draw, skip) => new Promise(done => { const t0 = performance.now(), a = M.an(el, [{ opacity: 1 }, { opacity: 1 }], { duration: ms, easing: 'linear', fill: 'both', skip }); const f = () => { const t = a && a.playState !== 'finished' ? Math.min(ms, a.currentTime || 0) : ms; draw(t); if (t < ms && el.isConnected) requestAnimationFrame(f); else done(performance.now() - t0 > ms - 60); }; f(); });
@@ -68,12 +68,13 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
     } catch (e) { console.warn(e.message); } finally { busy = false; } return true;
   }
 
-  /* ---------- 光圈：從上方正中間開始，順時針沿著鏡框走。走過的地方留著微光 ---------- */
+  /* ---------- 光圈：從圓弧的最上面開始，順時針沿著鏡框走。走過的地方留著微光 ---------- */
   const GLOW = 44;
   function halo(w, h) {
-    const cv = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, 2), g = cv.getContext('2d'), i = 5, r = 16, a = w - 2 * i, b = h - 2 * i, arc = Math.PI * r / 2; cv.className = 'mhalo'; cv.width = Math.round((w + 2 * GLOW) * k); cv.height = Math.round((h + 2 * GLOW) * k);
-    const legs = [[a / 2 - r, 0, a / 2, 0], [arc, 1, a - r, r, -90], [b - 2 * r, 0, a, r, 90], [arc, 1, a - r, b - r, 0], [a - 2 * r, 0, a - r, b, 180], [arc, 1, r, b - r, 90], [b - 2 * r, 0, 0, b - r, 270], [arc, 1, r, r, 180], [a / 2 - r, 0, r, 0]], all = legs.reduce((s, l) => s + l[0], 0), rad = Math.PI / 180;
-    const pt = q => { let d = Math.max(0, Math.min(1, q)) * all; for (const l of legs) { const [len, turn, x, y, deg] = l; if (d <= len || l === legs[8]) { const z = turn ? (deg + d / len * 90) * rad : (deg || 0) * rad; return turn ? [x + r * Math.cos(z), y + r * Math.sin(z)] : [x + Math.cos(z) * d, y + Math.sin(z) * d]; } d -= len; } return [a / 2, 0]; };
+    const cv = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, 2), g = cv.getContext('2d'), i = 5, r = 16, a = w - 2 * i, b = h - 2 * i, R = a / 2, q4 = Math.PI / 2; cv.className = 'mhalo'; cv.width = Math.round((w + 2 * GLOW) * k); cv.height = Math.round((h + 2 * GLOW) * k);
+    /* 每一段：直線 [長度, 起點 x, y, 方向]，圓弧 [長度, 圓心 x, y, 起始角度, 半徑] */
+    const legs = [[R * q4, R, R, -90, R], [b - R - r, a, R, 90], [r * q4, a - r, b - r, 0, r], [a - 2 * r, a - r, b, 180], [r * q4, r, b - r, 90, r], [b - R - r, 0, b - r, 270], [R * q4, R, R, 180, R]], all = legs.reduce((s, l) => s + l[0], 0), rad = Math.PI / 180;
+    const pt = q => { let d = Math.max(0, Math.min(1, q)) * all; for (const [len, x, y, deg, o] of legs) { if (d <= len) { const z = (deg + (o ? d / len * 90 : 0)) * rad; return o ? [x + o * Math.cos(z), y + o * Math.sin(z)] : [x + Math.cos(z) * d, y + Math.sin(z) * d]; } d -= len; } return [R, 0]; };
     const N = 220, P = [...Array(N + 1)].map((_, n) => { const [x, y] = pt(n / N); return [x + i + GLOW, y + i + GLOW]; });
     const line = (m, n) => { g.beginPath(); g.moveTo(...P[m]); for (let x = m + 1; x <= n; x++) g.lineTo(...P[x]); g.stroke(); };
     /* p 走了多少圈；on 整圈亮起來的程度 */
@@ -91,14 +92,14 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
   async function through(src, enter) {
     if (!src || calm()) return enter(); let im, still = false; try { im = await load(src.url); } catch (e) { try { im = await load(src.url, true); still = true; } catch (x) { return arch(src, enter); } }
     const n = parseFloat, r = src.rect, W = app.clientWidth, H0 = app.clientHeight, from = { x: n(r.left), y: n(r.top), w: n(r.width), h: n(r.height) }, fx = water(im, W, H0, still); if (!fx) return arch(src, enter);
-    const w = Math.round(Math.min(W * .7, 300, H0 * .42)), h = Math.round(w * 1.42), to = { x: (W - w) / 2, y: (H0 - h) * .46, w, h }, BAND = 12, glass = { x: to.x + BAND, y: to.y + BAND, w: w - 2 * BAND, h: h - 2 * BAND }, c0 = origin(from), c1 = [glass.x + glass.w / 2, glass.y + glass.h / 2];
+    const w = Math.round(Math.min(W * .7, 300, H0 * .42)), h = Math.round(w * 1.46), to = { x: (W - w) / 2, y: (H0 - h) * .46, w, h }, BAND = w * .04, glass = { x: to.x + BAND, y: to.y + BAND, w: w - 2 * BAND, h: h - 2 * BAND }, c0 = origin(from), c1 = [glass.x + glass.w / 2, glass.y + glass.h / 2];
     const box = document.createElement('div'); box.className = 'mpass'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<i class="veil"></i>'; const veil = box.firstChild, rig = document.createElement('div'), fr = document.createElement('canvas'), ha = halo(w, h); rig.className = 'rig'; Object.assign(rig.style, { left: to.x + 'px', top: to.y + 'px', width: w + 'px', height: h + 'px', opacity: 0 }); ha.cv.style.inset = -GLOW + 'px'; rig.append(fr, ha.cv); C.FRAMES.mirror(fr, w, h);
-    box.append(fx.cv, rig); const big = Math.max(W / glass.w, H0 / glass.h) * 1.12;      // 鏡框完全退到畫面外
+    box.append(fx.cv, rig); let big = 1; const open = k => (W / 2) ** 2 + Math.max(0, H0 / 2 - (glass.h - glass.w) / 2 * k) ** 2 < (glass.w / 2 * k) ** 2 && glass.h * k > H0 && glass.w * k > W; while (!open(big)) big += .05; big *= 1.06;      // 圓弧要大到蓋住畫面上面兩個角，鏡框才完全退到畫面外
     const draw = t => {
       const u = inOut(part(t, RISE, UP)), v = part(t, LAP, ALL), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), mix = k => from[k] + (glass[k] - from[k]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
       const b = v ? { x: cx - glass.w * s / 2, y: cy - glass.h * s / 2, w: glass.w * s, h: glass.h * s } : { x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h') };
-      if (v) { const l = Math.max(b.x, -2), tp = Math.max(b.y, -2), e = Math.min(b.x + b.w, W + 2), m = Math.min(b.y + b.h, H0 + 2); Object.assign(b, { x: l, y: tp, w: e - l, h: m - tp }); }      // 超出畫面後貼齊邊緣，停下時正好是整個場景
-      const late = t > LAP - 60; fx.draw({ box: b, r: 8 * u * (v ? 1 - v : 1), c: late ? [cx, cy] : c0, t: late ? part(t, LAP - 60, ALL + 420) : part(t, 0, 900), z: 1 + .1 * Math.sin(Math.PI * v) });
+      const m = { ...b }; if (v) { const l = Math.max(b.x, -2), tp = Math.max(b.y, -2), e = Math.min(b.x + b.w, W + 2), bt = Math.min(b.y + b.h, H0 + 2); Object.assign(b, { x: l, y: tp, w: e - l, h: bt - tp }); }      // 超出畫面後貼齊邊緣，停下時正好是整個場景
+      const late = t > LAP - 60; fx.draw({ box: b, m, r: 8 * u * s, top: m.w / 2 * u, c: late ? [cx, cy] : c0, t: late ? part(t, LAP - 60, ALL + 420) : part(t, 0, 900), z: 1 + .1 * Math.sin(Math.PI * v) });
       veil.style.opacity = part(t, 60, 480); rig.style.opacity = part(t, RUN - 190, RUN + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, RUN - 190, RUN + 120)))).toFixed(4)})`;
       const lap = part(t, RUN, LAP); if (t <= LAP + 260) ha.draw(lap * (1.6 - .6 * lap) * (lap < 1 ? .9999 : 1), part(t, LAP - 40, LAP + 200));
     };

@@ -22,14 +22,13 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
     const q = ims[k] || (ims[k] = { im: new Image(), wait: [] }); if (q.ok) return then(q.im); q.wait.push(then); if (q.im.src) return;
     q.im.onload = () => { q.ok = true; q.wait.splice(0).forEach(f => f(q.im)); }; q.im.onerror = () => { delete ims[k]; console.warn('鏡框圖片載入失敗，先用單色邊'); }; q.im.src = `assets/frames/${k}.webp`;
   }
-  function draw(cv, im, k, w, h, thin, bare) {
-    const cut = CUT[k], { s, mini } = bare ? { s: 1 } : size(w, thin), q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), g = cv.getContext('2d'), z = s * q / OUT, c = Math.round(CORNER * s * q);
+  function draw(cv, im, k, w, h, thin) {
+    const cut = CUT[k], { s, mini } = size(w, thin), q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), g = cv.getContext('2d'), z = s * q / OUT, c = Math.round(CORNER * s * q);
     cv.width = W; cv.height = H; g.imageSmoothingQuality = 'high';
     const put = (n, x, y, a, b) => g.drawImage(im, ...cut[n], x, y, a, b), wd = (n, u = z) => Math.round(cut[n][2] * u), ht = (n, u = z) => Math.round(cut[n][3] * u);
     const row = (L, f) => { const n = Math.max(1, Math.round((L - 2 * c) / (cut.per * s * q))), at = i => c + Math.round(i * (L - 2 * c) / n); for (let i = 0; i < n; i++) f(at(i), at(i + 1) - at(i)); };
     row(W, (x, l) => { put('t', x, 0, l, ht('t')); put('b', x, H - ht('b'), l, ht('b')); }); row(H, (y, l) => { put('l', 0, y, wd('l'), l); put('r', W - wd('r'), y, wd('r'), l); });
     const top = () => { put('tl', 0, 0, c, c); put('tr', W - c, 0, c, c); }; top(); put('bl', 0, H - c, c, c); put('br', W - c, H - c, c, c);
-    if (bare) return;
     put('foot', Math.round((W - wd('foot')) / 2), H - ht('foot'), wd('foot'), ht('foot'));
     const n = mini ? 'mini' : 'crest', u = q / OUT; put(n, Math.round((W - wd(n, u)) / 2), 0, wd(n, u), ht(n, u));
     if (mini) { const m = 12.2 * s * q, r = 9 * s * q; g.save(); g.beginPath(); g.arc(m, m, r, 0, 7); g.closePath(); g.moveTo(W - m + r, m); g.arc(W - m, m, r, 0, 7); g.clip(); top(); g.restore(); }   // 窄卡片上，角上的花和寶石要壓在名牌的渦卷上面
@@ -41,8 +40,8 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
   const read = el => { const m = (S.mates || []).find(x => x.id === el.dataset.v); return { fit: +el.dataset.fit || 0, script: (m && m.score) || 0, promo: !!el.dataset.promo }; };
   const kinds = d => [d.fit >= RULE.fit && 'fit', d.script >= RULE.script && 'script', d.promo && 'promo'].filter(Boolean);
   const tag = (k, d) => ic(ICON[k]) + NAME[k](d), node = (cls, html) => { const e = document.createElement('span'); e.className = cls; e.innerHTML = html; return e; };
-  /* 進入鏡子時的鏡框：同一種雕花，沒有名牌與底下的愛心 */
-  const mirror = (cv, w, h) => load('fit', im => draw(cv, im, 'fit', w, h, false, true));
+  /* 進入鏡子時的鏡框：同一種銀藍雕花，上緣半圓、下緣方形，整面一張圖 */
+  const mirror = (cv, w, h) => load('arch', im => { const q = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = Math.round(w * q); cv.height = Math.round(h * q); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); });
   function carve(el, cv, k, w, h, thin) {
     const id = [w, h, devicePixelRatio].join(); if (cv.dataset.size === id) return; cv.dataset.size = id;
     load(k, im => { if (cv.dataset.size !== id) return; draw(cv, im, k, w, h, thin); el.classList.add('carved'); });

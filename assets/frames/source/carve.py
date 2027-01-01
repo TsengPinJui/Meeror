@@ -248,6 +248,31 @@ def foot(kind):
     else: shell(R, 0, 1.6, 12.4, pi / 2, 1.8, 11, 1.1)
     R.a &= R.yy > .3; return R
 
+# ---------- 進入鏡子時的整面鏡框：上緣半圓、下緣方形 ----------
+AW, AH = 300, 438      # js/mirror.js 依這個比例放大縮小
+def arch(kind='fit'):
+    """先把整條邊（左下到頂端再到右下）做成一條直的浮雕，再彎成拱形；下面兩個角用原本的角。s 從頂端的正中間起算"""
+    P = PER[kind]; n = 12; L = n * P; R = Relief(2 * L + 8, 36, L + 4, 0); body(R, R.yy); path = lambda s, d: (-L + s * 2 * L, d, 0, 2 * L)
+    beads(R, kind, path, 20 * 2 * n, round(P / 1.45) * 2 * n); lace(R, kind, path, 4 * 2 * n)
+    for i in range(-n, n): motif(R, kind, i * P)
+    m = 6.2
+    for s in (-1, 1):      # 頂端的玫瑰與往兩邊垂下的葉子
+        leaf(R, bez((s * 5, m), (s * 16, m - 3.2), (s * 26, m + 3), (s * 41, m + .2)), 5.4, 1.5, 1.4, 8, rise=.1); leaf(R, bez((s * 4, m + 4), (s * 11, m + 8), (s * 18, m + 10.5), (s * 27, m + 7.6)), 4.4, 1.35, 1.25, 6); leaf(R, bez((s * 1.5, m + 7), (s * 4, m + 12), (s * 8, m + 15.5), (s * 13, m + 15)), 3.8, 1.3, 1.15, 5)
+        curl(R, s * 44.5, m, 2.6, pi if s > 0 else 0, 1.4, -s, 1.3, 1.5)
+        x = s * 6 * P      # 圓弧與直邊交接的地方
+        for g in (-1, 1): leaf(R, bez((x + g * 2, m), (x + g * 8, m - 2.6), (x + g * 13, m + 2.4), (x + g * 21, m)), 4.8, 1.5, 1.3, 6, rise=.1)
+        rose(R, x, m + .4, 5.6, 2.0)
+    rose(R, 0, m + 2.2, 8.6, 2.3); R.a &= R.yy > .15
+    K = corner(kind); W, H = AW * X, AH * X; yy, xx = np.mgrid[0:H, 0:W]; xx = (xx + .5) / X; yy = (yy + .5) / X; r = AW / 2; left = xx < r; side = np.minimum(xx, AW - xx); low = AH - r - C
+    up = yy < r; d = np.where(up, r - np.hypot(xx - r, yy - r), side); s = np.where(up, np.arctan2(np.abs(xx - r), r - yy) / (pi / 2) * 6 * P, 6 * P + (yy - r) / low * 6 * P); s = np.where(left, -s, s)
+    on = (d > 0) & (d < 35.5) & (yy < AH - C); at = [d[on] * X - .5, (s[on] + R.ox) * X - .5]; z, a, en = np.zeros((H, W)), np.zeros((H, W), bool), np.zeros((H, W))
+    z[on] = nd.map_coordinates(R.z, at, order=1); a[on] = nd.map_coordinates(R.a.astype(float), at, order=1) > .5
+    c = C * X
+    for o, k in ((z, K.z), (a, K.a), (en, K.en)): o[-c:, :c] = k[::-1]; o[-c:, -c:] = k[::-1, ::-1]
+    E = edge(kind); w = E.z.shape[0]; u = (np.arange(W - 2 * c) + .5) / (W - 2 * c) * round((AW - 2 * C) / P) % 1      # 下緣中段，照一格一格排滿
+    for o, k in ((z, E.z), (a, E.a), (en, E.en)): o[-w:, c:-c] = k[::-1][:, ((1 + u) * P * X).astype(int)]
+    return z, a, en
+
 # ---------- 打光 ----------
 TONE = {  # 由暗到亮；en 是寶石與琺瑯
     'fit': (['#141f3f', '#3a4d7d', '#7d92bd', '#b7c7e4', '#e9f0fb', '#ffffff'], ['#0a1a4a', '#1c3c8c', '#4f7fe0', '#dce9ff'], '#1d3570'),
@@ -290,9 +315,13 @@ def build(kind, out):
     atlas = np.zeros((y + rh, aw, 4))
     for k, (x, y, w, h) in pos.items(): atlas[y:y + h, x:x + w] = parts[k]
     im = save(atlas, None); im.save(out / f'{kind}.webp', quality=88, alpha_quality=92, method=6, exact=False); im.save(out / f'{kind}.png'); json.dump({'per': P, 'pos': pos}, open(out / f'{kind}.json', 'w')); print(kind, im.size, (out / f'{kind}.webp').stat().st_size)
+def build_arch(out): im = save(shrink(light(*arch(), 'fit')), None); im.save(out / 'arch.webp', quality=84, alpha_quality=88, method=6, exact=False); print('arch', im.size, (out / 'arch.webp').stat().st_size)
 if __name__ == '__main__':
     o = pathlib.Path(sys.argv[1]); o.mkdir(parents=True, exist_ok=True); ks = sys.argv[2:] or list(TONE)
-    if len(ks) == 1: build(ks[0], o)
+    if 'arch' in ks or len(sys.argv) < 3: build_arch(o)
+    ks = [k for k in ks if k != 'arch']
+    if not ks: pass
+    elif len(ks) == 1: build(ks[0], o)
     else:
         from multiprocessing import Pool
         with Pool(3) as p: p.starmap(build, [(k, o) for k in ks])
