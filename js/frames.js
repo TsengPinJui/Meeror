@@ -24,11 +24,11 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
     const q = ims[k] || (ims[k] = { im: new Image(), wait: [] }); if (q.ok) return then(q.im); q.wait.push(then); if (q.im.src) return;
     q.im.onload = () => { q.ok = true; q.wait.splice(0).forEach(f => f(q.im)); }; q.im.onerror = () => { delete ims[k]; console.warn('鏡框圖片載入失敗，先用單色邊'); }; q.im.src = `assets/frames/${k}.webp`;
   }
-  /* 探索的框浮在照片外面：OVER 是每邊超出照片多少，SHADE 是再往外留給影子的空間（css px），和 css/frames.css 的 .mpic.vine>.carve 一致 */
+  /* 框浮在照片外面：OVER 是每邊超出照片多少，SHADE 是再往外留給影子的空間（css px），和 css/frames.css 的 .vine>.carve 一致 */
   const OVER = 7, SHADE = 8;
   /* 開放式：先拼左上角與往右、往下的花邊，再拼右下角與往左、往上的，各自沿對角線淡出 */
-  function vine(cv, im, k, w0, h0, float) {
-    const w = w0 + (float ? 2 * OVER : 0), h = h0 + (float ? 2 * OVER : 0), cut = CUT[k], q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), pad = float ? Math.round(SHADE * q) : 0, s = float ? .9 : w < 230 ? .66 : .8, z = s * q / OUT, c = Math.round(CORNER * s * q), step = cut.per * s * q, g = cv.getContext('2d'), t = document.createElement('canvas'), x = t.getContext('2d'); t.width = W; t.height = H; cv.width = W + 2 * pad; cv.height = H + 2 * pad; if (float) { g.shadowColor = 'rgba(18,34,84,.5)'; g.shadowBlur = 5 * q; g.shadowOffsetX = 1 * q; g.shadowOffsetY = 2.5 * q; } x.imageSmoothingQuality = 'high';
+  function vine(cv, im, k, w0, h0) {
+    const w = w0 + 2 * OVER, h = h0 + 2 * OVER, cut = CUT[k], q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), pad = Math.round(SHADE * q), s = w0 < 230 ? .9 : 1, z = s * q / OUT, c = Math.round(CORNER * s * q), step = cut.per * s * q, g = cv.getContext('2d'), t = document.createElement('canvas'), x = t.getContext('2d'); t.width = W; t.height = H; cv.width = W + 2 * pad; cv.height = H + 2 * pad; g.shadowColor = 'rgba(18,34,84,.5)'; g.shadowBlur = 5 * q; g.shadowOffsetX = 1 * q; g.shadowOffsetY = 2.5 * q; x.imageSmoothingQuality = 'high';
     const put = (n, X, Y, a, b) => x.drawImage(im, ...cut[n], Math.round(X), Math.round(Y), Math.ceil(a), Math.ceil(b)), deep = cut.t[3] * z, L = 1 / W, M = 1 / H, e = L * L + M * M;
     [0, 1].forEach(far => {
       x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H);
@@ -50,7 +50,7 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
   const mirror = (cv, w, h) => load('arch', im => { const q = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = Math.round(w * q); cv.height = Math.round(h * q); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); });
   function carve(el, cv, k, w, h) {
     const id = [w, h, devicePixelRatio].join(); if (cv.dataset.size === id) return; cv.dataset.size = id;
-    load(k, im => { if (cv.dataset.size !== id) return; vine(cv, im, k, w, h, el.matches('.mpic')); el.classList.add('carved'); });
+    load(k, im => { if (cv.dataset.size !== id) return; vine(cv, im, k, w, h); el.classList.add('carved'); });
   }
   /* 精選只有一面鏡子，鏡框不換，條件改成映在鏡子上方的標示 */
   function sign(el) { const d = read(el), box = el.querySelector('.msign'), t = kinds(d).map(k => `<span class="s-${k}">${tag(k, d, el)}</span>`).join(''); if (box.dataset.t === t) return; box.dataset.t = t; box.querySelectorAll('[class]').forEach(x => x.remove()); box.insertAdjacentHTML('afterbegin', t); }
