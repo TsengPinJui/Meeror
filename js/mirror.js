@@ -2,7 +2,7 @@
  * 鏡面效果：
  * 反光：滑動時一道柔光斜斜掃過卡片或封面，停下時光在外面，不留在臉和標題上。精選（js/picks.js）和劇本庫的大封面共用。
  * 漣漪：點劇本庫的大封面，手指按住時封面微微壓下，放開就彈回、短震一下，同時從手指的地方泛起漣漪，再打開劇本介紹。
- * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的鏡子，光沿著鏡框順時針繞，繞完一圈而且劇本載入好了，才往鏡子裡走進去；還沒載好就繼續繞。取代原本的拱門（js/motion.js 的 gate）。
+ * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的雕花鏡子，背後是深藍星空和雲，鏡面映著發光的 logo，光沿著鏡框順時針繞，繞完一圈而且劇本載入好了，鏡中才現出場景、往裡面走進去；還沒載好就繼續繞。取代原本的拱門（js/motion.js 的 gate）。
  *   裝置不支援 WebGL，或圖片放在沒有開放 CORS 的網域時，同樣的演出只是沒有水波；圖片完全讀不到才用原本的拱門。
  * 打開保存的故事來讀是另一種演出：翻開書本（js/book.js）。
  * 減少動態效果時都不播。反光只移動位置；漣漪畫在一張畫布上，結束就釋放。
@@ -73,22 +73,18 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
     } catch (e) { console.warn(e.message); } finally { busy = false; } return true;
   }
 
-  /* ---------- 光圈：從圓弧的最上面開始，順時針沿著鏡框走。走過的地方留著微光 ---------- */
-  const GLOW = 44;
+  /* ---------- 光圈：從圓弧的最上面開始，順時針沿著鏡框走，照亮走到的雕花，外面帶一圈光暈。用一張繞著中心轉的漸層，只畫在鏡框的形狀上 ---------- */
+  const GLOW = 44, TAIL = .5;   // TAIL 光的尾巴有多長（一圈是 1）
   function halo(w, h) {
-    const cv = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, 2), g = cv.getContext('2d'), i = 5, r = 16, a = w - 2 * i, b = h - 2 * i, R = a / 2, q4 = Math.PI / 2; cv.className = 'mhalo'; cv.width = Math.round((w + 2 * GLOW) * k); cv.height = Math.round((h + 2 * GLOW) * k);
-    /* 每一段：直線 [長度, 起點 x, y, 方向]，圓弧 [長度, 圓心 x, y, 起始角度, 半徑] */
-    const legs = [[R * q4, R, R, -90, R], [b - R - r, a, R, 90], [r * q4, a - r, b - r, 0, r], [a - 2 * r, a - r, b, 180], [r * q4, r, b - r, 90, r], [b - R - r, 0, b - r, 270], [R * q4, R, R, 180, R]], all = legs.reduce((s, l) => s + l[0], 0), rad = Math.PI / 180;
-    const pt = q => { let d = Math.max(0, Math.min(1, q)) * all; for (const [len, x, y, deg, o] of legs) { if (d <= len) { const z = (deg + (o ? d / len * 90 : 0)) * rad; return o ? [x + o * Math.cos(z), y + o * Math.sin(z)] : [x + Math.cos(z) * d, y + Math.sin(z) * d]; } d -= len; } return [R, 0]; };
-    const N = 220, P = [...Array(N + 1)].map((_, n) => { const [x, y] = pt(n / N); return [x + i + GLOW, y + i + GLOW]; });
-    const line = (m, n) => { g.beginPath(); const q = x => P[x === N ? N : (x + N) % N]; g.moveTo(...q(m)); for (let x = m + 1; x <= n; x++) g.lineTo(...q(x)); g.stroke(); };
+    const cv = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, 2), g = cv.getContext('2d'), cx = (w / 2 + GLOW) * k, cy = (h / 2 + GLOW) * k; let shape = null; cv.className = 'mhalo'; cv.width = Math.round((w + 2 * GLOW) * k); cv.height = Math.round((h + 2 * GLOW) * k);
+    /* 鏡框的圖載好後，把鏡框和它的光暈存成一個形狀 */
+    const use = im => { const s = document.createElement('canvas'), x = s.getContext('2d'); s.width = cv.width; s.height = cv.height; x.shadowColor = '#fff'; for (const blur of [30, 14, 0]) { x.shadowBlur = blur * k; x.drawImage(im, GLOW * k, GLOW * k, w * k, h * k); } shape = s; };
     /* p 走了多少圈，可以超過一圈；on 整圈亮起來的程度 */
-    return { cv, draw(p, on = 0) {
-      g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, cv.width, cv.height); const past = p >= 1, n = Math.round((past ? p % 1 : p) * N); if (!n && !past) return; g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
-      const pass = (m, e, al) => [[16, .07, '120,165,255'], [8, .14, '150,190,255'], [3, .42, '205,224,255'], [1.2, .8, '255,255,255']].forEach(([wd, o, c]) => { g.lineWidth = wd; g.strokeStyle = `rgba(${c},${(o * al).toFixed(3)})`; line(m, e); });
-      pass(0, past ? N : n, .3 + .7 * on); if (on >= 1) return;
-      const L = Math.round(N * .26); for (let s = 0; s < 6; s++) { const m = Math.max(past ? -N : 0, n - Math.round(L * (1 - s / 6))); if (m < n) pass(m, n, .26 * (1 - on)); }   // 尾巴越靠近光點越亮
-      const [x, y] = P[n], q = g.createRadialGradient(x, y, 0, x, y, 34); q.addColorStop(0, `rgba(255,255,255,${1 - on})`); q.addColorStop(.14, `rgba(225,237,255,${.8 * (1 - on)})`); q.addColorStop(.4, `rgba(140,180,255,${.28 * (1 - on)})`); q.addColorStop(1, 'rgba(120,165,255,0)'); g.fillStyle = q; g.fillRect(x - 34, y - 34, 68, 68);
+    return { cv, use, draw(p, on = 0) {
+      g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height); if (!shape || (!p && !on)) return;
+      const len = Math.min(p, TAIL), c = (rgb, a) => `rgba(${rgb},${(a + (1 - a) * on * .9).toFixed(3)})`, blue = '120,170,255';
+      if (g.createConicGradient) { const q = g.createConicGradient((p - .25) * 2 * Math.PI, cx, cy); q.addColorStop(0, c(blue, 0)); q.addColorStop(1 - len, c(blue, 0)); q.addColorStop(1 - len * .62, c('79,147,255', .34)); q.addColorStop(1 - len * .2, c('156,198,255', .92)); q.addColorStop(1 - len * .03, c('255,255,255', 1)); q.addColorStop(1, c(blue, 0)); g.fillStyle = q; } else g.fillStyle = c('156,198,255', .6);
+      g.drawImage(shape, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillRect(0, 0, cv.width, cv.height);
     } };
   }
 
@@ -101,17 +97,19 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
   async function through(src, enter) {
     if (!src || calm()) return enter(); let im, still = false; try { im = await load(src.url); } catch (e) { try { im = await load(src.url, true); still = true; } catch (x) { return arch(src, enter); } }
     const n = parseFloat, r = src.rect, W = app.clientWidth, H0 = app.clientHeight, from = { x: n(r.left), y: n(r.top), w: n(r.width), h: n(r.height) }, fx = water(im, W, H0, still); if (!fx) return arch(src, enter);
-    const w = Math.round(Math.min(W * .7, 300, H0 * .42)), h = Math.round(w * 1.46), to = { x: (W - w) / 2, y: (H0 - h) * .46, w, h }, BAND = w * .04, glass = { x: to.x + BAND, y: to.y + BAND, w: w - 2 * BAND, h: h - 2 * BAND }, c0 = origin(from), c1 = [glass.x + glass.w / 2, glass.y + glass.h / 2];
-    const box = document.createElement('div'); box.className = 'mpass'; box.innerHTML = '<i class="veil"></i><div class="mwait"><p role="status"></p><button type="button" class="btn glass" hidden>先返回</button></div>'; const veil = box.firstChild, rig = document.createElement('div'), fr = document.createElement('canvas'), ha = halo(w, h); rig.className = 'rig'; rig.setAttribute('aria-hidden', 'true'); Object.assign(rig.style, { left: to.x + 'px', top: to.y + 'px', width: w + 'px', height: h + 'px', opacity: 0 }); ha.cv.style.inset = -GLOW + 'px'; rig.append(fr, ha.cv); C.FRAMES.mirror(fr, w, h);
+    const w = Math.round(Math.min(W * .7, 300, H0 * .36)), h = Math.round(w * 1.46), to = { x: (W - w) / 2, y: (H0 - h) * .32, w, h }, BAND = w * .04, glass = { x: to.x + BAND, y: to.y + BAND, w: w - 2 * BAND, h: h - 2 * BAND }, c0 = origin(from), c1 = [glass.x + glass.w / 2, glass.y + glass.h / 2];
+    const box = document.createElement('div'); box.className = 'mpass'; box.innerHTML = `<div class="veil" aria-hidden="true"><i></i><i></i></div><div class="pname" aria-hidden="true">${C.CN}<img src="${C.LOGO.word_dark}" alt=""></div><div class="mwait"><p role="status"></p><button type="button" class="btn glass" hidden>先返回</button></div>`; const veil = box.firstChild, rig = document.createElement('div'), fr = document.createElement('canvas'), ha = halo(w, h); rig.className = 'rig'; rig.setAttribute('aria-hidden', 'true'); Object.assign(rig.style, { left: to.x + 'px', top: to.y + 'px', width: w + 'px', height: h + 'px', opacity: 0 }); ha.cv.style.inset = -GLOW + 'px';
+    /* 鏡面上的 logo：載入時蓋在場景上，要走進去時淡掉 */
+    const face = document.createElement('div'); face.className = 'pglass'; Object.assign(face.style, { inset: BAND + 'px', borderRadius: `${glass.w / 2}px ${glass.w / 2}px 8px 8px` }); face.innerHTML = `<img src="${C.LOGO.icon_glow}" alt="">`; rig.append(face, fr, ha.cv); C.FRAMES.mirror(fr, w, h, ha.use);
     box.append(fx.cv, rig); let big = 1; const open = k => (W / 2) ** 2 + Math.max(0, H0 / 2 - (glass.h - glass.w) / 2 * k) ** 2 < (glass.w / 2 * k) ** 2 && glass.h * k > H0 && glass.w * k > W; while (!open(big)) big += .05; big *= 1.06;      // 圓弧要大到蓋住畫面上面兩個角，鏡框才完全退到畫面外
-    const note = box.querySelector('.mwait'), say = note.firstChild, back = note.lastChild; note.style.top = to.y + h + 22 + 'px';
+    const note = box.querySelector('.mwait'), say = note.firstChild, back = note.lastChild, name = box.querySelector('.pname'), nw = Math.round(w * .38); Object.assign(name.style, { top: to.y + h + 24 + 'px', width: nw + 'px' }); note.style.top = to.y + h + 24 + nw * .78 + 18 + 'px';
     /* t 從點下去算起，k 從開始走進鏡子算起 */
     const draw = (t, k) => {
       const u = inOut(part(t, RISE, UP)), v = part(k, 0, WALK), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), dip = (1 - PRESS) * Math.sin(Math.PI * part(t, 0, RISE)), f = { x: from.x + from.w * dip / 2, y: from.y + from.h * dip / 2, w: from.w * (1 - dip), h: from.h * (1 - dip) }, mix = n => f[n] + (glass[n] - f[n]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
       const b = v ? { x: cx - glass.w * s / 2, y: cy - glass.h * s / 2, w: glass.w * s, h: glass.h * s } : { x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h') };
       const m = { ...b }; if (v) { const l = Math.max(b.x, -2), tp = Math.max(b.y, -2), e = Math.min(b.x + b.w, W + 2), bt = Math.min(b.y + b.h, H0 + 2); Object.assign(b, { x: l, y: tp, w: e - l, h: bt - tp }); }      // 超出畫面後貼齊邊緣，停下時正好是整個場景
       fx.draw({ box: b, m, r: 8 * u * s, top: m.w / 2 * u, c: k ? [cx, cy] : c0, t: k ? part(k, 0, WALK + 420) : part(t, 0, 1200), z: 1 + .1 * Math.sin(Math.PI * v) });
-      veil.style.opacity = part(t, 60, 620); rig.style.opacity = part(t, RUN - 190, RUN + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, RUN - 190, RUN + 120)))).toFixed(4)})`;
+      veil.style.opacity = part(t, 60, 620); name.style.opacity = part(t, RUN - 190, RUN + 120) * (1 - part(k, 0, 260)); face.style.opacity = 1 - part(k, 40, 380); rig.style.opacity = part(t, RUN - 190, RUN + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, RUN - 190, RUN + 120)))).toFixed(4)})`;
       if (k < 320) ha.draw(Math.max(0, t - RUN) / TURN, part(k, 0, 260));
     };
     draw(0, 0); app.append(box); H.play('gate');

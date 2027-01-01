@@ -5,7 +5,7 @@
 ## 檔案結構
 
 ```
-index.html            頁面骨架與載入順序
+index.html            頁面骨架與載入順序，以及打開 App 的載入畫面（兩道光相遇成一面圓鏡；樣式寫在檔案裡，才能在其他檔案載完前顯示，由 js/app.js 的 bootDone 收掉）
 css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖
                       scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）。品牌名「鏡伴」是 js/app.js 裡的 SVG 外框，取自 Noto Sans TC 字重 700（SIL OFL 1.1）
@@ -21,7 +21,7 @@ js/body.js            立體全息人體與鏡子的繪製：第一次生成 Per
 js/swipe.js           左右滑動切換分頁：「我的」、劇本庫、配對頁（精選先翻卡片，到頭尾再滑才換分頁），首頁、劇本庫、配對、聊天列表、「我的」也依序相接
 js/soul.js            配對頁「精選」靈魂之鏡的固定場景：天空、鏡框、倒影與靈光；樣式在 css/soul.css。圖在 assets/soul，由 source/paint.py 與 mirror.py 畫成，沒有外部素材
 js/picks.js           「精選」鏡中換人（跟著手指）、反光，與每天第一次的鏡子翻面；樣式在 css/soul.css、css/picks.css
-js/mirror.js          鏡面反光、點大封面時的按壓彈回與漣漪，以及開始玩劇本時進入一面上緣半圓、下緣方形的鏡子：鏡框光圈順時針繞，繞完一圈而且劇本載入好了才走進去（不支援 WebGL 時沒有水波，圖片讀不到才用 js/motion.js 的拱門）
+js/mirror.js          鏡面反光、點大封面時的按壓彈回與漣漪，以及開始玩劇本時進入一面上緣半圓、下緣方形的雕花鏡子：背後是星空和雲，鏡面映著 logo，鏡框光圈順時針繞，繞完一圈而且劇本載入好了，鏡中現出場景才走進去（不支援 WebGL 時沒有水波，圖片讀不到才用 js/motion.js 的拱門）
 js/book.js            打開保存的故事來讀：封面當書本翻開，往書頁裡走進去，不震動；樣式在 css/book.css
 js/frames.js          區隔卡片的雕花鏡框：高相容度、高劇本契合度、推廣（保留，還沒啟用）；用在喜歡我、推薦（完整卡片的第一張照片）與探索，精選只有一面鏡子，改用文字標示；喜歡我、推薦、探索是對角的開放式雕花（使用者要求避免像遺像），探索只框照片；門檻與拼圖位置在這裡，樣式在 css/frames.css，圖在 assets/frames
 js/fog.js             鏡子翻面後鏡面起霧、用手指擦亮；樣式也在 css/picks.css

@@ -13,5 +13,11 @@
 .mwater{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* 劇本還沒載好時，鏡子下面的說明與返回 */
 .mwait{position:absolute;left:16px;right:16px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#dfe8fb;font-size:15px}.mwait .btn{min-height:44px;padding:0 22px}.mwait [hidden]{display:none}
-/* 進入鏡子：.rig 是鏡框和光圈，往前走時一起放大 */
-.mpass{position:absolute;inset:0;z-index:48;overflow:hidden}.mpass .veil{position:absolute;inset:0;background:rgba(6,8,16,.95)}.mpass .rig{position:absolute;will-change:transform}.mpass .rig canvas{position:absolute;inset:0;width:100%;height:100%}.mpass .rig .mhalo{width:calc(100% + 88px);height:calc(100% + 88px)}
+/* 進入鏡子的背景：深藍星空，底部是和登入頁一樣的雲 */
+.mpass .veil{position:absolute;inset:0;background:url(../assets/auth_clouds.svg) center bottom/100% auto no-repeat,linear-gradient(180deg,#02050f,#05103a 50%,#0c2c78)}
+.mpass .veil i{position:absolute;inset:0 0 26%;background-image:radial-gradient(circle,#fff 0 1px,#0000 1.4px),radial-gradient(circle,#a9c8ff 0 .8px,#0000 1.2px),radial-gradient(circle,#fff 0 .7px,#0000 1.1px);background-size:137px 151px,83px 107px,113px 71px;background-position:18px 29px,50px 11px,7px 47px}
+.mpass .veil i+i{background-position:80px 110px,22px 66px,70px 18px;animation:ptwinkle 1.6s ease-in-out infinite alternate}@keyframes ptwinkle{from{opacity:.15}}
+.mpass .pglass{position:absolute;overflow:hidden;background:radial-gradient(circle at 50% 46%,rgba(42,108,242,.9),rgba(18,58,158,.9) 34%,rgba(7,26,82,.93) 72%,rgba(4,16,58,.95))}.mpass .pglass img{position:absolute;left:50%;top:51%;width:88%;transform:translate(-50%,-50%)}
+.mpass .pname{position:absolute;left:50%;transform:translateX(-50%);color:#fff;opacity:0}.pname .cn,.pname img{display:block;width:100%;height:auto;overflow:visible}.pname img{margin-top:8%}
+/* 進入鏡子：.rig 是鏡框、鏡面上的 logo 和光圈，往前走時一起放大 */
+.mpass{position:absolute;inset:0;z-index:48;overflow:hidden}.mpass .rig{position:absolute;will-change:transform}.mpass .rig canvas{position:absolute;inset:0;width:100%;height:100%}.mpass .rig .mhalo{width:calc(100% + 88px);height:calc(100% + 88px)}

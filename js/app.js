@@ -2085,7 +2085,7 @@ const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背�
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
-const PC = { READ, readBtn, TIPS, qm, H, FEEL, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { LOGO, CN, READ, readBtn, TIPS, qm, H, FEEL, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 /* ---------- 招募廣播：發送與頁面頂端的跑馬燈（js/cast.js） ---------- */
 const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
@@ -2119,6 +2119,10 @@ async function loadAll() {
   S.deck = null; V.mq = null;
   await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn)]);
 }
+/* 載入畫面在 index.html。載得再快也先讓兩道光碰在一起（MET 毫秒），再從中間打開 */
+const MET = 1350, boot = $('#boot');
+function bootMet() { const a = boot && !calm() && boot.querySelector('.star').getAnimations()[0]; return a ? sleep(Math.max(0, MET - (a.currentTime || 0))) : Promise.resolve(); }
+function bootDone() { if (!boot) return; if (calm()) return boot.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { boot.classList.add('open'); setTimeout(() => boot.remove(), 620); })); }
 async function start() {
   { const m = /^#share=([\w-]+)$/.exec(location.hash); if (m) V.share = m[1]; const n = /^#story=([\w-]+)$/.exec(location.hash); if (n) V.storyLink = n[1]; }
   try {
@@ -2126,11 +2130,11 @@ async function start() {
     if (S.user) {
       await loadAll();
       const h = location.hash.slice(1);
-      if (S.user.isNew && !S.interests) return startOb(S.onb && S.onb.persona ? 2 : 0);   // 中途離開，從還沒做的那一步繼續
+      if (S.user.isNew && !S.interests) { await bootMet(); return startOb(S.onb && S.onb.persona ? 2 : 0); }   // 中途離開，從還沒做的那一步繼續
       V.route = NAV.some(n => n[0] === h) ? h : 'home';
     } else V.route = introSeen() ? 'auth' : 'intro';
   } catch (e) { console.error(e); V.route = 'auth'; }
-  render(); if (V.route === 'intro') introOpen(); if (V.route === 'persona' && V.ptab === 'overview') checkDigest(); openShare();
+  await bootMet(); render(); if (V.route === 'intro') introOpen(); if (V.route === 'persona' && V.ptab === 'overview') checkDigest(); openShare();
 }
-start();
+start().finally(bootDone);
 }
