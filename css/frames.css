@@ -17,6 +17,8 @@
 .vine>.kmore{z-index:2;top:37px;left:8px;right:8px;justify-content:flex-end}
 /* 探索：名字和年齡在照片左下，有沒有框都一樣 */
 .mname{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:34px 10px 9px 12px;color:#fff;font-size:17px;line-height:1.25;background:linear-gradient(0deg,rgba(12,20,48,.82),rgba(12,20,48,.55) 48%,rgba(12,20,48,0));text-shadow:0 1px 2px rgba(8,12,30,.5);overflow-wrap:anywhere}.mname>b{font-size:19px;font-weight:700}.mname.long>b{font-size:15px}.mname>span{white-space:nowrap}.mname .on{display:inline-block;width:10px;height:10px;margin-left:6px;border-radius:50%;background:#2fd07f;box-shadow:0 0 0 1.5px #fff}
-.mrow .mpic{border-radius:19px 0 0 19px}.mpic.vine>.carve{z-index:3}
+/* 探索的框比照片大一圈，像浮在照片前面；所以裁圓角的是照片和漸層，不是外層 */
+.mfind{gap:18px}.mrow,.mrow .mpic{overflow:visible}.mrow .mpic{border-radius:19px 0 0 19px}.mrow .mpic>svg,.mrow .mpic>img{border-radius:inherit}.mrow .mname{border-radius:0 0 0 19px}.mrow .mr-in{overflow:hidden;padding-left:18px;padding-right:12px}
+.mpic.vine>.carve{z-index:3;inset:-15px;width:calc(100% + 30px);height:calc(100% + 30px)}.mpic.vine>.kname,.mpic.vine>.kmore{z-index:4}
 /* 推薦與完整卡片：名牌在相容度下面 */
 .pic.vine .cmark{right:18px;bottom:12px}.pic.vine>.kname{top:52px;left:12px;right:auto}.pic.vine>.kmore{top:82px;left:12px;justify-content:flex-start}.mone .pic.vine>.kname{top:64px}.mone .pic.vine>.kmore{top:94px}
