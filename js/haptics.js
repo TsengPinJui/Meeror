@@ -11,7 +11,7 @@ window.MEEROR_HAPTICS = (function () {
   const KEY = 'meeror.haptics', can = typeof navigator.vibrate === 'function' && matchMedia('(pointer:coarse)').matches;
   const P = {
     tick: 12, tap: 18, pick: 28, ok: [18, 60, 28], no: [36, 50, 36],                              // 一般操作
-    pass: 16, like: [18, 50, 34], flower: [14, 45, 14, 45, 40], match: [30, 80, 30, 80, 120],      // 配對
+    pass: 16, like: [18, 50, 34], flower: [14, 45, 14, 45, 40], match: [0, 640, 30, 80, 120], found: [0, 640, 28],      // 配對
     draw1: [0, 1180, 24],      // 精選的鏡子轉過來時一下，和 js/picks.js 的時間對齊
     ripple: 20, gate: [20, 840, 14, 469, 14, 469, 14], walk: [30, 70, 60], turn: 22, together: [28, 70, 28, 40, 80], apart: [34, 170, 34],   // 故事：點封面、進入鏡子（碰到鏡面、光圈繞第一圈）、走進鏡子（和 js/mirror.js 的時間對齊）、新的一輪、選得一樣、選得不同
     warn: 40, last: [20, 90, 34], end: [30, 110, 45, 110, 170],                                    // 倒數最後 10 秒、最後 5 秒、結局

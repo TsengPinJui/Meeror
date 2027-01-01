@@ -29,3 +29,24 @@ test('主動選的劇本算自己想玩，但對方仍要有興趣而且能玩',
   const l = await (await boot([]))({ scope: 'many', ids: ['s2', 's4'] });
   assert.deepEqual(l.p1.ids, ['s2']); assert.deepEqual(l.p6.ids, ['s4']); assert.deepEqual(l.p5.ids, []); assert.equal(script(l.p5), 'low'); assert.equal(l.p5.script.id, 's4');
 });
+
+/* ---------- 兩條路：即時配對直接開始；邀請推薦玩家要兩人都準備 ---------- */
+async function bootApi() {
+  const ls = {}, win = { addEventListener() {}, matchMedia: () => ({ matches: false }) }; win.window = win; const timer = (f, ms) => setTimeout(f, Math.min(ms, 30));
+  Object.assign(win, { localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => delete ls[k] }, console, setTimeout: timer, clearTimeout, setInterval, clearInterval, location: { href: '', hash: '' }, URL, URLSearchParams, TextEncoder, crypto: globalThis.crypto, structuredClone });
+  const ctx = vm.createContext(win); [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="(js\/(?:config|api|engine\/\w[\w-]*|mock\/\w+)\.js)"/g)].forEach(m => vm.runInContext(fs.readFileSync(path.join(root, m[1]), 'utf8'), ctx, { filename: m[1] }));
+  const ai = require('./fake-model')(); win.MeerorEngine.llm.local = () => ai; await win.Api.auth.signup({ name: '小光', email: 'a@example.com' }); return win.Api;
+}
+const until = async f => { for (let i = 0; i < 60; i++) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 10)); } assert.fail('等不到'); };
+test('即時配對找到人就直接開始，取消的搜尋不留下房間', async () => {
+  const { rooms, playmatch } = await bootApi(), mine = async () => (await rooms.list('mine')).length, n = await mine();
+  const gone = playmatch.auto({ scope: 'any', ids: [] }); await playmatch.cancel(); assert.equal((await gone).status, 'cancelled'); assert.equal(await mine(), n);
+  const r = await playmatch.auto({ scope: 'one', ids: ['s2'] }); assert.equal(r.status, 'found'); assert.equal(r.room.status, 'playing'); assert.equal(r.room.script.id, 's2'); assert.equal(r.room.visibility, 'private');
+  assert.ok(r.room.seats.every(s => s.ok && !s.twin)); assert.equal(r.room.seats.find(s => !s.me).name, r.player.name); assert.equal(await mine(), n + 1);
+});
+test('邀請推薦玩家：對方同意後，要等自己按準備才開始', async () => {
+  const { rooms, playmatch } = await bootApi(), p = (await playmatch.candidates({ scope: 'any' })).list.find(p => p.eligible && p.script), me = r => r.seats.find(s => s.me), mate = r => r.seats.find(s => !s.me);
+  let r = await playmatch.propose(p.id, p.script.id); assert.equal(r.status, 'waiting'); assert.equal(me(r).ok, false); assert.equal(mate(r).invited, p.name);
+  r = await until(async () => { const x = await rooms.get(r.id); return mate(x).ok && x; }); assert.equal(r.status, 'waiting'); assert.equal(me(r).ok, false);
+  assert.equal((await rooms.confirm(r.id, true)).status, 'playing');
+});

@@ -6,7 +6,7 @@
  * ===================================================================== */
 window.MEEROR_CAST = function (C) {
   const { API, S, V, A, SHEETS, H, $, esc, ic, av, img, coverUrl, toast, failToast, render, renderSheet, calm } = C;
-  const PAGES = { home: 1, scripts: 1, chat: 1 }, QUIET = { waiting: 1, room: 1, aistory: 1 }, SPEED = 48;   // SPEED：每秒跑幾 px
+  const PAGES = { home: 1, scripts: 1, chat: 1 }, QUIET = { waiting: 1, seek: 1, room: 1, aistory: 1 }, SPEED = 48;   // SPEED：每秒跑幾 px
   const box = $('#cast'), hidden = new Set(); let list = [], key = '', timer = 0, asked = 0;
   const until = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
   const shown = () => list.filter(c => !hidden.has(c.id) && (!c.ends_at || c.ends_at > Date.now()));
@@ -49,6 +49,6 @@ window.MEEROR_CAST = function (C) {
   SHEETS.castNew = () => `<h3>招募哪一部劇本的玩伴？</h3><div class="stack">${C.duos().map(w => `<button class="srow" data-a="castNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・${esc(w.stage)}</span></span>${ic('send')}</button>`).join('')}</div>`;
   A.castStop = async id => { try { const r = await API.rooms.stopBroadcast(id); if (V.wr && V.wr.id === id) C.showWr(r); toast('已停止招募廣播'); } catch (e) { failToast(e); } };
 
-  API.realtime.subscribe('broadcasts', e => { if (!S.user) return; if (e.type === 'joined' && !QUIET[V.route]) { H.play('ok'); toast(`${e.name}加入了你招募的《${e.title}》`); } load(); });
+  API.realtime.subscribe('broadcasts', e => { if (!S.user) return; if (e.type === 'joined' && !QUIET[V.route]) { H.play('ok'); toast(e.cast ? `${e.name}加入了你招募的《${e.title}》，到「劇本房間」按準備` : `${e.name}答應了一起玩《${e.title}》，到「劇本房間」按準備`); } load(); });
   return { load, sync, entry };
 };

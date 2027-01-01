@@ -31,7 +31,6 @@ window.MOCK_PLAY = function (x) {
   const duo = id => { const w = need(id, 'play'); if (w.mode !== '雙人') throw new Error('只有雙人劇本可以建立房間'); return w; };
   const seatFor = (userId, scriptId, seat, ok) => { const p = userId === 'me' ? { name: (db().user || {}).name || '你', hue: 220 } : player(userId); return { user_id: userId, name: p.name, hue: p.hue, role: roleOf(scriptId, seat), ok: !!ok }; };
   const thinkOf = id => +(work(id) || {}).think_seconds || RULES.THINK_SECONDS;
-  const twinReady = () => !!db().twin && !db().twin.paused && !db().twin.revoked;
 
   /* ---------- 房間資料 ---------- */
   const open = clone(D.openRooms).map(r => ({ id: r.id, cast: r.cast ? { demo: true } : null, script_id: r.script, visibility: 'public', owner_id: r.seats[0], status: r.seats[1] ? 'playing' : 'waiting', round: r.round || 0, spectators: r.spectators || 0,
@@ -76,7 +75,7 @@ window.MOCK_PLAY = function (x) {
   function simJoin(r, userId, ms, done) {
     later('lobby' + r.id, ms, alive(r, () => {
       if (r.status !== 'waiting' || r.seats.B || !canPlay(userId, r.script_id)) return;
-      r.seats.B = seatFor(userId, r.script_id, 'B', false); r.invited = null; save(); if (done) done(); tell(r, 'joined'); if (r.cast) castPing({ type: 'joined', room_id: r.id, name: r.seats.B.name, title: work(r.script_id).title });
+      r.seats.B = seatFor(userId, r.script_id, 'B', false); r.invited = null; save(); if (done) done(); tell(r, 'joined'); if (r.owner_id === 'me') castPing({ type: 'joined', cast: !!r.cast, room_id: r.id, name: r.seats.B.name, title: work(r.script_id).title });
       later('lobby' + r.id, 1300, alive(r, () => { if (!r.seats.B || r.seats.B.user_id !== userId) return; r.seats.B.ok = true; save(); if (!settle(r)) tell(r, 'confirmed'); }));
     }));
   }
@@ -427,15 +426,16 @@ window.MOCK_PLAY = function (x) {
       const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
       return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), card: x.publicProfile(p.id, p.card), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title) };
     },
-    /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。找到後由雙方各自確認 */
-    async auto(c, skip) {
+    /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。雙方都按了即時配對，所以找到就直接開始，不再確認；玩 card 選出的那一部（都收藏的優先，再來是共同想玩的）。Twin 代選維持關閉 */
+    async auto(c) {
       const me = ++search, ids = idsOf(c); if (!ids.length) throw new Error('沒有可以一起玩的劇本'); await wait(2400); if (me !== search) return { status: 'cancelled' };
-      const hit = order(people(c).filter(p => p.online && !(skip || []).includes(p.id)).map(p => card(p, ids, c.scope !== 'any'))).find(p => p.eligible); return hit ? { status: 'found', player: hit } : { status: 'none' };
+      const hit = order(people(c).filter(p => p.online).map(p => card(p, ids, c.scope !== 'any'))).find(p => p.eligible); if (!hit) return { status: 'none' };
+      const r = newRoom(hit.script.id, 'private', 'me'); r.seats.A = seatFor('me', hit.script.id, 'A', true); r.seats.B = seatFor(hit.id, hit.script.id, 'B', true); r.status = 'playing'; r.round = 1; mineRooms().unshift(r); save(); return { status: 'found', player: hit, room: view(r) };
     },
     async cancel() { search++; return true; },
-    /* 建立私人房間並邀請對方。confirmed 表示自己已在配對結果確認；仍要等對方確認才會開始 */
-    async propose(userId, scriptId, confirmed, twin) {
-      duo(scriptId); mustPlay('me', scriptId); mustPlay(userId, scriptId); const r = await rooms.create(scriptId, 'private'), o = find(r.id); if (confirmed) { o.seats.A.ok = true; o.seats.A.twin = !!twin && twinReady(); save(); } return rooms.invite(r.id, userId);
+    /* 推薦玩家：建立私人房間並邀請對方。對方答應後，兩人都按準備才會開始 */
+    async propose(userId, scriptId) {
+      duo(scriptId); mustPlay('me', scriptId); mustPlay(userId, scriptId); const r = await rooms.create(scriptId, 'private'); return rooms.invite(r.id, userId);
     }
   };
   return { rooms, playmatch, roundNow, applyRules: RULES };
