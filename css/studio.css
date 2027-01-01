@@ -7,7 +7,7 @@
 .stmode>button svg{position:absolute;right:16px;top:50%;width:20px;margin-top:-10px}.stmode>button:disabled{opacity:.42}
 .stnote{margin:12px 0;padding:12px 14px;border:1px solid var(--dline);border-radius:6px;font-size:15px;color:#dfe0e4}.stnote .btn,.stnote .chips{margin-top:10px}.stnote ul{margin:6px 0 0;padding-left:18px}
 .lib.cask,.lib.sttalk{display:flex;flex-direction:column}.cask .stf .inp,.stcomp .inp{margin-top:0}
-.tale .cbar i{background:var(--paper)}.tale .spin{border-color:var(--dline);border-top-color:var(--paper)}
+.tale .cbar i{background:var(--paper)}
 .stsave{padding-right:12px;white-space:nowrap}
 .ststeps{display:flex;gap:4px;padding:0 18px}.ststeps button{flex:1;min-height:32px;display:grid;align-items:center}.ststeps i{height:3px;border-radius:2px;background:rgba(255,255,255,.18)}.ststeps .on i{background:var(--paper)}
 .stways{flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -27,8 +27,7 @@
 .stlog .me{padding-left:16px;border-left:2px solid var(--paper)}.stlog .me p{overflow-wrap:anywhere}.stlog .me button,.stskip{min-height:40px;font-size:14px;color:var(--dmute);text-decoration:underline;text-underline-offset:4px}
 #st-q{padding-top:22px;scroll-margin-top:80px}.sttalk .stskip{display:block;margin-top:8px}
 .stcomp{display:flex;align-items:stretch;gap:8px;margin-bottom:10px}.stcomp textarea.inp{flex:1;min-height:56px;resize:none}.stcomp .btn{flex:none;min-height:56px}
-.stthink{padding:14px 0;color:var(--dmute)}.stthink::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:stdots 1.5s steps(1) infinite}@keyframes stdots{0%{content:"."}33%{content:".."}66%{content:"..."}}
-@media (prefers-reduced-motion:reduce){.stthink::after{animation:none;content:"..."}}
+.stthink{padding:14px 0;color:var(--dmute)}.stthink::before{--w:2.5px;content:"";display:inline-block;width:18px;height:18px;margin-right:10px;vertical-align:-3px}
 .stfact{padding:12px 0;border-bottom:1px solid var(--dline)}.stfact p{overflow-wrap:anywhere}.stfact.guess{margin:10px 0;padding:12px 14px;border:1px dashed rgba(255,255,255,.4);border-radius:6px}
 .sth4{margin:20px 0 4px;font-size:15px;font-weight:400;color:var(--dmute)}
 .strev{margin-top:30px}.strev h2{font-size:20px}.strev .dinfo{margin:8px 0}.strev>p{margin-top:8px}

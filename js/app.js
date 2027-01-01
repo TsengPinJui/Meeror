@@ -580,9 +580,9 @@ async function checkDigest() {
   clearTimeout(slow); V.digRun = false; const was = V.dig; V.dig = st; if (onOver() && (st !== 'wait' || was === 'busy')) render(); if (seen()) scanBody();
 }
 const onOver = () => V.route === 'persona' && V.ptab === 'overview' && !V.gen;
-/* 生成 Persona 的畫面。第一次是完整版：人站在鏡前，鏡中的倒影成形，鏡面掃過後成為一模一樣的另一位（js/body.js 的 mirror）。
+/* 生成 Persona 的畫面。第一次是完整版：人站在鏡前，擦亮起霧的鏡面，鏡中的倒影成形，鏡面掃過後成為一模一樣的另一位（js/body.js 的 mirror）。
  * 已經有 Persona 的人重新生成時只看到鏡面掃過一次。動畫跟著真正的結果走：還沒回來就停在倒影成形中，失敗時倒影散去並可以重試。 */
-const GEN_STAGES = ['站到鏡前', '映出輪廓', '倒影成形', '鏡中復刻', '生成完成'], GEN_MAX = 60000, GEN_SLOW = 8000;
+const GEN_STAGES = ['站到鏡前', '擦亮鏡面', '倒影成形', '鏡中復刻', '生成完成'], GEN_MAX = 60000, GEN_SLOW = 8000;
 const noSkip = g => g.skip || g.err || g.n >= 5 || calm();
 const inTime = p => Promise.race([p, sleep(GEN_MAX).then(() => { throw new Error('生成逾時'); })]);
 const genBox = g => g.err ? `<div class="gen fail" role="alert"><b>這次沒有生成成功</b><p>你填的資料已經存好了，可以再試一次。</p><div class="row"><button class="btn sm grow" data-a="genPick" data-v="retry">再試一次</button><button class="btn sm ghost grow" data-a="genPick" data-v="later">稍後再生成</button></div></div>`
@@ -1241,7 +1241,7 @@ const SHEETS = {
   descPriv: s => { const p = S.persona.descPriv || 'twin'; return `<h3>Persona 描述的權限</h3><div class="seg" role="radiogroup" aria-label="權限">${Object.keys(PRIV).map(k => `<button type="button" class="${p === k ? 'on' : ''}" data-a="descPrivSet" data-v="${k}" role="radio" aria-checked="${p === k}">${PRIV[k].t}</button>`).join('')}</div>${pvNow(p).replace('可用於配對，', '').replace('Twin 也可以', 'Twin 可以')}<p class="note" style="margin-top:10px">描述由 AI 整理，不會放進個人簡介，也不用於配對。</p><button class="btn block" style="margin-top:16px" data-a="closeSheet">完成</button>`; },
   publicView: s => `<h3>Twin 可以對別人說的資料</h3><p class="note">只有你在 Persona 設為公開的欄位。「僅 Twin 可用」和「完全私人」不會出現。別人看到的檔案是你的個人簡介。</p>
       ${s.data ? `<div class="stack" style="margin-top:12px">${s.data.fields.map(f => `<div class="row between" style="border-bottom:1px solid rgba(128,140,170,.25);padding:8px 0"><span class="mute">${esc(f.label)}</span><b>${esc(f.value)}${f.unit ? ' ' + esc(f.unit) : ''}</b></div>`).join('')}
-        ${s.data.desc ? `<p style="margin-top:8px">${esc(s.data.desc)}</p>` : '<p class="note">人格描述未公開</p>'}</div>` : '<p class="note">載入中…</p>'}`,
+        ${s.data.desc ? `<p style="margin-top:8px">${esc(s.data.desc)}</p>` : '<p class="note">人格描述未公開</p>'}</div>` : '<div class="spinrow"><i class="spin" role="status" aria-label="載入中"></i></div>'}`,
   import: s => {
     const p = s.parsed;
     return `<h3>匯入 Persona</h3><p class="mute small">複製提示詞到你常用的 AI 工具，再把回答貼回來。</p>

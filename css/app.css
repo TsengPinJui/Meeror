@@ -818,7 +818,8 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .copts button.on,.lics button.on{border-color:var(--blue);background:rgba(40,120,240,.2);font-weight:700}
 .cfoot{position:sticky;bottom:0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(8,10,18,0),var(--deep) 16px)}
 .cbusy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
-.spin{width:44px;height:44px;border-radius:50%;border:4px solid #263056;border-top-color:var(--blue);animation:spin 1s linear infinite;margin-bottom:8px}
+/* 一般等待的小光圈：藍紫兩色的光繞一圈。等待畫面資料、找玩家、AI 回覆都用這一個 */
+.spin,.stthink::before{--w:3.5px;display:block;width:44px;height:44px;border-radius:50%;background:conic-gradient(#3f8dff00 12%,#3f8dff 58%,#a57bff 96%,#a57bff00);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - var(--w) - .5px),#000 calc(100% - var(--w)));mask:radial-gradient(closest-side,#0000 calc(100% - var(--w) - .5px),#000 calc(100% - var(--w)));animation:spin 1s linear infinite}.spin{margin-bottom:8px}.spinrow{display:grid;place-items:center;padding:32px 0}
 @keyframes spin{to{transform:rotate(1turn)}}
 .lib p.f{font-size:14px;color:var(--dmute)}
 .etitle{font-size:20px;font-weight:900;margin-top:22px}
