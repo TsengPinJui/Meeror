@@ -2065,7 +2065,7 @@ const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
 /* ---------- 我的故事、聊天室的暫存故事與分享（js/stories.js） ---------- */
-const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
+PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
 const ACCT = window.MEEROR_ACCOUNT(Object.assign(PC, { REC, loadAll })); PC.ACCT = ACCT;
@@ -2077,7 +2077,7 @@ const SWIPE = window.MEEROR_SWIPE(PC);
 /* ---------- 鏡面反光、漣漪與穿過鏡子（js/mirror.js） ---------- */
 const MIRROR = window.MEEROR_MIRROR(PC); PC.MIRROR = MIRROR;
 /* ---------- 雕花鏡框（js/frames.js） ---------- */
-const FRAMES = window.MEEROR_FRAMES(PC);
+const FRAMES = window.MEEROR_FRAMES(PC); PC.FRAMES = FRAMES;
 /* ---------- 精選的換卡、抽卡與起霧（js/picks.js、js/fog.js） ---------- */
 const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 

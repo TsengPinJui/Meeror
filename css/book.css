@@ -1,0 +1,18 @@
+/* 翻開書本，動作在 js/book.js。封面、兩張書頁都以左邊的書脊為軸翻轉 */
+.book{position:absolute;inset:0;z-index:48;overflow:hidden}.book>i{position:absolute;inset:0}
+.book .veil{background:rgba(8,9,12,.95)}
+.book .eye{position:absolute;inset:0;perspective:1500px;perspective-origin:50% 46%}
+.book .vol,.book .cov{transform-style:preserve-3d}.book .vol{position:absolute}
+.book .vol>*{position:absolute;inset:0;transform-origin:0 50%}
+.book .back{inset:-3px -5px -5px 0;border-radius:3px 7px 7px 3px;background:#2a2019;box-shadow:0 18px 44px rgba(0,0,0,.6)}
+.book .block{inset:1px -2px -2px 0;border-radius:2px 5px 5px 2px;background:repeating-linear-gradient(90deg,#d9cdb4 0 1px,#f3ead6 1px 2px)}
+.book .pg{border-radius:2px 5px 5px 2px;background:linear-gradient(90deg,rgba(92,68,38,.34),rgba(92,68,38,.08) 9%,transparent 24%),#f6eedd;color:#3d3022;backface-visibility:visible}
+.book .right{display:flex;flex-direction:column;justify-content:center;gap:12px;padding:22px 20px 22px 26px;overflow:hidden;font-family:"Meeror Serif","Noto Serif TC","Songti TC",serif;text-align:center}
+.book .right b{font-size:20px;font-weight:500;line-height:1.4}.book .right p{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:6;font-size:13px;line-height:1.9;text-align:left}
+.book .leaf{box-shadow:inset 0 0 0 .5px rgba(92,68,38,.25)}
+.book .cov>div{position:absolute;inset:-3px -5px -5px 0;overflow:hidden;border-radius:3px 7px 7px 3px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.book .out{background:#2b3350}.book .out img{width:100%;height:100%;object-fit:cover;display:block}
+/* 書脊的壓痕、封面的光，和燙印般的書名 */
+.book .out::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.5),rgba(255,255,255,.24) 3%,rgba(0,0,0,.34) 6.5%,rgba(255,255,255,.1) 9%,transparent 16%),linear-gradient(115deg,rgba(255,255,255,.2),transparent 36%),linear-gradient(0deg,rgba(8,9,14,.78),transparent 46%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.book .out span{position:absolute;z-index:1;inset:auto 16px 20px 26px;color:#f4ead2;font:500 21px/1.35 "Meeror Serif","Noto Serif TC","Songti TC",serif;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.book .in{transform:rotateY(180deg);background:linear-gradient(270deg,rgba(60,42,22,.4),transparent 22%),#e9dec6}
