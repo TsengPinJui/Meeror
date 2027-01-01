@@ -81,7 +81,7 @@ window.MEEROR_PLAY = function (C) {
   A.roomQuit = async () => { await API.rooms.quit(V.wr.id); toast(V.wr.is_owner ? '房間已關閉' : '已離開房間'); return A.roomsOpen('mine'); };
   A.roomAsk = async () => {
     const r = V.wr, c = await API.playmatch.candidates({ scope: 'one', ids: [r.script.id] }), known = S.chats.filter(x => x.type === 'human' && x.userId && !x.flower).map(x => ({ id: x.userId, name: x.name, hue: x.hue, tag: '聊過天' }));
-    sheet({ k: 'roomAsk', list: known.concat(c.list.filter(p => p.eligible && !known.some(k => k.id === p.id)).map(p => ({ id: p.id, name: p.name, hue: p.hue, tag: `劇本契合度 ${p.score == null ? '未知' : p.score + '%'}` }))) });
+    sheet({ k: 'roomAsk', list: known.concat(c.list.filter(p => p.eligible && !known.some(k => k.id === p.id)).map(p => ({ id: p.id, name: p.name, hue: p.hue, tag: `劇本契合度 ${p.score}%` }))) });
   };
   SHEETS.roomAsk = s => `<h3>邀請誰一起玩？</h3><p class="small mute">對方加入並確認後，才會開始故事。</p><div class="stack">${s.list.map(p => `<button class="srow" data-a="roomAskOne" data-v="${esc(p.id)}">${av(p.name, p.hue, 44)}<span class="grow"><b>${esc(p.name)}</b><span class="small mute">${esc(p.tag)}</span></span>${ic('send')}</button>`).join('') || '<p class="mute">目前沒有可以邀請的人</p>'}</div>`;
   A.roomAskOne = async id => { try { V.wr = await API.rooms.invite(V.wr.id, id); V.sheet = null; render(); toast('已送出邀請'); } catch (e) { failToast(e); } };
