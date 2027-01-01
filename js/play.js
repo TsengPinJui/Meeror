@@ -54,7 +54,7 @@ window.MEEROR_PLAY = function (C) {
   function leaveWaiting() { if (V.wrOff) V.wrOff(); V.wrOff = null; V.wr = null; }
   function onLobby(e) {
     if (!V.wr || V.route !== 'waiting') return; const mate = e.room.seats.find(s => !s.me && !s.empty);
-    if (e.type === 'start') { H.play('together'); showWr(e.room); setTimeout(() => { if (V.route === 'waiting' && V.wr && V.wr.id === e.room.id) openCover(() => A.enterRoom(e.room.id + '|player')); }, calm() ? 700 : 1000); return; }
+    if (e.type === 'start') { H.play('together'); showWr(e.room); setTimeout(() => { if (V.route === 'waiting' && V.wr && V.wr.id === e.room.id) openCover(show => A.enterRoom(e.room.id + '|player', null, show)); }, calm() ? 700 : 1000); return; }
     if ((e.type === 'joined' || e.type === 'confirmed') && mate) H.play('ok'); if (e.type === 'joined' && mate) toast(mate.name + '加入了房間'); if (e.type === 'confirmed' && mate) toast(mate.name + '已確認'); showWr(e.room);
   }
   /* 更新等待畫面：剛確認的座位亮起來，雙方都確認時兩個座位依序亮 */
@@ -197,25 +197,29 @@ window.MEEROR_PLAY = function (C) {
   SHEETS.exitRoom = () => { const R = V.room, keep = R && canKeep(R), pub = R && R.type === 'public';
     return `<h3>要結束這次故事嗎？</h3><p class="small mute">不用走到結局，${R && R.partner ? esc(R.partner.name) + '也同意後，就算玩到結束。' : R && R.left ? '同伴已經離開，你可以直接結束，不影響你的劇本完成率。' : '你決定結束就算完成。'}之後可以評價這部劇本。${pub ? '直接離開的話，角色會開放給觀戰者接替，你不能再回來續玩。' : ''}</p><div class="stack" style="margin-top:16px"><button class="btn block" data-a="endStory">${R && R.partner ? `詢問${esc(R.partner.name)}是否結束` : '結束故事，看結算'}</button><button class="btn ghost block" data-a="closeSheet">繼續玩</button><button class="btn line block" data-a="leaveRoom">${keep ? '先離開，保留進度' : '直接離開，不算完成'}</button></div>`; };
 
-  async function openRoom(room) {
-    const sc = scriptById(room.script_id), story = await API.scripts.story(room.script_id);
+  /* show：進入鏡子的動畫還在播時，先把劇情、場景和圖都載好，等它走進鏡子再換畫面。這段時間收到的房間事件先留著，換好畫面後依序處理 */
+  async function openRoom(room, show) {
+    const sc = scriptById(room.script_id), story = await API.scripts.story(room.script_id), at = room.progress && story.nodes[room.progress.node] ? room.progress.node : story.start; let held = show ? [] : null, first = null;
+    const unsub = API.realtime.subscribe('room:' + room.id, e => held ? held.push(e) : onRoomEvent(e));
+    if (show) { let ok = false; try { first = await API.scenes.resolve(story.nodes[at].scene); await M.ready(API.scenes.url(first.asset)); ok = await show(); } finally { if (!ok) unsub(); } if (!ok) return; }
+    V.sheet = null; leaveWaiting();
     const R = V.room = adoptRoom({ id: room.id, sid: room.story_id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', pick: null, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', fx: '' } }, room);
     if (story.trial) R.log.push({ cls: 'sys', t: '這本目前是試玩版，完整劇情之後由劇本引擎提供。' });
     if (room.tryout) R.log.push({ cls: 'sys', t: '作者試玩：同伴由程式模擬，不會建立房間。' }); else if (!room.solo && R.as === 'player') R.log.push({ cls: 'sys', t: `${room.type === 'private' ? '私人房間' : '公開房間'}：你和${R.partner.name}都確認了，故事開始。` });
-    R.unsub = API.realtime.subscribe('room:' + room.id, onRoomEvent); freshRoute(); V.route = 'room';
-    const p = room.progress; if (p && story.nodes[p.node]) { R.log = p.log; R.picks = p.picks; R.round = p.picks.length + 1; R.from = Math.max(0, R.log.length - story.nodes[p.node].lines.length); await enterNode(p.node, true); return; }
-    await enterNode(story.start);
+    R.unsub = unsub; freshRoute(); V.route = 'room';
+    const p = room.progress; if (p && story.nodes[p.node]) { R.log = p.log; R.picks = p.picks; R.round = p.picks.length + 1; R.from = Math.max(0, R.log.length - story.nodes[p.node].lines.length); await enterNode(p.node, true, first); } else await enterNode(story.start, false, first);
+    if (held) { const l = held; held = null; if (V.room === R) l.forEach(onRoomEvent); }
   }
-  async function into(get, src) { if (src) return M.gate(src, () => into(get)); V.sheet = null; if (V.route === 'chatroom') closeChat(); if (V.room) leaveRoom(); const room = await get(); leaveWaiting(); await ensureScript(room.script_id); await openRoom(room); }
+  async function into(get, src, show) { if (src) return M.gate(src, s => into(get, null, s)); if (!show) V.sheet = null; if (V.route === 'chatroom') closeChat(); if (V.room) leaveRoom(); const room = await get(); if (!show) leaveWaiting(); await ensureScript(room.script_id); await openRoom(room, show); }
   /* 從面板或列表直接走進故事時，入口從那張封面打開 */
   const doorOf = el => { if (!el || V.route === 'waiting') return null; const box = el.closest('.panel') ? $('#sheet .poster') : el.closest('.rmrow'); return M.pick(box); };
-  A.enterRoom = async (v, el) => { const [id, as] = v.split('|'); try { await into(() => API.rooms.enter(id, as), doorOf(el)); } catch (e) { failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };
+  A.enterRoom = async (v, el, show) => { const [id, as] = v.split('|'); try { await into(() => API.rooms.enter(id, as), doorOf(el), show); } catch (e) { if (show && show.off) return; failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };
   /* 單人劇本、作者試玩與接續私人進度直接進入；雙人劇本要先建立房間。resume 是要接續的故事編號，沒有就是全新的故事 */
   A.startRoom = async (v, el) => { const [id, , resume] = v.split('|'), s = await ensureScript(id); if (s.mode === '雙人' && !resume && !s.mine) return A.roomNew(id); try { await into(() => API.rooms.solo(id, resume || ''), doorOf(el)); } catch (e) { failToast(e); } };
   /* resumed：接續進度時，這一輪的台詞已經在紀錄裡 */
-  async function enterNode(nid, resumed) {
+  async function enterNode(nid, resumed, scene) {
     const R = V.room; if (!R) return; const node = R.story.nodes[nid]; if (!resumed && R.node && R.node !== nid && !node.end) R.round++; R.node = nid; R.pick = null; R.reveal = null;
-    const res = await API.scenes.resolve(node.scene); if (V.room !== R) return;
+    const res = scene || await API.scenes.resolve(node.scene); if (V.room !== R) return;
     R.scene = { asset: res.asset, fallback: res.fallback, source: res.source, url: API.scenes.url(res.asset), failed: false, fx: FX[node.scene.mood] || 'none', need: node.scene };
     if (R.vote && R.vote.closed) R.vote = null;
     if (!resumed) { const n = R.log.length; R.from = n && R.log[n - 1].cls === 'sys' ? n - 1 : n; }   // 上一輪的決定留一行，接得上前後
