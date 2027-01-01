@@ -227,7 +227,7 @@ window.MOCK_PLAY = function (x) {
     const r = l.room, p = r.seats[seat]; if (!p) return; r.seats[seat] = null; l.vacant = seat; stopClock(l); l.got = {}; l.closed = null; l.gone = false; l.tale.turn = { ...TN().fresh(), stay: turnOf(l).stay }; if (l.waiter) { const w = l.waiter; l.waiter = null; w.no(new Error('要等新的玩家接替後才能繼續')); } ch(r, { type: 'player-left', seat, name: p.name, role: p.role });
     if (l.as === 'player' && r.owner_id === 'me' && r.visibility === 'public') {                 // 自己是房主：觀戰者的申請會送到這裡等你決定
       l.applicants = D.players.filter(q => q.id !== p.user_id && visibleUser(q.id) && canPlay(q.id, r.script_id)).slice(0, 2);
-      l.applicants.forEach((q, i) => later(r.id, 1500 + i * 1600, () => { if (l.vacant) ch(r, { type: 'takeover-request', applicant: { id: q.id, name: q.name, hue: q.hue, bio: q.profile === false ? '' : q.bio } }); }));
+      l.applicants.forEach((q, i) => later(r.id, 1500 + i * 1600, () => { if (l.vacant) ch(r, { type: 'takeover-request', applicant: { id: q.id, name: q.name, hue: q.hue, bio: q.profile === false ? '' : friends.gate(q.id).open ? q.bio : '喜歡' + q.style.join('、') } }); }));
     }
   }
 
@@ -248,16 +248,18 @@ window.MOCK_PLAY = function (x) {
     async create(scriptId, visibility) { await wait(150); duo(scriptId); const r = newRoom(scriptId, visibility, 'me'); r.seats.A = seatFor('me', scriptId, 'A', false); mineRooms().unshift(r); save(); return view(r); },
     /* 等待畫面打開時呼叫：公開房間會有其他人自己加入 */
     async watch(id) { const r = get(id); if (r.owner_id === 'me' && r.visibility === 'public' && r.status === 'waiting' && !r.seats.B && !r.invited) { const p = D.players.find(p => p.online && visibleUser(p.id) && canPlay(p.id, r.script_id)); if (p) simJoin(r, p.id, 9000); } return view(r); },
-    async invite(id, userId, done) {
+    async invite(id, userId, done, no) {
       const r = get(id); if (r.owner_id !== 'me') throw new Error('只有房主可以邀請'); if (r.status !== 'waiting' || r.seats.B) throw new Error('房間已滿'); mustPlay('me', r.script_id); mustPlay(userId, r.script_id);
-      stop('lobby' + id); r.invited = { user_id: userId, name: player(userId).name }; save(); simJoin(r, userId, 1800, done); return view(r);
+      stop('lobby' + id); r.invited = { user_id: userId, name: player(userId).name }; save(); const p = player(userId);
+      /* 示範：declines 為 true 的人會婉拒。邀請收回，房間留著，可以改邀其他人 */
+      if (p.declines) later('lobby' + id, 1800, alive(r, () => { if (!r.invited || r.invited.user_id !== userId) return; r.invited = null; save(); if (no) no(); tell(r, 'declined', { name: p.name }); })); else simJoin(r, userId, 1800, done); return view(r);
     },
     /* 從聊天室邀請：先建立私人房間，再把這一間房間的邀請傳過去 */
     async inviteByChat(scriptId, chatId, visibility) {
       const c = chatInvite.target(chatId); duo(scriptId); if (c.userId) mustPlay(c.userId, scriptId);
       const r = newRoom(scriptId, visibility, 'me'); r.seats.A = seatFor('me', scriptId, 'A', false); mineRooms().unshift(r); save();
       const invite_id = 'iv' + r.id, msg = await chatInvite.send(chatId, { kind: 'invite', script: scriptId, room: r.visibility, room_id: r.id, invite_id, status: 'pending' });
-      await rooms.invite(r.id, c.userId, () => chatInvite.mark(invite_id, 'accepted'));
+      await rooms.invite(r.id, c.userId, () => chatInvite.mark(invite_id, 'accepted'), () => chatInvite.mark(invite_id, 'declined'));
       return { room: view(r), message: msg };
     },
     async respondInvite(inviteId, ok) {
@@ -320,7 +322,7 @@ window.MOCK_PLAY = function (x) {
     async finish(id, ended_by, story) {
       const l = live[id]; if (!l || l.as !== 'player') return null; const mate = l.solo ? null : l.room.seats[other(mySeat(l.room))];
       if (ended_by === 'player' && mate && !l.endOk) throw new Error('要雙方都同意才能結束');
-      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; if (l.tryout) x.tryout = true; else if (!['partner_left', 'away'].includes(x.ended_by)) friends.finished(mate.user_id); save(); }
+      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; if (turnOf(l).solo) x.alone = true; if (l.tryout) x.tryout = true; else if (!['partner_left', 'away'].includes(x.ended_by)) friends.finished(mate.user_id); save(); }
       /* 玩完的故事先暫存，由玩家決定要不要保存。試玩也一樣 */
       if (s && story && (story.log || []).length) { db().ended[s.id] = { script: l.room.script_id, with: mate ? mate.name : '', mate_id: mate ? mate.user_id : '', log: clone(story.log), picks: clone(story.rounds || []), end: story.end || '', ai: true, ended_by: x.ended_by, at: x.completed_at }; }
       delete db().progress[l.session]; drop(l.room); return s; },
@@ -481,7 +483,13 @@ window.MOCK_PLAY = function (x) {
     },
     async profile(userId, scriptId) {
       const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
-      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), card: x.publicProfile(p.id, p.card), style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title) };
+      const g = friends.gate(p.id, scriptId); if (!g.open && !g.lock) throw new Error(g.why);   // 場數還不夠時，只給挑玩伴要看的紀錄、風格和想玩的劇本
+      return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), lock: g.lock, card: g.open ? x.publicProfile(p.id, p.card) : null, style: p.style.slice(), favs: p.favs.filter(id => work(id)).map(id => work(id).title) };
+    },
+    /* 和這個人可以一起玩的劇本，還沒一起玩過的在前，再來是共同想玩的。done 是一起玩完過 */
+    async scriptsWith(userId) {
+      if (!visibleUser(userId)) throw new Error('找不到這位玩家'); const ids = playable().filter(id => canPlay(userId, id)), p = D.players.find(p => p.id === userId), want = p ? wanted(p, ids) : [], done = id => db().sessions.some(s => s.status === 'completed' && s.script_id === id && s.mate && s.mate.id === userId), at = id => want.includes(id) ? want.indexOf(id) : want.length;
+      return ids.sort((a, b) => done(a) - done(b) || at(a) - at(b)).map(id => ({ id, title: work(id).title, done: done(id) }));
     },
     /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。雙方都按了即時配對，所以找到就直接開始，不再確認；玩 card 選出的那一部（都收藏的優先，再來是共同想玩的）。Twin 代選維持關閉 */
     async auto(c) {

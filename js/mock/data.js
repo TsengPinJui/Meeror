@@ -294,7 +294,7 @@ window.MOCK_DATA = {
   ],
 
   /* 劇本匹配的玩家（示範）。persona 每項是 [值, 權限]，只有 public 會用於計算與顯示；no_access 為沒有體驗授權的劇本；
-   * listed 為 false 表示對方關閉「顯示匹配契合者」，profile 為 false 表示不開放個人簡介 */
+   * listed 為 false 表示對方關閉「顯示匹配契合者」，profile 為 false 表示不開放個人簡介；declines 為 true 表示收到一起玩的邀請時會婉拒 */
   playStyles: ['單人沉浸', '雙人共遊', '競爭對抗', '解謎推理', '角色扮演'],
   /* games：雙人劇本 [玩到結束的場次, 列入計算的場次]；stars：一起玩過的玩家給的 [平均, 人數] */
   players: [
@@ -304,7 +304,7 @@ window.MOCK_DATA = {
     { id: 'p4', name: '雨桐', asks: true, hue: 190, online: true, games: [33, 35], stars: [4.9, 22], bio: '科幻與療癒派，想找能好好聊天的隊友。', genres: ['科幻', '療癒'], favs: ['s1', 's7'], style: ['雙人共遊', '角色扮演'], persona: { communication: ['委婉體貼', 'public'], extraversion: ['內向', 'public'] } },
     { id: 'p5', name: '元凱', accepts: false, hue: 140, online: true, games: [0, 0], stars: [0, 0], bio: '剛開始玩劇本，請多指教。', genres: ['奇幻', '冒險'], favs: ['s3'], style: ['角色扮演'], persona: { humor: ['偏好認真', 'public'] }, profile: false, no_access: ['s2'] },
     { id: 'p6', name: '若寧', hue: 300, online: false, games: [18, 21], stars: [4.7, 14], bio: '喜歡一起做選擇，再聊為什麼。', genres: ['青春', '療癒', '科幻'], favs: ['s1', 's4', 's5'], style: ['雙人共遊'], persona: { communication: ['委婉體貼', 'public'], maturity: ['成熟穩重', 'public'] } },
-    { id: 'p7', name: '柏宇', hue: 60, online: true, games: [5, 11], stars: [3.4, 7], bio: '', genres: ['冒險'], favs: ['s3'], style: ['競爭對抗'], persona: {}, listed: false }
+    { id: 'p7', name: '柏宇', hue: 60, online: true, games: [5, 11], stars: [3.4, 7], bio: '', genres: ['冒險'], favs: ['s3'], style: ['競爭對抗'], persona: {}, listed: false, declines: true }
   ],
   /* 公開房間（示範）：seats 是玩家 A（房主）與玩家 B；cast 表示正在發送招募廣播 */
   openRooms: [

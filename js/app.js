@@ -1009,7 +1009,7 @@ VIEWS.edit = () => {
     <div class="cfoot row efoot"><button class="btn grow" type="submit">${w.publication_status === 'draft' ? '儲存草稿' : '儲存'}</button><button class="btn glass" type="submit" name="then" value="play">試玩</button><button class="btn glass" type="submit" name="then" value="publish">授權與發布</button></div></form></div>`;
 };
 /* ---------- 結算頁 ---------- */
-TIPS.summary = ['結算', '保存的故事在「我的故事」，可以重讀、下載和分享，也會出現在「共同回憶」。', '遊玩紀錄預設不公開。', '給同伴的評分會計入玩家評分，對方只看得到平均，不會知道是誰評的。', '直接離開不會被當成不喜歡。也可以在設定關閉依劇本行為的個人化推薦。'];
+TIPS.summary = ['結算', '保存的故事在「我的故事」，可以重讀、下載和分享，也會出現在「共同回憶」。', `和同一位同伴一起玩完 ${window.MeerorEngine.mates.GAMES} 場，就能看對方的個人卡片。同伴中途離開，或最後由一個人走完的，不算一起玩完。`, '遊玩紀錄預設不公開。', '給同伴的評分會計入玩家評分，對方只看得到平均，不會知道是誰評的。', '直接離開不會被當成不喜歡。也可以在設定關閉依劇本行為的個人化推薦。'];
 const agree = p => !p.apart && p.others.length > 0 && p.me >= 0 && p.me != null && p.others.every(o => o.idx === p.me);   // 自訂行動（-1）各寫各的，不算一致
 VIEWS.summary = () => {
   const R = V.sum; if (!R) return '';
@@ -1018,7 +1018,7 @@ VIEWS.summary = () => {
   <div class="sum"><span class="badge dark">${R.by === 'away' ? '同伴沒有回來' : R.by === 'fallen' ? '角色死亡' : R.self ? R.mate && !R.alone ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
    ${duo ? `<p style="margin-top:10px;color:#c3cbe0">這次一起走過 <b style="color:#fff">${R.picks.length}</b> 輪，兩邊的選擇都留在故事裡。</p>` : ''}
    ${STORIES.keepBox(R.sid)}
-   ${R.mate ? `<div class="rcard"><div id="frow">${FRIENDS.row(R)}</div><div id="mrate">${mateForm()}</div></div>` : ''}
+   ${R.mate ? `<div class="rcard"><div id="frow">${FRIENDS.row(R)}</div><div id="mrate">${mateForm()}</div><div id="frmore">${FRIENDS.more(R)}</div></div>` : ''}
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
    <div class="sumfold">${R.picks.length ? `<details class="enode"><summary>${duo ? '你們的選擇' : '這次的選擇'}<small>${R.picks.length} 輪</small>${ic('down')}</summary>
    ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 輪</p><div class="cmp">
@@ -1156,7 +1156,7 @@ VIEWS.chatroom = () => {
     if (self && !m.me) return `<div class="bub twin"><span class="from" style="color:#6b46d6">${esc(twinName())} <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
     return `<div class="bub ${m.me ? 'me' : ''}">${m.from && !m.me ? `<span class="from">${esc(m.from)}</span>` : ''}${esc(m.t)}${foot(m)}</div>`;
   };
-  return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${self ? twinAv(46, twinState(C.typing), c.hue) : pair && c.userId ? `<button class="pav-b" data-a="userOpen" data-v="${esc(c.userId)}" aria-label="查看${esc(c.name)}的個人卡片">${chatAv(c, 40, C.msgs)}</button>` : chatAv(c, 40, C.msgs)}
+  return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${self ? twinAv(46, twinState(C.typing), c.hue) : pair && c.userId ? `<button class="pav-b" data-a="userOpen" data-v="${esc(c.userId)}" aria-label="${c.lock ? esc(FRIENDS.say(c.name, c.lock)) : `查看${esc(c.name)}的個人卡片`}">${chatAv(c, 40, C.msgs)}</button>` : chatAv(c, 40, C.msgs)}
     <div class="grow">${self ? `<button class="tname" data-a="sheet" data-v="twinName" aria-label="修改 Twin 的名字，目前是${esc(twinName())}"><b>${esc(twinName())}</b>${chatBadge(c)}${ic('edit')}</button>` : pair ? pairHead(c, C.msgs) : `<b>${esc(c.name)} ${chatBadge(c)}</b>`}${pair ? '' : `<span class="small mute">${self ? TWIN_T[twinState(C.typing)] : c.members + ' 位成員'}</span>`}</div>
     ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="更多：個人卡片、聊天紀錄、檢舉與封鎖">${ic('more')}</button>` : ''}
     ${self ? '<button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button>' : pair ? '' : `<button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button>`}</div>
@@ -1237,7 +1237,7 @@ const SHEETS = {
       <button class="btn line block" style="margin-top:20px" data-a="logout">登出</button>${ACCT.entry()}`; },
   exportData: s => `<h3>匯出人格資料</h3><p class="note">包含個人簡介、Persona、理想型、Twin 設定與紀錄，以及你送出的聊天訊息。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>${s.back ? `<button class="btn line block" style="margin-top:12px" data-a="sheet" data-v="${s.back}">返回</button>` : ''}`,
   safety: () => `<h3>封鎖、檢舉與安全</h3><div class="stack small"><p>在真人聊天室中可封鎖或檢舉對方。封鎖後，對方會從你的推薦與聊天列表中隱藏。</p><button class="btn ghost block" data-a="blockedList">${ic('lock')}管理已封鎖的使用者</button><p class="note">原型只會在本機記錄封鎖與檢舉，不會通知審核團隊，也不會阻止伺服器端聯絡。正式流程需由後端與營運審核系統接手。</p></div>`,
-  userSafety: s => `<h3>${esc(s.name)}</h3><div class="stack" style="margin-top:12px">${s.userId && !s.blocked && !s.gone ? `<button class="btn ghost block" data-a="userOpen" data-v="${esc(s.userId)}">${ic('user')}查看個人卡片</button>` : ''}<button class="btn ghost block" data-a="recThis">${ic('clock')}這段聊天紀錄</button>${STORIES.leaveBtns(s)}<button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.gone ? '' : s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">檢舉與封鎖是前端原型操作，紀錄只存在本機。</p>`,
+  userSafety: s => `<h3>${esc(s.name)}</h3><div class="stack" style="margin-top:12px">${s.userId && !s.blocked && !s.gone ? `<button class="btn ghost block" data-a="userOpen" data-v="${esc(s.userId)}">${ic(s.lock ? 'lock' : 'user')}查看個人卡片${s.lock ? `<small>還差 ${s.lock.left} 場</small>` : ''}</button>` : ''}<button class="btn ghost block" data-a="recThis">${ic('clock')}這段聊天紀錄</button>${STORIES.leaveBtns(s)}<button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.gone ? '' : s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">檢舉與封鎖是前端原型操作，紀錄只存在本機。</p>`,
   blockConfirm: s => `<h3>封鎖${esc(s.name)}？</h3><p class="small">封鎖後，對方會從你的聊天列表與配對推薦中隱藏。原型不會通知對方；正式版本需由後端執行封鎖規則。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="blockUser">確認封鎖</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   report: s => `<h3>檢舉${esc(s.name)}</h3><p class="small mute">請選擇最符合的原因。不要在補充欄位填入密碼或其他敏感資料。${s.card ? '送出後，對方不會再出現在配對頁。' : ''}</p><form data-s="report" class="stack" style="margin-top:12px"><label class="f" for="report-reason">檢舉原因</label><select class="inp" id="report-reason" name="reason" required><option value="">請選擇</option><option>騷擾或霸凌</option><option>不當或暴力內容</option><option>疑似未成年人</option><option>冒充他人或 AI 身分不明</option><option>詐騙或索取個資</option><option>其他</option></select><label class="f" for="report-details">補充說明（選填）</label><textarea class="inp" id="report-details" name="details" maxlength="1000" placeholder="描述發生的事情，最多 1000 字"></textarea><button class="btn block" type="submit">送出檢舉</button><p class="note">原型會把紀錄保存在本機，不會送到審核團隊。</p></form>`,
   blockedList: s => `<h3>已封鎖的使用者</h3>${s.items && s.items.length ? `<div class="stack" style="margin-top:12px">${s.items.map(x => `<div class="row between"><span>${esc(x.name)}</span><button class="mini" data-a="unblockUser" data-v="${esc(x.userId)}">解除封鎖</button></div>`).join('')}</div>` : '<p class="note" style="margin-top:12px">目前沒有封鎖任何人。</p>'}<p class="note" style="margin-top:12px">封鎖清單只存在這台裝置，不會同步到其他裝置。</p>`,
@@ -1542,7 +1542,7 @@ A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth
 A.userSafety = async () => {
   if (!V.chat || V.chat.meta.type !== 'human') return;
   const c = V.chat.meta, userId = c.userId || c.id, blocked = (await API.safety.listBlocked()).some(x => x.userId === userId);
-  V.sheet = { k: 'userSafety', userId, name: c.name, blocked, gone: !!c.gone };
+  V.sheet = { k: 'userSafety', userId, name: c.name, blocked, gone: !!c.gone, lock: c.lock };
   renderSheet();
 };
 A.reportUser = () => { if (!V.sheet) return; V.sheet = { k: 'report', userId: V.sheet.userId, name: V.sheet.name }; renderSheet(); };
@@ -1948,7 +1948,7 @@ A.reviewsBack = () => { const r = V.rv; go(r.from); if (r.from === 'scripts') A.
 A.reviewSort = async k => { await loadReviews(V.rv.script.id, k); render(); };
 A.reviewHelp = async id => { const r = V.rv.items.find(x => x.review_id === id); await API.reviews.helpful(id, !r.marked); r.helpful += r.marked ? -1 : 1; r.marked = !r.marked; render(); };
 A.reviewReport = id => { V.sheet = { k: 'reviewReport', id }; renderSheet(); };
-A.mateStar = async v => { const R = V.sum, m = R.mate, old = m.stars, paint = () => { const el = $('#mrate'); if (el) { el.innerHTML = mateForm(); const b = $(`#mrate [data-v="${m.stars || v}"]`); if (b) b.focus({ preventScroll: true }); } }; m.stars = +v; paint(); fx('#mrate .on svg', 'fx-star', 900); try { await API.playmatch.ratePlayer(R.session, +v); } catch (e) { m.stars = old; if (V.sum === R) paint(); failToast(e); } };
+A.mateStar = async v => { const R = V.sum, m = R.mate, old = m.stars, paint = () => { const el = $('#mrate'); if (el) { el.innerHTML = mateForm(); const b = $(`#mrate [data-v="${m.stars || v}"]`); if (b) b.focus({ preventScroll: true }); } FRIENDS.paint(); }; m.stars = +v; paint(); fx('#mrate .on svg', 'fx-star', 900); try { await API.playmatch.ratePlayer(R.session, +v); } catch (e) { m.stars = old; if (V.sum === R) paint(); failToast(e); } };
 let rateQ = Promise.resolve();
 const quickRate = r => { rateQ = rateQ.then(async () => { try { await API.reviews.submit(r.id, { overall_rating: r.o, ratings: r.a, comment_text: r.t }); r.had = true; } catch (e) { if (!r.had) r.o = 0; failToast(e); } if (V.rate === r && !r.done) { const el = $('#rate [role=status]'); if (r.had && el) el.textContent = '已送出'; else paintRate(); } refreshScripts(); }); };
 A.star = v => { const [k, n] = v.split('|'); const m = $('#rate .ratemore'); V.rate.more = !!(m && m.open); if (k === 'overall') V.rate.o = +n; else V.rate.a[k] = +n; paintRate(); if (V.rate.quick && k === 'overall') quickRate(V.rate); const el = $(`#rate [data-v="${v}"]`); if (el) el.focus({ preventScroll: true }); fx(`#rate [data-v^="${k}|"].on svg`, 'fx-star', 900); if (k === 'overall' && +n === 5) { H.play('ok'); FEEL.burst(el, '#f3c55b', 16); } };

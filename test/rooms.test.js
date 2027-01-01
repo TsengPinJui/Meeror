@@ -61,3 +61,8 @@ test('同伴的角色死亡：你繼續，不再倒數也不必等他；結束�
 test('離開後接著玩：不會把離開算成逾時，原本自己繼續的狀態也留著', async () => {
   const g = await play(); await missOnce(g); await missOnce(g); g.R.choose(g.id, 'r3', { index: 1 }).catch(() => {}); await g.pass(41000); await g.done(g.R.answerAway(g.id, 'solo')); await g.pass(500); const n = await g.next(); await g.done(g.R.saveProgress(g.id, { picks: [{ me: 0, mine: 'a', others: [], texts: ['a'] }], log: [{ cls: 'host', t: 'x' }] })); await g.done(g.R.leave(g.id)); const y = plain(await g.done(g.R.enter(g.id, 'player'))); assert.equal(y.turn.solo, 'A'); assert.deepEqual(y.need, ['A']); assert.equal(y.story.now.round, n.round);
 });
+test('一起玩完幾場：自己一個人走完的不算，雙方同意結束的算', async () => {
+  const g = await play(), f = g.api.friends; await missOnce(g); await missOnce(g); g.R.choose(g.id, 'r3', { index: 1 }).catch(() => {}); await g.pass(41000); await g.done(g.R.answerAway(g.id, 'solo')); await g.pass(500); await g.next(); await g.done(g.R.requestEnd(g.id));
+  const a = await g.done(g.R.finish(g.id, 'player', { log: [], picks: [] })); assert.equal(a.mate.id, 'p4'); const m = plain(await g.done(f.mate(a.id))); assert.deepEqual([m.card, m.lock], [false, { left: 2, need: 2 }]);
+  const h = await play(); await h.done(h.R.requestEnd(h.id)); const b = await h.done(h.R.finish(h.id, 'player', { log: [], picks: [] })), n = plain(await h.done(h.api.friends.mate(b.id))); assert.deepEqual([b.ended_by, n.card, n.lock], ['agreed', false, { left: 1, need: 2 }]);
+});

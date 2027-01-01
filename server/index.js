@@ -24,7 +24,7 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
   } });
   const svc = Service.create({ store, model, random, options: { online: true, mode: 'server', scenes: scenes.system, room: (u, id) => social.system.canPlay(u, id), wiped: async ids => { for (const x of ids) await notes.system.wipeStory(x, (await store.find('story_records', { source_id: x })).map(r => r.owner_id)); } } });
   const notes = Notes.create({ store: vault, clock, hooks: { party: async (u, id) => { const l = await store.find('story_players', { story_id: id }); if (!l.length) throw new Service.UserError('找不到這個故事', 404); return { players: l.map(p => ({ user_id: p.user_id, name: p.name })) }; } } });
-  const social = Social.create({ store, model, clock, onLeave: room => svc.system.stopRoom(room), onClose: async room => { await svc.system.wipeRoom(room); await stories.system.roomClosed(room); } });
+  const social = Social.create({ store, model, clock, together: (a, b) => svc.system.together(a, b), onLeave: room => svc.system.stopRoom(room), onClose: async room => { await svc.system.wipeRoom(room); await stories.system.roomClosed(room); } });
   /* 我的故事與分享。故事內容由伺服器從引擎讀，不接受畫面送來的內容 */
   const stories = Stories.create({ store, clock, hooks: {
     snapshot: async (u, d) => { const v = await svc.api.story(u, d.id), b = await store.get('scripts', v.script_id); return Stories.fromAI(v, { summary: b && b.summary, cover: b && b.cover }); },
@@ -74,7 +74,7 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
       if (r.name === 'scenes.login' && over('admin:' + req.socket.remoteAddress, 5)) return send(429, { error: '試太多次了，請一分鐘後再試' });
       const args = m.slice(1).map(decodeURIComponent); if (req.method !== 'GET' && req.method !== 'DELETE') args.push(await body(req, r.name === 'social.saveDraft' ? 900000 : undefined)); else if (r.name === 'scenes.assets') args.push(Object.fromEntries(url.searchParams)); send(200, await apis[r.name](user, ...args));
     } catch (e) {
-      if (e.user) return send(e.status || 400, { error: e.message, ...(e.current ? { current: e.current } : {}) }); if (e.ai) return send(503, { error: e.message, code: e.code }); if (e instanceof URIError) return send(400, { error: '網址不正確' });
+      if (e.user) return send(e.status || 400, { error: e.message, ...(e.current ? { current: e.current } : {}), ...(e.lock ? { lock: e.lock } : {}) }); if (e.ai) return send(503, { error: e.message, code: e.code }); if (e instanceof URIError) return send(400, { error: '網址不正確' });
       console.error(e); send(500, { error: '伺服器發生錯誤' });
     }
   });

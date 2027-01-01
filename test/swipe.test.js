@@ -41,7 +41,7 @@ test('卡片讀不到時滑回聊天室，之後還能再滑', async () => {
 test('看完卡片回到同一間聊天室原本的位置；停在最新一則就留在最新一則', async () => {
   for (const [top, want] of [[130, 130], [500, null]]) {
     const win = {}, msgs = { scrollHeight: 1000, clientHeight: 500, scrollTop: top }, V = { route: 'chatroom', chat: { meta: { id: 'c1' } } }, A = {}, opened = []; let fail = false;
-    vm.runInContext(src('friends.js'), vm.createContext({ window: win })); win.MEEROR_FRIENDS({ API: { realtime: { subscribe() {} }, profile: { of: async id => { if (fail) throw new Error('連不上'); return { id }; } } }, S: { chats: [{ id: 'c1' }] }, V, VIEWS: {}, A, esc: x => x, ic: () => '', av: () => '', toast() {}, failToast() {}, render() {}, renderSheet() {},
+    vm.runInContext(src('friends.js'), vm.createContext({ window: win })); win.MEEROR_FRIENDS({ API: { realtime: { subscribe() {} }, profile: { of: async id => { if (fail) throw new Error('連不上'); return { id }; } } }, S: { chats: [{ id: 'c1' }] }, V, VIEWS: {}, SHEETS: {}, A, esc: x => x, ic: () => '', av: () => '', toast() {}, failToast() {}, render() {}, renderSheet() {},
       $: q => q === '.msgs' ? msgs : { focus() {} }, go: r => { V.route = r; V.chat = null; }, openChat: async id => { await 0; opened.push(id); V.chat = { meta: { id } }; V.route = 'chatroom'; msgs.scrollTop = 777; } });
     fail = true; await A.chatCard('u1'); assert.equal(V.route, 'chatroom'); fail = false; await A.chatCard('u1'); assert.equal(V.route, 'mcard'); assert.equal(V.mcard.p.id, 'u1');
     await Promise.all([A.frBack(), A.frBack()]); assert.deepEqual(opened, ['c1']); assert.equal(V.route, 'chatroom'); assert.equal(V.mcard, null); assert.equal(msgs.scrollTop, want || 777);

@@ -61,6 +61,7 @@ window.MEEROR_PLAY = function (C) {
   }
   function onLobby(e) {
     if (!V.wr || V.route !== 'waiting' || V.wrGo) return; if (e.type === 'start') return begin(e.room);
+    if (e.type === 'declined') toast(`${e.name}這次不方便，可以晚點再約，或邀其他人`); if (e.type === 'left') toast(`${e.name}離開了，可以再邀一次`);
     const was = mateOf(V.wr).empty, mate = mateOf(e.room); if (was && !mate.empty) { V.sheet = null; H.play('ok'); } showWr(e.room); if (was && !mate.empty) SCAPE.pop();
   }
   function showWr(r) {
@@ -96,7 +97,7 @@ window.MEEROR_PLAY = function (C) {
   const upWr = async f => { const id = V.wr.id; try { const r = await f(id); if (V.wr && V.wr.id === r.id) { showWr(r); if (V.sheet) renderSheet(); } return true; } catch (e) { failToast(e); return false; } };
   let okBusy = false; A.roomOk = async () => { if (okBusy || !V.wr) return; okBusy = true; try { const id = V.wr.id, ok = await needAI(); if (ok && V.wr && V.wr.id === id) await upWr(() => API.rooms.confirm(id, true)); } finally { okBusy = false; } };
   A.waitPub = () => { const to = V.wr.visibility === 'public' ? 'private' : 'public'; return upWr(async id => { const r = await API.rooms.setVisibility(id, to); if (to === 'public') API.rooms.watch(id).catch(console.warn); return r; }); };
-  const wrTo = f => f === 'rooms' ? A.roomsOpen(RL.tab) : show(['home', 'pmatch'].includes(f) ? f : 'scripts');
+  const wrTo = f => f === 'rooms' ? A.roomsOpen(RL.tab) : f === 'summary' && V.sum ? show('summary') : show(['home', 'pmatch'].includes(f) ? f : 'scripts');
   A.wrBack = async () => { const f = V.wrFrom; await leaveWaiting(); return wrTo(f); };
   A.roomQuit = async () => { const r = V.wr, f = V.wrFrom; V.wr = null; if (V.wrOff) V.wrOff(); V.wrOff = null; try { await API.rooms.quit(r.id); toast(r.is_owner ? '房間已關閉' : '已離開房間'); } catch (e) { failToast(e); } return wrTo(f); };
   A.roomAskOne = async id => { if (await upWr(x => API.rooms.invite(x, id))) { V.sheet = null; renderSheet(); } };
@@ -394,16 +395,16 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   C.recs = () => { const l = S.mates || [];
     return `<section class="mates" aria-label="推薦玩家"><div class="sec"><h2>推薦玩家</h2><button class="ibtn" data-a="pmSetOpen" aria-label="推薦玩家的隱私設定">${ic('gear')}</button></div>${l.length ? `<div class="hscroll" data-keep="recs">${l.map(p => `<article class="pcard"><button class="mface" data-a="pmProfile" data-v="${esc(p.id)}" aria-label="看${esc(p.name)}的簡介" ${p.profile_open ? '' : 'disabled'}>${av(p.name, p.hue, 64)}</button><b>${esc(p.name)}</b><p class="mute">契合度 ${p.score == null ? '未知' : p.score + '%'}</p><p class="pw">《${esc(p.script.title)}》</p><button class="btn sm" data-a="pmSend" data-v="${esc(p.id)}|${esc(p.script.id)}" aria-label="邀請${esc(p.name)}一起玩《${esc(p.script.title)}》">邀請</button></article>`).join('')}</div>` : `<p class="mute small none">${S.matesOff ? '你關閉了「顯示匹配契合者」，所以不會列出玩家。' : '目前沒有可以推薦的玩家。'}</p>`}</section>`; };
   A.pmSetOpen = async () => { [PM.set, PM.rec] = await Promise.all([API.playmatch.settings(), API.playmatch.myRecord()]); sheet({ k: 'pmSet' }); };
-  SHEETS.pmSet = () => `<h3>匹配隱私</h3>${swRow('顯示匹配契合者', '關閉後不列出候選玩家，你也不會出現在別人的候選名單', PM.set.show, 'pmToggle', 'show')}${swRow('允許他人查看個人簡介', '別人可以看到你在個人簡介公開的內容', PM.set.profile, 'pmToggle', 'profile')}${PM.rec ? `<h4 class="qh">別人看到的你</h4>${recRow(PM.rec)}<p class="note">玩到結局、完成目標或任務，或雙方同意結束，都算玩到結束。因同伴離開而結束的場次不列入。</p>` : ''}<p class="note">劇本作者有另外限制時，以作者的設定為準。Persona 不會顯示給其他玩家。</p>`;
+  SHEETS.pmSet = () => `<h3>匹配隱私</h3>${swRow('顯示匹配契合者', '關閉後不列出候選玩家，你也不會出現在別人的候選名單', PM.set.show, 'pmToggle', 'show')}${swRow('允許他人查看個人簡介', `和你一起玩完 ${window.MeerorEngine.mates.GAMES} 場的人，可以看到你在個人簡介公開的內容`, PM.set.profile, 'pmToggle', 'profile')}${PM.rec ? `<h4 class="qh">別人看到的你</h4>${recRow(PM.rec)}<p class="note">玩到結局、完成目標或任務，或雙方同意結束，都算玩到結束。因同伴離開而結束的場次不列入。</p>` : ''}<p class="note">劇本作者有另外限制時，以作者的設定為準。Persona 不會顯示給其他玩家。</p>`;
   A.pmToggle = async k => { PM.set = await API.playmatch.saveSettings({ ...PM.set, [k]: !PM.set[k] }); await refreshMates(); render(); };
   const known = id => (S.mates || []).find(p => p.id === id);
   A.pmProfile = async id => { const p = known(id); try { sheet({ k: 'pmProfile', p: await API.playmatch.profile(id, p && p.script && p.script.id), ask: p && p.eligible }); } catch (e) { failToast(e); } };
-  SHEETS.pmProfile = ({ p, ask }) => `<div class="row" style="margin-bottom:12px">${C.PROFILE.face(p.card.avatar, p.name, 60)}<div><h3 style="margin:0">${esc(p.name)}</h3><span class="small mute">${p.online ? '在線' : '目前不在線'}</span></div></div>${recRow(p.record)}<div class="pview" style="margin-top:12px">${C.PROFILE.body(p.card)}</div>
+  SHEETS.pmProfile = ({ p, ask }) => `<div class="row" style="margin-bottom:12px">${p.card ? C.PROFILE.face(p.card.avatar, p.name, 60) : av(p.name, p.hue, 60)}<div><h3 style="margin:0">${esc(p.name)}</h3><span class="small mute">${p.online ? '在線' : '目前不在線'}</span></div></div>${recRow(p.record)}${p.card ? `<div class="pview" style="margin-top:12px">${C.PROFILE.body(p.card)}</div>` : `<p class="frnote">${ic('lock')}${esc(C.FRIENDS.say(p.name, p.lock))}</p>`}
     <h4 class="qh">遊玩風格</h4><p>${esc(p.style.join('、'))}</p>${p.favs.length ? `<h4 class="qh">想玩的劇本</h4><p>${p.favs.map(t => `《${esc(t)}》`).join('')}</p>` : ''}${ask ? `<button class="btn block" style="margin-top:18px" data-a="pmAsk" data-v="${p.id}">邀請一起玩</button>` : ''}`;
   /* 只有一部能玩時點「邀請一起玩」就送出；有好幾部時，點哪一部就送出哪一部 */
   A.pmAsk = id => { const p = known(id); if (!p || !p.script) return toast('對方目前沒有可以一起玩的劇本'); return p.scripts.length > 1 ? sheet({ k: 'pmAsk', p }) : A.pmSend(p.id + '|' + p.script.id); };
   SHEETS.pmAsk = s => `<h3>和${esc(s.p.name)}玩哪一部？</h3><div class="stack">${s.p.scripts.map(w => `<button class="srow" data-a="pmSend" data-v="${esc(s.p.id)}|${esc(w.id)}"><span class="th">${img(coverUrl(scriptById(w.id)), '')}</span><span class="grow"><b>${esc(w.title)}</b></span>${ic('send')}</button>`).join('')}</div>`;
-  let asking = false; A.pmSend = async v => { if (asking) return; asking = true; const [uid, sid] = v.split('|'); try { if (await needAI()) { const r = await API.playmatch.propose(uid, sid); H.play('ok'); waitIn(r); } } catch (e) { failToast(e); } finally { asking = false; } };
+  let asking = false; A.pmSend = async v => { if (asking) return; asking = true; const [uid, sid] = v.split('|'); try { if (await needAI()) { const r = await API.playmatch.propose(uid, sid); H.play('ok'); if (V.route === 'chatroom') closeChat(); waitIn(r); } } catch (e) { failToast(e); } finally { asking = false; } };
 
   /* ---------- 即時配對：找到人就直接開始，不再確認，也不經過等待畫面 ---------- */
   let seeking = false; A.pmAuto = async () => {
