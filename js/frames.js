@@ -17,7 +17,7 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
   };
   const CORNER = 62, OUT = 3, ims = {};
   /* 一排兩張的小卡、推薦的照片與探索的橫列：框縮細，名牌維持原尺寸，字才看得清楚 */
-  const size = (w, thin) => w < 230 || thin ? { s: .7, mini: true, band: 8.4, r: 6, more: 33 } : { s: 1, mini: false, band: 12, r: 8, more: 49 };
+  const size = (w, thin) => w < 230 || thin ? { s: .6, mini: true, band: 7.2, r: 6, more: 33 } : { s: .84, mini: false, band: 10, r: 8, more: 49 };
   function load(k, then) {
     const q = ims[k] || (ims[k] = { im: new Image(), wait: [] }); if (q.ok) return then(q.im); q.wait.push(then); if (q.im.src) return;
     q.im.onload = () => { q.ok = true; q.wait.splice(0).forEach(f => f(q.im)); }; q.im.onerror = () => { delete ims[k]; console.warn('鏡框圖片載入失敗，先用單色邊'); }; q.im.src = `assets/frames/${k}.webp`;
