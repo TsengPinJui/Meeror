@@ -114,7 +114,8 @@ ${ASK.map(x => '- ' + x).join('\n')}
   const SPOT = [['mbti', /(?:^|[^A-Za-z])[EI][NS][TF][JP](?![A-Za-z])/i], ['age', /[1-9]\d\s*[歲岁]/], ['zodiac', /[\u4e00-\u9fff]{2}座/], ['city', /(?:住在|居住|現居|住)[^，。]{0,4}[\u4e00-\u9fff]{2}/]];
 
   /* ---------- 解析 ---------- */
-  const PROMPT_LINES = new Set(PROMPT.split('\n').map(x => norm(x)).filter(x => x.length > 6));
+  /* 有人會把提示詞和回答一起貼上，或只貼了提示詞 */
+  const PROMPT_END = norm(PROMPT.split('\n').pop()), PROMPT_LINES = new Set(PROMPT.split('\n').filter(x => !HEADS.some(h => x.startsWith(h))).map(x => norm(x)).filter(x => x.length > 6));
   /* 有些 AI 會回 JSON。轉成一行一項再用同一套規則讀 */
   function fromJson(t) {
     const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a || !/"\s*:/.test(t)) return null; let o; try { o = JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
@@ -133,7 +134,7 @@ ${ASK.map(x => '- ' + x).join('\n')}
       const soft = ['gender', 'age', 'city', 'zodiac', 'mbti', 'story', ...STYLE].includes(x.id) ? '' : softOf(x.label + '：' + x.value); if (soft) x.soft = soft;
       if (x.id === 'interests') { const had = out[b].find(y => y.id === 'interests'); if (had) { had.value = [...new Set(had.value.split('、').concat(x.value.split('、')))].join('、'); if (soft) had.soft = soft; return; } }
       else if (x.id !== 'extra' && out[b].some(y => y.id === x.id)) { const had = out[b].find(y => y.id === x.id); if (['edu', 'build'].includes(x.id) && !norm(had.value).includes(norm(x.value))) had.value += '、' + x.value; else if (x.id === 'story') had.value = STORY.filter(g => (had.value + '、' + x.value).split('、').includes(g)).join('、'); return; }
-      if (has('facts', x) || has('confirmed', x) || has(b, x)) return; if (full()) { left++; return; } out[b].push(x);
+      if (has('facts', x) || has('confirmed', x) || has(b, x)) return; if (full()) { left++; return; } out[b].push({ ...x, value: x.value.replace(/；/g, '，') });
     }
     function read(k, raw, sec) {
       let b = sec || 'unconfirmed', v = trim(raw.replace(SAID, () => { b = b === 'confirmed' ? b : 'facts'; return ''; }).replace(GUESS, () => { b = 'unconfirmed'; return ''; })); const name = nameOf(k);
@@ -148,6 +149,7 @@ ${ASK.map(x => '- ' + x).join('\n')}
     }
     /* 沒有項目名稱的一行 */
     function loose(t, sec) {
+      if (NONE.test(norm(t).replace(/[()（）]/g, ''))) return;
       if (topic && topic.id === 'interests' && len(t) <= 40 && !/[。]/.test(t)) return read(topic, t, sec); if (topic && !['extra', 'interests'].includes(topic.id)) return read(topic, t, sec);
       const l = (t.match(/[^。；;！!]+/g) || []).map(trim).filter(Boolean); l.forEach(s => {
         const hit = SPOT.filter(([, re]) => re.test(s)); hit.forEach(([id, re]) => { const v = id === 'city' ? (COUNTY.find(c => s.replace(/臺/g, '台').includes(c)) || '') : (re.exec(s) || [''])[0]; if (v) read({ id }, v, HEDGE.test(s) ? 'unconfirmed' : sec); });
@@ -155,7 +157,8 @@ ${ASK.map(x => '- ' + x).join('\n')}
         if (len(rest.replace(/^[你您我]?(?:今年|可能|似乎|也許|應該|大概)?(?:是|屬於)?(?:一[位個个])?(?:人)?/, '')) > 1) read(topic || { id: 'extra', label: '' }, rest, sec);
       });
     }
-    for (const row of text.split('\n')) {
+    let rows = text.split('\n'); const end = rows.map(norm).lastIndexOf(PROMPT_END); if (end >= 0 && rows.slice(0, end).some(x => PROMPT_LINES.has(norm(x)))) { rows = rows.slice(end + 1); echo = 99; }
+    for (const row of rows) {
       if (PROMPT_LINES.has(norm(row))) { echo++; continue; }
       let t = plain(row); if (!t || /^[|\s:\-–—=*_]+$/.test(t)) continue;
       const mark = /^#{1,6}\s/.test(t) || /^\s*\*\*[^*]+\*\*\s*[:：]?\s*$/.test(row) || /^【[^】]+】/.test(t), deep = /^\s{2,}\S|^\t/.test(row);
@@ -165,7 +168,7 @@ ${ASK.map(x => '- ' + x).join('\n')}
       if (!/^(?:[-*+•]|\d{1,2}[.、)])\s*/.test(t) && CHAT.test(norm(t))) { t = t.replace(/^(?:好的|好|當然|沒問題|可以)[，,！!。]\s*/, '').replace(/^根[據据][^，,：:。]*[，,：:]\s*/, ''); if (!t || CHAT.test(norm(t)) || /[:：]$/.test(t)) continue; }
       const num = /^(?:#{1,6}\s*)?(?:\(?\d{1,2}[.)、．）]|[一二三四五六七八九十]{1,2}[、.．])\s*/, bullet = /^(?:#{1,6}\s*)?(?:[-*+•●○▪◦‣–—·・>]\s*)+(?:\[[ xX✓]?\]\s*)?/, listed = bullet.test(t);
       t = t.replace(bullet, '').replace(num, '').replace(/^#{1,6}\s*/, '').trim(); if (!t) continue;
-      const box = /^【([^】]+)】\s*[:：]?\s*(.*)$/.exec(t); if (box && (kindOf(box[1]) || known(box[1]))) { if (kindOf(box[1])) { kind = kindOf(box[1]); topic = null; if (!box[2] || PROMPT_LINES.has(norm(row))) continue; t = box[2]; if (kindOf(t)) continue; } else t = box[1] + '：' + box[2]; }
+      const box = /^【([^】]+)】\s*[:：]?\s*(.*)$/.exec(t); if (box && (kindOf(box[1]) || known(box[1]))) { if (kindOf(box[1])) { kind = kindOf(box[1]); topic = null; if (!box[2]) continue; t = box[2]; if (kindOf(t)) continue; } else t = box[1] + '：' + box[2]; }
       const m = /^((?:[^:：（(]|[（(][^）)]*[）)]){1,24}?)\s*[:：]\s*(.*)$/.exec(t), dash = !m && /^(.{1,16}?)\s*(?:[-–—－]{1,2}|→|=)\s*(.+)$/.exec(t), cut = m && !/^\d{1,2}$/.test(m[1]) && !/https?$/i.test(m[1]) ? m : dash && known(dash[1]) ? dash : null, head = trim(cut ? cut[1] : t), val = cut ? cut[2].trim() : '';
       /* 標題：整行就是標題，或冒號後面沒有內容 */
       const k = !val && (mark || !listed || cut) && len(head) <= 40 ? kindOf(head) : '';

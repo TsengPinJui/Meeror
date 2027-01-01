@@ -1420,7 +1420,7 @@ A.obBack = () => V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step 
 A.obSkipStory = () => { if (V.ob.replay) return go('home'); V.ob.picks = {}; V.ob.custom = []; return A.obDone(); };
 A.obSkipPersona = () => personaStep('skipped');
 A.obStart = k => { if (holdIdeal(() => A.obStart(k))) return; startOb(k === 'persona' ? 0 : 2, k); };
-A.todoHide = async () => { await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從「我的」和設定補上'); };
+A.todoHide = async () => { HINTS.quiet(); await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從「我的」和設定補上'); };
 TIPS.persona = () => [madePersona() ? '更新 Persona' : '生成 Persona', 'AI 依你目前的資料，重新整理對你的描述。設為完全私人的資料不會使用。', '人體與鏡子只是視覺示意，不使用相機，也不讀取任何身體或生物特徵。'];
 const madePersona = () => S.onb ? S.onb.persona === 'done' : !!S.persona.desc;   // 沒有引導紀錄的舊帳號，有描述就算生成過
 const hasPersona = () => !!(S.onb && S.onb.persona === 'done');
@@ -1450,7 +1450,7 @@ async function meetTwin() {
 A.editField = id => { V.sheet = { k: 'editField', id }; renderSheet(); };
 A.setPriv = v => { const was = V.sheet.priv; V.sheet.priv = v; renderSheet(); if (was !== v) H.play('tick'), M.ring($('#sheet .pvnow svg'), v); };
 /* Persona 不能直接修改，圖示帶使用者去自己的 Twin 聊天室 */
-A.twinChat = () => { const me = S.chats.find(c => c.type === 'twin-self'); return me ? openChat(me.id) : toast('還沒有 Twin 聊天室'); };
+A.twinChat = () => { if (holdIdeal(() => A.twinChat())) return; const me = S.chats.find(c => c.type === 'twin-self'); if (!me) return toast('還沒有 Twin 聊天室'); V.sheet = null; return openChat(me.id); };
 A.descPriv = () => { V.sheet = { k: 'descPriv' }; renderSheet(); };
 A.descPrivSet = async v => { const was = S.persona.descPriv; S.persona.descPriv = v; render(); try { S.persona = await API.persona.save(S.persona); } catch (e) { S.persona.descPriv = was; render(); failToast(e); } };
 A.privOpen = () => { if (holdIdeal(() => A.privOpen())) return; V.sheet = null; V.ptab = 'detail'; saveUi(); go('persona'); $('#view').scrollTop = 0; };

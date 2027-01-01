@@ -37,7 +37,7 @@ window.MEEROR_IMPORT = function (C) {
   const result = ({ done, left }) => { const where = x => x.id === 'story' ? '故事喜好' : x.id === 'extra' ? '性格補充' : '', on = !S.twin.paused && !S.twin.revoked;
     return `<h3 class="imh" tabindex="-1">已加入 ${done.length} 項</h3><ul class="imdone">${done.map(x => `<li>${ic('tick')}<span>${x.label ? `<b>${esc(x.label)}</b>` : ''}${esc(x.value)}${where(x) ? `<small>放在「${where(x)}」</small>` : ''}</span></li>`).join('')}</ul>
       ${left.length ? `<p class="imn">「性格補充」或興趣的字數滿了，這 ${left.length} 項還沒放進去：${left.map(x => esc((x.label ? x.label + '：' : '') + x.value)).join('；')}</p>` : ''}
-      <p class="imn">Persona 的描述還沒改變，${S.persona.desc ? '更新' : '生成'}後才會用到這些資料。</p>
+      <p class="imn">${on ? `Twin 馬上就能參考這些資料${done.some(x => (S.persona.fields.find(f => f.id === x.id) || {}).priv === 'private') ? '，設為完全私人的除外' : ''}。` : ''}Persona 的描述要按${S.persona.desc ? '「更新 Persona」' : '「生成 Persona」'}才會跟著改。</p>
       <div class="stack" style="margin-top:14px"><button class="btn block" data-a="imRegen">${ic('twin')}${S.persona.desc ? '更新' : '生成'} Persona</button>${on ? `<button class="btn ghost block" data-a="imTalk">${ic('chat')}和 Twin 聊聊</button>` : ''}<button class="btn line block" data-a="closeSheet">完成</button></div>`; };
 
   /* ---------- 動作 ---------- */

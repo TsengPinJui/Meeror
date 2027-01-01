@@ -7,7 +7,7 @@ window.MEEROR_HINT = function (C) {
   const { API, S, V, A, SHEETS, $, esc, ic, render, renderSheet, toast, failToast, M, TOUR, H } = C, E = window.MeerorEngine.hints, I = window.MeerorEngine.importer, DAY = window.MeerorEngine.day;
   const TEXT = {
     twin: { icon: 'chat', t: '和 Twin 聊聊', home: '說說最近喜歡的事，它會更懂你' },
-    import: { icon: 'import', t: '帶入其他 AI 對你的了解', home: `${I.AIS} 都可以，要留哪些由你決定`, persona: `補上相處風格，Twin 說話會更像你。${I.AIS} 都可以` }
+    import: { icon: 'import', t: '帶入其他 AI 對你的了解', home: `${I.AIS} 都可以，要留哪些由你決定`, persona: '補上你的相處風格，Twin 說話會更像你' }
   };
   const twinOn = () => !S.twin.paused && !S.twin.revoked, room = () => S.chats.find(c => c.type === 'twin-self');
   /* 新手引導還沒看過、補完設定的卡片還在、正在生成 Persona 時都不出現 */
@@ -20,6 +20,8 @@ window.MEEROR_HINT = function (C) {
   /* 先改畫面上的紀錄，再送出；沒送成功下次會重新讀，不影響使用 */
   function mark(id, event, spot) { if (!S.hints) return; S.hints = E.mark(S.hints, id, event, spot, DAY.today()); API.hints.mark(id, event, spot).catch(e => console.warn(e.message)); }
   const did = id => { if (S.hints && !S.hints.done[id]) mark(id, 'done'); };
+  /* 剛收起首頁的提醒，同一格不要馬上換成另一張 */
+  const quiet = () => mark('', 'quiet');
   /* 真的看得到才算出現一次 */
   let eye = null;
   function sync() {
@@ -39,5 +41,5 @@ window.MEEROR_HINT = function (C) {
   /* 魔法棒在 Persona 找不到依據時，直接給兩條補充的路 */
   SHEETS.needBasis = () => `<h3>還沒有新的依據可以填</h3><p>魔法棒只用 Persona 裡有的資料，不會亂猜。多說一點自己的事，之後再按一次就會有建議。</p><div class="stack" style="margin-top:16px">${talkBtn('block')}<button class="btn ${twinOn() ? 'ghost ' : ''}block" data-a="sheet" data-v="import">${ic('import')}從其他 AI 匯入</button><button class="btn line block" data-a="closeSheet">先不用</button></div>`;
   const needBasis = () => { V.sheet = { k: 'needBasis' }; renderSheet(); };
-  return { card, sync, did, talkBtn, storyBtn, needBasis, on: () => !!(S.hints && S.hints.on) };
+  return { card, sync, did, quiet, talkBtn, storyBtn, needBasis, on: () => !!(S.hints && S.hints.on) };
 };

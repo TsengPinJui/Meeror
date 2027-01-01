@@ -89,7 +89,7 @@
     twin: { get: () => req('GET', '/twin/settings'), save: d => req('PUT', '/twin/settings', d), log: () => req('GET', '/twin/log') },   // name?: 自訂名稱，最多 12 字，只有本人看得到
     interests: { get: () => req('GET', '/interests'), save: d => req('PUT', '/interests', d) },
     onboarding: { get: () => req('GET', '/onboarding'), save: d => req('PUT', '/onboarding', d) },   // { persona, stories: ''｜done｜skipped, tour?: done｜skipped, twin?: done｜skipped, hidden? }；沒有紀錄回傳 null
-    hints: { get: () => req('GET', '/hints'), mark: (id, event, spot) => req('POST', '/hints', { id, event, spot }), set: on => req('PUT', '/hints', { on }) },   // 小提示出現與關閉的紀錄，規則在 js/engine/hints.js。id：twin｜import；event：shown｜opened｜closed｜done。三個都回傳紀錄
+    hints: { get: () => req('GET', '/hints'), mark: (id, event, spot) => req('POST', '/hints', { id, event, spot }), set: on => req('PUT', '/hints', { on }) },   // 小提示出現與關閉的紀錄，規則在 js/engine/hints.js。id：twin｜import；event：shown｜opened｜closed｜done，或不分種類的 quiet。三個都回傳紀錄
     home: { feed: () => req('GET', '/home/feed'), notifications: () => req('GET', '/notifications'), continueStories: () => req('GET', '/home/continue'),
       shortcuts: () => req('GET', '/home/shortcuts'), saveShortcuts: list => req('PUT', '/home/shortcuts', list) },   // 入口代號陣列，依顯示順序；沒設定過回傳 null
     match: {

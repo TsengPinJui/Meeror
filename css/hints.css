@@ -4,7 +4,7 @@
 .hgo i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#fff;color:var(--blue);flex:none}.hgo i svg{width:20px;height:20px}
 .hgo b,.hgo small{display:block;line-height:1.45;overflow-wrap:anywhere}.hgo small{margin-top:1px;font-size:13px;color:var(--mute)}
 .hint .ibtn{align-self:flex-start}.hint .ibtn svg{width:16px;height:16px;color:#8a94a7}
-.h-persona{margin:12px 0 0}.dark .hint{background:var(--dsurf2)}.dark .hgo i{background:rgba(255,255,255,.1);color:#a9c4ff}.dark .hgo small,.dark .hint .ibtn svg{color:var(--dmute)}
+.h-persona{margin:14px 18px 0}.hgo .grow{min-width:0}.dark .hint{background:var(--dsurf2)}.dark .hgo i{background:rgba(255,255,255,.1);color:#a9c4ff}.dark .hgo small,.dark .hint .ibtn svg{color:var(--dmute)}
 .talkrow{margin-top:12px;text-align:center}
 /* 匯入 Persona（js/import-view.js） */
 .imprompt{max-height:190px;overflow:auto;margin-top:8px}.imn{margin-top:6px;font-size:13px;line-height:1.55;color:#66728a}.dk .imn{color:var(--dmute)}
@@ -14,3 +14,5 @@
 .bucket .imi{padding:9px 0}.imi+.imi{border-top:1px solid #e3ebf8}.imi .grow{min-width:0}.imv{display:block;line-height:1.5;overflow-wrap:anywhere}.imv b{margin-right:8px}.imi .use{margin-top:2px}.imw{display:block;margin-top:2px;font-size:13px;color:#a35200}
 .imfoot{position:sticky;bottom:0;margin:14px 0 0;padding:10px 0 2px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 10px)}
 .imdone{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}.imdone li{display:flex;gap:10px;align-items:flex-start;line-height:1.5}.imdone li>svg{flex:none;width:18px;height:18px;margin-top:3px;color:var(--blue)}.imdone span{min-width:0;overflow-wrap:anywhere}.imdone b{margin-right:8px}.imdone small{display:block;font-size:13px;color:#66728a}
+/* 匯入面板一律是淺色；從深色的 Persona 頁打開時，按鍵與輸入框不跟著變深 */
+#sheet[data-k=import] .panel .btn.ghost{background:var(--soft);color:var(--blue)}#sheet[data-k=import] .panel .btn.line{border-color:var(--line);color:var(--ink)}#sheet[data-k=import] .panel .inp{background:#fff;border-color:var(--line);color:var(--ink)}#sheet[data-k=import] .panel .imn{color:#66728a}
