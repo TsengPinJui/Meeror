@@ -608,7 +608,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .tale .btn.ghost,.tale .btn.glass{background:rgba(255,255,255,.1);color:#fff}
 .tale .btn.danger{background:none;border:1px solid rgba(255,140,140,.5);color:#ffb3b3}
 .tale .btn:disabled{background:rgba(255,255,255,.12);color:#8d8f96}
-.tale .btn.sm.mk{background:none;border:1px solid rgba(255,255,255,.3)}
 .tale .tabs{display:flex;gap:22px;padding:0;border-radius:0;background:none;border-bottom:1px solid var(--dline)}
 .tale .tabs button{flex:none;min-height:44px;padding:0 0 2px;border-radius:0;background:none;box-shadow:none;color:var(--dmute);font-weight:400;position:relative}
 .tale .tabs button.on{color:#fff;background:none;box-shadow:none}
@@ -637,6 +636,9 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .mini-cover{width:calc((100% - 36px)/3.25);min-width:104px;text-align:left;color:#fff}
 .mini-cover .im{display:block;aspect-ratio:3/4;background:#1b1c20;border-radius:4px;overflow:hidden}
 .mini-cover img{width:100%;height:100%;object-fit:cover;display:block}
+/* 劇本標籤：一行淡字，放不下時整個詞換行 */
+.stags{display:block;margin-top:4px;font-size:13.5px;line-height:1.5;letter-spacing:.04em;color:rgba(236,239,248,.72)}.stags i{font-style:normal;white-space:nowrap}.stags i:not(:last-child)::after{content:"・"}.stags .m{margin-right:.3em}.stags .m svg{width:1.3em;height:1.3em;vertical-align:-.26em}
+.mini-cover .stags{margin-top:2px;font-size:12px;letter-spacing:0;color:var(--dmute)}
 .mini-cover .tx{display:block;padding:8px 0 4px}
 .mini-cover b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.35;font-weight:500}
 .mini-cover small{display:block;margin-top:2px;color:var(--dmute);font-size:12px}
@@ -778,8 +780,9 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 @media (prefers-reduced-motion:reduce){.tw,.caret::after,#sheet .panel,#view.enter>*,.line,.bub{animation:none}.btn,.sitem,.choice,.chip{transition:none}}
 
 /* ---------- 創作與授權 ---------- */
-.mk{margin-left:auto;margin-right:4px;border-radius:999px;min-height:40px}
-.mk svg{width:17px;height:17px}
+/* 劇本庫標題右邊的四個圖示：搜尋、收藏、我的故事、創作 */
+.tacts{display:flex;flex:none;margin-right:-10px}.favs.on{color:#ff6b8a}.favs.on svg{fill:currentColor}.top h1{white-space:nowrap}
+@media (max-width:375px){.tacts .ibtn{width:40px}.top:has(.tacts){gap:6px}}
 .subtop{padding:10px 8px 0;display:flex;align-items:center;min-height:54px}
 .subtop>.small,.subtop>.badge{margin-right:12px}
 .origin{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;color:#c3cbe0}
@@ -1110,8 +1113,11 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .tskip{min-height:44px;margin:-8px -6px -8px 0;padding:0 6px;border:0;background:none;color:#5a6377;font:inherit;font-size:14px}
 .tcard button:focus-visible{outline:2px solid #1f5fc4;outline-offset:2px}
 /* 劇本庫分頁：五個項目排在同一列，放不下時「類型」只留箭頭，點按範圍不變小 */
-.tale .tabs:has(.tmore){justify-content:space-between;gap:12px}.tale .tabs .tmore{min-width:44px}
-.tabs .tl{display:contents}.tabs .tmore{position:relative;display:grid;place-items:center}.tabs .tmore svg{width:22px;height:22px}
+.tale .tabs:has(.tmore){gap:12px}.tale .tabs .tend{margin-left:-12px}.tale .tabs .tmore{min-width:44px}
+@media (max-width:375px){.tale .tabs:has(.tmore){gap:8px}.tale .tabs .tend{margin-left:-8px}.tale .tabs .tmore{min-width:40px}}
+.tabs .tend{display:flex;flex:none;margin-right:-10px}/* 分頁在左邊自己捲，右邊三個圖示固定。上、左、右留空間給光束，不然會被捲動區切掉 */
+.tabs .tl{display:flex;flex:1;min-width:0;justify-content:space-between;gap:inherit;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:-10px 0 -1px -18px;padding:10px 18px 1px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.tabs .tl::-webkit-scrollbar{display:none}
+.tabs .tmore{position:relative;display:grid;place-items:center}.tabs .tmore svg{width:22px;height:22px}
 .tale .tabs .tmore.set{color:#fff}.tabs .tmore.set svg{fill:currentColor}.tabs .tmore.set::before{content:'';position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff6b8a;box-shadow:0 0 0 2px #0b0d12}
 .tfilter{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .tfilter button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:none;color:#fff;font:inherit;font-size:14px}.tfilter svg{width:16px;height:16px;color:var(--dmute)}
