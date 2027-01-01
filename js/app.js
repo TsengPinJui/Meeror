@@ -172,7 +172,7 @@ async function refreshScripts() { S.other = {}; [S.scripts, S.works] = await Pro
 const coverUrl = s => s && s.coverAsset ? API.scenes.url(s.coverAsset) : '';
 const img = (src, alt) => src ? `<img src="${esc(src)}" alt="${esc(alt || '')}" loading="lazy">` : '';
 
-/* 首頁與「我」共用的品牌列。配對頁的 logo 和四個分頁放在同一行（.mtabs），不用這一列 */
+/* 首頁與「我的」共用的品牌列。配對頁的 logo 和四個分頁放在同一行（.mtabs），不用這一列 */
 const bellBtn = cls => `<button class="ibtn bell ${cls || ''}" data-a="notes" aria-label="通知${S.notes.length && !V.notesSeen ? '，有新通知' : ''}">${ic('bell')}${S.notes.length && !V.notesSeen ? '<i></i>' : ''}</button>`;
 /* 配對頁不放通知鈴鐺，改放在聊天頁 */
 /* 橫式 logo 加「鏡伴」。中文的大小與位置依圖上英文的大寫字高與基線換算，比例在 css 的 .hlogo */
@@ -185,13 +185,16 @@ const sLogo = dark => `<span class="slogo${dark ? ' dk' : ''}"><img src="${dark 
 const barLogo = dark => (BRAND_LAYOUT === 'stack' ? sLogo : hLogo)(dark);
 const brandBar = (right, bell = true) => `<div class="brand">${barLogo(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
+/* 「我的故事」的固定入口：劇本庫標題下面一列，和「我的」最上面一行（四個分頁都看得到）。返回時回到原本那一頁 */
+const storyBtn = cls => `<button class="mybook ${cls}" data-a="myStories">${ic('book')}<b>我的故事</b>${cls === 'wide' ? `<span>重讀、下載、分享</span>${ic('chev')}` : ''}</button>`;
+
 /* ---------- 版面 ---------- */
 const DARK = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, pgen: 1, auth: 1, persona: 1, scripts: 1, room: 1, summary: 1 };
-/* 理想型是一般社交介面（規格書 3.1），卡片編輯照配對頁的樣子，所以「我」的這兩個分頁用藍白配色 */
+/* 理想型是一般社交介面（規格書 3.1），卡片編輯照配對頁的樣子，所以「我的」的這兩個分頁用藍白配色 */
 /* 劇本世界有自己的視覺：紙白文字、明體標題、不用藍紫光暈 */
 const TALE = { mystories: 1, sread: 1, aistory: 1, rooms: 1, waiting: 1, pmatch: 1, reviews: 1, studio: 1, derive: 1, create: 1, edit: 1, reader: 1, scripts: 1, room: 1, summary: 1 };
 const isDark = () => !!DARK[V.route] && !(V.route === 'persona' && ['ideal', 'card'].includes(V.ptab));
-const NAV = [['home', '首頁', 'home'], ['scripts', '劇本', 'clap'], ['match', '配對', 'heart'], ['chat', '聊天', 'chat'], ['persona', '我', 'user']];
+const NAV = [['home', '首頁', 'home'], ['scripts', '劇本', 'clap'], ['match', '配對', 'heart'], ['chat', '聊天', 'chat'], ['persona', '我的', 'user']];
 let lastRoute = null, lastTab = null, shown = null;
 function render() {
   const view = $('#view'), same = lastRoute === V.route, keep = same ? view.scrollTop : 0;
@@ -421,7 +424,7 @@ const SHORTCUTS = {
   chat: ['chat', '聊天', '繼續對話', 'talk'], chatlog: ['clock', '聊天紀錄', '回顧對話', 'talk'], notes: ['bell', '通知', '最新消息', 'tool']
 };
 /* 自訂入口的可選清單依類型分組。名稱與圖示要和功能頁一致；改名或搬家時只改內容，代號不變，使用者選過的入口才會留著 */
-const SC_GROUP = [['love', '交友配對'], ['story', '劇本'], ['twin', 'AI Twin'], ['me', '我'], ['talk', '聊天'], ['tool', '通知']];
+const SC_GROUP = [['love', '交友配對'], ['story', '劇本'], ['twin', 'AI Twin'], ['me', '我的'], ['talk', '聊天'], ['tool', '通知']];
 const SC_DEFAULT = ['pmatch', 'ideal', 'likes', 'twin'], SC_MAX = 8;
 const scIcon = k => ic(SHORTCUTS[k][0], ['search', 'clock', 'chip', 'sliders', 'cards'].includes(SHORTCUTS[k][0]) ? 'ln' : '');   // 這幾個填滿會看不清楚，維持線條
 const myShortcuts = () => { const l = [...new Set(S.shortcuts || [])].filter(k => Object.hasOwn(SHORTCUTS, k)).slice(0, SC_MAX); return l.length ? l : SC_DEFAULT; };
@@ -515,7 +518,7 @@ function scanBody() { V.scanDue = true; if (V.route === 'persona' && V.ptab === 
 VIEWS.persona = () => {
   const tabs = [['overview', 'Persona'], ['card', '卡片編輯'], ['ideal', '理想型'], ['twin', 'Twin 設定']], at = V.ptab === 'detail' ? 'overview' : V.ptab;   // 資料與權限是 Persona 裡的一頁
   const body = { card: PROFILE.view, overview: pOverview, detail: pDetail, ideal: pIdeal, twin: pTwin }[V.ptab]();
-  return `<div class="${isDark() ? 'persona' : 'plight'}">${brandBar(`<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`)}<h1 class="sr">我</h1>
+  return `<div class="${isDark() ? 'persona' : 'plight'}">${brandBar(`${storyBtn('pill')}${bellBtn()}<button class="ibtn" data-a="sheet" data-v="settings" aria-label="設定">${ic('gear')}</button>`, false)}<h1 class="sr">我的</h1>
     <div class="ptabs"><div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" id="pt-${k}" aria-selected="${at === k}" class="${at === k ? 'on' : ''}" data-a="ptab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${body}${isDark() ? '<div style="height:24px"></div>' : ''}</div>`;
 };
@@ -935,6 +938,7 @@ VIEWS.scripts = () => {
   if (q) l = l.filter(s => (s.title + s.genres.join('') + s.desc).includes(q));
   return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_dark}" alt=""><h1>劇本庫</h1><button class="btn sm glass mk" data-a="go" data-v="studio">${ic('edit')}創作</button><button class="ibtn" data-a="searchToggle" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button></div>
     ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
+    ${V.searching ? '' : storyBtn('wide')}
     <div class="libtabs"><div class="tabs"><div class="tl" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
     ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${V.played ? (done[s.id] ? '玩完過・' : '還沒玩完・') : ''}${s.parent ? '衍生劇本・' : ''}${esc(s.genres.join('・'))}・${esc(s.mode)}</span>${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
@@ -1287,7 +1291,7 @@ const SHEETS = {
  * 動作
  * ===================================================================== */
 const A = {};
-/* 從導覽列進配對頁一律先到推薦、進「我」一律先到 Persona，不記住上次的分頁；入口與今日精選直接呼叫 go，再自己指定分頁 */
+/* 從導覽列進配對頁一律先到推薦、進「我的」一律先到 Persona，不記住上次的分頁；入口與今日精選直接呼叫 go，再自己指定分頁 */
 /* 劇本庫的「創作」鍵擴大成創作頁，返回時縮回去。從別的入口進來就用一般的換頁 */
 A.studioIn = (v, el) => M.grow(el, () => { go('studio'); V.mkOpen = true; });
 A.studioBack = () => { const was = V.mkOpen; V.mkOpen = false; return was ? M.shrink($('#view'), () => $('.lib .mk'), () => go('scripts')) : go('scripts'); };
@@ -1420,7 +1424,7 @@ A.obBack = () => V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step 
 A.obSkipStory = () => { if (V.ob.replay) return go('home'); V.ob.picks = {}; V.ob.custom = []; return A.obDone(); };
 A.obSkipPersona = () => personaStep('skipped');
 A.obStart = k => { if (holdIdeal(() => A.obStart(k))) return; startOb(k === 'persona' ? 0 : 2, k); };
-A.todoHide = async () => { await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從「我」和設定補上'); };
+A.todoHide = async () => { await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從「我的」和設定補上'); };
 A.obParse = async () => {
   const t = ($('#ob-paste') || {}).value || '';
   if (!t.trim()) return toast('先把 AI 的回答貼上來');

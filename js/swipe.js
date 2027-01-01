@@ -1,6 +1,6 @@
 /* =====================================================================
- * 左右滑動切換分頁：「我」、劇本庫、配對頁，並把五個主要頁面接成一條：
- * 首頁 ↔ 劇本庫（為你推薦…收藏）↔ 配對（精選…探索）↔ 聊天列表 ↔「我」（Persona…Twin 設定）。
+ * 左右滑動切換分頁：「我的」、劇本庫、配對頁，並把五個主要頁面接成一條：
+ * 首頁 ↔ 劇本庫（為你推薦…收藏）↔ 配對（精選…探索）↔ 聊天列表 ↔「我的」（Persona…Twin 設定）。
  * 手指往左滑到右邊的分頁，往右滑到左邊的分頁。切換一律呼叫原本點分頁的動作，
  * 所以未儲存的提醒、重新讀取都和點分頁相同。
  * 在「推薦」滑動是整頁平移換分頁，不會略過或喜歡，那兩個動作只能用按鍵。
@@ -18,7 +18,7 @@ window.MEEROR_SWIPE = function (C) {
   const HOME = { r: 'home', t: '首頁', i: 'home', cls: '' }, CHAT = { r: 'chat', t: '聊天', i: 'chat', cls: '' };
   const LIB = (k, t) => ({ r: 'scripts', t: '劇本・' + t, i: 'clap', cls: 'dark tale', set: () => { V.stab = k; C.saveUi(); } });
   const MATCH = (k, t) => ({ r: 'match', t: '配對・' + t, i: 'heart', cls: '', set: () => { V.mmain = k; V.mopen = ''; } });
-  const ME = { r: 'persona', t: '我・Persona', i: 'user', cls: 'dark', set: () => { V.ptab = 'overview'; V.idraft = null; V.iundo = null; C.saveUi(); } };
+  const ME = { r: 'persona', t: '我的・Persona', i: 'user', cls: 'dark', set: () => { V.ptab = 'overview'; V.idraft = null; V.iundo = null; C.saveUi(); } };
   /* tabs：這一頁的分頁順序；on：現在在哪一個；to：切換的動作；before、after：頭尾接到哪一頁；沒有 bar 就整頁一起動 */
   const PAGES = {
     home: () => ({ tabs: ['home'], on: 'home', after: LIB('rec', '為你推薦') }),

@@ -6,7 +6,7 @@
  * ===================================================================== */
 window.MEEROR_TOUR = function (C) {
   const { M, API, S, V, A, $, esc, ic, go, calm } = C, KEY = 'meeror.tour';
-  /* [頁面, 目標, 標題, 說明, 「我」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
+  /* [頁面, 目標, 標題, 說明, 「我的」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
   const MAIN = [
     ['home', '.quick', '從首頁開始', '今日精選和常用功能都在這裡。這排入口可以自己換，按右上方的滑桿圖示就能調整。'],
     ['scripts', '.pgate', '一起走進故事', '用劇本匹配找玩伴，或開房間找朋友。想一個人玩，上面有單人劇本。'],
@@ -24,9 +24,9 @@ window.MEEROR_TOUR = function (C) {
     ['chatroom', '.composer', '和你的 Twin 對話', '想到什麼都可以告訴它。不知道聊什麼，就點它給的回覆。'],
     ['chatroom', '.msgs', '它會記錄你的畫像', '聊到重要的喜好和想法，按訊息下方的「記住」，它就會記下來。沒有你的授權，它不會說給別人聽。'],
     ['chatroom', '.chead', '它可以替你聊天', '剛配對到新對象時，它會先幫你開場。每間聊天室都能換你接手，也可以全部關閉，由你選擇。'],
-    ['chatroom', '.chead .tname', '風格和權限都能調整', '到「我」的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
+    ['chatroom', '.chead .tname', '風格和權限都能調整', '到「我的」裡的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
   ];
-  const PARTS = [['home', '首頁'], ['scripts', '劇本'], ['match', '配對'], ['persona', '我'], ['chatroom', 'Twin']];
+  const PARTS = [['home', '首頁'], ['scripts', '劇本'], ['match', '配對'], ['persona', '我的'], ['chatroom', 'Twin']];
   /* hush：主段剛被略過，這次進聊天室先不打擾；force：從設定重看時接著播 Twin 段 */
   let STEPS = MAIN, from = 'home', then = null, box = null, i = 0, wait = 0, back = null, busy = false, hush = 0, force = false;
   const guest = () => S.user && S.user.email === 'guest@local', keyOf = k => k === 'twin' ? KEY + '.twin' : KEY;

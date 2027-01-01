@@ -777,6 +777,11 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 /* ---------- 創作與授權 ---------- */
 .mk{margin-left:auto;margin-right:4px;border-radius:999px;min-height:40px}
 .mk svg{width:17px;height:17px}
+/* 「我的故事」固定入口：pill 在「我的」最上面一行，wide 在劇本庫標題下面 */
+.mybook{display:flex;align-items:center;white-space:nowrap}.mybook svg{width:18px;height:18px;flex:none}
+.mybook.pill{gap:5px;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);font-size:14px}.dark .mybook.pill{border-color:var(--dline)}
+.mybook.wide{gap:9px;width:calc(100% - 36px);min-height:44px;margin:0 18px;padding:0 2px;text-align:left;font-size:15.5px}.mybook.wide span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--dmute)}
+@media (max-width:360px){.mybook.pill{padding:0 9px}.mybook.pill svg{display:none}}
 .subtop{padding:10px 8px 0;display:flex;align-items:center;min-height:54px}
 .subtop>.small,.subtop>.badge{margin-right:12px}
 .origin{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;color:#c3cbe0}
