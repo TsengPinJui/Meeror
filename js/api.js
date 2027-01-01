@@ -19,7 +19,9 @@
  *                          { type:'takeover', status:'approved', by, room, handover }
  *                          { type:'seat-filled', name, room }
  *                          { type:'clock', clock:{ node, ends_at, total, used }, by }   （開始、延長、停止計時；停止時 clock 為 null）
- *                          { type:'timeout', nodeId, me, auto, others, rule }   （只推給逾時的玩家；auto 表示作者設定由同伴選擇）
+ *                          { type:'timeout', nodeId, me, mine, others, rule, quiet }   （這一輪不是由你送出而結束；mine.auto 是 AI 替你選的，quiet 表示本來就不用你選）
+ *                          { type:'turn', turn:{ solo, back, paused, ask }, fallen, need }   （同伴離開、回來、角色死亡；ask 有值時問在場的玩家，期限看 clock）
+ *                          { type:'mate-back', name }｜{ type:'ended-away', name, missed }   （同伴回來了；你一直沒有回應，同伴選了結束並保存）
  *                          { type:'decided', nodeId, picks, rule }    （觀戰者收到兩位玩家各自的行動）
  * ===================================================================== */
 (function () {
@@ -101,7 +103,7 @@
       undo: () => req('POST', '/match/deck/undo')                                  // 反悔這一組的上一位；配對成功的不能反悔
     },
     scripts: {
-      list: () => req('GET', '/scripts'),                                          // 公開劇本庫，每筆帶 rights（read、play、derive、share）
+      list: () => req('GET', '/scripts'),                                          // 公開劇本庫，每筆帶 rights（read、play、derive、share）、published_at 與 popular，「優先顯示」用
       mine: () => req('GET', '/me/scripts'),
       get: id => req('GET', '/scripts/' + encodeURIComponent(id)),
       lineage: id => req('GET', '/scripts/' + encodeURIComponent(id) + '/lineage'),   // { script, ancestors, derivatives }
@@ -141,7 +143,10 @@
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
-      choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。回傳 { others, rule }，others 帶同伴的處境 facing、選擇 t 與那邊的劇情 lines
+      choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。這一輪收齊才回傳 { mine, others, rule }，others 帶同伴的處境 facing、選擇 t 與那邊的劇情 lines；auto 表示由 AI 代選
+      answerAway: (roomId, answer) => req('POST', '/rooms/' + roomId + '/away', { answer }),                   // 同伴連續沒有回應時：ai、wait（第二輪），solo、end（第三輪起）。規則見 js/engine/turns.js
+      comeBack: roomId => req('POST', '/rooms/' + roomId + '/back'),                                           // 離開的人回來，下一輪接上。回傳 turn
+      stayWatch: roomId => req('POST', '/rooms/' + roomId + '/watch'),                                         // 角色死亡、劇本沒有復活環節：留在房間觀戰，位置保留
       advance: roomId => req('POST', '/rooms/' + roomId + '/advance'),                                        // 由 AI 寫下一輪，回傳 { id, round, scene, lines, choices, end, state, book }，book 是狀態、數值與資訊（js/engine/tracks.js 的 view）。失敗時選擇會保留，可以再呼叫一次
       ai: () => req('GET', '/status').then(r => r.ai),                                                        // { ready, reason }
       extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
@@ -155,7 +160,7 @@
       played: () => req('GET', '/me/played'),   // 開始玩過的劇本，含還沒玩完的：[{ script_id, done, at }]，最近的在前
       history: () => req('GET', '/me/stories'),   // 完成過的故事：[{ id, script_id, end, picks, completed_at }]
       requestEnd: roomId => req('POST', '/rooms/' + roomId + '/end-requests'), cancelEnd: roomId => req('DELETE', '/rooms/' + roomId + '/end-requests'),   // 等對方回覆後回傳 { agreed, by }
-      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending，回傳完成紀錄與 mate。雙人的 player 必須先經過雙方同意
+      finish: (roomId, ended_by, story) => req('POST', '/rooms/' + roomId + '/finish', Object.assign({ ended_by }, story)),   // player｜ending｜away（同伴沒有回來）｜fallen（角色死亡後退出），回傳完成紀錄與 mate。雙人的 player 必須先經過雙方同意
       saveMemory: (roomId, summary) => req('POST', '/memories', { roomId, summary }),
       memories: () => req('GET', '/memories'),
       removeMemory: id => req('DELETE', '/memories/' + encodeURIComponent(id))

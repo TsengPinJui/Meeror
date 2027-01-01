@@ -6,7 +6,7 @@
  * 接上真實後端後可整個刪除。
  * ===================================================================== */
 window.MockApi = (function () {
-  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints;
+  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints;
   const KEY = 'meeror.mockdb.v1';
   const clone = o => JSON.parse(JSON.stringify(o));
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -335,11 +335,18 @@ window.MockApi = (function () {
     const brief = x => x && { id: x.id, title: x.title, creator: creatorName(x.creator_user_id) };
     const { answers, story, ...pub } = clone(w);
     return Object.assign(pub, { fav: db.favs.includes(w.id), coverAsset: clone(D.sceneLibrary.find(a => a.scene_asset_id === w.cover)), creator: creatorName(w.creator_user_id), mine: w.creator_user_id === 'me',
-      derivation_type: w.parent_script_id ? 'derivative' : 'original', origin_creator_user_id: o ? o.creator_user_id : null, parent: brief(p) || null, origin: brief(o) || null, rights: rights(w), rounds: roundStats(w) }, recommend(w));
+      derivation_type: w.parent_script_id ? 'derivative' : 'original', origin_creator_user_id: o ? o.creator_user_id : null, parent: brief(p) || null, origin: brief(o) || null, rights: rights(w), rounds: roundStats(w), published_at: bornAt(w), popular: popular(w) }, recommend(w));
+  }
+  /* 劇本庫「優先顯示」用的兩項資料（排序規則在 js/engine/library.js）。示範作品的數字寫在 data.js；舊版存檔裡的示範作品沒有這兩欄，從 data.js 補 */
+  const demoOf = w => D.scripts.concat(D.works).find(x => x.id === w.id) || {};
+  const bornAt = w => w.published_at || demoOf(w).published_at || (w.publication_status === 'draft' ? null : w.created_at || null);
+  function popular(w) {
+    const p = demoOf(w).popular || { plays: 0, favs: 0 }, at = [(db.played || {})[w.id]].concat(db.sessions.filter(x => x.script_id === w.id).map(x => x.started_at || x.completed_at));
+    return { plays: p.plays + (at.some(t => LIB.recent(t)) ? 1 : 0), favs: p.favs + (db.favs.includes(w.id) && !db.demoFavs.includes(w.id) ? 1 : 0) };   // 本人也算一位
   }
   /* 平均體驗輪數：只算玩到結束、至少一輪的紀錄。示範評價的玩家沒有遊玩紀錄，用 js/mock/tales.js 的示範輪數代替；AI 劇本的紀錄在 js/engine */
   function roundStats(w) {
-    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && ((x.picks || []).length || x.rounds)).map(x => x.picks.length || x.rounds), t = taleOf(w.id);
+    if (w.engine === 'ai') return null; const n = db.sessions.filter(x => x.script_id === w.id && x.status === 'completed' && !['away', 'fallen'].includes(x.ended_by) && ((x.picks || []).length || x.rounds)).map(x => x.picks.length || x.rounds), t = taleOf(w.id);
     if (t && t.rounds) sampleReviews.filter(r => r.script_id === w.id).forEach(() => n.push(t.rounds));
     return { finished: n.length, avg_rounds: r1(mean(n)) };
   }
@@ -666,7 +673,7 @@ window.MockApi = (function () {
         if (d.tale) { const t = Object.assign({}, w.tale), ok = { bg: 800, opening: 500, goal: 200 }; Object.keys(ok).forEach(k => { const v = String(d.tale[k] || '').trim().slice(0, ok[k]); if (v) t[k] = v; }); if (['both', 'one'].includes(d.tale.decision)) t.decision = d.tale.decision; if (['A', 'B'].includes(d.tale.decider)) t.decider = d.tale.decider; w.tale = t; w.version = (w.version || 1) + 1; }   // 作者改過的設定，下一個新的故事開始套用
         save(); return present(w);
       },
-      async publish(id) { const w = own(id); if (w.publication_status === 'violation') throw new Error('違規下架的作品不能重新發布'); if (!limits(w).publish) throw new Error('上游作品的授權不允許公開發布'); w.publication_status = 'public'; save(); return present(w); },
+      async publish(id) { const w = own(id); if (w.publication_status === 'violation') throw new Error('違規下架的作品不能重新發布'); if (!limits(w).publish) throw new Error('上游作品的授權不允許公開發布'); w.publication_status = 'public'; w.published_at = w.published_at || demoOf(w).published_at || new Date().toISOString(); save(); return present(w); },   // 下架後重新公開不算新作品，公開時間維持第一次的
       async delist(id) { const w = own(id); if (w.publication_status === 'public') w.publication_status = 'delisted'; save(); return present(w); },   // 一般下架，不影響衍生作品
       async removeDraft(id) { const w = own(id); if (w.publication_status !== 'draft') throw new Error('只有草稿可以刪除'); db.works = db.works.filter(x => x !== w); save(); return { ok: true }; },
       /* 分享連結：read 只能閱讀，play 可以進入體驗。重複建立同類型會沿用原連結 */

@@ -16,7 +16,7 @@
   const CATS = [['character', '角色'], ['relation', '關係'], ['quest', '任務'], ['world', '世界'], ['resource', '資源'], ['event', '事件']];
   const TYPES = [['number', '數值'], ['text', '文字'], ['bool', '是或否'], ['enum', '階段'], ['list', '清單'], ['object', '多項內容']];
   const SCOPES = [['story', '整個故事一份'], ['players', '每位玩家各一份'], ['cast', '每位角色各一份'], ['between', '玩家對彼此（兩個方向分開）'], ['bonds', '角色對每位玩家']];
-  const SEES = [['all', '所有玩家'], ['self', '只有相關的玩家'], ['A', '只有第一位玩家'], ['B', '只有第二位玩家'], ['author', '只有作者'], ['ai', '只給 AI，不顯示']];
+  const SEES = [['all', '所有玩家'], ['self', '只有相關的玩家'], ['A', '只有第一位玩家'], ['B', '只有第二位玩家'], ['ai', '玩家看不到，只給 AI']];
   const DISPLAYS = [['number', '數字'], ['bar', '進度條'], ['percent', '百分比'], ['ring', '圓形進度'], ['icon', '圖示加數字']], ICONS = [['coin', '金錢'], ['bag', '物品'], ['key', '鑰匙'], ['heart', '生命'], ['bolt', '能量'], ['star', '其他']];
   const INFO_CATS = [['person', '人物'], ['place', '地點'], ['item', '物品'], ['quest', '任務'], ['group', '組織與勢力'], ['world', '世界觀'], ['clue', '線索'], ['event', '重要事件'], ['other', '其他']];
   const STATUS = [['confirmed', '已確認'], ['unverified', '尚未確認'], ['guess', '推測'], ['outdated', '已過時']], AUDIENCE = [['all', '所有玩家'], ['A', '只有第一位玩家'], ['B', '只有第二位玩家']];
@@ -51,7 +51,7 @@
     const o = x || {}, type = oneOf(TYPES, o.type, 'number'), scope = oneOf(SCOPES, o.scope, 'story'), is = type === 'number';
     const d = { name: t(o.name, 20), category: t(o.category, 12) || 'world', type, scope, targets: ['cast', 'bonds'].includes(scope) ? uniq(o.targets, 30, 12) : [], unit: is ? t(o.unit, 6) : '', min: is ? num(o.min) : null, max: is ? num(o.max) : null, options: type === 'enum' ? uniq(o.options, 30, 12) : [],
       allow_over: +(is && flag(o.allow_over, false)), step: is && num(o.step) > 0 ? num(o.step) : null, rule: t(o.rule, 160), low_mark: is ? num(o.low_mark) : null, high_mark: is ? num(o.high_mark) : null,
-      display: is ? oneOf(DISPLAYS, o.display, 'number') : 'text', icon: oneOf(ICONS, o.icon, 'star'), show_number: +flag(o.show_number, true), animate: +flag(o.animate, true), visibility: oneOf(SEES, o.visibility, 'all'), auto: +flag(o.auto, true), pinned: +flag(o.pinned, false) };
+      display: is ? oneOf(DISPLAYS, o.display, 'number') : 'text', icon: oneOf(ICONS, o.icon, 'star'), show_number: +flag(o.show_number, true), animate: +flag(o.animate, true), visibility: o.visibility === 'author' ? 'ai' : oneOf(SEES, o.visibility, 'all'), auto: +flag(o.auto, true), pinned: +flag(o.pinned, false) };
     if (d.visibility === 'self' && ['story', 'cast'].includes(scope)) d.visibility = 'all';
     const init = cast(d, o.initial); d.initial = init === undefined ? zero(d) : is ? bound(d, init) : init; return d;
   }
@@ -157,18 +157,18 @@
   }
 
   /* ---------- 給畫面的內容 ----------
-   * seats：看的人坐在哪些座位（同一台裝置輪流玩時有兩個，觀戰是空的）；author：是不是這部劇本的作者
+   * seats：看的人坐在哪些座位（同一台裝置輪流玩時有兩個，觀戰是空的）。作者自己玩也和一般玩家一樣，只依座位過濾
    * only：在雙人故事裡，只有這些座位看得到 */
   function view(ctx, o) {
     const s = ctx.script, all = seatsOf(s), names = { ...seatName, ...(o.names || {}) }, can = f => o.seats.length ? o.seats.filter(f) : all.every(f) ? ['*'] : [], tag = (to, f) => all.length > 1 && !all.every(f) ? to : [];
     const who = (d, x) => all.length < 2 && d.scope === 'players' ? '' : label(d, x, names);   // 單人故事不必標「你」
-    const rows = rowsOf(defsOf(ctx), s).filter(r => !r.x.who || (ctx.state.character_state[r.x.who] || {}).met).map(r => { const f = a => sees(r.d, r.x, a), to = can(f), secret = !to.length && o.author && r.d.visibility === 'author'; return to.length || secret ? { r, to, f, secret } : null; }).filter(Boolean), open = new Map(rows.map(x => [x.r.key, x]));
-    const tracks = rows.map(({ r, to, f, secret }) => { const d = r.d, x = ctx.ledger.values[r.key] || { v: d.initial, r: 0 }; return { key: r.key, name: d.name, category: d.category, category_label: nameOf(CATS, d.category), of: who(d, r.x), type: d.type, display: d.display, icon: d.icon, value: x.v, text: show(d, x.v), unit: d.unit, min: d.min, max: d.max, show_number: !!d.show_number, animate: !!d.animate, pinned: !!d.pinned, round: x.r, only: secret ? [] : tag(to, f), author_only: secret }; });
+    const rows = rowsOf(defsOf(ctx), s).filter(r => !r.x.who || (ctx.state.character_state[r.x.who] || {}).met).map(r => { const f = a => sees(r.d, r.x, a), to = can(f); return to.length ? { r, to, f } : null; }).filter(Boolean), open = new Map(rows.map(x => [x.r.key, x]));
+    const tracks = rows.map(({ r, to, f }) => { const d = r.d, x = ctx.ledger.values[r.key] || { v: d.initial, r: 0 }; return { key: r.key, name: d.name, category: d.category, category_label: nameOf(CATS, d.category), of: who(d, r.x), type: d.type, display: d.display, icon: d.icon, value: x.v, text: show(d, x.v), unit: d.unit, min: d.min, max: d.max, show_number: !!d.show_number, animate: !!d.animate, pinned: !!d.pinned, round: x.r, only: tag(to, f) }; });
     const info = [], since = {}; let locked = 0;
     ctx.ledger.info.forEach(i => { if (i.locked) { if (can(a => i.to.includes(a)).length) locked++; return; } const f = a => has(i.seats, a), to = can(f); if (!to.length) return; since[i.id] = Math.min(...(o.seats.length ? to : all).map(a => i.seats[a])); info.push({ id: i.id, cat: i.cat, cat_label: nameOf(INFO_CATS, i.cat), title: i.title, body: i.body, status: i.status, status_label: nameOf(STATUS, i.status), unlocked: !!i.unlocked, round: since[i.id], updated: i.updated, only: tag(to, f) }); });
     const changes = (o.history || []).map(h => {
       const base = { round: h.round, kind: h.kind, name: h.name, reason: h.reason || '', only: [] };
-      if (h.kind === 'track') { const x = open.get(h.item_id + '|' + (h.subject || '')); if (!x) return null; const d = x.r.d, mark = d.type === 'number' && ((d.low_mark != null && h.before > d.low_mark && h.after <= d.low_mark) || (d.high_mark != null && h.before < d.high_mark && h.after >= d.high_mark)); return { ...base, key: x.r.key, of: who(d, x.r.x), before: show(d, h.before), after: show(d, h.after), delta: h.delta, unit: d.unit, tone: mark ? 'mark' : h.delta > 0 ? 'up' : h.delta < 0 ? 'down' : 'set', animate: !!d.animate, only: x.secret ? [] : tag(x.to, x.f) }; }
+      if (h.kind === 'track') { const x = open.get(h.item_id + '|' + (h.subject || '')); if (!x) return null; const d = x.r.d, mark = d.type === 'number' && ((d.low_mark != null && h.before > d.low_mark && h.after <= d.low_mark) || (d.high_mark != null && h.before < d.high_mark && h.after >= d.high_mark)); return { ...base, key: x.r.key, of: who(d, x.r.x), before: show(d, h.before), after: show(d, h.after), delta: h.delta, unit: d.unit, tone: mark ? 'mark' : h.delta > 0 ? 'up' : h.delta < 0 ? 'down' : 'set', animate: !!d.animate, only: tag(x.to, x.f) }; }
       if (h.kind === 'info') { const i = info.find(i => i.id === h.item_id); return i && h.round >= since[h.item_id] ? { ...base, name: i.title, key: h.item_id, before: h.round > since[h.item_id] && h.before ? h.before.body : '', after: h.after.body, tone: 'info', only: i.only } : null; }
       return h.visible === 'all' ? { ...base, key: h.item_id, before: h.before || '', after: h.after, tone: h.after === '已完成' ? 'up' : ['已失敗', '已死亡'].includes(h.after) ? 'mark' : 'set', animate: true } : null;
     }).filter(Boolean);

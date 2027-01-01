@@ -243,19 +243,19 @@ window.MOCK_DATA = {
   sceneLibrary: window.MeerorEngine.scenes.SEED_ASSETS,
 
   scripts: [
-    { id: 's1', title: '星海彼端', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 15, cover: 'SC001', featured: true,
+    { id: 's1', published_at: '2026-10-05', popular: { plays: 412, favs: 186 }, title: '星海彼端', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 15, cover: 'SC001', featured: true,
       desc: '在浩瀚的宇宙中，你們只能帶走一段回憶。每個選擇，都會讓彼此更靠近一點。', match: 92 },
-    { id: 's2', title: '霧之記憶', genres: ['懸疑', '推理'], mode: '雙人', legacy: { mode: '多人', players: 4 }, stage: '建立默契', mins: 25, cover: 'SC002', featured: true,
+    { id: 's2', published_at: '2026-10-18', popular: { plays: 455, favs: 160 }, title: '霧之記憶', genres: ['懸疑', '推理'], mode: '雙人', legacy: { mode: '多人', players: 4 }, stage: '建立默契', mins: 25, cover: 'SC002', featured: true,
       desc: '午夜鐘聲響了十三下。兩位調查者要在天亮前，一起拼湊出真相。', match: 88 },
-    { id: 's3', match_limits: { hide_candidates: true }, license_policy: 'no_derive', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005',
+    { id: 's3', published_at: '2026-11-12', popular: { plays: 203, favs: 97 }, match_limits: { hide_candidates: true }, license_policy: 'no_derive', title: '遺落之城', genres: ['奇幻', '冒險'], mode: '雙人', stage: '建立默契', mins: 20, cover: 'SC005',
       desc: '沉睡千年的神殿甦醒，兩位探險者必須分工破解機關。', match: 81 },
-    { id: 's4', title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004',
+    { id: 's4', published_at: '2026-12-03', popular: { plays: 178, favs: 121 }, title: '時光信件', genres: ['青春', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC004',
       desc: '一封寄給十年後的信，被提早送到了你們手上。', match: 79 },
-    { id: 's5', license_policy: 'derive_private', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', featured: true,
+    { id: 's5', published_at: '2026-11-25', popular: { plays: 366, favs: 88 }, license_policy: 'derive_private', title: '咖啡館的十個問題', genres: ['日常'], mode: '雙人', stage: '初次認識', mins: 8, cover: 'SC006', featured: true,
       desc: '輕鬆的情境題與默契猜測，適合第一次一起玩。', match: 78 },
-    { id: 's6', title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007',
+    { id: 's6', published_at: '2026-12-18', popular: { plays: 92, favs: 54 }, title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007',
       desc: '一個人的太空漫遊，聽見自己內心的聲音。', match: 74 },
-    { id: 's7', match_limits: { hide_profiles: true }, title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003',
+    { id: 's7', published_at: '2026-12-27', popular: { plays: 64, favs: 71 }, match_limits: { hide_profiles: true }, title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003',
       desc: '長期連載的雙人世界：每次見面，一起為森林增加一個故事。', match: 77 }
   ],
 
@@ -279,16 +279,16 @@ window.MOCK_DATA = {
   /* 使用者作品（規格書 24）。creator 為 me 的是目前帳號的示範作品，其餘是其他使用者的衍生作品。
    * license_policy：no_derive｜derive_private｜derive_public；publication_status：draft｜public｜delisted｜violation */
   works: [
-    { id: 'w1', title: '雨夜書店', genres: ['懸疑', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC006', match: 73, sample: true,
+    { id: 'w1', published_at: '2026-11-30', popular: { plays: 58, favs: 33 }, title: '雨夜書店', genres: ['懸疑', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC006', match: 73, sample: true,
       desc: '打烊後的書店只剩你們兩個人，書架上出現一本寫著你們名字的書。', creator_user_id: 'me', parent_script_id: null, origin_script_id: 'w1', derivation_depth: 0,
       license_policy: 'derive_public', publication_status: 'public', share_permission: true, answers: { idea: '一本寫著你們名字的書', ending: '開放式結局' } },
-    { id: 'w2', title: '雨夜書店：失物招領', genres: ['懸疑', '療癒'], mode: '雙人', stage: '建立默契', mins: 10, cover: 'SC006', match: 71,
+    { id: 'w2', published_at: '2026-12-10', popular: { plays: 31, favs: 19 }, title: '雨夜書店：失物招領', genres: ['懸疑', '療癒'], mode: '雙人', stage: '建立默契', mins: 10, cover: 'SC006', match: 71,
       desc: '這次書店裡多了一個失物箱，每件東西都屬於某個還沒說完的故事。', creator_user_id: 'u2', parent_script_id: 'w1', origin_script_id: 'w1', derivation_depth: 1,
       license_policy: 'derive_public', publication_status: 'public', share_permission: true, answers: { idea: '裝滿故事的失物箱', ending: '圓滿結局' } },
-    { id: 'w3', title: '失物招領之後', genres: ['懸疑', '療癒'], mode: '單人', stage: '深度理解', mins: 8, cover: 'SC002', match: 68,
+    { id: 'w3', published_at: '2026-12-20', popular: { plays: 12, favs: 9 }, title: '失物招領之後', genres: ['懸疑', '療癒'], mode: '單人', stage: '深度理解', mins: 8, cover: 'SC002', match: 68,
       desc: '失物箱空了，只剩一把不屬於任何人的鑰匙。', creator_user_id: 'u7', parent_script_id: 'w2', origin_script_id: 'w1', derivation_depth: 2,
       license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '一把不屬於任何人的鑰匙', ending: '意外反轉' } },
-    { id: 'w4', title: '星海彼端：歸途', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC007', match: 72,
+    { id: 'w4', published_at: '2026-12-28', popular: { plays: 27, favs: 22 }, title: '星海彼端：歸途', genres: ['科幻', '療癒'], mode: '雙人', stage: '深度理解', mins: 12, cover: 'SC007', match: 72,
       desc: '彼端號決定返航。這一次，你們要選擇把哪一段回憶還給星海。', creator_user_id: 'u1', parent_script_id: 's1', origin_script_id: 's1', derivation_depth: 1,
       license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '要還給星海的一段回憶', ending: '開放式結局' } }
   ],
@@ -378,11 +378,14 @@ window.MOCK_DATA = {
   };
   const INCOME = { u2: 72, u4: 85, u5: 130, u9: 78, u11: 110, u14: 95, u17: 160, u20: 88 };   // 示範年薪，沒列出的人沒有填
   const SCHOOL = { u4: '晴川護理健康大學', u6: '明澤大學', u8: '晴川大學', u11: '遠山科技大學', u12: '晴川大學' };   // 示範校名，全部虛構。沒列出的人沒有填
+  /* 推薦的劇本（示範）。沒列出的人沒有推薦 */
+  const RECS = { u1: ['s1', 's2', 'w4', 's6'], u2: ['s7', 's4', 'w1'], u3: ['s5'], u4: ['s4', 's5', 's1', 'w1', 's7'], u5: ['s2', 's6'], u6: ['s2', 's3'], u7: ['s3'], u8: ['s4', 'w1', 's5'], u10: ['s4', 's1', 's7'], u11: ['s6', 's2', 's1', 'w4', 's3'], u12: ['s3', 's4'], u13: ['w2', 'w1'], u14: ['s7', 's4'], u16: ['s2', 'w1', 's4'], u17: ['s6', 's2'], u19: ['s7'], u20: ['s3', 's6', 's1'], u22: ['s2', 's7'], u24: ['s2', 'w2'], u26: ['s1', 's6'], u28: ['s1', 's4'],
+    p1: ['s2', 'w1', 's6'], p2: ['s2', 's4', 'w1'], p4: ['s1', 's7'], p5: ['s3', 's7'], p6: ['s1', 's4', 's5', 'w1', 's7'] };
   D.candidates.forEach((c, i) => {
     if (SCHOOL[c.id]) { c.traits.school = SCHOOL[c.id]; if (c.id === 'u8') c.priv = { ...c.priv, school: 'private' }; }   // u8 填了但沒有公開
     if (INCOME[c.id]) { c.traits.income = INCOME[c.id]; if (c.id === 'u11') c.priv = { ...c.priv, income: 'private' }; }   // u11 填了但沒有公開
     const { height, zodiac, education, school, income } = c.traits || {};
-    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education, school, income }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
+    c.card = { nickname: c.name, avatar: { kind: 'art', hue: c.hue }, bio: c.bio, basics: basics({ gender: c.gender, age: c.age, city: c.city, job: c.job, goal: c.goal, mbti: c.mbti, height, zodiac, education, school, income }, c.priv), interests: (c.traits || {}).interests || c.common, genres: c.genres, recs: RECS[c.id] || [], tags: c.persona.traits, extras: [{ label: '和我相處', value: c.persona.summary }], own: true };
     /* 示範照片 3 到 6 張，都是插畫：主照片、換角度、以興趣為主題 */
     c.card.photos = [{ kind: 'art', hue: c.hue }, { kind: 'art', hue: c.hue, v: 1 }].concat(c.card.interests.slice(0, 1 + i % 4).map((t, n) => ({ kind: 'art', hue: (c.hue + 50 * (n + 1)) % 360, t })));
     /* 對方設為公開的理想型。沒有公開的條件不放進來 */
@@ -392,5 +395,5 @@ window.MOCK_DATA = {
     Object.assign(c.card, NOW[c.id]); delete c.persona; delete c.bio;
   });
   const about = { p1: ['推理', '細心'], p2: ['入戲', '感性'], p3: ['步調慢'], p4: ['慢熟', '好聊'], p6: ['愛討論', '穩重'] };
-  D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], genres: p.genres, tags: about[p.id] || [], extras: [], own: true }; });
+  D.players.forEach(p => { p.card = { nickname: p.name, avatar: { kind: 'art', hue: p.hue }, bio: p.bio, basics: basics({}), interests: [], genres: p.genres, recs: RECS[p.id] || [], tags: about[p.id] || [], extras: [], own: true }; });
 }
