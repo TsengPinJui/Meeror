@@ -16,6 +16,7 @@ window.MOCK_PLAY = function (x) {
     GOOD_STARS: 3, GOOD_RATE: 50,          // 已確認：達到兩項的玩家優先匹配。沒有紀錄視為達標為暫定
     THINK_SECONDS: 60,                    // 已確認：作者沒有設定時，每輪 60 秒
     EXTEND_SECONDS: 60, EXTEND_TIMES: 1,  // 已確認：每次延長 60 秒，可延長一次。以「每輪、每位玩家」計算為暫定
+    CAST_MS: 10 * 60 * 1000,              // 暫定：招募廣播最多 10 分鐘，每人同時一則
     TAKEOVER_MS: 2600                     // 模擬其他房主考慮的時間
   };
   const SEATS = ['A', 'B'], other = s => s === 'A' ? 'B' : 'A';
@@ -33,7 +34,7 @@ window.MOCK_PLAY = function (x) {
   const twinReady = () => !!db().twin && !db().twin.paused && !db().twin.revoked;
 
   /* ---------- 房間資料 ---------- */
-  const open = clone(D.openRooms).map(r => ({ id: r.id, script_id: r.script, visibility: 'public', owner_id: r.seats[0], status: r.seats[1] ? 'playing' : 'waiting', round: r.round || 0, spectators: r.spectators || 0,
+  const open = clone(D.openRooms).map(r => ({ id: r.id, cast: r.cast ? { demo: true } : null, script_id: r.script, visibility: 'public', owner_id: r.seats[0], status: r.seats[1] ? 'playing' : 'waiting', round: r.round || 0, spectators: r.spectators || 0,
     seats: { A: seatFor(r.seats[0], r.script, 'A', true), B: r.seats[1] ? seatFor(r.seats[1], r.script, 'B', true) : null } }));
   /* 進行中的故事以那一次遊玩的編號保存，同一部劇本可以同時有好幾個，各自有進度與選擇 */
   const progOf = r => Object.entries(db().progress).map(([id, p]) => ({ id, p })).find(o => o.p.room === r.id) || null;
@@ -45,18 +46,21 @@ window.MOCK_PLAY = function (x) {
   const keep = r => { if (!mineRooms().includes(r)) { const i = open.indexOf(r); if (i >= 0) open.splice(i, 1); mineRooms().unshift(r); } save(); };
   const drop = r => { db().rooms = mineRooms().filter(o => o !== r); save(); };
   const roundNow = p => p.tale ? p.tale.round + (p.tale.due ? 1 : 0) : p.picks.length + 1;
+  /* 招募廣播：跟著房間走，房間還缺人、還沒開始、時間沒到才算有效。示範房間的廣播不會到期 */
+  const casting = r => !!r.cast && r.status === 'waiting' && count(r) < RULES.MAX_PLAYERS && (r.cast.demo || r.cast.ends_at > Date.now());
+  const castEnd = r => r.cast.demo ? Date.now() + RULES.CAST_MS : r.cast.ends_at, castPing = more => emit('broadcasts', Object.assign({ type: 'change' }, more));
   function view(r) {
     const seat = mySeat(r), n = count(r), p = (progOf(r) || {}).p, cont = seat && p;
     return { id: r.id, script: present(work(r.script_id)), visibility: r.visibility, status: r.status, round: cont ? roundNow(p) : r.round,
-      players: n, max: RULES.MAX_PLAYERS, spectators: r.visibility === 'public' ? r.spectators || 0 : null, owner_id: r.owner_id, is_owner: r.owner_id === 'me', my_seat: seat, resumable: !!cont, think_seconds: thinkOf(r.script_id), twin_ready: twinReady(),
+      players: n, max: RULES.MAX_PLAYERS, spectators: r.visibility === 'public' ? r.spectators || 0 : null, owner_id: r.owner_id, is_owner: r.owner_id === 'me', cast: casting(r) ? { ends_at: castEnd(r) } : null, my_seat: seat, resumable: !!cont, think_seconds: thinkOf(r.script_id), twin_ready: twinReady(),
       seats: SEATS.map(s => r.seats[s] ? { seat: s, name: r.seats[s].name, hue: r.seats[s].hue, role: r.seats[s].role, ok: r.seats[s].ok, twin: !!r.seats[s].twin, me: s === seat, owner: r.seats[s].user_id === r.owner_id } : { seat: s, empty: true, role: roleOf(r.script_id, s), invited: r.invited && s !== seat ? r.invited.name : '' }),
-      can: { enter: !!seat && r.status === 'playing', wait: !!seat && r.status === 'waiting', join: !seat && r.status === 'waiting' && r.visibility === 'public' && n < RULES.MAX_PLAYERS && canPlay('me', r.script_id), spectate: !seat && r.visibility === 'public' && r.status === 'playing' } };
+      can: { enter: !!seat && r.status === 'playing', wait: !!seat && r.status === 'waiting', join: !seat && r.status === 'waiting' && (r.visibility === 'public' || casting(r)) && n < RULES.MAX_PLAYERS && canPlay('me', r.script_id), spectate: !seat && r.visibility === 'public' && r.status === 'playing' } };
   }
   const tell = (r, type, more) => emit('lobby:' + r.id, Object.assign({ type, room: view(r) }, more));
   /* 雙方都確認後，故事才成立 */
   function settle(r) {
     if (r.status !== 'waiting' || count(r) < 2 || !SEATS.every(s => r.seats[s].ok && canPlay(r.seats[s].user_id, r.script_id))) return false;
-    r.status = 'playing'; r.round = 1; r.invited = null; save(); tell(r, 'start'); return true;
+    r.status = 'playing'; r.round = 1; r.invited = null; r.cast = null; save(); tell(r, 'start'); castPing(); return true;
   }
   /* 以前保存的雙人進度沒有房間紀錄，補上一間私人房間 */
   const byName = n => D.players.find(p => p.name === n) || D.candidates.find(p => p.name === n) || D.players[0];
@@ -72,7 +76,7 @@ window.MOCK_PLAY = function (x) {
   function simJoin(r, userId, ms, done) {
     later('lobby' + r.id, ms, alive(r, () => {
       if (r.status !== 'waiting' || r.seats.B || !canPlay(userId, r.script_id)) return;
-      r.seats.B = seatFor(userId, r.script_id, 'B', false); r.invited = null; save(); if (done) done(); tell(r, 'joined');
+      r.seats.B = seatFor(userId, r.script_id, 'B', false); r.invited = null; save(); if (done) done(); tell(r, 'joined'); if (r.cast) castPing({ type: 'joined', room_id: r.id, name: r.seats.B.name, title: work(r.script_id).title });
       later('lobby' + r.id, 1300, alive(r, () => { if (!r.seats.B || r.seats.B.user_id !== userId) return; r.seats.B.ok = true; save(); if (!settle(r)) tell(r, 'confirmed'); }));
     }));
   }
@@ -216,12 +220,28 @@ window.MOCK_PLAY = function (x) {
       const r = newRoom(m.msg.script, m.msg.room, m.userId); r.seats.A = seatFor(m.userId, m.msg.script, 'A', true); r.seats.B = seatFor('me', m.msg.script, 'B', false); mineRooms().unshift(r); save(); chatInvite.mark(inviteId, 'accepted', r.id); return view(r);
     },
     async join(id) {
-      await wait(200); const r = get(id); if (mySeat(r)) return view(r); if (r.visibility !== 'public') throw new Error('私人房間需要邀請才能加入'); if (r.status !== 'waiting' || count(r) >= RULES.MAX_PLAYERS) throw new Error('房間已滿，只能觀戰'); mustPlay('me', r.script_id);
-      const s = SEATS.find(s => !r.seats[s]); r.seats[s] = seatFor('me', r.script_id, s, false); keep(r); return view(r);
+      await wait(200); const r = get(id); if (mySeat(r)) return view(r); if (r.visibility !== 'public' && !casting(r)) throw new Error('私人房間需要邀請才能加入'); if (r.status !== 'waiting' || count(r) >= RULES.MAX_PLAYERS) throw new Error('房間已滿，只能觀戰'); mustPlay('me', r.script_id);
+      const s = SEATS.find(s => !r.seats[s]); r.seats[s] = seatFor('me', r.script_id, s, false); keep(r); castPing(); return view(r);
     },
     /* twin：玩家在確認時明確同意，才允許自己的 Twin 在這個房間逾時代選。匹配與加入都不會自動取得 */
     async confirm(id, on, twin) { const r = get(id), s = mySeat(r); if (!s || r.status !== 'waiting') throw new Error('目前不能確認'); mustPlay('me', r.script_id); r.seats[s].ok = !!on; r.seats[s].twin = !!on && !!twin && twinReady(); save(); settle(r); return view(r); },
-    async quit(id) { const r = get(id); stop('lobby' + id); drop(r); return true; },          // 開始前離開；房主離開就關閉房間（暫定）
+    async quit(id) { const r = get(id); stop('lobby' + id); drop(r); castPing(); return true; },          // 開始前離開；房主離開就關閉房間（暫定）
+    /* 招募廣播：給所有人看的公開邀請。roomId 用現有的房間，只給 scriptId 就先建立私人房間。私人房間也能廣播，加入的人成為玩家，仍不開放觀戰 */
+    async broadcast({ roomId, scriptId }) {
+      await wait(150); if (mineRooms().some(r => r.owner_id === 'me' && casting(r))) throw new Error('你已經有一則招募廣播，停止或結束後才能再發送');
+      if (roomId) { const r = get(roomId); if (r.owner_id !== 'me') throw new Error('只有房主可以發送招募廣播'); if (r.status !== 'waiting' || count(r) >= RULES.MAX_PLAYERS) throw new Error('房間已滿'); }
+      const r = get(roomId || (await rooms.create(scriptId, 'private')).id); mustPlay('me', r.script_id);
+      r.cast = { id: r.id + '-' + Date.now(), ends_at: Date.now() + RULES.CAST_MS }; save(); castPing();
+      const p = D.players.find(p => p.online && p.listed !== false && visibleUser(p.id) && !closingWith(p.id, p.name) && canPlay(p.id, r.script_id)); if (p) later('lobby' + r.id, 11000, alive(r, () => { if (casting(r)) simJoin(r, p.id, 0); }));
+      return view(r);
+    },
+    async stopBroadcast(id) { const r = get(id); if (r.owner_id !== 'me') throw new Error('只有房主可以停止'); r.cast = null; save(); castPing(); return view(r); },
+    /* kind：open 別人的招募｜mine 我的招募｜ready 有人加入我的招募，等我回去確認。封鎖的人和沒有授權的劇本不會出現 */
+    async broadcasts() {
+      const row = (r, kind) => { const o = r.seats.A, b = r.seats.B; return { id: (r.cast.id || r.id) + kind, kind, room_id: r.id, host: { name: o.name, hue: o.hue }, mate: kind === 'ready' ? b.name : '', script: present(work(r.script_id)), role: roleOf(r.script_id, 'B'), visibility: r.visibility, ends_at: kind === 'ready' ? null : castEnd(r) }; };
+      const mine = mineRooms().filter(r => r.owner_id === 'me' && r.cast && r.status === 'waiting' && work(r.script_id));
+      return mine.filter(r => r.seats.B).map(r => row(r, 'ready')).concat(mine.filter(casting).map(r => row(r, 'mine')), open.filter(r => casting(r) && visibleUser(r.owner_id) && canPlay('me', r.script_id)).map(r => row(r, 'open')));
+    },
     /* 進入進行中的房間。觀戰只限公開房間，由這裡擋下，不只靠畫面 */
     async enter(id, as) {
       await wait(250); const r = get(id), w = need(r.script_id, 'play'), o = progOf(r), p = o && o.p; await mustAI();

@@ -81,6 +81,7 @@ const IC = {
   chev: '<path d="M9 5l7 7-7 7"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.8 3.5 2.8 3.5 5.7"/>',
   import: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
+  horn: '<path d="M3.5 10.5v4l15 4.5V6z"/><path d="M7 15.6V18a2.5 2.5 0 0 0 5 .3v-1.2M21.5 11v3"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   redo: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9"/><path d="M19.5 4.5V9H15"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -216,7 +217,7 @@ function render() {
   const nav = $('#nav'); nav.hidden = !showNav;
   if (showNav) nav.innerHTML = NAV.map(([r, t, i]) => `<button data-a="go" data-v="${r}" class="${V.route === r ? 'on' : ''}" aria-label="${t}" ${V.route === r ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`).join('');
   if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
-  renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
+  CAST.sync(); renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
   const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; MUSIC.scene(play ? play.genres || [] : null); TOUR.check();
   READ.page(V.route);
   if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow());
@@ -424,7 +425,7 @@ VIEWS.onboard = () => {
    新功能適合從首頁直接進入時，加在這裡讓使用者自己選，不改預設 */
 const SHORTCUTS = {
   top: ['sparkle', '精選對象', '最合的三位', 'love'], match: ['cards', '推薦對象', '認識新朋友', 'love'], likes: ['heart', '喜歡我', '誰喜歡你', 'love'], find: ['search', '探索對象', '往下慢慢看', 'love'], ideal: ['sliders', '理想型', '想認識的人', 'love'],
-  pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], rooms: ['users', '劇本房間', '加入或觀戰', 'story'], scripts: ['clap', '劇本庫', '挑一本開始', 'story'], solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['heart', '收藏劇本', '想玩的故事', 'story'], studio: ['edit', '劇本創作', '寫新的故事', 'story'], played: ['clock', '劇本紀錄', '玩過的故事', 'story'], mystories: ['book', '我的故事', '重讀與分享', 'story'],
+  pmatch: ['bolt', '劇本匹配', '找人一起玩', 'story'], rooms: ['users', '劇本房間', '加入或觀戰', 'story'], scripts: ['clap', '劇本庫', '挑一本開始', 'story'], solo: ['book', '單人劇本', '自己先玩', 'story'], fav: ['heart', '收藏劇本', '想玩的故事', 'story'], studio: ['edit', '劇本創作', '寫新的故事', 'story'], played: ['clock', '劇本紀錄', '玩過的故事', 'story'], mystories: ['book', '我的故事', '重讀與分享', 'story'], cast: ['horn', '招募廣播', '公開找玩伴', 'story'],
   twinchat: ['chat', '我的 Twin', '和分身聊聊', 'twin'], twin: ['twin', 'Twin 設定', '風格與權限', 'twin'], twinlog: ['clock', 'Twin 紀錄', '分身的動態', 'twin'], memory: ['chip', 'AI 記憶', '它記得的事', 'twin'],
   persona: ['user', 'Persona', '我的人格', 'me'], profile: ['edit', '卡片編輯', '給別人看的', 'me'], detail: ['lock', '資料與權限', '誰能用資料', 'me'],
   chat: ['chat', '聊天', '繼續對話', 'talk'], chatlog: ['clock', '聊天紀錄', '回顧對話', 'talk'], notes: ['bell', '通知', '最新消息', 'tool']
@@ -435,7 +436,7 @@ const SC_DEFAULT = ['pmatch', 'ideal', 'likes', 'twin'], SC_MAX = 8;
 const scIcon = k => ic(SHORTCUTS[k][0], ['search', 'clock', 'chip', 'sliders', 'cards'].includes(SHORTCUTS[k][0]) ? 'ln' : '');   // 這幾個填滿會看不清楚，維持線條
 const myShortcuts = () => { const l = [...new Set(S.shortcuts || [])].filter(k => Object.hasOwn(SHORTCUTS, k)).slice(0, SC_MAX); return l.length ? l : SC_DEFAULT; };
 const OPEN = {
-  rooms: () => A.roomsOpen(), pmatch: () => A.pmOpen(), ideal: () => A.toIdeal(), notes: () => A.notes(),
+  cast: () => A.castNew(), rooms: () => A.roomsOpen(), pmatch: () => A.pmOpen(), ideal: () => A.toIdeal(), notes: () => A.notes(),
   persona: () => { V.ptab = 'overview'; saveUi(); go('persona'); }, detail: () => { V.ptab = 'detail'; saveUi(); go('persona'); }, twin: () => { V.ptab = 'twin'; saveUi(); go('persona'); },
   profile: () => A.pfOpen(), chatlog: () => A.recChat(), twinlog: () => A.twinLog(),
   match: () => A.go('match'), top: () => { go('match'); A.mmain('top'); }, likes: () => { go('match'); A.mmain('likes'); }, find: () => { go('match'); A.mmain('find'); },
@@ -1269,7 +1270,7 @@ const SHEETS = {
   shareScript: s => {
     const ppl = S.chats.filter(c => c.type === 'human' && !c.closing_at && !c.flower || c.type === 'group');
     if (!s.script) return `<h3>分享哪一本劇本？</h3><div class="stack">${S.scripts.map(sc => `<button class="sitem" style="box-shadow:none;border:1px solid rgba(128,140,170,.25);background:transparent;color:inherit" data-a="pickShare" data-v="${sc.id}"><span class="th" style="width:56px;height:56px">${img(coverUrl(sc), '')}</span><span class="grow"><b>${esc(sc.title)}</b><span class="small mute">${esc(sc.mode)}</span></span></button>`).join('')}</div>`;
-    return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44, avKind(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
+    return `<h3>邀請誰一起玩《${esc(scriptById(s.script).title)}》？</h3>${V.route === 'chatroom' ? '' : CAST.entry(s.script)}${V.route === 'chatroom' ? `<button class="btn block" data-a="shareTo" data-v="${V.chat.meta.id}">傳到這個聊天室</button>` : `<div class="stack">${ppl.map(c => `<button class="citem" style="padding:8px 0" data-a="shareTo" data-v="${c.id}">${av(c.name, c.hue, 44, avKind(c))}<span class="grow"><b>${esc(c.name)} ${chatBadge(c)}</b></span>${ic('send')}</button>`).join('')}</div>`}`;
   },
   twinHelp: () => `<h3>Twin 是什麼？</h3><p>Twin 是依照你的 Persona 建立的 AI 分身，會學你說話的方式。</p><ul class="twh"><li>你可以和它聊天。按訊息下方的「記住」，它就會留在 AI 記憶裡。這裡的對話只有你看得到。</li><li>剛配對到新對象時，它會先替你聊天，而且一定會標示自己是 AI。你可以隨時接手，或全部關閉。</li><li>它只使用你授權的資料，隨時可以暫停。</li></ul><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button><button class="btn ghost block" style="margin-top:10px" data-a="twinSet">前往 Twin 設定</button>`,
   twinAll: s => { const st = twinAllState(), l = duoRooms(); return `<h3>Twin 代聊</h3><p>${tallNote()}</p>
@@ -1308,7 +1309,7 @@ A.shortcut = k => (OPEN[k] || (() => go(k)))();
 let scNext = false;
 A.scEnter = async k => {
   V.scTop = $('#sheet .panel').scrollTop; V.scKey = k;
-  if (k === 'notes') { A.notes(); V.sheet.sc = true; return; }
+  if (k === 'notes' || k === 'cast') { OPEN[k](); V.sheet.sc = true; return; }
   V.sheet = null; renderSheet(); scNext = true; try { await A.shortcut(k); } finally { scNext = false; }
 };
 A.scBack = () => { if (holdIdeal(A.scBack)) return; V.fromSc = ''; go('home'); scReopen(); };
@@ -2071,6 +2072,8 @@ A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pre
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
 const PC = { READ, readBtn, TIPS, qm, H, FEEL, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
+/* ---------- 招募廣播：發送與頁面頂端的跑馬燈（js/cast.js） ---------- */
+const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
 /* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
@@ -2098,7 +2101,7 @@ async function loadAll() {
   scSaved = null; V.idraft = null;
   Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb, works, memories, other: {} });
   S.deck = null; V.mq = null;
-  await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), STUDIO.refresh().catch(console.warn)]);
+  await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn)]);
 }
 async function start() {
   { const m = /^#share=([\w-]+)$/.exec(location.hash); if (m) V.share = m[1]; const n = /^#story=([\w-]+)$/.exec(location.hash); if (n) V.storyLink = n[1]; }
