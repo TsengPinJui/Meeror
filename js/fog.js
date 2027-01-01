@@ -1,6 +1,6 @@
 /* =====================================================================
  * 鏡面起霧：卡片像蒙著霧的鏡子，用手指擦亮。
- * 霧是把照片縮到很小再放大（模糊的樣子）加上一層白，不用即時模糊，舊手機也順。
+ * 霧是把照片縮到很小再放大（模糊的樣子）加上一層很濃的白，只隱約看得出有人，不用即時模糊，舊手機也順。
  * 擦的時候只是把霧擦掉，下面是原本的卡片；名字、相容度等文字一直在霧的上面。
  * 擦到一定面積、點一下，或等一下（AUTO）都會從手指的位置往外散開。
  * 只畫在畫布上、不讀回畫面，所以照片放在別的網域也可以用。
@@ -25,8 +25,8 @@ window.MEEROR_FOG = function ({ M, H }) {
   function mist(cv, soft, i) {
     const w = cv.width, h = cv.height, x = cv.getContext('2d'); x.imageSmoothingQuality = 'high';
     if (soft) x.drawImage(soft, 0, 0, w, h); else { x.fillStyle = '#b9c7de'; x.fillRect(0, 0, w, h); }
-    x.fillStyle = 'rgba(224,233,247,.6)'; x.fillRect(0, 0, w, h);
-    const g = x.createRadialGradient(w / 2, h * .42, w * .2, w / 2, h * .42, h * .7); g.addColorStop(0, 'rgba(244,248,255,.35)'); g.addColorStop(1, 'rgba(150,170,208,.3)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(238,232,252,.87)'; x.fillRect(0, 0, w, h);
+    const g = x.createRadialGradient(w / 2, h * .42, w * .2, w / 2, h * .42, h * .7); g.addColorStop(0, 'rgba(255,250,246,.5)'); g.addColorStop(1, 'rgba(190,176,240,.4)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
     let r = 7 + i * 31; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;   // 小水珠，位置固定
     for (let k = 0; k < 90; k++) { const a = rnd() * w, b = rnd() * h, s = .6 + rnd() ** 3 * 2.6; x.fillStyle = 'rgba(92,116,164,.22)'; x.beginPath(); x.arc(a, b + .6, s, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(a - s * .25, b - s * .25, s * .6, 0, 7); x.fill(); }
   }

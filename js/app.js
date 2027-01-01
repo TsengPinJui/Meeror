@@ -876,9 +876,10 @@ function findInfo(c) {
 /* 鏡框依這些數值決定（js/frames.js） */
 const frameData = c => `data-fit="${+c.score || 0}"${c.promoted ? ' data-promo="1"' : ''}`;
 const MSTAT = { matched: '已配對', liked: '已喜歡' }, mstat = (c, st) => st === 'liked' && c.flower ? '已送花' : MSTAT[st], fitTag = c => `<span class="mfit">${ic('heart')}相容度 ${c.score}%</span>`;
+/* 靈魂之鏡：背景和鏡子固定不動，左右滑時只換鏡中的人。.msoul 黏在捲動列的左邊，.msnap 是每一位停下來的位置，動作在 js/picks.js，背景與鏡框在 js/soul.js */
 function matchTop() {
-  const l = (S.daily && S.daily.items) || [];
-  return l.length ? `<div class="mfill mtop" data-keep="mtop">${l.map(({ user: c, status }) => `<div class="mcell"><button class="mtile" data-a="mview" data-v="${c.id}" ${frameData(c)}>${portrait(c)}${mstat(c, status) ? `<span class="mstat">${mstat(c, status)}</span>` : ''}<span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${condTag(c)}</span><i class="mdim" aria-hidden="true"></i></button></div>`).join('')}</div>`
+  const l = (S.daily && S.daily.items) || [], n = l.length;
+  return n ? `<div class="mfill mtop" data-keep="mtop" style="--n:${n}"><div class="mtrack"><div class="msoul"><div class="mmir"><div class="mpane">${l.map(({ user: c, status }) => `<div class="mcell"><button class="mtile" data-a="mview" data-v="${c.id}" ${frameData(c)}>${portrait(c)}<span class="msign">${mstat(c, status) ? `<span>${mstat(c, status)}</span>` : ''}</span><span class="mt-in">${fitTag(c)}<b>${esc(c.name)} <i>${c.age || ''}</i></b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span><span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span>${condTag(c)}</span></button></div>`).join('')}<i class="mveil" aria-hidden="true"></i></div></div>${n > 1 ? `<div class="mlights">${l.map(({ user: c }, i) => `<button data-i="${i}" aria-label="看${esc(c.name)}"></button>`).join('')}</div>` : ''}</div>${l.map((x, i) => `<i class="msnap" style="--i:${i}"></i>`).join('')}</div></div>`
     : `<div class="empty"><b>目前沒有精選對象</b><p class="small" style="margin:6px 0 14px">可以調整理想型條件，看看更多人。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
 }
 function matchLikes() {
@@ -2105,7 +2106,8 @@ const SWIPE = window.MEEROR_SWIPE(PC);
 const MIRROR = window.MEEROR_MIRROR(PC); PC.MIRROR = MIRROR;
 /* ---------- 雕花鏡框（js/frames.js） ---------- */
 const FRAMES = window.MEEROR_FRAMES(PC); PC.FRAMES = FRAMES;
-/* ---------- 精選的換卡、抽卡與起霧（js/picks.js、js/fog.js） ---------- */
+/* ---------- 精選「靈魂之鏡」：背景與鏡框（js/soul.js），換人、翻面與起霧（js/picks.js、js/fog.js） ---------- */
+PC.SOUL = window.MEEROR_SOUL();
 const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 
 /* ---------- 啟動 ---------- */

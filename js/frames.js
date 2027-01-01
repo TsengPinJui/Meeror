@@ -46,11 +46,14 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
     const id = [w, h, devicePixelRatio].join(); if (cv.dataset.size === id) return; cv.dataset.size = id;
     load(k, im => { if (cv.dataset.size !== id) return; draw(cv, im, k, w, h, thin); el.classList.add('carved'); });
   }
+  /* 精選只有一面鏡子，鏡框不換，條件改成映在鏡子上方的標示 */
+  function sign(el) { const d = read(el), box = el.querySelector('.msign'), t = kinds(d).map(k => `<span class="s-${k}">${tag(k, d)}</span>`).join(''); if (box.dataset.t === t) return; box.dataset.t = t; box.querySelectorAll('[class]').forEach(x => x.remove()); box.insertAdjacentHTML('afterbegin', t); }
   function put(el) {
+    if (el.closest('.msoul')) return sign(el);
     const d = read(el), all = kinds(d), w = el.offsetWidth, h = el.offsetHeight; if (!all.length || !w || !h) return; const k = all[0], thin = !el.matches('.mtile'), q = size(w, thin), old = el.querySelector(':scope>.carve');
     el.style.setProperty('--fb', q.band + 'px'); el.style.setProperty('--fr', q.r + 'px'); el.style.setProperty('--fm', q.more + 'px'); if (old) return carve(el, old, k, w, h, thin);
     el.classList.add('framed', 'k-' + k); el.style.setProperty('--fw', WIDE[k] + 'px'); const rim = node('rim', '<i></i>'), cv = document.createElement('canvas'), more = node('kmore', all.slice(1).map(x => `<span>${tag(x, d)}</span>`).join('')), st = el.querySelector(':scope>.mstat'); rim.setAttribute('aria-hidden', 'true'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'carve'; carve(el, cv, k, w, h, thin);
-    if (st) more.prepend(st); const dim = el.querySelector(':scope>.mdim'); [cv, rim, node('kname', tag(k, d)), more].forEach(x => dim ? dim.before(x) : el.append(x));
+    if (st) more.prepend(st); el.append(cv, rim, node('kname', tag(k, d)), more);
   }
   const sync = () => document.querySelectorAll('#view [data-fit]').forEach(put);
   addEventListener('resize', () => requestAnimationFrame(sync));

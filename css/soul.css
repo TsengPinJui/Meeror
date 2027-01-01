@@ -1,0 +1,46 @@
+/* 精選「靈魂之鏡」。背景和鏡子固定，左右滑時只有鏡中的人換。場景在 js/soul.js，動作在 js/picks.js。
+   大小都跟著畫面寬度（cqw）：--mw 鏡子的寬，--ray 頂端光芒的高，--in 鏡面離鏡框外緣多遠 */
+.mtop{height:var(--fh);min-height:400px;padding:0;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none}.mtop::-webkit-scrollbar{display:none}
+/* 一位的距離是畫面寬度的 46%，過一半會自己走完，所以輕輕滑約四分之一就換人 */
+.mtrack{--all:calc(1 + (var(--n) - 1)*.46);position:relative;width:calc(100%*var(--all));height:100%}
+.msnap{position:absolute;top:0;left:calc(100%/var(--all)*.46*var(--i));width:calc(100%/var(--all));height:1px;scroll-snap-align:start;scroll-snap-stop:always;pointer-events:none}
+/* --mw 鏡框圖的寬，--u 圖上的一個單位（圖是 316 x 526，鏡面的位置和 assets/soul/source/mirror.py 一致） */
+.msoul{--mw:min(95cqw,calc((100cqh - 52px)*.6008));--u:calc(var(--mw)/316);position:sticky;left:0;width:calc(100%/var(--all));height:100%;overflow:hidden;container-type:size}
+.msky{position:absolute;inset:0;-webkit-mask-image:linear-gradient(#0000,#000 16px);mask-image:linear-gradient(#0000,#000 16px)}.msky>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+/* 鏡子後面的光，很慢地亮一點、暗一點 */
+.maura{position:absolute;inset:-6% -24%;background:radial-gradient(closest-side,rgba(255,226,170,.85) 50%,rgba(255,176,214,.5) 72%,rgba(140,220,255,0));mix-blend-mode:soft-light;animation:mbreath 7s ease-in-out infinite alternate}
+@keyframes mbreath{from{opacity:.35}to{opacity:1}}
+.mmir{position:absolute;left:calc((100% - var(--mw))/2);width:var(--mw);height:calc(var(--u)*526);top:calc((100% - 46px - var(--u)*526)/2);will-change:transform}
+.msframe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(52,30,120,.35))}
+.mpool{position:absolute;left:calc((100% - var(--mw))/2);width:var(--mw);top:calc((100% - 46px + var(--u)*526)/2 - var(--u)*12);height:calc(var(--u)*60);object-fit:cover;object-position:50% 100%;transform:scaleY(-1);opacity:.4;-webkit-mask-image:linear-gradient(#0000,#000);mask-image:linear-gradient(#0000,#000)}
+/* 鏡面：三個人疊在同一個位置，由捲動位置決定誰看得見 */
+.mpane{position:absolute;left:calc(var(--u)*39);top:calc(var(--u)*37);right:calc(var(--u)*17);bottom:calc(var(--u)*17);overflow:hidden;border-radius:calc(var(--u)*122) calc(var(--u)*122) calc(var(--u)*78) calc(var(--u)*78);background:linear-gradient(#8f86ec,#ffb9c8);isolation:isolate}
+.mcell{position:absolute;inset:0;pointer-events:none}.mcell.on{z-index:1}.mcell.on .mtile{pointer-events:auto}
+.mcell .mtile{width:100%;height:100%;border-radius:0;background:#4a33a0}
+/* 照片放在上面八成多，下面留給文字，字體調大時才不會蓋住臉，人也不會貼得太近 */
+.mcell .mtile>svg,.mcell .mtile>img{height:82%;object-position:50% 30%}
+.mcell .mtile:focus-visible{outline:none}.mpane:has(.mtile:focus-visible){outline:3px solid var(--blue);outline-offset:-3px}
+/* 像映在鏡子裡：左上一道斜斜的玻璃反光，邊緣一圈暖光。照片的顏色不變 */
+.mpane::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;background:linear-gradient(124deg,rgba(255,255,255,.3),rgba(255,255,255,.1) 17%,transparent 17.4%,transparent 21%,rgba(255,255,255,.12) 21.4%,transparent 30%);box-shadow:inset 0 0 14px 2px rgba(255,214,160,.45)}
+/* 換人時的霧是極光的顏色，不是灰白 */
+.mveil{position:absolute;inset:-4%;z-index:2;opacity:0;pointer-events:none;will-change:opacity;background:radial-gradient(75% 46% at 50% 42%,#fff3d2,rgba(255,190,222,.96) 46%,rgba(170,148,248,.96) 82%,rgba(128,120,240,.96))}
+/* 名字與資料在照片下部靠左（正面照下方置中放名字會像遺像），底色是天空的紫，不用黑 */
+.mcell .mt-in{gap:4px;padding:58px calc(var(--u)*24) calc(var(--u)*21) calc(var(--u)*29);background:linear-gradient(0deg,#4a33a0 54%,rgba(74,51,160,.66) 76%,rgba(74,51,160,0));text-shadow:0 1px 3px rgba(40,22,110,.6)}.mcell .mt-in b{font-size:26px}
+/* 條件與狀態，在鏡子上方置中 */
+.msign{position:absolute;z-index:1;left:17%;right:17%;top:calc(var(--u)*16);display:flex;flex-wrap:wrap;justify-content:center;gap:5px;pointer-events:none}
+.msign>span{display:flex;align-items:center;gap:5px;min-height:27px;padding:2px 11px;border-radius:14px;font-size:13px;font-weight:700;white-space:nowrap;color:#3a3470;background:rgba(255,253,248,.9);box-shadow:0 1px 6px rgba(58,48,120,.25)}.msign svg{width:14px;height:14px}
+.msign .s-fit{color:#234a9c}.msign .s-fit svg{fill:currentColor}.msign .s-script{color:#6a2fb8}.msign .s-promo{color:#7d5410}
+/* 三點靈光：現在看到第幾位 */
+.mlights{position:absolute;left:0;right:0;bottom:1px;display:flex;justify-content:center}.mlights button{display:grid;place-items:center;width:44px;height:44px}
+.mlights button::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(70,50,160,.5),0 0 7px 2px rgba(255,240,210,.6);transition:transform .25s,box-shadow .25s}
+.mlights .on::before{transform:scale(1.45);background:radial-gradient(circle at 36% 32%,#fff,#fff3d0 50%,#d9c8ff);box-shadow:0 0 0 1px #6a60b8,0 0 12px 5px rgba(255,244,210,.95)}
+.mmotes{position:absolute;inset:0;pointer-events:none}.mmotes i{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 24%,rgba(255,246,218,.75) 46%,rgba(255,240,205,0) 72%);opacity:0;animation:mmote linear infinite}
+@keyframes mmote{0%{transform:translate(0,26px);opacity:0}25%{opacity:.95}60%{transform:translate(7px,-34px);opacity:.8}100%{transform:translate(-3px,-92px);opacity:0}}
+html.still .maura,html.still .mmotes i{animation:none}html.still .mmotes i{opacity:.7}@media (prefers-reduced-motion:reduce){.maura,.mmotes i{animation:none}.mmotes i{opacity:.7}}
+/* 每天第一次：鏡子先以背面出現，再轉過來 */
+.mrear{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:radial-gradient(80% 52% at 50% 44%,#a99bff,#6a5be0 52%,#3f3cae)}
+.mrear::before{content:"";position:absolute;inset:calc(var(--u)*11);border:1.5px solid rgba(255,222,160,.9);border-radius:calc(var(--u)*111) calc(var(--u)*111) calc(var(--u)*67) calc(var(--u)*67);box-shadow:0 0 14px rgba(255,214,150,.5),inset 0 0 14px rgba(255,214,150,.4)}
+.mrear img{width:50%;height:auto}
+.mflash{position:absolute;inset:0;z-index:5;pointer-events:none;background:radial-gradient(60% 40% at 50% 42%,#fff,rgba(255,250,232,.7) 50%,rgba(255,250,232,0));opacity:0}
+/* 換到另一位時，鏡面泛起一圈光 */
+.mecho{position:absolute;left:50%;top:42%;z-index:2;width:56cqw;height:56cqw;margin:-28cqw;border-radius:50%;border:2px solid rgba(255,232,184,.95);box-shadow:0 0 16px rgba(255,214,150,.8),inset 0 0 16px rgba(255,190,222,.6);pointer-events:none}
