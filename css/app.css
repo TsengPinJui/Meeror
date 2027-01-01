@@ -765,9 +765,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .inv b{font-size:17px}
 .composer{display:flex;gap:8px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
 .composer .inp{min-height:44px;border-radius:22px;background:#f3f6fc;border-color:transparent}
-.modebar{display:flex;gap:2px;margin:8px 14px 0;padding:3px;border-radius:12px;background:#eceff6}
-.modebar button{flex:1;min-height:40px;border-radius:9px;font-size:14px;color:#4d5a73}
-.modebar button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(27,36,51,.12);font-weight:700}
 
 .dk .mute,.dk .note{color:var(--dmute)}.dk .inp{background:var(--dsurf2);border-color:var(--dline);color:#fff}.dk .btn.ghost{background:var(--dsurf2);color:#cfe0ff}.dk .btn.line{border-color:var(--dline);color:#fff}.dk .card{background:var(--dsurf);box-shadow:none;border:1px solid var(--dline)}.dk .seg{background:#0d1122}.dk .seg button{color:#8f99b2}.dk .seg button.on{background:#262f55;color:#fff}.dk .feed{border-color:var(--dline)}.dk .sw{background:#363d5a}.dk .sw.on{background:var(--blue)}
 @media (min-width:520px){body{padding:16px 0}#app{border-radius:28px;height:calc(100% - 32px)}}
@@ -876,7 +873,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .told{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f3f1fd;font-size:14px;line-height:1.5}.told p{flex:1}.told b{display:block}.told .btn{flex:none}
 @media (max-width:374px){.chead:has(.pt){gap:5px;padding:8px 6px}.citem .l1 b:has(.ptt){font-size:14px;letter-spacing:-.02em}.chead .grow b.pt{font-size:14px;letter-spacing:-.02em}.chead .pst{font-size:12px;gap:4px}.pt .ptt{gap:2px}}
 .citem .l2 .grow{min-width:0}.citem .pst{font-size:14px;color:var(--mute)}
-.vox .qm{margin:-4px -10px -4px 0;flex:none}
 .twh{margin:12px 0 0;padding-left:20px;display:grid;gap:8px;line-height:1.6}
 @media (max-width:374px){.mytwin{gap:10px;padding:14px 12px}.mytwin .l1{gap:5px}.mytwin .l1 b{font-size:17px}}
 .mytwin .l1{display:flex;align-items:center;gap:7px}
@@ -1014,7 +1010,7 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .sitem:active,.day:active,.mini-cover:active,.mytwin:active,.info:active{transform:scale(.98);transition-duration:.1s}
 .ibtn svg,.rtools svg{transition:transform var(--spring-t,.35s) var(--spring,ease-out)}.ibtn:active svg,.rtools button:active svg{transform:scale(.86);transition-duration:.1s}
 /* 分頁與切換的滑動底色 */
-.tabs,.seg,.modebar{position:relative}
+.tabs,.seg{position:relative}
 .sliding>.on{background:none!important;box-shadow:none!important}.sliding>button{position:relative;z-index:1}.thumb{position:absolute;z-index:0;pointer-events:none}
 /* 面板 */
 #sheet .grab{position:relative;touch-action:none;cursor:grab}#sheet .grab::before{content:"";position:absolute;inset:-14px -140px -12px}
@@ -1039,12 +1035,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .typing{display:inline-flex;gap:5px;align-items:center;align-self:flex-start;padding:14px 16px;border-radius:20px 20px 20px 6px;background:#fff;box-shadow:0 1px 3px rgba(27,36,51,.06)}
 .typing i{width:7px;height:7px;border-radius:50%;background:#8a94a7}
 .typing.tw-in{gap:8px;padding:10px 14px;background:#efeaff;color:#5a43a8;font-size:14px}.typing.tw-in svg{width:18px;height:18px}.typing.tw-in circle{fill:none;stroke:var(--violet);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:18 39}
-/* 誰在發言 */
-.vox{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
-.vox .wp{position:relative;display:flex;gap:10px;padding:4px;flex:none}.vox .wr{position:absolute;top:0;left:0;width:42px;height:42px;border-radius:21px;border:2px solid var(--violet)}
-.vox b,.vox small{display:block}.vox b{font-size:15px}.vox small{font-size:13px;color:var(--mute);line-height:1.4}
-.vox .av{transition:opacity .2s,filter .2s}.vox.watch .av:nth-child(2),.vox.takeover .av:nth-child(1),.vox.paused .av{opacity:.38;filter:saturate(.2)}
-.vox.takeover .wr{left:44px;border-color:var(--blue)}.vox.assist .wr{width:86px}.vox.paused .wr{width:86px;border:1.5px dashed #a6aebf}
 /* 訊息 */
 .sdg{font-style:normal}.retry{display:block;min-height:32px;margin-top:2px;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:inherit}
 /* 載入中 */

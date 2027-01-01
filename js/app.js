@@ -1105,7 +1105,6 @@ VIEWS.chat = () => {
    ${l.map(c => `<button class="citem" data-a="openChat" data-v="${c.id}">${chatAv(c, 56)}<span class="grow"><span class="l1"><b>${chatTitle(c)}</b><time>${esc(c.time)}</time></span><span class="l2"><span class="grow">${c.type === 'group' ? `<small>成員：${c.members} 人</small>` : ''}${isDuo(c) ? `<span class="pst">${chatBadge(c)}<span>${esc(c.preview)}</span></span>` : `<p>${esc(c.preview)}</p>`}${STORIES.rowNote(c)}</span>${c.unread ? `<span class="dot" aria-label="${c.unread} 則未讀">${c.unread}</span>` : ''}</span></span></button>`).join('') || '<p class="empty">' + (GROUPS ? '這個分類還沒有對話' : '還沒有對話，配對成功後會出現在這裡') + '</p>'}
    ${mockLine()}`;
 };
-const MODES = [['watch', '旁觀'], ['assist', '協作補充'], ['takeover', '真人接管'], ['paused', '暫停 Twin']];
 /* 內建貼圖：影 Mist（檔名 yao）、映 Rose（檔名 liri） 各 16 張，檔案在 assets/stickers */
 const STICKERS = { yao: ['影 Mist', ['嗨！', '哈哈～', 'OK！', '太棒了！', '嗯…', '？', '！？', '送你愛心', '累了…', '睡覺', '放鬆～', '休息一下～', '加油！', '來探索吧！', '一起玩劇本？', '晚安～']], liri: ['映 Rose', ['哈囉～', '謝謝！', 'OK！', '太棒了！', '嗯…', '！？', '好害羞…', '哈哈！', '累…', '用筆電', '休息一下～', '加油！', '想你～', '一起玩劇本？', '晚安～', '遇見你真好']] };
 const stickerName = id => { const m = /^(yao|liri)(\d\d)$/.exec(id || ''), n = m && STICKERS[m[1]][1][m[2] - 1]; return n ? STICKERS[m[1]][0] + '：' + n : ''; };
@@ -1125,7 +1124,6 @@ const richMsg = m => {
 };
 const quickReplies = l => { const m = l[l.length - 1]; return m && !m.me && m.quick ? `<div class="chips qr" role="group" aria-label="快速回覆">${m.quick.map(t => `<button class="chip" data-a="quickSend" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''; };
 /* 個人聊天室只有真人接管時，才能以本人身分傳貼圖、圖片與故事 */
-const WHO = { watch: ['由你的 Twin 發言', '你在旁邊看，隨時可以接手'], assist: ['由你的 Twin 發言', '你的補充只有 Twin 看得到'], takeover: ['由你本人發言', 'Twin 不會回覆，對方看到的是你本人'], paused: ['現在沒有人發言', 'Twin 已暫停，這段對話不會自動進行'] };
 const canRich = c => !c.closing_at && !gave(c) && (!isDuo(c) || duoMode(c) === 'takeover');
 /* 和自己的 Twin 只能傳文字與圖片，沒有劇本、故事和貼圖 */
 const canSticker = c => c.type !== 'twin-self' && (canRich(c) || gave(c) && !c.closing_at && !giftFull(c));
@@ -1137,7 +1135,7 @@ const iceBar = (C, md) => md === 'takeover' && (C.topics || []).length && !C.msg
 VIEWS.chatroom = () => {
   const C = V.chat; if (!C) return '';
   const c = C.meta, pair = isDuo(c), md = pair ? duoMode(c) : '', self = c.type === 'twin-self';
-  const ph = c.closing_at ? c.gone ? '對方已註銷，不能再傳訊息' : '有人退出，不能再傳訊息' : giftFull(c) ? '等對方回應後才能繼續' : pair ? { watch: '切換模式才能輸入', assist: '只有 Twin 看得到', takeover: '以本人發言', paused: 'Twin 已暫停' }[md] : self ? '告訴你的 Twin 一些事' : '輸入訊息';
+  const ph = c.closing_at ? c.gone ? '對方已註銷，不能再傳訊息' : '有人退出，不能再傳訊息' : giftFull(c) ? '等對方回應後才能繼續' : pair ? { assist: '只有 Twin 看得到', takeover: '以本人發言' }[md] : self ? '告訴你的 Twin 一些事' : '輸入訊息';
   const mineLast = C.msgs.filter(m => m.me || m.who === 'me' || m.who === 'note').pop();
   const foot = m => m.st === 'fail' ? `<button class="retry" data-a="resend" data-v="${C.msgs.indexOf(m)}">沒有送出，點這裡重試</button>` : `<small>${m.st === 'sending' ? '<i class="sdg">傳送中</i>' : esc(m.time) + (m === mineLast && m.st === 'sent' ? '・已送出' : '')}</small>`;
   const canType = c.closing_at || giftFull(c) ? false : !pair || md === 'assist' || md === 'takeover', mixed = pair && C.msgs.some(m => m.who === 'mine' || m.who === 'theirs');
@@ -1160,10 +1158,9 @@ VIEWS.chatroom = () => {
     <div class="grow">${self ? `<button class="tname" data-a="sheet" data-v="twinName" aria-label="修改 Twin 的名字，目前是${esc(twinName())}"><b>${esc(twinName())}</b>${chatBadge(c)}${ic('edit')}</button>` : pair ? pairHead(c, C.msgs) : `<b>${esc(c.name)} ${chatBadge(c)}</b>`}${pair ? '' : `<span class="small mute">${self ? TWIN_T[twinState(C.typing)] : c.members + ' 位成員'}</span>`}</div>
     ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="更多：個人卡片、聊天紀錄、檢舉與封鎖">${ic('more')}</button>` : ''}
     ${self ? '<button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button>' : pair ? '' : `<button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button>`}</div>
-   ${pair ? STORIES.strip(C) : ''}${c.flower && !c.closing_at ? giftBar(c) : pair && !c.closing_at ? `<div class="modebar" role="tablist" aria-label="Twin 模式">${MODES.map(([k, t]) => `<button class="${md === k ? 'on' : ''}" data-a="twinMode" data-v="${k}" aria-pressed="${md === k}">${t}</button>`).join('')}</div>
-     <div class="vox ${md}" role="status"><span class="wp">${av('', 260, 34, 'ai')}${av('', 220, 34)}<i class="wr"></i></span><span class="grow"><b>${esc(WHO[md][0].replace('你的 Twin', myTwin()))}</b><small>${WHO[md][1]}</small></span><button class="qm" data-a="sheet" data-v="pairHelp" aria-label="四種模式的說明" aria-haspopup="dialog"><i>?</i></button></div>${duoOn({ mode: md }) && !S.twin.told ? `<div class="told" role="note"><p><b>先由你的 Twin 代聊</b>它會標示自己是 AI，也不會替你做承諾。想自己回覆，切換到「真人接管」就好。</p><button class="btn sm" data-a="twinTold">知道了</button></div>` : ''}` : ''}
+   ${pair ? STORIES.closing(C) + (c.flower && !c.closing_at ? giftBar(c) : '') + BAR.row(c, STORIES.chip(C)) : ''}${pair && !c.closing_at && !c.flower && duoOn({ mode: md }) && !S.twin.told ? `<div class="told" role="note"><p><b>先由你的 Twin 代聊</b>它會標示自己是 AI，也不會替你做承諾。想自己回覆，按上面的「我來回」就好。</p><button class="btn sm" data-a="twinTold">知道了</button></div>` : ''}
    <div class="msgs">${C.msgs.map((m, i) => bub(m) + (self ? keepOf(m, i) : '')).join('')}${C.typing ? `<span class="typing ${self ? 'tw-in' : ''}" role="status" aria-label="${self ? '你的 Twin 正在思考' : '對方正在輸入'}">${self ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>思考中' : '<i></i><i></i><i></i>'}</span>` : ''}${self && !C.typing ? quickReplies(C.msgs) : ''}</div>
-   ${c.closing_at ? '' : iceBar(C, md)}<form class="composer" data-s="send">${self ? `<label class="ibtn cpic">${ic('photo')}<input type="file" accept="image/*" data-c="chatPic" aria-label="傳送圖片"></label>` : `<button type="button" class="ibtn" data-a="sheet" data-v="attach" ${c.closing_at || gave(c) ? 'disabled' : ''} aria-label="傳送劇本、故事或圖片">${ic('plus')}</button>`}<input class="inp grow" id="msg-in" name="t" autocomplete="off" placeholder="${ph}" ${canType ? '' : 'disabled'} aria-label="訊息">${canSticker(c) ? `<button type="button" class="ibtn ${C.tray ? 'on' : ''}" data-a="trayToggle" aria-expanded="${!!C.tray}" aria-label="貼圖">${ic('smile')}</button>` : ''}<button class="ibtn" type="submit" style="color:var(--blue)" aria-label="送出" ${canType ? '' : 'disabled'}>${ic('send')}</button></form>${C.tray && canSticker(c) ? stickerTray() : ''}${self && C.first ? '<button class="obskip tofirst" data-a="go" data-v="home">稍後再聊，先逛首頁</button>' : ''}</div>`;
+   ${c.closing_at ? '' : iceBar(C, md)}<form class="composer" data-s="send">${self ? `<label class="ibtn cpic">${ic('photo')}<input type="file" accept="image/*" data-c="chatPic" aria-label="傳送圖片"></label>` : `<button type="button" class="ibtn" data-a="sheet" data-v="attach" ${c.closing_at || gave(c) ? 'disabled' : ''} aria-label="傳送劇本、故事或圖片">${ic('plus')}</button>`}${pair && BAR.locked(c) ? BAR.lockBtn() : `<input class="inp grow" id="msg-in" name="t" autocomplete="off" placeholder="${ph}" ${canType ? '' : 'disabled'} aria-label="訊息">`}${canSticker(c) ? `<button type="button" class="ibtn ${C.tray ? 'on' : ''}" data-a="trayToggle" aria-expanded="${!!C.tray}" aria-label="貼圖">${ic('smile')}</button>` : ''}<button class="ibtn" type="submit" style="color:var(--blue)" aria-label="送出" ${canType ? '' : 'disabled'}>${ic('send')}</button></form>${C.tray && canSticker(c) ? stickerTray() : ''}${self && C.first ? '<button class="obskip tofirst" data-a="go" data-v="home">稍後再聊，先逛首頁</button>' : ''}</div>`;
 };
 
 /* =====================================================================
@@ -1266,10 +1263,9 @@ const SHEETS = {
   twinAll: s => { const st = twinAllState(), l = duoRooms(); return `<h3>Twin 代聊</h3><p>${tallNote()}</p>
     <div class="seg tseg" role="radiogroup" aria-label="Twin 代聊總設定" style="margin-top:14px">${TALL.map(([k, n]) => `<button role="radio" aria-checked="${st === k}" class="${st === k ? 'on' : ''}" data-a="twinAll" data-v="${k}">${n}</button>`).join('')}</div>
     <p class="note" ${s.hint ? 'role="status"' : ''}>${s.hint && st !== 'mix' ? '調整下面任一間聊天室，就會變成自訂。' : { on: '新配對也會先由你的 Twin 代聊，隨時可以接手。', off: '所有對話都由你本人回覆，新配對也是。', mix: '每間聊天室各自設定。全部改成一致時，會回到全開或全關。' }[st]}</p>
-    ${l.length ? `<div class="tlist">${l.map(c => `<div class="row between">${chatAv(c, 40)}<span class="grow"><b>${esc(c.name)}</b><small>${MODES.find(x => x[0] === (c.mode || 'takeover'))[1]}</small></span><button class="sw ${duoOn(c) ? 'on' : ''}" role="switch" aria-checked="${duoOn(c)}" aria-label="和${esc(c.name)}的聊天室由 Twin 代聊" data-a="twinRoom" data-v="${c.id}"></button></div>`).join('')}</div>` : ''}
+    ${l.length ? `<div class="tlist">${l.map(c => `<div class="row between">${chatAv(c, 40)}<span class="grow"><b>${esc(c.name)}</b><small>${BAR.nameOf(c.mode || 'takeover')}</small></span><button class="sw ${duoOn(c) ? 'on' : ''}" role="switch" aria-checked="${duoOn(c)}" aria-label="和${esc(c.name)}的聊天室由 Twin 代聊" data-a="twinRoom" data-v="${c.id}"></button></div>`).join('')}</div>` : ''}
     ${GROUPS ? '<p class="note">群組不使用 Twin。</p>' : ''}<button class="btn block" style="margin-top:14px" data-a="closeSheet">完成</button>`; },
   twinAllOk: s => { const on = s.to === 'on', n = duoRooms().filter(c => duoOn(c) !== on).length; return `<h3>${on ? '全部改由 Twin 代聊？' : '全部改由你回覆？'}</h3><p>${duoRooms().length} 間個人聊天室會統一成「${on ? '旁觀' : '真人接管'}」，其中 ${n} 間會${on ? '改由 Twin 回覆' : '停止 Twin 代聊'}。原本的個別設定會被覆蓋。</p><button class="btn block" style="margin-top:16px" data-a="twinAllDo" data-v="${s.to}">${on ? '全開' : '全關'}</button><button class="btn ghost block" style="margin-top:10px" data-a="twinAllOpen">取消</button>`; },
-  pairHelp: () => `<h3>四種模式</h3><ul class="twh"><li><b>旁觀</b>：Twin 代你聊，你在旁邊看。</li><li><b>協作補充</b>：Twin 代你聊，你私下提供內容。</li><li><b>真人接管</b>：由你本人回覆。</li><li><b>暫停 Twin</b>：Twin 停止，也不會自動回覆。</li></ul><p class="note" style="margin-top:12px">Twin 的訊息都會標示 AI。它不代表本人做任何承諾，遇到敏感或私人話題會停下來請本人處理。</p><button class="btn block" style="margin-top:16px" data-a="closeSheet">知道了</button>`,
   twinName: () => `<h3>幫你的 Twin 取名</h3><form data-s="twinName"><label class="f" for="tw-n">名字，最多 12 個字</label><input class="inp" id="tw-n" name="n" maxlength="12" autocomplete="off" value="${esc(S.twin.name || '')}" placeholder="${TWIN_NAME}"><p class="note" style="margin-top:8px">只有你看得到這個名字。留空會改回「${TWIN_NAME}」。</p><button class="btn block" style="margin-top:14px" type="submit">儲存</button></form>`,
   learnHelp: () => `<h3>最近從聊天學到的</h3><p class="small">Persona 是完整的你，整合你填的資料、匯入的內容和聊天。這裡只放最近從聊天整理出的筆記，不對的可以單獨刪除。</p><p class="small" style="margin-top:10px"><b>你說過</b>：你在聊天裡親口說的。<br><b>AI 推測</b>：AI 從你的話推論的，不一定正確。</p><p class="note" style="margin-top:10px">有聊天的日子，隔天整理一次，只看你自己說的話。只給你的 Twin 了解你，不會對外說。</p><button class="btn block" style="margin-top:14px" data-a="closeSheet">知道了</button>`,
   styleHelp: s => { const [, n, opts] = TWIN_STYLE.find(x => x[0] === s.id), h = STYLE_HELP[s.id], cur = ['low', 'mid', 'high'].indexOf(styleOf(s.id).v);
@@ -1778,7 +1774,15 @@ A.openChat = id => openChat(id);
 /* 破冰話題只放進輸入框，由本人改過再送出 */
 A.ice = t => { const i = $('#msg-in'); i.value = `看到你喜歡聊「${t}」，想聽你說說。`; i.focus(); };
 A.quickSend = async t => { if (!V.chat) return; return sendText(t); };
-A.twinMode = async m => { const c = V.chat.meta; if (duoOn({ mode: m }) && twinStopped()) return toast('Twin 已暫停，先到 Twin 設定恢復運作'); if (duoMode(c) === m) return; const was = twinAllState(); await API.chat.twinMode(c.id, m); const w = $('.vox .wr'), x = w && [w.offsetLeft, w.offsetWidth]; c.mode = m; const live = S.chats.find(x => x.id === c.id); if (live) live.mode = m; const now = tallSync(); render(); if (x && $('.vox .wr')) { M.handoff($('.vox .wr'), ...x); M.an($('.vox .grow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 120, easing: 'linear' }); ['.chead .grow', '.chead .pav'].forEach(q => M.an($(q), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'linear' })); } toast({ watch: '旁觀中，由 Twin 代聊', assist: '你的補充只會給自己的 Twin', takeover: '已接管，由你回覆', paused: 'Twin 已暫停' }[m] + (now !== was ? `。總設定變成「${tallName()}」` : '')); };
+/* 換成誰回覆：從那一行右邊的按鍵，或模式面板。圈圈從原本的人移到接手的人。打到一半的字先留著，換回可以輸入的模式時還在 */
+A.twinMode = async m => {
+  const c = V.chat.meta, sheet = V.sheet && V.sheet.k === 'pairMode'; if (duoOn({ mode: m }) && twinStopped()) return toast('Twin 已暫停，先到 Twin 設定恢復運作'); if (duoMode(c) === m) return sheet ? A.closeSheet() : undefined;
+  const was = twinAllState(); await API.chat.twinMode(c.id, m); const i = V.chat && V.chat.meta === c && $('#msg-in'), w = $('.chbar .wr'), x = w && [w.offsetLeft, w.offsetWidth]; if (i) drafts[c.id] = i.value;
+  c.mode = m; const live = S.chats.find(x => x.id === c.id); if (live) live.mode = m; const now = tallSync(); if (sheet) V.sheet = null; render(); if (!V.chat || V.chat.meta !== c) return;
+  const n = $('#msg-in'), b = $(sheet ? '.cb-mode' : '.cb-act') || $('.cb-mode'); if (n && !n.value && drafts[c.id]) n.value = drafts[c.id]; if (b) b.focus({ preventScroll: true });
+  if (x && $('.chbar .wr')) M.handoff($('.chbar .wr'), ...x); ['.cb-mode b', '.cb-act b', '.chead .grow', '.chead .pav'].forEach(q => M.an($(q), [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'linear' }));
+  toast({ watch: '旁觀中，由 Twin 代聊', assist: '你的補充只會給自己的 Twin', takeover: '已接管，由你回覆', paused: 'Twin 已暫停' }[m] + (now !== was ? `。總設定變成「${tallName()}」` : ''));
+};
 /* 各聊天室一致時記住全開或全關，新配對照這個設定 */
 function tallSync() { const x = twinAllState(); if (x !== 'mix') S.twin.autoChat = x === 'on'; return x; }
 A.twinTold = async () => { S.twin.told = true; render(); await API.twin.save(S.twin); };
@@ -2055,6 +2059,8 @@ Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
 /* ---------- 我的故事、聊天室的暫存故事與分享（js/stories.js） ---------- */
 PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox; PC.keepStory = STORIES.keep;
+/* ---------- 聊天室標題下面的那一行：雙人頭與模式、故事、接手、說明（js/chat-bar.js） ---------- */
+const BAR = window.MEEROR_CHATBAR(Object.assign(PC, { duoMode, twinStopped }));
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
 const ACCT = window.MEEROR_ACCOUNT(Object.assign(PC, { REC, loadAll })); PC.ACCT = ACCT;

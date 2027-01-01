@@ -30,7 +30,7 @@ window.MEEROR_HAPTICS = (function () {
   function set(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} if (!on) stop(); else play('ok'); }
 
   /* 全 App 共用的輕觸：開關、分頁、導覽列、星等、選項標籤與滑桿。其他按鈕不震，才不會到處都在動 */
-  addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && b.matches('.sw,#nav button,.tabs button,.seg button,.modebar button,.stars button,.chip')) play('tick'); }, true);
+  addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && b.matches('.sw,#nav button,.tabs button,.seg button,.mpick button,.cb-act,.stars button,.chip')) play('tick'); }, true);
   let at = 0, val = ''; addEventListener('input', e => { const r = e.target; if (r.type !== 'range') return; const n = performance.now(); if (r.value !== val && n - at > 70) { at = n; val = r.value; play('tick'); } }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   return { play, stop, set, on: () => on, can, P };
