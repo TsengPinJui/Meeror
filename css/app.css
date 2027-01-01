@@ -648,11 +648,11 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .stage{padding:8px 0 12px}.stage h3{margin:0 18px;font-size:17px;font-weight:500}.stage p{margin:2px 18px 10px}
 .mem{position:relative}.mem .mini-cover{width:100%;min-width:0}
 .mx{position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:center;color:#fff}.mx svg{width:26px;height:26px;padding:5px;border-radius:50%;background:rgba(8,9,11,.72)}
-.pgate{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 18px 6px}
-.pgate button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 9px;min-height:84px;padding:13px 14px;border-radius:18px;text-align:left}
-.pgate svg{width:25px;height:25px}.pgate b{font-size:18px;font-weight:700;white-space:nowrap}.pgate span{grid-column:1/-1;font-size:13.5px}
-.pg-m{background:#e9c27a;color:#2a1c05}.pg-r{background:#2c6a70;color:#fff}
-@media (max-width:360px){.pgate button{padding:12px 11px;gap:3px 6px}.pgate svg{width:21px;height:21px}.pgate b{font-size:17px}.pgate span{font-size:13px}}
+.pgate{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 18px 2px}
+.pgate button{display:grid;justify-items:center;align-content:center;gap:9px;min-height:96px;padding:10px 6px;border-radius:12px;transition:background-color .2s}
+.pgate svg{width:44px;height:44px;stroke-width:1.5;transition:transform var(--spring-t,.35s) var(--spring,ease-out),filter .2s}.pgate b{font-size:15px;font-weight:500;letter-spacing:.08em;color:#e9ebf2;white-space:nowrap}
+.pg-m{color:#efc67c}.pg-r{color:#7fd0d4}
+.pgate button:active svg{transform:scale(.9);filter:drop-shadow(0 0 9px currentColor);transition-duration:.1s}@media (hover:hover){.pgate button:hover{background:rgba(255,255,255,.05)}}
 .poster{margin:-6px -20px 18px;aspect-ratio:4/3;overflow:hidden;position:relative}
 .poster img{width:100%;height:100%;object-fit:cover;display:block}
 .poster::after{content:"";position:absolute;inset:50% 0 0;background:linear-gradient(0deg,var(--dsurf),transparent)}
