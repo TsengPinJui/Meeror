@@ -743,6 +743,8 @@ window.MockApi = (function () {
       /* 開始玩過的劇本，包含還沒玩完的；最近玩的在前 */
       async played() {
         const m = {}; Object.entries(db.played || {}).forEach(([id, at]) => { m[id] = { script_id: id, done: false, at }; });
+        /* 還在玩、存了進度的也算，和詳情頁的「接著玩」一致 */
+        Object.values(db.progress).forEach(p => { const o = m[p.script] || (m[p.script] = { script_id: p.script, done: false, at: '' }); if ((p.at || '') > o.at) o.at = p.at; });
         db.sessions.forEach(x => { const o = m[x.script_id] || (m[x.script_id] = { script_id: x.script_id, done: false, at: '' }), at = x.completed_at || x.started_at || ''; if (x.status === 'completed') o.done = true; if (at > o.at) o.at = at; });
         return Object.values(m).filter(o => { const w = work(o.script_id); return w && w.publication_status !== 'draft'; }).sort((a, b) => b.at.localeCompare(a.at));
       },
