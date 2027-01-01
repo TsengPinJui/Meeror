@@ -36,7 +36,8 @@ window.MEEROR_PROFILE = function (C) {
   async function openUser(id, back) {
     const me = id === 'me'; V.up = { me, id, back }; try { const p = await (me ? API.profile.preview() : API.profile.of(id)); V.up = { me, id, back, p }; go('user'); } catch (e) { V.up = null; failToast(e); }
   }
-  A.userOpen = id => { if (id === 'me') return A.pfOpen(); const r = V.route, chat = V.chat && V.chat.meta.id; V.sheet = null; renderSheet(); return openUser(id, chat ? () => openChat(chat) : () => go(r === 'user' ? 'persona' : r)); };
+  /* 聊天室裡看對方，打開和配對頁同一張個人卡片（js/friends.js） */
+  A.userOpen = id => { if (id === 'me') return A.pfOpen(); if (V.chat) return A.chatCard(id); const r = V.route; V.sheet = null; renderSheet(); return openUser(id, () => go(r === 'user' ? 'persona' : r)); };
   A.upBack = () => { const b = V.up && V.up.back; return b ? b() : go('persona'); };
 
   /* ---------- 卡片編輯 ----------
