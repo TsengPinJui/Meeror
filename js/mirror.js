@@ -2,7 +2,7 @@
  * 鏡面效果：
  * 反光：滑動時一道柔光斜斜掃過卡片或封面，停下時光在外面，不留在臉和標題上。精選（js/picks.js）和劇本庫的大封面共用。
  * 漣漪：點劇本庫的大封面，手指按住時封面微微壓下，放開就彈回、短震一下，同時從手指的地方泛起漣漪，再打開劇本介紹。
- * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的鏡子，光沿著鏡框順時針繞一圈，再往鏡子裡走進去。取代原本的拱門（js/motion.js 的 gate）。
+ * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的鏡子，光沿著鏡框順時針繞，繞完一圈而且劇本載入好了，才往鏡子裡走進去；還沒載好就繼續繞。取代原本的拱門（js/motion.js 的 gate）。
  *   裝置不支援 WebGL，或圖片放在沒有開放 CORS 的網域時，同樣的演出只是沒有水波；圖片完全讀不到才用原本的拱門。
  * 打開保存的故事來讀是另一種演出：翻開書本（js/book.js）。
  * 減少動態效果時都不播。反光只移動位置；漣漪畫在一張畫布上，結束就釋放。
@@ -11,8 +11,9 @@ window.MEEROR_MIRROR = function (C) {
   const { M, H, $, calm } = C;
   /* OUT 光完全離開卡片的位置；RIPPLE 點封面的微波；LEAD 微波開始後多久打開介紹；PRESS 按下時縮到多小（和 css/picks.css 一致）；SHARP 畫布解析度上限 */
   const OUT = 43.4, RIPPLE = 1100, LEAD = 360, PRESS = .97, SHARP = 1.5, app = $('#app');
-  /* 進入鏡子的時間（毫秒）：RISE 封面開始浮到中間、UP 浮到定位、RUN 光圈開始繞、LAP 繞完一圈、ALL 走進鏡子 */
-  const RISE = 220, UP = 640, RUN = 620, LAP = 1560, ALL = 2120;
+  /* 進入鏡子的時間（毫秒）：RISE 封面開始浮到中間、UP 浮到定位、RUN 光圈開始繞、TURN 一圈多久、LAP 繞完第一圈、WALK 走進鏡子要多久。載得快時全程約 3.2 秒
+     HINT 繞完第一圈後再等多久才寫「正在準備故事」、LONG 總共等多久後可以先返回、SHOT 場景的圖最多等多久（沒有圖也能玩） */
+  const RISE = 260, UP = 900, RUN = 860, TURN = 1450, LAP = RUN + TURN, WALK = 900, HINT = 500, LONG = 10000, SHOT = 6000;
 
   /* ---------- 反光。p：離正中間幾張，-1 是左邊那張 ---------- */
   const at = p => `translateX(${((Math.abs(p) < .002 ? 1 : p > 0 ? 1 - 2 * p : -1 - 2 * p) * OUT).toFixed(2)}%)`;
@@ -80,35 +81,54 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
     const legs = [[R * q4, R, R, -90, R], [b - R - r, a, R, 90], [r * q4, a - r, b - r, 0, r], [a - 2 * r, a - r, b, 180], [r * q4, r, b - r, 90, r], [b - R - r, 0, b - r, 270], [R * q4, R, R, 180, R]], all = legs.reduce((s, l) => s + l[0], 0), rad = Math.PI / 180;
     const pt = q => { let d = Math.max(0, Math.min(1, q)) * all; for (const [len, x, y, deg, o] of legs) { if (d <= len) { const z = (deg + (o ? d / len * 90 : 0)) * rad; return o ? [x + o * Math.cos(z), y + o * Math.sin(z)] : [x + Math.cos(z) * d, y + Math.sin(z) * d]; } d -= len; } return [R, 0]; };
     const N = 220, P = [...Array(N + 1)].map((_, n) => { const [x, y] = pt(n / N); return [x + i + GLOW, y + i + GLOW]; });
-    const line = (m, n) => { g.beginPath(); g.moveTo(...P[m]); for (let x = m + 1; x <= n; x++) g.lineTo(...P[x]); g.stroke(); };
-    /* p 走了多少圈；on 整圈亮起來的程度 */
+    const line = (m, n) => { g.beginPath(); const q = x => P[x === N ? N : (x + N) % N]; g.moveTo(...q(m)); for (let x = m + 1; x <= n; x++) g.lineTo(...q(x)); g.stroke(); };
+    /* p 走了多少圈，可以超過一圈；on 整圈亮起來的程度 */
     return { cv, draw(p, on = 0) {
-      g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, cv.width, cv.height); const n = Math.round(p * N); if (!n) return; g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
+      g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, cv.width, cv.height); const past = p >= 1, n = Math.round((past ? p % 1 : p) * N); if (!n && !past) return; g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
       const pass = (m, e, al) => [[16, .07, '120,165,255'], [8, .14, '150,190,255'], [3, .42, '205,224,255'], [1.2, .8, '255,255,255']].forEach(([wd, o, c]) => { g.lineWidth = wd; g.strokeStyle = `rgba(${c},${(o * al).toFixed(3)})`; line(m, e); });
-      pass(0, n, .3 + .7 * on); if (on >= 1) return;
-      const L = Math.round(N * .26); for (let s = 0; s < 6; s++) { const m = Math.max(0, n - Math.round(L * (1 - s / 6))); if (m < n) pass(m, n, .26 * (1 - on)); }   // 尾巴越靠近光點越亮
+      pass(0, past ? N : n, .3 + .7 * on); if (on >= 1) return;
+      const L = Math.round(N * .26); for (let s = 0; s < 6; s++) { const m = Math.max(past ? -N : 0, n - Math.round(L * (1 - s / 6))); if (m < n) pass(m, n, .26 * (1 - on)); }   // 尾巴越靠近光點越亮
       const [x, y] = P[n], q = g.createRadialGradient(x, y, 0, x, y, 34); q.addColorStop(0, `rgba(255,255,255,${1 - on})`); q.addColorStop(.14, `rgba(225,237,255,${.8 * (1 - on)})`); q.addColorStop(.4, `rgba(140,180,255,${.28 * (1 - on)})`); q.addColorStop(1, 'rgba(120,165,255,0)'); g.fillStyle = q; g.fillRect(x - 34, y - 34, 68, 68);
     } };
   }
 
-  /* 開始玩劇本。enter 負責換成故事的畫面，準備好之前停在鏡子裡面的場景 */
+  /* 先把場景的圖載好。讀不到或太慢都不擋路，故事畫面自己會處理 */
+  M.ready = url => { if (!url) return Promise.resolve(); const im = new Image(); im.src = url; return Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, SHOT))]); };
+  /* 開始玩劇本。enter(show) 一開始就執行，先在後面載入劇本；載好後 await show()，走進鏡子才回傳 true，這時再換成故事的畫面。
+   * 載入失敗（enter 沒有呼叫 show 就結束）時鏡子直接淡掉，錯誤照樣往外丟；玩家不等了按「先返回」時 show 回傳 false，show.off 是 true，不要換畫面。
+   * 沒有動畫時 enter 不會收到 show，照原本的方式直接進去 */
   const arch = M.gate, inOut = x => x < .5 ? 4 * x * x * x : 1 - (2 - 2 * x) ** 3 / 2, part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   async function through(src, enter) {
     if (!src || calm()) return enter(); let im, still = false; try { im = await load(src.url); } catch (e) { try { im = await load(src.url, true); still = true; } catch (x) { return arch(src, enter); } }
     const n = parseFloat, r = src.rect, W = app.clientWidth, H0 = app.clientHeight, from = { x: n(r.left), y: n(r.top), w: n(r.width), h: n(r.height) }, fx = water(im, W, H0, still); if (!fx) return arch(src, enter);
     const w = Math.round(Math.min(W * .7, 300, H0 * .42)), h = Math.round(w * 1.46), to = { x: (W - w) / 2, y: (H0 - h) * .46, w, h }, BAND = w * .04, glass = { x: to.x + BAND, y: to.y + BAND, w: w - 2 * BAND, h: h - 2 * BAND }, c0 = origin(from), c1 = [glass.x + glass.w / 2, glass.y + glass.h / 2];
-    const box = document.createElement('div'); box.className = 'mpass'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<i class="veil"></i>'; const veil = box.firstChild, rig = document.createElement('div'), fr = document.createElement('canvas'), ha = halo(w, h); rig.className = 'rig'; Object.assign(rig.style, { left: to.x + 'px', top: to.y + 'px', width: w + 'px', height: h + 'px', opacity: 0 }); ha.cv.style.inset = -GLOW + 'px'; rig.append(fr, ha.cv); C.FRAMES.mirror(fr, w, h);
+    const box = document.createElement('div'); box.className = 'mpass'; box.innerHTML = '<i class="veil"></i><div class="mwait"><p role="status"></p><button type="button" class="btn glass" hidden>先返回</button></div>'; const veil = box.firstChild, rig = document.createElement('div'), fr = document.createElement('canvas'), ha = halo(w, h); rig.className = 'rig'; rig.setAttribute('aria-hidden', 'true'); Object.assign(rig.style, { left: to.x + 'px', top: to.y + 'px', width: w + 'px', height: h + 'px', opacity: 0 }); ha.cv.style.inset = -GLOW + 'px'; rig.append(fr, ha.cv); C.FRAMES.mirror(fr, w, h);
     box.append(fx.cv, rig); let big = 1; const open = k => (W / 2) ** 2 + Math.max(0, H0 / 2 - (glass.h - glass.w) / 2 * k) ** 2 < (glass.w / 2 * k) ** 2 && glass.h * k > H0 && glass.w * k > W; while (!open(big)) big += .05; big *= 1.06;      // 圓弧要大到蓋住畫面上面兩個角，鏡框才完全退到畫面外
-    const draw = t => {
-      const u = inOut(part(t, RISE, UP)), v = part(t, LAP, ALL), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), dip = (1 - PRESS) * Math.sin(Math.PI * part(t, 0, RISE)), f = { x: from.x + from.w * dip / 2, y: from.y + from.h * dip / 2, w: from.w * (1 - dip), h: from.h * (1 - dip) }, mix = k => f[k] + (glass[k] - f[k]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
+    const note = box.querySelector('.mwait'), say = note.firstChild, back = note.lastChild; note.style.top = to.y + h + 22 + 'px';
+    /* t 從點下去算起，k 從開始走進鏡子算起 */
+    const draw = (t, k) => {
+      const u = inOut(part(t, RISE, UP)), v = part(k, 0, WALK), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), dip = (1 - PRESS) * Math.sin(Math.PI * part(t, 0, RISE)), f = { x: from.x + from.w * dip / 2, y: from.y + from.h * dip / 2, w: from.w * (1 - dip), h: from.h * (1 - dip) }, mix = n => f[n] + (glass[n] - f[n]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
       const b = v ? { x: cx - glass.w * s / 2, y: cy - glass.h * s / 2, w: glass.w * s, h: glass.h * s } : { x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h') };
       const m = { ...b }; if (v) { const l = Math.max(b.x, -2), tp = Math.max(b.y, -2), e = Math.min(b.x + b.w, W + 2), bt = Math.min(b.y + b.h, H0 + 2); Object.assign(b, { x: l, y: tp, w: e - l, h: bt - tp }); }      // 超出畫面後貼齊邊緣，停下時正好是整個場景
-      const late = t > LAP - 60; fx.draw({ box: b, m, r: 8 * u * s, top: m.w / 2 * u, c: late ? [cx, cy] : c0, t: late ? part(t, LAP - 60, ALL + 420) : part(t, 0, 900), z: 1 + .1 * Math.sin(Math.PI * v) });
-      veil.style.opacity = part(t, 60, 480); rig.style.opacity = part(t, RUN - 190, RUN + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, RUN - 190, RUN + 120)))).toFixed(4)})`;
-      const lap = part(t, RUN, LAP); if (t <= LAP + 260) ha.draw(lap * (1.6 - .6 * lap) * (lap < 1 ? .9999 : 1), part(t, LAP - 40, LAP + 200));
+      fx.draw({ box: b, m, r: 8 * u * s, top: m.w / 2 * u, c: k ? [cx, cy] : c0, t: k ? part(k, 0, WALK + 420) : part(t, 0, 1200), z: 1 + .1 * Math.sin(Math.PI * v) });
+      veil.style.opacity = part(t, 60, 620); rig.style.opacity = part(t, RUN - 190, RUN + 40) * (1 - part(v, .55, 1)); rig.style.transform = `translateY(${(cy - c1[1]).toFixed(2)}px) scale(${(s * (1 + .05 * (1 - part(t, RUN - 190, RUN + 120)))).toFixed(4)})`;
+      if (k < 320) ha.draw(Math.max(0, t - RUN) / TURN, part(k, 0, 260));
     };
-    draw(0); app.append(box); H.play('gate'); if (!(await play(box, ALL, draw, true))) H.stop();
-    try { await enter(); } finally { box.style.pointerEvents = 'none'; M.over(M.an(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: 'linear', fill: 'both' })).then(() => { fx.end(); box.remove(); }); }
+    draw(0, 0); app.append(box); H.play('gate');
+    let go = null, job = null, walk = 0, tapped = false, over = false, end; const t0 = performance.now(), ended = new Promise(r => { end = ok => { if (over) return; over = true; r(ok); if (go) go(ok); }; });
+    const show = () => show.off ? Promise.resolve(false) : new Promise(r => { go = r; });
+    /* 點一下略過：載好了就直接進去，還沒載好就先記著，載好馬上進去 */
+    box.addEventListener('pointerdown', e => { if (!e.target.closest('button')) tapped = true; }); back.onclick = () => { show.off = true; H.stop(); end(false); };
+    const tick = () => {
+      if (over || !box.isConnected) return; const now = performance.now(), t = now - t0;
+      if (go && tapped) { H.stop(); draw(Math.max(t, LAP), WALK); return end(true); }
+      if (go && !walk && t >= LAP) { walk = now; H.play('walk'); }
+      const k = walk ? now - walk : 0; draw(t, Math.min(k || (walk ? 1 : 0), WALK)); if (k >= WALK) return end(true);
+      const long = !go && t > LONG, text = go ? '' : long ? '載入比較久，可以再等一下' : tapped || t > LAP + HINT ? '正在準備故事' : ''; if (say.textContent !== text) say.textContent = text; if (back.hidden === long) back.hidden = !long;
+      requestAnimationFrame(tick);
+    };
+    try { job = Promise.resolve(enter(show)); job.catch(() => {}).then(() => end(false)); requestAnimationFrame(tick); await ended; if (!show.off) await job; }
+    finally { if (!go) H.stop(); box.style.pointerEvents = 'none'; M.over(M.an(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'linear', fill: 'both' })).then(() => { fx.end(); box.remove(); }); }
   }
   M.gate = through;
   return { glass, shine, sweep, sync, ripple, through, arch };

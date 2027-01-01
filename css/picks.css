@@ -20,5 +20,7 @@
 /* 手指按住大封面時微微壓下；開始左右滑就不算按。放開後的彈回在 js/mirror.js */
 .cwrap .cover{transition:transform .14s ease-out}html:not(.still) .cwrap .cover.held{transform:scale(.97)}
 .mwater{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* 劇本還沒載好時，鏡子下面的說明與返回 */
+.mwait{position:absolute;left:16px;right:16px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#dfe8fb;font-size:15px}.mwait .btn{min-height:44px;padding:0 22px}.mwait [hidden]{display:none}
 /* 進入鏡子：.rig 是鏡框和光圈，往前走時一起放大 */
 .mpass{position:absolute;inset:0;z-index:48;overflow:hidden}.mpass .veil{position:absolute;inset:0;background:rgba(6,8,16,.95)}.mpass .rig{position:absolute;will-change:transform}.mpass .rig canvas{position:absolute;inset:0;width:100%;height:100%}.mpass .rig .mhalo{width:calc(100% + 88px);height:calc(100% + 88px)}
