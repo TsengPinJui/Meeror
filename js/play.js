@@ -64,7 +64,7 @@ window.MEEROR_PLAY = function (C) {
     lit.forEach((on, i) => { if (on) fx(`.wseat:nth-child(${i + 1})`, go && i ? 'fx-seat2' : 'fx-seat', 1100); });
   }
   /* 故事封面從等待畫面放大成全螢幕，房間準備好後淡出 */
-  function openCover(enter) { H.play('gate'); return M.gate(M.pick($('.wcover')), enter); }
+  function openCover(enter) { return M.gate(M.pick($('.wcover')), enter); }
   const secText = C.secText = n => n < 60 ? n + ' 秒' : n % 60 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : n / 60 + ' 分鐘';
   /* Twin 代選要由玩家自己按下才算同意；匹配或加入房間都不會自動取得 */
   TIPS.waiting = () => { const r = V.wr || { think_seconds: 60 }; return ['開始之前', '兩位玩家都確認後，故事才會開始。', r.visibility === 'public' ? '房間在大廳公開，其他人可以自己加入。' : '私人房間不開放觀戰。', `每輪思考時間 ${secText(r.think_seconds)}，每人每輪可以延長一次 60 秒。`, 'Twin 只有在你同意時，才會在這個房間逾時代選。']; };
@@ -206,7 +206,7 @@ window.MEEROR_PLAY = function (C) {
     const p = room.progress; if (p && story.nodes[p.node]) { R.log = p.log; R.picks = p.picks; R.round = p.picks.length + 1; R.from = Math.max(0, R.log.length - story.nodes[p.node].lines.length); await enterNode(p.node, true); return; }
     await enterNode(story.start);
   }
-  async function into(get, src) { if (src) H.play('gate'); if (src) return M.gate(src, () => into(get)); V.sheet = null; if (V.route === 'chatroom') closeChat(); if (V.room) leaveRoom(); const room = await get(); leaveWaiting(); await ensureScript(room.script_id); await openRoom(room); }
+  async function into(get, src) { if (src) return M.gate(src, () => into(get)); V.sheet = null; if (V.route === 'chatroom') closeChat(); if (V.room) leaveRoom(); const room = await get(); leaveWaiting(); await ensureScript(room.script_id); await openRoom(room); }
   /* 從面板或列表直接走進故事時，入口從那張封面打開 */
   const doorOf = el => { if (!el || V.route === 'waiting') return null; const box = el.closest('.panel') ? $('#sheet .poster') : el.closest('.rmrow'); return M.pick(box); };
   A.enterRoom = async (v, el) => { const [id, as] = v.split('|'); try { await into(() => API.rooms.enter(id, as), doorOf(el)); } catch (e) { failToast(e); if (V.route === 'waiting') return A.roomsOpen('mine'); } };

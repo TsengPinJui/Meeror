@@ -1,6 +1,6 @@
 /* =====================================================================
  * 動效。全 App 只用這裡的節奏、曲線與三個視覺語彙：
- *   入口（gate）：只用在走進故事，穿過鏡子（js/mirror.js）；不支援時是一個拱門從一條光打開
+ *   入口（gate）：只用在開始玩劇本，進入鏡子（js/mirror.js）；圖片讀不到時是一個拱門從一條光打開
  *   光環（ring）：狀態與連結，例如配對、權限、誰在發言
  *   星點（spark）：人格資料有新增或更新
  * 原則：回饋要短；離開比進來快；常用操作只給最小的回饋；不用無限循環的裝飾（故事場景的微粒除外，見 js/feel.js），
@@ -96,6 +96,7 @@ window.MEEROR_MOTION = (function () {
   const DECK = 300, far = d => `translateX(${d * 112}%) rotate(${d * 4}deg)`;
   function lift(view, el) {
     const v = view.getBoundingClientRect(), r = el.getBoundingClientRect(), g = el.cloneNode(true); g.classList.add('pghost');
+    const cv = el.querySelectorAll('canvas'); g.querySelectorAll('canvas').forEach((c, i) => { if (cv[i].width) c.getContext('2d').drawImage(cv[i], 0, 0); });   // 複製時畫布是空的，把鏡框補上
     Object.assign(g.style, { left: r.left - v.left + 'px', top: r.top - v.top + 'px', width: r.width + 'px', height: r.height + 'px', transformOrigin: `50% ${v.top - r.top + v.height / 2}px` }); return g;
   }
   function deckBox(view, one) {

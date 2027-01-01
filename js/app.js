@@ -813,7 +813,7 @@ function condPanel(c) {
 /* 一次一個人的完整版面，內容跟著整頁往下捲。每組最多 10 位。順序由 js/card.js 決定，和卡片編輯共用 */
 function deckCard(c) {
   const ex = S.match ? S.match.excludedCount : 0, me = c.conditions.iFitThem;
-  return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, genres: S.profile.genres || [], mark: condMark(c), cond: condPanel(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
+  return CARD.view({ ...c.profile, online: c.online }, { id: c.id, label: '推薦對象' + c.name, common: c.common, genres: S.profile.genres || [], frame: `data-v="${c.id}" ${frameData(c)}`, mark: condMark(c), cond: condPanel(c), fit: Object.fromEntries(me.must.concat(me.nice).map(x => [x.id, x.status])),
     badge: `<span class="compat">相容度 ${c.score}%</span>`,
     foot: `<section class="csec"><h3>推薦依據</h3><ul class="reasons">${c.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <p class="note" style="margin-top:10px">相容度同時看對方符合你多少、你符合對方多少，再加上兩人公開的個人簡介。簡介目前用關鍵字和標籤比對，沒有使用 AI。必要條件的影響比加分條件大，未知的不列入計算。任何人沒公開的條件也會計入，但不會說明內容。這只是推薦參考，不代表心理測量或診斷。${ex ? '雙方必要條件不相容的人不會列出。' : ''}</p>${mockLine()}</section><button class="creport" data-a="cardReport" data-v="${c.id}" aria-haspopup="dialog">${ic('flag')}檢舉${esc(c.name)}</button>` });
@@ -874,7 +874,7 @@ function matchLikes() {
 }
 function matchFind() {
   const l = S.explore || [];
-  return l.length ? `<div class="mfill mfind">${l.map(c => `<button class="mrow" data-a="mview" data-v="${c.id}"><span class="mpic">${portrait(c)}</span><span class="mr-in"><b>${esc(c.name)} <i>${c.age || ''}</i>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span>${fitTag(c)}${findInfo(c)}<span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span></span></button>`).join('')}</div>`
+  return l.length ? `<div class="mfill mfind">${l.map(c => `<button class="mrow" data-a="mview" data-v="${c.id}" ${frameData(c)}><span class="mpic">${portrait(c)}</span><span class="mr-in"><b>${esc(c.name)} <i>${c.age || ''}</i>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span>${fitTag(c)}${findInfo(c)}<span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span></span></button>`).join('')}</div>`
     : `<div class="empty"><b>目前沒有可以探索的人</b><p class="small" style="margin:6px 0 14px">略過的人滿 7 天後可能會再出現，也可以調整理想型條件。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
 }
 /* 從精選、喜歡我、探索或首頁點進來的完整卡片 */
@@ -1651,7 +1651,7 @@ function swapPerson({ out, back } = {}) {
   const v = $('#view'), el = personEl(), leave = el && out ? M.toss(v, el, out) : null, was = el && back ? M.lift(v, el) : null; if (out || back) V.hold = performance.now() + M.DECK;
   const after = () => { if (leave) leave(); const n = back && personEl(); if (n) M.comeback(v, was, n, back); };
   if (!el || !S.deck.cards.length) { if (V.route === 'match') { render(); $('#view').scrollTop = 0; if (V.mmain === 'rec') M.stagger(document.querySelectorAll('.dend>*'), { step: 40 }); after(); } return; }
-  const t = document.createElement('template'); t.innerHTML = deckCard(S.deck.cards[0]); const n = t.content.firstElementChild; el.replaceWith(n); $('#view').scrollTop = 0; paintHud();
+  const t = document.createElement('template'); t.innerHTML = deckCard(S.deck.cards[0]); const n = t.content.firstElementChild; el.replaceWith(n); $('#view').scrollTop = 0; paintHud(); FRAMES.sync();
   after(); if (!back) M.an(n, [out ? { transform: 'scale(.96)' } : { opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: out ? M.DECK : 240 });
 }
 function paintHud() {
@@ -2068,7 +2068,7 @@ const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 Object.assign(PC, { CH, saveUi });
 const STUDIO = window.MEEROR_STUDIO(PC);
 /* ---------- 我的故事、聊天室的暫存故事與分享（js/stories.js） ---------- */
-const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
+PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox;
 /* ---------- 個人簡介與我的紀錄（js/profile.js、js/records.js） ---------- */
 const PROFILE = window.MEEROR_PROFILE(PC), REC = window.MEEROR_RECORDS(PC); PC.PROFILE = PROFILE;
 const ACCT = window.MEEROR_ACCOUNT(Object.assign(PC, { REC, loadAll })); PC.ACCT = ACCT;
@@ -2080,7 +2080,7 @@ const SWIPE = window.MEEROR_SWIPE(PC);
 /* ---------- 鏡面反光、漣漪與穿過鏡子（js/mirror.js） ---------- */
 const MIRROR = window.MEEROR_MIRROR(PC); PC.MIRROR = MIRROR;
 /* ---------- 雕花鏡框（js/frames.js） ---------- */
-const FRAMES = window.MEEROR_FRAMES(PC);
+const FRAMES = window.MEEROR_FRAMES(PC); PC.FRAMES = FRAMES;
 /* ---------- 精選的換卡、抽卡與起霧（js/picks.js、js/fog.js） ---------- */
 const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 

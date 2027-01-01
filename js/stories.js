@@ -6,7 +6,7 @@
  *   故事分享（story）和劇本邀請（invite）是兩種訊息：前者只能閱讀，後者接受後是全新的故事。
  * ===================================================================== */
 window.MEEROR_STORIES = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, TIPS, qm, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich } = C, T = window.MeerorEngine.stories, X = API.stories;
+  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, TIPS, qm, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich, M, BOOK } = C, T = window.MeerorEngine.stories, X = API.stories;
   const kept = {}, load = l => Promise.all([...new Set(l.map(x => x.script_id))].map(id => ensureScript(id))), th = id => `<span class="th">${img(coverUrl(scriptById(id)), '')}</span>`;
   const day = T.dateText, left = at => `<b data-close="${esc(at)}">${T.leftText(at)}</b>`;
   const state = x => x.status === 'waiting' ? '等待加入' : x.status === 'playing' ? `第 ${x.kind === 'tree' ? x.round + 1 : x.round} 輪` : x.end ? '結局：' + x.end : '已經結束';
@@ -88,10 +88,15 @@ window.MEEROR_STORIES = function (C) {
   };
 
   /* ---------- 閱讀 ---------- */
-  async function read(d) { await ensureScript(d.r.script_id); const from = V.route === 'sread' ? V.sr.from : V.route === 'mystories' || V.route === 'chatroom' ? V.route : ['summary', 'aistory', 'room'].includes(V.route) ? 'mystories' : V.route; V.sr = { from, chat: V.route === 'chatroom' ? V.chat.meta.id : (V.sr || {}).chat, ...d }; V.sheet = null; go('sread'); C.freshRoute(); }
-  A.srOpen = attempt(async id => read({ mode: 'mine', r: await X.get(id) }));
-  A.srTemp = attempt(async v => { const [kind, id] = v.split('|'); return read({ mode: 'temp', v, r: await X.peek({ kind, id }) }); });
-  A.srShared = attempt(async token => read({ mode: 'shared', r: await X.open(token) }));
+  async function read(d, el) {
+    const s = await ensureScript(d.r.script_id), box = el && el.closest('.recr,.skbar button,.scard,.inv'), at = M.pick(box && box.querySelector('.th,.im')), url = at ? at.url : coverUrl(s);
+    return BOOK.open(url && { url, rect: at && at.rect }, { title: d.r.title, text: d.r.summary }, () => shown(d));
+  }
+  /* 封面翻開後換成閱讀頁 */
+  function shown(d) { const from = V.route === 'sread' ? V.sr.from : V.route === 'mystories' || V.route === 'chatroom' ? V.route : ['summary', 'aistory', 'room'].includes(V.route) ? 'mystories' : V.route; V.sr = { from, chat: V.route === 'chatroom' ? V.chat.meta.id : (V.sr || {}).chat, ...d }; V.sheet = null; go('sread'); C.freshRoute(); }
+  A.srOpen = attempt(async (id, el) => read({ mode: 'mine', r: await X.get(id) }, el));
+  A.srTemp = attempt(async (v, el) => { const [kind, id] = v.split('|'); return read({ mode: 'temp', v, r: await X.peek({ kind, id }) }, el); });
+  A.srShared = attempt(async (token, el) => read({ mode: 'shared', r: await X.open(token) }, el));
   A.srBack = () => { const f = V.sr.from; if (V.sr.back) { V.sr = V.sr.back; C.freshRoute(); return render(); } if (f === 'mystories') return A.myStories(); if (f === 'chatroom') return S.chats.some(c => c.id === V.sr.chat) ? openChat(V.sr.chat) : go('chat'); go(f === 'sread' ? 'home' : f); };
   const para = t => String(t).split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
   const body = (r, own) => { let n = 0; return r.content.map(c => { const h = c.r !== n && (n = c.r) ? `<h4 class="skround">第 ${n} 輪</h4>` : '';

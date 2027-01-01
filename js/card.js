@@ -34,7 +34,7 @@ window.MEEROR_CARD = function (C) {
       photos: ph.length > 1 ? `<div class="pmore">${ph.slice(1).map((a, i) => `<div class="pic2">${shot(a, p.nickname, i + 1)}</div>`).join('')}</div>` : '', ideal: ideal(p, o.fit)
     };
     const over = o.over == null ? `<div class="ov"><h2><span class="nm">${esc(p.nickname)}</span>${p.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</h2></div>` : o.over;
-    return `<article class="mperson ${o.cls || ''}" ${o.id ? `data-id="${esc(o.id)}"` : ''} aria-label="${esc(o.label || p.nickname)}"><div class="pic">${shot(ph[0], p.nickname, 0)}${o.badge || ''}${over}${o.mark || ''}</div>
+    return `<article class="mperson ${o.cls || ''}" ${o.id ? `data-id="${esc(o.id)}"` : ''} aria-label="${esc(o.label || p.nickname)}"><div class="pic" ${o.frame || ''}>${shot(ph[0], p.nickname, 0)}${o.badge || ''}${over}${o.mark || ''}</div>
       <div class="in">${Object.keys(parts).map(k => wrap(k, parts[k])).join('')}${o.foot || ''}</div></article>`;
   }
   return { view, shot, photosOf, ideal };

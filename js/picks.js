@@ -21,14 +21,14 @@ window.MEEROR_PICKS = function (C) {
 
   /* ---------- 換卡 ---------- */
   let row = null, cells = [], w = 0, step = 1, vw = 0, raf = 0, at = 0, used = false, idle = 0;
-  const pose = (x, y, z, s, a) => `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${z}deg) scale(${s.toFixed(4)}) perspective(900px) rotateY(${a.toFixed(2)}deg)`;
+  const pose = (x, y, z, s, a) => `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${z}deg) scale(${s.toFixed(4)})` + (Math.abs(a) < .15 ? '' : ` perspective(900px) rotateY(${a.toFixed(2)}deg)`);   // 停在中間時不留透視，瀏覽器才會用完整解析度畫，字和鏡框才銳利
   /* p：離中間幾張，-1 是左邊那張。縮小時往中間靠，露出來的寬度才不會變少 */
   const rest = i => { const p = Math.max(-1, Math.min(1, i - row.scrollLeft / step)); return { p, t: pose(-p * w * SMALL / 2, 0, 0, 1 - SMALL * Math.abs(p), TILT * p) }; };
   const sweep = c => c && MIRROR.sweep(c.querySelector('.mglare'));   // 反光共用 js/mirror.js
   function measure() { w = cells[0].offsetWidth; vw = row.clientWidth; step = cells.length > 1 ? cells[1].offsetLeft - cells[0].offsetLeft : 1; }
   function paint() {
     raf = 0; if (!row || !row.isConnected) return; const flat = calm();
-    cells.forEach((c, i) => { const r = rest(i), b = c.firstElementChild; b.style.transform = flat ? '' : r.t; b.querySelector('.mdim').style.opacity = flat ? 0 : (DIM * Math.abs(r.p)).toFixed(3); MIRROR.shine(b.querySelector('.mglare'), r.p); const m = b.querySelector('.rim i'); if (m) m.style.transform = flat ? '' : `translateX(${(r.p * 26).toFixed(2)}%)`; });
+    cells.forEach((c, i) => { const r = rest(i), b = c.firstElementChild; b.style.transform = flat ? '' : r.t; b.querySelector('.mdim').style.opacity = flat ? 0 : (DIM * Math.abs(r.p)).toFixed(3); MIRROR.shine(b.querySelector('.mglare'), r.p); const m = b.querySelector('.rim i'); if (m) m.style.transform = flat ? '' : `translateX(${(r.p * 65).toFixed(2)}%)`; });
   }
   const now = () => Math.max(0, Math.min(cells.length - 1, Math.round(row.scrollLeft / step)));
   /* 停下來：只有使用者自己滑到另一張才彈，程式把位置放回去時不彈 */

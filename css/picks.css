@@ -1,6 +1,6 @@
-/* 配對頁「精選」的卡片列、抽卡、起霧與反光，動作在 js/picks.js。卡片寬度和原本相同，改成停在正中間，兩旁都露出一部分 */
-.mtop{--pw:calc((100% - 48px)/1.15);display:flex;gap:8px;overflow:auto hidden;padding:14px calc((100% - var(--pw))/2) 26px;scroll-snap-type:x mandatory;scrollbar-width:none}.mtop::-webkit-scrollbar{display:none}
-.mcell{position:relative;flex:none;width:100%;height:calc(var(--fh) - 40px);max-height:680px;scroll-snap-align:center;scroll-snap-stop:always}
+/* 配對頁「精選」的卡片列、抽卡、起霧與反光，動作在 js/picks.js。卡片停在正中間，兩旁都露出一部分。寬高比 1:1.9，畫面不夠高時才縮短，上下置中 */
+.mtop{--pw:calc((100% - 36px)/1.11);display:flex;align-items:center;min-height:var(--fh);gap:8px;overflow:auto hidden;padding:14px calc((100% - var(--pw))/2) 26px;scroll-snap-type:x mandatory;scrollbar-width:none}.mtop::-webkit-scrollbar{display:none}
+.mcell{position:relative;flex:none;width:100%;aspect-ratio:1/1.9;max-height:calc(var(--fh) - 40px);scroll-snap-align:center;scroll-snap-stop:always}
 .mcell .mtile{width:100%;height:100%;box-shadow:0 6px 18px rgba(18,32,84,.34);will-change:transform}.mcell .mt-in b{font-size:26px}
 .mdim{position:absolute;inset:0;z-index:2;background:#0b1236;opacity:0;pointer-events:none}
 /* 卡背：深藍底、一圈細線、發光的品牌圖示 */
@@ -17,4 +17,6 @@
 .mfoghint{position:absolute;left:0;right:0;top:34%;text-align:center;color:#2b3c68;font-size:17px;font-weight:700;pointer-events:none}.mfoghint svg{display:block;width:46px;height:46px;margin:0 auto 6px}
 .cover .mglass{opacity:.7}
 /* 漣漪與穿過鏡子，程式在 js/mirror.js */
-.mwater{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.mwater.all{z-index:48}
+.mwater{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* 進入鏡子：.rig 是鏡框和光圈，往前走時一起放大 */
+.mpass{position:absolute;inset:0;z-index:48;overflow:hidden}.mpass .veil{position:absolute;inset:0;background:rgba(6,8,16,.95)}.mpass .rig{position:absolute;will-change:transform}.mpass .rig canvas{position:absolute;inset:0;width:100%;height:100%}.mpass .rig .mhalo{width:calc(100% + 88px);height:calc(100% + 88px)}
