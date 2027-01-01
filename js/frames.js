@@ -16,14 +16,14 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
     promo: { per: 25, tl: [0, 0, 186, 186], tr: [189, 0, 186, 186], bl: [378, 0, 186, 186], br: [567, 0, 186, 186], crest: [0, 189, 420, 144], mini: [423, 189, 300, 93], foot: [0, 336, 252, 84], l: [255, 336, 72, 75], r: [330, 336, 72, 75], t: [405, 336, 75, 72], b: [483, 336, 75, 72] }
   };
   const CORNER = 62, OUT = 3, ims = {};
-  /* 一排兩張的小卡：框縮細，名牌維持原尺寸，字才看得清楚 */
-  const size = w => w < 230 ? { s: .7, mini: true, band: 8.4, r: 6, more: 33 } : { s: 1, mini: false, band: 12, r: 8, more: 49 };
+  /* 一排兩張的小卡、推薦的照片與探索的橫列：框縮細，名牌維持原尺寸，字才看得清楚 */
+  const size = (w, thin) => w < 230 || thin ? { s: .7, mini: true, band: 8.4, r: 6, more: 33 } : { s: 1, mini: false, band: 12, r: 8, more: 49 };
   function load(k, then) {
     const q = ims[k] || (ims[k] = { im: new Image(), wait: [] }); if (q.ok) return then(q.im); q.wait.push(then); if (q.im.src) return;
     q.im.onload = () => { q.ok = true; q.wait.splice(0).forEach(f => f(q.im)); }; q.im.onerror = () => { delete ims[k]; console.warn('鏡框圖片載入失敗，先用單色邊'); }; q.im.src = `assets/frames/${k}.webp`;
   }
-  function draw(cv, im, k, w, h, bare) {
-    const cut = CUT[k], { s, mini } = bare ? { s: 1 } : size(w), q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), g = cv.getContext('2d'), z = s * q / OUT, c = Math.round(CORNER * s * q);
+  function draw(cv, im, k, w, h, thin, bare) {
+    const cut = CUT[k], { s, mini } = bare ? { s: 1 } : size(w, thin), q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), g = cv.getContext('2d'), z = s * q / OUT, c = Math.round(CORNER * s * q);
     cv.width = W; cv.height = H; g.imageSmoothingQuality = 'high';
     const put = (n, x, y, a, b) => g.drawImage(im, ...cut[n], x, y, a, b), wd = (n, u = z) => Math.round(cut[n][2] * u), ht = (n, u = z) => Math.round(cut[n][3] * u);
     const row = (L, f) => { const n = Math.max(1, Math.round((L - 2 * c) / (cut.per * s * q))), at = i => c + Math.round(i * (L - 2 * c) / n); for (let i = 0; i < n; i++) f(at(i), at(i + 1) - at(i)); };
@@ -36,21 +36,21 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
   }
 
   /* ---------- 套到卡片上 ----------
-   * 精選與喜歡我的卡片帶 data-fit（相容度），推廣再加 data-promo，每次重畫後補上鏡框。劇本契合度用 data-v 找同一個人的玩伴分數 */
+   * 精選、喜歡我、探索的卡片，和推薦（完整卡片）的第一張照片帶 data-fit（相容度），推廣再加 data-promo，每次重畫後補上鏡框。劇本契合度用 data-v 找同一個人的玩伴分數 */
   const NAME = { fit: () => '高相容度', script: d => `劇本契合 ${d.script}%`, promo: () => '推廣' }, ICON = { fit: 'heart', script: 'clap', promo: 'horn' }, WIDE = { fit: 96, script: 122, promo: 76 };
   const read = el => { const m = (S.mates || []).find(x => x.id === el.dataset.v); return { fit: +el.dataset.fit || 0, script: (m && m.score) || 0, promo: !!el.dataset.promo }; };
   const kinds = d => [d.fit >= RULE.fit && 'fit', d.script >= RULE.script && 'script', d.promo && 'promo'].filter(Boolean);
   const tag = (k, d) => ic(ICON[k]) + NAME[k](d), node = (cls, html) => { const e = document.createElement('span'); e.className = cls; e.innerHTML = html; return e; };
   /* 進入鏡子時的鏡框：同一種雕花，沒有名牌與底下的愛心 */
-  const mirror = (cv, w, h) => load('fit', im => draw(cv, im, 'fit', w, h, true));
-  function carve(el, cv, k, w, h) {
+  const mirror = (cv, w, h) => load('fit', im => draw(cv, im, 'fit', w, h, false, true));
+  function carve(el, cv, k, w, h, thin) {
     const id = [w, h, devicePixelRatio].join(); if (cv.dataset.size === id) return; cv.dataset.size = id;
-    load(k, im => { if (cv.dataset.size !== id) return; draw(cv, im, k, w, h); el.classList.add('carved'); });
+    load(k, im => { if (cv.dataset.size !== id) return; draw(cv, im, k, w, h, thin); el.classList.add('carved'); });
   }
   function put(el) {
-    const d = read(el), all = kinds(d), w = el.offsetWidth, h = el.offsetHeight; if (!all.length || !w || !h) return; const k = all[0], q = size(w), old = el.querySelector(':scope>.carve');
-    el.style.setProperty('--fb', q.band + 'px'); el.style.setProperty('--fr', q.r + 'px'); el.style.setProperty('--fm', q.more + 'px'); if (old) return carve(el, old, k, w, h);
-    el.classList.add('framed', 'k-' + k); el.style.setProperty('--fw', WIDE[k] + 'px'); const rim = node('rim', '<i></i>'), cv = document.createElement('canvas'), more = node('kmore', all.slice(1).map(x => `<span>${tag(x, d)}</span>`).join('')), st = el.querySelector(':scope>.mstat'); rim.setAttribute('aria-hidden', 'true'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'carve'; carve(el, cv, k, w, h);
+    const d = read(el), all = kinds(d), w = el.offsetWidth, h = el.offsetHeight; if (!all.length || !w || !h) return; const k = all[0], thin = !el.matches('.mtile'), q = size(w, thin), old = el.querySelector(':scope>.carve');
+    el.style.setProperty('--fb', q.band + 'px'); el.style.setProperty('--fr', q.r + 'px'); el.style.setProperty('--fm', q.more + 'px'); if (old) return carve(el, old, k, w, h, thin);
+    el.classList.add('framed', 'k-' + k); el.style.setProperty('--fw', WIDE[k] + 'px'); const rim = node('rim', '<i></i>'), cv = document.createElement('canvas'), more = node('kmore', all.slice(1).map(x => `<span>${tag(x, d)}</span>`).join('')), st = el.querySelector(':scope>.mstat'); rim.setAttribute('aria-hidden', 'true'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'carve'; carve(el, cv, k, w, h, thin);
     if (st) more.prepend(st); const dim = el.querySelector(':scope>.mdim'); [cv, rim, node('kname', tag(k, d)), more].forEach(x => dim ? dim.before(x) : el.append(x));
   }
   const sync = () => document.querySelectorAll('#view [data-fit]').forEach(put);

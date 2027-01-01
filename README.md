@@ -22,7 +22,7 @@ js/swipe.js           左右滑動切換分頁：「我」、劇本庫、配對�
 js/picks.js           配對頁「精選」的換卡（跟著手指放大、傾斜）、反光，與每天第一次的抽卡；樣式在 css/picks.css
 js/mirror.js          鏡面反光、點大封面的微波，以及開始玩劇本時進入鏡子：鏡框光圈順時針繞一圈再走進去（不支援 WebGL 時沒有水波，圖片讀不到才用 js/motion.js 的拱門）
 js/book.js            打開保存的故事來讀：封面當書本翻開，往書頁裡走進去，不震動；樣式在 css/book.css
-js/frames.js          區隔卡片的雕花鏡框：高相容度、高劇本契合度、推廣（保留，還沒啟用）；門檻與拼圖位置在這裡，樣式在 css/frames.css，圖在 assets/frames
+js/frames.js          區隔卡片的雕花鏡框：高相容度、高劇本契合度、推廣（保留，還沒啟用）；用在精選、喜歡我、推薦（完整卡片的第一張照片）與探索；門檻與拼圖位置在這裡，樣式在 css/frames.css，圖在 assets/frames
 js/fog.js             抽卡翻開後鏡面起霧、用手指擦亮；樣式也在 css/picks.css
 js/haptics.js         震動回饋：所有震動節奏集中在這裡，畫面只呼叫 play('名稱')；哪些手機感覺得到寫在檔頭
 js/feel.js            沉浸式劇本的現場感：場景微粒、氣氛改變、選擇、揭曉、倒數與結局；樣式在 css/feel.css

@@ -1,7 +1,7 @@
 /* 雕花鏡框，圖案由 js/frames.js 拼到畫布上。--fb 是框的寬度，--fr 是照片的圓角，--fw 是名牌的寬度，--fm 是名牌下面小標籤的位置 */
 .rim,.carve{position:absolute;inset:0;pointer-events:none}.carve{width:100%;height:100%}
 .k-fit{--m-metal:#6d85b6;--m-plate:#1d3570}.k-script{--m-metal:#7a5cc4;--m-plate:#3a1f82}.k-promo{--m-metal:#b3945a;--m-plate:#54390c}
-.framed{background:var(--m-metal)}
+.mtile.framed{background:var(--m-metal)}.framed:not(.mtile,.carved){box-shadow:inset 0 0 0 var(--fb) var(--m-metal)}
 /* 換卡時掃過框的一道亮光，只在框上，避開名牌 */
 .rim{z-index:1;box-sizing:border-box;overflow:hidden;border-radius:inherit;padding:var(--fb);opacity:.5;--cut:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent) 50% 0/calc(var(--fw) + 56px) var(--fb) no-repeat exclude,linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);-webkit-mask:var(--cut);mask:var(--cut)}
 .rim i{position:absolute;inset:0 -10%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.75) 50%,transparent 64%)}.mcell .rim i{will-change:transform}
@@ -12,3 +12,14 @@
 .kname{position:absolute;z-index:1;top:3px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:4px;height:25px;font-size:12.5px;font-weight:700;white-space:nowrap;color:#fff;pointer-events:none;text-shadow:0 1px 1px rgba(0,0,0,.45)}.framed:not(.carved) .kname{padding:0 10px;border-radius:5px;background:var(--m-plate)}.k-promo .kname{color:#fff3d2}.kname svg{width:14px;height:14px}.k-fit .kname svg{fill:currentColor}
 .kmore{position:absolute;z-index:1;left:0;right:0;top:var(--fm);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:none}
 .kmore>span{position:static;display:flex;align-items:center;gap:4px;height:23px;padding:0 8px;border-radius:12px;font-size:12.5px;font-weight:700;white-space:nowrap;background:rgba(10,14,32,.7);color:#fff}.kmore>.mflower{background:#c02a63}.kmore svg{width:13px;height:13px}
+
+/* 推薦：框在第一張照片，照片大小不變。相容度與反悔、刷新（完整卡片是返回）一起往下移，讓開名牌 */
+.mperson .pic.framed{border-radius:16px}.pic.framed .compat{top:38.5px;left:16px}.mone .pic.framed .compat{left:64px}
+.mrec:has(.pic.framed) .dhud{top:41px;right:calc(2.5% + 25.2px)}.mone.mrec:has(.pic.framed) .dhud{right:auto;left:calc(2.5% + 23.2px)}
+.pic.framed .ov{padding:36px 24px 16px}.pic.framed .cmark{right:12px;bottom:12px}
+/* 探索：框在整張橫列，內容往內縮 */
+.mrow.framed{position:relative;border-color:transparent}.mrow.framed .mr-in{padding:32px 18px 16px 12px}
+.mrow.framed .kmore{top:auto;right:60%;bottom:16px}
+@container (max-height:330px){.mrow.framed .mbio{-webkit-line-clamp:1}}
+@container (max-height:285px){.mrow.framed .mbio{display:none}}
+.pic.framed .kmore{top:68px;right:auto;left:16px;align-items:flex-start;justify-content:flex-start}.mone .pic.framed .kmore{left:64px}
