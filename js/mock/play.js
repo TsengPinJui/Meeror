@@ -303,10 +303,18 @@ window.MOCK_PLAY = function (x) {
     const g = new Set((((db().interests || {}).picks) || []).flatMap(k => window.MeerorEngine.social.STORY_GENRES[k] || [])); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) w.genres.forEach(k => g.add(k)); }); return g;
   }
   const playable = ids => D.scripts.concat(db().works).filter(w => w.mode === '雙人' && w.publication_status !== 'draft' && canPlay('me', w.id) && x.listed(work(w.id)) && (!ids || ids.includes(w.id))).map(w => w.id);
-  /* 四個方向各 0 到 1，沒有資料就不列入；四項同等重要（權重暫定） */
-  function fit(p, ids) {
-    const g = taste(), gs = ids.flatMap(id => work(id).genres), like = new Set(p.genres), d = {};
-    const a = gs.length ? gs.filter(k => like.has(k)).length / gs.length : null, b = g.size ? p.genres.filter(k => g.has(k)).length / p.genres.length : null; d.script = a == null ? b : b == null ? a : (a + b) / 2;
+  /* 共同想玩（已確認）：雙方都有興趣才列。同一個類型兩人都喜歡，或一方收藏（自己主動選的也算）而另一方收藏或喜歡其中的類型。都收藏的排最前 */
+  function wanted(p, ids, picked) {
+    const g = taste(), favs = db().favs, both = id => favs.includes(id) && p.favs.includes(id);
+    return ids.filter(id => {
+      const l = work(id).genres, mine = l.some(k => g.has(k)), his = l.some(k => p.genres.includes(k)), sure = picked || favs.includes(id), fav = p.favs.includes(id);
+      return l.some(k => g.has(k) && p.genres.includes(k)) || sure && (fav || his) || fav && mine;
+    }).sort((a, b) => both(b) - both(a) || p.favs.includes(b) - p.favs.includes(a));
+  }
+  /* 四個方向各 0 到 1，沒有資料就不列入；四項同等重要（權重暫定）。shared 是共同想玩的劇本；沒有的話該項為 0，還不知道自己喜好時不列入 */
+  function fit(p, shared, picked) {
+    const g = taste(), gs = shared.flatMap(id => work(id).genres), like = new Set(p.genres), d = {};
+    const a = gs.length ? gs.filter(k => like.has(k)).length / gs.length : !shared.length && (picked || g.size) ? 0 : null, b = g.size ? p.genres.filter(k => g.has(k)).length / p.genres.length : null; d.script = a == null ? b : b == null ? a : (a + b) / 2;
     const keys = ['extraversion', 'emotion', 'maturity', 'humor', 'attitude', 'social'].filter(k => pub(k) && theirs(p, k)); d.persona = keys.length ? keys.filter(k => pub(k) === theirs(p, k)).length / keys.length : null;
     const mine = (((db().interests || {}).picks) || []).filter(k => D.playStyles.includes(k)); d.style = mine.length ? Math.min(1, p.style.filter(k => mine.includes(k)).length / Math.min(mine.length, 2)) : null;
     d.talk = pub('communication') && theirs(p, 'communication') ? (pub('communication') === theirs(p, 'communication') ? 1 : .4) : null;
@@ -325,8 +333,8 @@ window.MOCK_PLAY = function (x) {
     const l = db().sessions.filter(s => { const w = work(s.script_id); return w && w.mode === '雙人' && w.creator_user_id !== 'me' && s.ended_by !== 'partner_left' && (s.status === 'completed' || !kept.includes(s.id) && !on.includes(s.id)); });
     return { completion: ratio(l.filter(s => s.status === 'completed').length, l.length), rating: null };   // 原型沒有其他真人，所以不會有人評你
   }
-  function card(p, ids) {
-    const ok = ids.filter(id => canPlay(p.id, id)), shared = ok.filter(id => p.favs.includes(id) || work(id).genres.some(g => p.genres.includes(g))), best = (shared.length ? shared : ok).slice().sort((a, b) => p.favs.includes(b) - p.favs.includes(a))[0], f = fit(p, best ? shared.length ? shared : [best] : ids);
+  function card(p, ids, picked) {
+    const ok = ids.filter(id => canPlay(p.id, id)), shared = wanted(p, ok, picked), best = shared[0] || ok.slice().sort((a, b) => p.favs.includes(b) - p.favs.includes(a))[0], f = fit(p, shared, picked);
     return { id: p.id, name: p.name, hue: p.hue, online: p.online, record: record(p), score: f.score, parts: f.parts, eligible: ok.length > 0, shared: shared.map(id => ({ id, title: work(id).title })), script: best ? { id: best, title: work(best).title } : null, scripts: ok.map(id => ({ id, title: work(id).title })), profile_open: p.profile !== false && !(best && limit(best).hide_profiles) };
   }
   /* 先看體驗資格，再看是否達標，再依契合度；同分時共同想玩的劇本多的在前。未達標只是排在後面，仍可匹配 */
@@ -349,7 +357,7 @@ window.MOCK_PLAY = function (x) {
     async candidates(c) {
       await wait(200); if (!setting().show) return { hidden: 'me', list: [] };
       const all = idsOf(c), ids = all.filter(id => !limit(id).hide_candidates); if (all.length && !ids.length) return { hidden: 'author', list: [] };
-      return { hidden: '', restricted: all.filter(id => !ids.includes(id)).map(id => work(id).title), list: ids.length ? order(people(c).map(p => card(p, ids))) : [] };
+      return { hidden: '', restricted: all.filter(id => !ids.includes(id)).map(id => work(id).title), list: ids.length ? order(people(c).map(p => card(p, ids, c.scope !== 'any'))) : [] };
     },
     async profile(userId, scriptId) {
       const p = D.players.find(p => p.id === userId); if (!p || !visibleUser(userId)) throw new Error('找不到這位玩家'); if (p.profile === false) throw new Error(p.name + '沒有開放個人簡介'); if (scriptId && limit(scriptId).hide_profiles) throw new Error('這部劇本的作者不開放查看玩家簡介');
@@ -358,7 +366,7 @@ window.MOCK_PLAY = function (x) {
     /* 即時自動配對：找在線、雙方都有體驗授權、依同一套順序排最前的人。找到後由雙方各自確認 */
     async auto(c, skip) {
       const me = ++search, ids = idsOf(c); if (!ids.length) throw new Error('沒有可以一起玩的劇本'); await wait(2400); if (me !== search) return { status: 'cancelled' };
-      const hit = order(people(c).filter(p => p.online && !(skip || []).includes(p.id)).map(p => card(p, ids))).find(p => p.eligible); return hit ? { status: 'found', player: hit } : { status: 'none' };
+      const hit = order(people(c).filter(p => p.online && !(skip || []).includes(p.id)).map(p => card(p, ids, c.scope !== 'any'))).find(p => p.eligible); return hit ? { status: 'found', player: hit } : { status: 'none' };
     },
     async cancel() { search++; return true; },
     /* 建立私人房間並邀請對方。confirmed 表示自己已在配對結果確認；仍要等對方確認才會開始 */
