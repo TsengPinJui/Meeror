@@ -2,11 +2,11 @@
  * 雕花鏡框：用來區隔卡片。一張卡只用一種，順序是相容度、劇本契合度、推廣，其他符合的寫成名牌下面的小標籤。
  * 顏色之外，花紋和名牌上的字也不同：相容度是銀藍的玫瑰與藤蔓，劇本契合度是紫色的緞帶與寶石，推廣是淡金的扇貝。
  * 使用者要求避免像遺像，所以喜歡我、推薦、探索用開放式：雕花只在左上與右下兩個對角，往外漸漸淡掉，不圍成一圈；顏色提亮，名牌是靠邊的小標籤，不放上方正中央。
- * 精選（.mcell）另外處理，目前仍是整圈的框。
+ * 精選只有一面固定的鏡子（js/soul.js），不在這裡畫框，符合的條件用文字標示在鏡子上方。
  * 門檻集中在 RULE，暫定。劇本契合度只用畫面上本來就看得到的玩伴分數（S.mates），兩套分數互不影響。
  * 推廣：付費方案還沒決定，目前沒有任何資料會標記。之後後端在使用者資料加上 promoted: true 就會出現，「推廣」兩個字一定會標示。
  * 圖案是立體浮雕：assets/frames/source/carve.py 用程式算好高低起伏，再從左上方打同一盞光，沒有外部素材。
- * 每種一張拼圖（assets/frames，3 倍解析度），這裡依卡片大小拼成一張靜態畫布，花紋的數量剛好排滿一邊，換卡時不用重畫。
+ * 每種一張拼圖（assets/frames，3 倍解析度），這裡依卡片大小拼成一張靜態畫布。
  * 疊法：照片往內縮，上面是雕花畫布，再上面是跟著換卡移動的一道淡淡亮光。樣式在 css/frames.css。圖還沒載入或讀不到時，先用單色的金屬邊。
  * ===================================================================== */
 window.MEEROR_FRAMES = function ({ S, ic, $ }) {
@@ -24,18 +24,6 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
     const q = ims[k] || (ims[k] = { im: new Image(), wait: [] }); if (q.ok) return then(q.im); q.wait.push(then); if (q.im.src) return;
     q.im.onload = () => { q.ok = true; q.wait.splice(0).forEach(f => f(q.im)); }; q.im.onerror = () => { delete ims[k]; console.warn('鏡框圖片載入失敗，先用單色邊'); }; q.im.src = `assets/frames/${k}.webp`;
   }
-  function draw(cv, im, k, w, h) {
-    const cut = CUT[k], { s, mini } = size(w), q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), g = cv.getContext('2d'), z = s * q / OUT, c = Math.round(CORNER * s * q);
-    cv.width = W; cv.height = H; g.imageSmoothingQuality = 'high';
-    const put = (n, x, y, a, b) => g.drawImage(im, ...cut[n], x, y, a, b), wd = (n, u = z) => Math.round(cut[n][2] * u), ht = (n, u = z) => Math.round(cut[n][3] * u);
-    const row = (L, f) => { const n = Math.max(1, Math.round((L - 2 * c) / (cut.per * s * q))), at = i => c + Math.round(i * (L - 2 * c) / n); for (let i = 0; i < n; i++) f(at(i), at(i + 1) - at(i)); };
-    row(W, (x, l) => { put('t', x, 0, l, ht('t')); put('b', x, H - ht('b'), l, ht('b')); }); row(H, (y, l) => { put('l', 0, y, wd('l'), l); put('r', W - wd('r'), y, wd('r'), l); });
-    const top = () => { put('tl', 0, 0, c, c); put('tr', W - c, 0, c, c); }; top(); put('bl', 0, H - c, c, c); put('br', W - c, H - c, c, c);
-    put('foot', Math.round((W - wd('foot')) / 2), H - ht('foot'), wd('foot'), ht('foot'));
-    const n = mini ? 'mini' : 'crest', u = q / OUT; put(n, Math.round((W - wd(n, u)) / 2), 0, wd(n, u), ht(n, u));
-    if (mini) { const m = 12.2 * s * q, r = 9 * s * q; g.save(); g.beginPath(); g.arc(m, m, r, 0, 7); g.closePath(); g.moveTo(W - m + r, m); g.arc(W - m, m, r, 0, 7); g.clip(); top(); g.restore(); }   // 窄卡片上，角上的花和寶石要壓在名牌的渦卷上面
-  }
-
   /* 開放式：先拼左上角與往右、往下的花邊，再拼右下角與往左、往上的，各自沿對角線淡出 */
   function vine(cv, im, k, w, h) {
     const cut = CUT[k], q = Math.min(3, Math.max(2, devicePixelRatio || 1)), W = Math.round(w * q), H = Math.round(h * q), s = w < 230 ? .66 : .8, z = s * q / OUT, c = Math.round(CORNER * s * q), step = cut.per * s * q, g = cv.getContext('2d'), t = document.createElement('canvas'), x = t.getContext('2d'); cv.width = t.width = W; cv.height = t.height = H; x.imageSmoothingQuality = 'high';
@@ -51,22 +39,25 @@ window.MEEROR_FRAMES = function ({ S, ic, $ }) {
   }
 
   /* ---------- 套到卡片上 ----------
-   * 精選、喜歡我的卡片，和推薦（完整卡片）的第一張照片、探索左邊的照片帶 data-fit（相容度），推廣再加 data-promo，每次重畫後補上鏡框。劇本契合度用 data-v 找同一個人的玩伴分數 */
+   * 喜歡我的卡片，和推薦（完整卡片）的第一張照片、探索左邊的照片帶 data-fit（相容度），推廣再加 data-promo，每次重畫後補上鏡框；精選的人也帶著，只補標示。劇本契合度用 data-v 找同一個人的玩伴分數 */
   const NAME = { fit: () => '高相容度', script: d => `劇本契合 ${d.script}%`, promo: () => '推廣' }, ICON = { fit: 'heart', script: 'clap', promo: 'horn' }, WIDE = { fit: 96, script: 122, promo: 76 };
   const read = el => { const m = (S.mates || []).find(x => x.id === el.dataset.v); return { fit: +el.dataset.fit || 0, script: (m && m.score) || 0, promo: !!el.dataset.promo }; };
   const kinds = d => [d.fit >= RULE.fit && 'fit', d.script >= RULE.script && 'script', d.promo && 'promo'].filter(Boolean);
-  const tag = (k, d, el) => ic(ICON[k]) + (k === 'script' && el.matches('.mpic') ? `劇本 ${d.script}%` : NAME[k](d)), open = el => !el.closest('.mcell'), node = (cls, html) => { const e = document.createElement('span'); e.className = cls; e.innerHTML = html; return e; };
+  const tag = (k, d, el) => ic(ICON[k]) + (k === 'script' && el.matches('.mpic') ? `劇本 ${d.script}%` : NAME[k](d)), node = (cls, html) => { const e = document.createElement('span'); e.className = cls; e.innerHTML = html; return e; };
   /* 進入鏡子時的鏡框：同一種銀藍雕花，上緣半圓、下緣方形，整面一張圖 */
   const mirror = (cv, w, h) => load('arch', im => { const q = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = cv.getContext('2d'); cv.width = Math.round(w * q); cv.height = Math.round(h * q); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); });
   function carve(el, cv, k, w, h) {
     const id = [w, h, devicePixelRatio].join(); if (cv.dataset.size === id) return; cv.dataset.size = id;
-    load(k, im => { if (cv.dataset.size !== id) return; (open(el) ? vine : draw)(cv, im, k, w, h); el.classList.add('carved'); });
+    load(k, im => { if (cv.dataset.size !== id) return; vine(cv, im, k, w, h); el.classList.add('carved'); });
   }
+  /* 精選只有一面鏡子，鏡框不換，條件改成映在鏡子上方的標示 */
+  function sign(el) { const d = read(el), box = el.querySelector('.msign'), t = kinds(d).map(k => `<span class="s-${k}">${tag(k, d, el)}</span>`).join(''); if (box.dataset.t === t) return; box.dataset.t = t; box.querySelectorAll('[class]').forEach(x => x.remove()); box.insertAdjacentHTML('afterbegin', t); }
   function put(el) {
+    if (el.closest('.msoul')) return sign(el);
     const d = read(el), all = kinds(d), w = el.offsetWidth, h = el.offsetHeight; if (!all.length || !w || !h) return; const k = all[0], q = size(w), old = el.querySelector(':scope>.carve');
     el.style.setProperty('--fb', q.band + 'px'); el.style.setProperty('--fr', q.r + 'px'); el.style.setProperty('--fm', q.more + 'px'); if (old) return carve(el, old, k, w, h);
-    el.classList.add('framed', 'k-' + k); if (open(el)) el.classList.add('vine'); el.style.setProperty('--fw', WIDE[k] + 'px'); const rim = node('rim', '<i></i>'), cv = document.createElement('canvas'), more = node('kmore', all.slice(1).map(x => `<span>${tag(x, d, el)}</span>`).join('')), st = el.querySelector(':scope>.mstat'); rim.setAttribute('aria-hidden', 'true'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'carve'; carve(el, cv, k, w, h);
-    if (st) more.prepend(st); const dim = el.querySelector(':scope>.mdim'); [cv, rim, node('kname', tag(k, d, el)), more].forEach(x => dim ? dim.before(x) : el.append(x));
+    el.classList.add('framed', 'vine', 'k-' + k); el.style.setProperty('--fw', WIDE[k] + 'px'); const rim = node('rim', '<i></i>'), cv = document.createElement('canvas'), more = node('kmore', all.slice(1).map(x => `<span>${tag(x, d, el)}</span>`).join('')), st = el.querySelector(':scope>.mstat'); rim.setAttribute('aria-hidden', 'true'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'carve'; carve(el, cv, k, w, h);
+    if (st) more.prepend(st); el.append(cv, rim, node('kname', tag(k, d, el)), more);
   }
   const sync = () => document.querySelectorAll('#view [data-fit]').forEach(put);
   addEventListener('resize', () => requestAnimationFrame(sync));

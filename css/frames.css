@@ -1,15 +1,12 @@
 /* 雕花鏡框，圖案由 js/frames.js 拼到畫布上。--fb 是框的寬度，--fr 是照片的圓角，--fw 是名牌的寬度，--fm 是名牌下面小標籤的位置 */
 .rim,.carve{position:absolute;inset:0;pointer-events:none}.carve{width:100%;height:100%}
 .k-fit{--m-metal:#6d85b6;--m-plate:#1d3570}.k-script{--m-metal:#7a5cc4;--m-plate:#3a1f82}.k-promo{--m-metal:#b3945a;--m-plate:#54390c}
-.mcell .framed{background:var(--m-metal)}
 /* 換卡時掃過框的一道亮光，只在框上，避開名牌 */
 .rim{z-index:1;box-sizing:border-box;overflow:hidden;border-radius:inherit;padding:var(--fb);opacity:.5;--cut:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent) 50% 0/calc(var(--fw) + 56px) var(--fb) no-repeat exclude,linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);-webkit-mask:var(--cut);mask:var(--cut)}
-.rim i{position:absolute;inset:0 -10%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.75) 50%,transparent 64%)}.mcell .rim i{will-change:transform}
-.mcell .framed>svg,.mcell .framed>img{inset:var(--fb);width:calc(100% - 2*var(--fb));height:calc(100% - 2*var(--fb));border-radius:var(--fr)}
-.mcell .framed .mt-in{inset:auto var(--fb) var(--fb);border-radius:0 0 var(--fr) var(--fr);padding-bottom:16px}
+.rim i{position:absolute;inset:0 -10%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.75) 50%,transparent 64%)}
 .framed .mglass,.framed .mfog{inset:var(--fb);border-radius:var(--fr)}.framed .mfog{width:calc(100% - 2*var(--fb));height:calc(100% - 2*var(--fb))}
 /* 名牌的字，下面是其他符合的條件與狀態 */
-.kname{position:absolute;z-index:1;top:3px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:4px;height:25px;font-size:12.5px;font-weight:700;white-space:nowrap;color:#fff;pointer-events:none;text-shadow:0 1px 1px rgba(0,0,0,.45)}.mcell .framed:not(.carved) .kname{padding:0 10px;border-radius:5px;background:var(--m-plate)}.k-promo .kname{color:#fff3d2}.kname svg{width:14px;height:14px}.k-fit .kname svg{fill:currentColor}
+.kname{position:absolute;z-index:1;top:3px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:4px;height:25px;font-size:12.5px;font-weight:700;white-space:nowrap;color:#fff;pointer-events:none;text-shadow:0 1px 1px rgba(0,0,0,.45)}.k-promo .kname{color:#fff3d2}.kname svg{width:14px;height:14px}.k-fit .kname svg{fill:currentColor}
 .kmore{position:absolute;z-index:1;left:0;right:0;top:var(--fm);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:none}
 .kmore>span{position:static;display:flex;align-items:center;gap:4px;height:23px;padding:0 8px;border-radius:12px;font-size:12.5px;font-weight:700;white-space:nowrap;background:rgba(10,14,32,.7);color:#fff}.kmore>.mflower{background:#c02a63}.kmore svg{width:13px;height:13px}
 
