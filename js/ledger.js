@@ -128,7 +128,7 @@ window.MEEROR_LEDGER = function (C) {
   function turn(s) {
     const old = $('#ldfx'); if (old) old.remove(); if (!s || s.round < 2) return; const l = s.book.changes.filter(c => c.round === s.round && !(shared(s) && c.only.length)); if (!l.length) return; L.fresh[s.id] = true;
     const rank = { mark: 0, down: 1, up: 1, info: 2, set: 3 }, show = l.filter(c => c.kind === 'info' || c.animate).sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 3); if (!show.length) return;
-    const el = document.createElement('div'); el.id = 'ldfx'; el.setAttribute('role', 'status'); el.innerHTML = show.map((c, i) => `<p class="${c.tone}" style="--i:${i}"><span>${c.kind === 'info' ? c.before ? '資訊更新' : '得知' : esc(c.name) + (c.of ? `<small>${esc(c.of)}</small>` : '')}</span><b>${esc(c.kind === 'info' ? c.name : moveText(c))}</b></p>`).join(''); $('#app').append(el);
+    const el = document.createElement('div'); el.id = 'ldfx'; el.setAttribute('role', 'status'); el.innerHTML = show.map((c, i) => `<p class="ldt-${c.tone}" style="--i:${i}"><span>${c.kind === 'info' ? c.before ? '資訊更新' : '得知' : esc(c.name) + (c.of ? `<small>${esc(c.of)}</small>` : '')}</span><b>${esc(c.kind === 'info' ? c.name : moveText(c))}</b></p>`).join(''); $('#app').append(el);
     if (show.some(c => c.tone === 'mark')) H.play('warn'); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), calm() ? 0 : 500); }, 3200);
   }
   return { use: (route, get) => { SRC[route] = get; }, turn, button };
