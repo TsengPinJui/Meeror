@@ -311,66 +311,6 @@ window.MOCK_DATA = {
       license_policy: 'derive_private', publication_status: 'public', share_permission: true, answers: { idea: '要還給星海的一段回憶', ending: '開放式結局' } }
   ],
 
-  /* 劇情節點：scene 為「劇本 AI 輸出的結構化場景需求」，由場景檢索決定背景 */
-  stories: {
-    s1: {
-      roles: { me: '領航員', partner: '觀測員' }, partner: '思妤',
-      init: { values: { '能源': 80 }, abilities: ['星圖判讀'], items: ['彼端號車票'], quests: { '抵達彼端': '進行中' }, relations: { '領航員與觀測員': '初識的旅伴' }, world: { '航道': '暢通' } },
-      start: 'a1',
-      nodes: {
-        a1: { scene: { category: '太空', time_of_day: '夜晚', mood: '浪漫', genre_tags: ['科幻'] },
-          lines: [{ who: 'host', t: '公元 2189 年，星際列車「彼端號」即將啟航。你們是被選中的兩名乘客。' },
-                  { who: 'host', t: '車票背面寫著一行小字：「只能帶走一段回憶。」' },
-                  { who: 'partner', t: '你會帶走哪一段？我想先聽你的。' }],
-          choices: [{ t: '第一次看見流星的那個夜晚', fx: { items: ['流星的回憶'], world: { '航道': '隕石帶阻斷' } }, next: 'a2' }, { t: '和家人一起吃的那頓晚餐', fx: { items: ['晚餐的回憶'], world: { '航道': '隕石帶阻斷' } }, next: 'a2' }, { t: '什麼都不帶，重新開始', fx: { world: { '航道': '隕石帶阻斷' } }, next: 'a2' }] },
-        a2: { scene: { category: '太空', time_of_day: '夜晚', mood: '緊張', genre_tags: ['科幻'] },
-          lines: [{ who: 'host', t: '列車駛入星雲，警報聲劃破安靜：前方航道被隕石帶阻斷。' },
-                  { who: 'partner', t: '控制台只能選一個方案，我們一起決定吧。' }],
-          choices: [{ t: '冒險穿越隕石帶', fx: { values: { '能源': -30 }, abilities: ['高速閃避'], world: { '航道': '已穿越' } }, next: 'a3' }, { t: '停下來，等待救援訊號', fx: { values: { '能源': -10 }, quests: { '等待救援': '進行中' } }, next: 'a4' }] },
-        a3: { scene: { category: '太空', time_of_day: '夜晚', mood: '浪漫', genre_tags: ['科幻'] },
-          lines: [{ who: 'host', t: '你們穿過了隕石帶。窗外出現一顆從未被命名的藍色行星。' },
-                  { who: 'partner', t: '它好安靜，像在等我們開口。' }],
-          choices: [{ t: '一起為它取名字', fx: { relations: { '領航員與觀測員': '共同命名的人' }, quests: { '抵達彼端': '完成' } }, next: 'e1' }, { t: '記下座標，留給下一位旅人', fx: { items: ['藍色行星座標'], quests: { '抵達彼端': '完成' } }, next: 'e2' }] },
-        a4: { scene: { category: '室內', time_of_day: '夜晚', mood: '溫馨', genre_tags: ['科幻', '日常'] },
-          lines: [{ who: 'host', t: '等待的時間裡，車廂只剩下你們兩個人和一盞暖燈。' },
-                  { who: 'partner', t: '如果這是最後一晚，你想聊什麼？' }],
-          choices: [{ t: '聊各自的夢想', fx: { relations: { '領航員與觀測員': '知道彼此夢想' }, quests: { '等待救援': '完成' } }, next: 'e1' }, { t: '聊心裡害怕的事', fx: { relations: { '領航員與觀測員': '說過真話的人' }, quests: { '等待救援': '完成' } }, next: 'e3' }] },
-        e1: { end: '屬於我們的星', scene: { category: '太空', time_of_day: '黎明', mood: '浪漫', genre_tags: ['科幻'] },
-          lines: [{ who: 'host', t: '多年後，星圖上多了一顆以你們約定命名的星星。' }] },
-        e2: { end: '留給後來的人', scene: { category: '太空', time_of_day: '夜晚', mood: '溫馨', genre_tags: ['科幻'] },
-          lines: [{ who: 'host', t: '你們留下的座標，成為下一對旅人的起點。' }] },
-        e3: { end: '在黑暗中說真話', scene: { category: '雪原', time_of_day: '夜晚', weather: '下雪', mood: '溫馨', genre_tags: ['科幻'] },
-          lines: [{ who: 'host', t: '救援船抵達時，你們已經說完了很多從未對別人說過的話。' }] }
-      },
-      questions: ['如果真的只能帶走一段回憶，你會選哪一段？為什麼？', '面對風險時，你通常是先衝還是先等？', '這次有哪個選擇讓你意外對方的想法？']
-    },
-    s2: {
-      roles: { me: '偵探', partner: '助手' }, partner: '阿哲',   // 原本是四人劇本，記者與管家改成劇中角色（legacy 保留原設定）
-      init: { values: { '線索': 0 }, abilities: ['觀察現場'], items: ['寫著「霧」字的紙條'], quests: { '找出真相': '進行中' }, relations: { '偵探與助手': '搭檔' }, world: { '時間': '午夜' } },
-      start: 'm1',
-      nodes: {
-        m1: { scene: { category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '神秘', genre_tags: ['懸疑'] },
-          lines: [{ who: 'host', t: '濃霧籠罩港口小鎮，鐘樓在午夜響了十三下。' },
-                  { who: 'host', t: '收藏家林先生倒在書房，桌上只留下一張寫著「霧」字的紙條。' },
-                  { who: 'n:記者', t: '我們先從哪裡開始調查？' }],
-          choices: [{ t: '搜查書房', fx: { values: { '線索': 20 }, items: ['書房鑰匙'] }, next: 'm2' }, { t: '先詢問管家', fx: { values: { '線索': 10 }, relations: { '管家': '願意配合' } }, next: 'm2' }] },
-        m2: { scene: { category: '室內', time_of_day: '夜晚', mood: '神秘', genre_tags: ['懸疑'] },
-          lines: [{ who: 'host', t: '書房裡的時鐘停在 11:47，窗戶卻從內側上了鎖。' },
-                  { who: 'partner', t: '這不太對勁，時鐘可能被動過手腳。' }],
-          choices: [{ t: '檢查時鐘的機芯', fx: { values: { '線索': 25 }, abilities: ['拆解機關'], items: ['斷掉的齒輪'], world: { '時間': '凌晨兩點' } }, next: 'm3' }, { t: '檢查窗框上的痕跡', fx: { values: { '線索': 20 }, quests: { '追查窗外的人': '進行中' }, world: { '時間': '凌晨兩點' } }, next: 'm3' }] },
-        m3: { scene: { category: '城市', time_of_day: '夜晚', weather: '起霧', mood: '緊張', genre_tags: ['懸疑'] },
-          lines: [{ who: 'host', t: '所有線索都指向鐘樓。霧越來越濃。' },
-                  { who: 'n:管家', t: '我知道一條通往鐘樓的舊路。' }],
-          choices: [{ t: '立刻前往鐘樓', fx: { quests: { '找出真相': '完成' }, world: { '時間': '黎明前' } }, next: 'me1' }, { t: '先召集所有人對質', fx: { quests: { '找出真相': '完成' }, relations: { '管家': '說出秘密' } }, next: 'me2' }] },
-        me1: { end: '鐘樓上的第十三聲', scene: { category: '城市', time_of_day: '黎明', mood: '神秘', genre_tags: ['懸疑'] },
-          lines: [{ who: 'host', t: '你們在鐘樓頂找到被藏起的懷錶，真相在天亮前揭曉。' }] },
-        me2: { end: '每個人都有秘密', scene: { category: '室內', time_of_day: '夜晚', mood: '緊張', genre_tags: ['懸疑'] },
-          lines: [{ who: 'host', t: '對質中，每個人都說出了一個秘密，而兇手就在其中。' }] }
-      },
-      questions: ['你在推理時比較相信直覺還是證據？', '這次團隊合作中，誰的判斷最讓你信服？']
-    }
-  },
-
   /* 劇本匹配的玩家（示範）。persona 每項是 [值, 權限]，只有 public 會用於計算與顯示；no_access 為沒有體驗授權的劇本；
    * listed 為 false 表示對方關閉「顯示匹配契合者」，profile 為 false 表示不開放個人簡介 */
   playStyles: ['單人沉浸', '雙人共遊', '競爭對抗', '解謎推理', '角色扮演'],
@@ -394,10 +334,6 @@ window.MOCK_DATA = {
 
   /* 觀戰留言（模擬） */
   spectatorComments: ['時鐘一定有問題！', '我投書房', '偵探快看窗戶', '這劇本好有氛圍', '管家好可疑…', '霧字是線索吧', '我也想玩這本', '投鐘樓！'],
-
-  /* 繼續你們的故事 */
-  /* 示範：一部玩到第 2 輪的故事 */
-  storyProgress: { script_id: 's1', node: 'a2', first: 0 },
 
   notifications: [
     { t: '思妤邀請你一起體驗《時光信件》', time: '3 分鐘前' },
@@ -442,7 +378,7 @@ window.MOCK_DATA = {
   flowerReply: '謝謝你的花！看到訊息很開心，我們聊聊吧。',   // 示範：在線上的人收到兩則訊息後的回應
   stickerReplies: ['liri01', 'liri02', 'liri03', 'liri04', 'liri08', 'yao02', 'yao03', 'yao04'],
   twinQuick: {
-    '有，我來說說': '好啊，先說說是哪一部，還有哪個地方讓你記到現在？', '幫我推薦一本': '可以先試《星海彼端》，大約 15 分鐘，在劇本庫就找得到。玩完再告訴我你選了哪一段回憶。', '我想先聊別的': '當然可以。你今天過得怎麼樣？',
+    '有，我來說說': '好啊，先說說是哪一部，還有哪個地方讓你記到現在？', '幫我推薦一本': '可以先試《星海彼端》，在劇本庫就找得到。玩完再告訴我你選了哪一段回憶。', '我想先聊別的': '當然可以。你今天過得怎麼樣？',
     '看劇或看書': '最近在看什麼？說說看，我會更懂你的喜好。', '出去走走': '你比較喜歡熱鬧的街區，還是安靜一點的地方？', '和朋友聊天': '聽起來你很重視身邊的人。你們通常都聊些什麼？'
   },
   twinSelfReplies: ['了解。想讓我長期記得這件事，可以按訊息下方的「記住」。', '謝謝你告訴我。這裡的對話只有你看得到，我不會對外說。', '我可以先幫你整理，但要不要邀請對方還是由你決定。']

@@ -72,7 +72,7 @@ window.MEEROR_FEEL = (function () {
 
   /* ---------- 揭曉：選得一樣時兩個名字靠在一起，光掃過選項；不同時各往一邊 ---------- */
   function reveal(root, who, live) {
-    const same = who.length > 1 && who.every(w => w.idx === who[0].idx), duo = who.length > 1; if (!duo) return;
+    const same = who.length > 1 && who.every(w => w.idx >= 0 && w.idx === who[0].idx), duo = who.length > 1; if (!duo) return;
     const box = root.querySelector('.choices'); if (box) box.classList.add(same ? 'same' : 'split');
     setTimeout(() => { if (!live()) return; H.play(same ? 'together' : 'apart'); const w = root.querySelector('.choice.won'); if (!w || M.calm()) return; if (same) { sweep(w); burst(w.querySelector('.ctags') || w, 'var(--ac)', 12); } }, M.calm() ? 0 : 720);
   }

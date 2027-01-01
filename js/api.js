@@ -18,8 +18,8 @@
  *                          { type:'takeover', status:'approved', by, room, handover }
  *                          { type:'seat-filled', name, room }
  *                          { type:'clock', clock:{ node, ends_at, total, used }, by }   （開始、延長、停止計時；停止時 clock 為 null）
- *                          { type:'timeout', nodeId, me, twin, others, decided, rule, state }   （只推給逾時的玩家）
- *                          { type:'decided', nodeId, decided, rule, state }    （觀戰者收到玩家決定）
+ *                          { type:'timeout', nodeId, me, twin, auto, others, decided, rule }   （只推給逾時的玩家；auto 表示作者設定由同伴選擇）
+ *                          { type:'decided', nodeId, decided, rule }    （觀戰者收到玩家決定；選得不同時 decided 為 null）
  * ===================================================================== */
 (function () {
   const C = window.MEEROR_CONFIG || {};
@@ -139,7 +139,9 @@
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
-      choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
+      choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。decided 為 null 表示兩人選得不同，由 AI 折衷
+      advance: roomId => req('POST', '/rooms/' + roomId + '/advance'),                                        // 由 AI 寫下一輪，回傳 { id, round, scene, lines, choices, end, state }。失敗時選擇會保留，可以再呼叫一次
+      ai: () => req('GET', '/status').then(r => r.ai),                                                        // { ready, reason }
       extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
       setTwin: (roomId, on) => req('PUT', '/rooms/' + roomId + '/twin', { on }),                              // 這個房間逾時是否由自己的 Twin 代選
       startVote: (roomId, d) => req('POST', '/rooms/' + roomId + '/votes', d),                                 // 只有玩家：{ question, options, seconds, applies: choice｜none }
@@ -225,7 +227,7 @@
   const onWipe = clear => [['persona', 'deleteAll'], ['auth', 'deleteAccount']].forEach(([k, f]) => { const wipe = window.Api[k][f]; window.Api[k][f] = async () => { await wipe(); await clear(); return { ok: true }; }; });
   const E = window.MeerorEngine, H = E.stories; let studioStore = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
   if (!remote) {
-    const store = studioStore = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } });
+    const store = studioStore = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local' } });
     window.Api.studio = svc.forUser('me'); onWipe(() => store.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
@@ -240,7 +242,7 @@
   }
 
   /* 我的故事、聊天室的暫存故事與分享（js/engine/stories.js）。正式後端時呼叫伺服器；
-   * 操作版在瀏覽器執行：固定分支的故事從模擬後端讀，AI 即時推進的故事從 studio 讀，保存的副本留在這台裝置 */
+   * 操作版在瀏覽器執行：房間裡的故事從模擬後端讀，從創作區開始的 AI 故事從 studio 讀，保存的副本留在這台裝置 */
   if (!window.Api.isMock) window.Api.stories = Object.fromEntries(H.ROUTES.map(([m, p, name]) => [name, (...a) => req(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   else {
     const store = studioStore || E.storeBrowser(localStorage), shelf = window.Api.shelf, studio = window.Api.studio;
