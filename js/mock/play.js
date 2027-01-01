@@ -200,6 +200,8 @@ window.MOCK_PLAY = function (x) {
     },
     /* twin：玩家在確認時明確同意，才允許自己的 Twin 在這個房間逾時代選。匹配與加入都不會自動取得 */
     async confirm(id, on, twin) { const r = get(id), s = mySeat(r); if (!s || r.status !== 'waiting') throw new Error('目前不能確認'); mustPlay('me', r.script_id); r.seats[s].ok = !!on; r.seats[s].twin = !!on && !!twin && twinReady(); save(); settle(r); return view(r); },
+    /* 開始前由房主切換公開或私人 */
+    async setVisibility(id, v) { const r = get(id); if (r.owner_id !== 'me') throw new Error('只有房主可以切換'); if (r.status !== 'waiting') throw new Error('故事開始後不能切換'); r.visibility = v === 'public' ? 'public' : 'private'; if (r.visibility === 'private' && !r.invited && !r.cast) stop('lobby' + id); save(); return view(r); },
     async quit(id) { const r = get(id); stop('lobby' + id); drop(r); castPing(); return true; },          // 開始前離開；房主離開就關閉房間（暫定）
     /* 招募廣播：給所有人看的公開邀請。roomId 用現有的房間，只給 scriptId 就先建立私人房間。私人房間也能廣播，加入的人成為玩家，仍不開放觀戰 */
     async broadcast({ roomId, scriptId }) {
