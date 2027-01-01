@@ -2120,20 +2120,13 @@ async function loadAll() {
   S.deck = null; V.mq = null;
   await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn)]);
 }
-/* 載入畫面在 index.html。平常是兩道光相遇，載得再快也先讓光碰在一起（MET 毫秒）再從中間打開；30 分鐘內用過就是短版（純黑反光），只等反光掃過（QUICK 毫秒） */
-const MET = 1350, QUICK = 480, boot = $('#boot'), bootCopy = boot && boot.cloneNode(true);
-function bootMet() { if (!boot || calm()) return Promise.resolve(); const q = boot.classList.contains('q'), a = boot.querySelector(q ? '.glint i' : '.star').getAnimations()[0]; return a ? sleep(Math.max(0, (q ? QUICK : MET) - (a.currentTime || 0))) : Promise.resolve(); }
-function bootOff(el) { if (calm()) return el.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('open'); setTimeout(() => el.remove(), el.classList.contains('q') ? 180 : 620); })); }
-const bootDone = () => { if (boot) bootOff(boot); seen(); };
-/* App 還開著，離開 AWAY 以上再回來時也閃過同一道反光。內容本來就在，所以不擋操作；正在玩、等待、生成、聊天或開著面板時不播 */
-const AWAY = 60000, seen = () => { try { localStorage.setItem('meeror.seen', Date.now()); } catch (e) {} }; let leftAt = 0;
-function bootFlash() {
-  if (!bootCopy || calm() || $('#boot') || V.sheet || !['home', 'scripts', 'match', 'chat', 'persona'].includes(V.route)) return;
-  const el = bootCopy.cloneNode(true); el.querySelector('p').remove(); el.setAttribute('aria-hidden', 'true'); if (!el.classList.contains('q')) window.MEEROR_QUICK(el); el.classList.add('pass'); $('#app').append(el); setTimeout(() => bootOff(el), QUICK);
+/* 載入畫面在 index.html：淺藍的起霧鏡子。載好就馬上收掉，不為了播完動畫多等；快到還沒出現就載好時直接拿掉。App 還開著時回來沒有東西要載入，所以不播 */
+const boot = $('#boot');
+function bootDone() {
+  if (!boot) return; const o = +getComputedStyle(boot).opacity; if (calm() || o < .05) return boot.remove();
+  boot.style.pointerEvents = 'none'; boot.animate([{ opacity: o }, { opacity: 0 }], { duration: 200, fill: 'both' }).finished.catch(() => {}).then(() => boot.remove());
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { leftAt = Date.now(); if (S.user) seen(); } else if (leftAt && Date.now() - leftAt >= AWAY) bootFlash(); });
-addEventListener('pagehide', () => { if (S.user) seen(); });
-/* ---------- 兩道光相遇的短版：配對成功、找到劇本玩伴 ----------
+/* ---------- 兩道光相遇：配對成功、找到劇本玩伴 ----------
  * 左右兩人各在一邊，藍光和紫光各畫半圈，在上面碰在一起變成一面圓鏡。只播一次，約 1.1 秒，按鍵一開始就能按。樣式在 css/app.css 的 .duo，大小用 --k（1px 時高 190）。
  * cls 可以加：low 小一號、rest 不播只放最後的樣子、bare 不要底色（疊在場景上）、wait 等人（自己的光在，對方的光暗著），拿掉 wait 就開始相遇 */
 function duo(left, right, cls = '') { return `<div class="duo ${cls}" aria-hidden="true"><i class="dl"></i><i class="dr"></i><div class="dm"><i class="disc"></i><span class="me">${left}</span><span class="you">${right}</span><span class="hl"><i></i></span><span class="hr"><i></i></span><span class="al"><i></i></span><span class="ar"><i></i></span><svg class="star" viewBox="-50 -50 100 100"><path fill="#fff" d="M0-48Q5-5 48 0Q5 5 0 48Q-5 5-48 0Q-5-5 0-48Z"/></svg></div></div>`; }
@@ -2150,11 +2143,11 @@ async function start() {
     if (S.user) {
       await loadAll();
       const h = location.hash.slice(1);
-      if (S.user.isNew && !S.interests) { await bootMet(); return startOb(S.onb && S.onb.persona ? 2 : 0); }   // 中途離開，從還沒做的那一步繼續
+      if (S.user.isNew && !S.interests) return startOb(S.onb && S.onb.persona ? 2 : 0);   // 中途離開，從還沒做的那一步繼續
       V.route = NAV.some(n => n[0] === h) ? h : 'home';
     } else V.route = introSeen() ? 'auth' : 'intro';
   } catch (e) { console.error(e); V.route = 'auth'; }
-  await bootMet(); render(); if (V.route === 'intro') introOpen(); if (V.route === 'persona' && V.ptab === 'overview') checkDigest(); openShare();
+  render(); if (V.route === 'intro') introOpen(); if (V.route === 'persona' && V.ptab === 'overview') checkDigest(); openShare();
 }
 start().finally(bootDone);
 }
