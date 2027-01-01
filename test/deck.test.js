@@ -102,3 +102,7 @@ test('換日：00:00 後推薦重新發一組，昨天選過的不再出現；�
   const d = await match.deck(), l = await order(match), top = top3(await match.daily(DAY.today())); assert.equal(d.done.length, 0); assert.ok(!ids(d).includes(a[0]) && !ids(d).includes(a[1])); assert.deepEqual(ids(d), l.filter(x => ![a[0], a[1], ...top].includes(x)).slice(0, 10)); await assert.rejects(match.undo(), /沒有可以反悔/);
   assert.deepEqual(ids(await match.deck()), ids(d));
 });
+test('有玩過包含還有進度、沒玩完的劇本，和「接著玩」一致', async () => {
+  const api = boot(), cont = await api.home.continueStories(), played = await api.rooms.played(); assert.ok(cont.length);
+  for (const c of cont) assert.equal((played.find(p => p.script_id === c.script) || {}).done, false);
+});
