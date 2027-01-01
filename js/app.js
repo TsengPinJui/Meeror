@@ -1173,9 +1173,9 @@ VIEWS.chatroom = () => {
     if (self && !m.me) return `<div class="bub twin"><span class="from" style="color:#6b46d6">${esc(twinName())} <span class="badge ai" style="font-size:10px">AI</span></span>${esc(m.t)}<small>${esc(m.time)}</small></div>`;
     return `<div class="bub ${m.me ? 'me' : ''}">${m.from && !m.me ? `<span class="from">${esc(m.from)}</span>` : ''}${esc(m.t)}${foot(m)}</div>`;
   };
-  return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${self ? twinAv(46, twinState(C.typing), c.hue) : pair && c.userId ? `<button class="pav-b" data-a="userOpen" data-v="${esc(c.userId)}" aria-label="查看${esc(c.name)}的個人簡介">${chatAv(c, 40, C.msgs)}</button>` : chatAv(c, 40, C.msgs)}
+  return `<div class="croom ${self ? 'selfroom' : ''}"><div class="chead"><button class="ibtn" data-a="go" data-v="chat" aria-label="返回聊天列表">${ic('back')}</button>${self ? twinAv(46, twinState(C.typing), c.hue) : pair && c.userId ? `<button class="pav-b" data-a="userOpen" data-v="${esc(c.userId)}" aria-label="查看${esc(c.name)}的個人卡片">${chatAv(c, 40, C.msgs)}</button>` : chatAv(c, 40, C.msgs)}
     <div class="grow">${self ? `<button class="tname" data-a="sheet" data-v="twinName" aria-label="修改 Twin 的名字，目前是${esc(twinName())}"><b>${esc(twinName())}</b>${chatBadge(c)}${ic('edit')}</button>` : pair ? pairHead(c, C.msgs) : `<b>${esc(c.name)} ${chatBadge(c)}</b>`}${pair ? '' : `<span class="small mute">${self ? TWIN_T[twinState(C.typing)] : c.members + ' 位成員'}</span>`}</div>
-    ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="更多：個人簡介、聊天紀錄、檢舉與封鎖">${ic('more')}</button>` : ''}
+    ${c.type === 'human' ? `<button class="ibtn" data-a="userSafety" aria-label="更多：個人卡片、聊天紀錄、檢舉與封鎖">${ic('more')}</button>` : ''}
     ${self ? '<button class="qm" data-a="sheet" data-v="twinHelp" aria-label="Twin 是什麼" aria-haspopup="dialog"><i>?</i></button>' : pair ? '' : `<button class="ibtn" data-a="sheet" data-v="shareScript" aria-label="分享劇本">${ic('clap')}</button>`}</div>
    ${pair ? STORIES.strip(C) : ''}${c.flower && !c.closing_at ? giftBar(c) : pair && !c.closing_at ? `<div class="modebar" role="tablist" aria-label="Twin 模式">${MODES.map(([k, t]) => `<button class="${md === k ? 'on' : ''}" data-a="twinMode" data-v="${k}" aria-pressed="${md === k}">${t}</button>`).join('')}</div>
      <div class="vox ${md}" role="status"><span class="wp">${av('', 260, 34, 'ai')}${av('', 220, 34)}<i class="wr"></i></span><span class="grow"><b>${esc(WHO[md][0].replace('你的 Twin', myTwin()))}</b><small>${WHO[md][1]}</small></span><button class="qm" data-a="sheet" data-v="pairHelp" aria-label="四種模式的說明" aria-haspopup="dialog"><i>?</i></button></div>${duoOn({ mode: md }) && !S.twin.told ? `<div class="told" role="note"><p><b>先由你的 Twin 代聊</b>它會標示自己是 AI，也不會替你做承諾。想自己回覆，切換到「真人接管」就好。</p><button class="btn sm" data-a="twinTold">知道了</button></div>` : ''}` : ''}
@@ -1263,7 +1263,7 @@ const SHEETS = {
       <button class="btn line block" style="margin-top:20px" data-a="logout">登出</button>${ACCT.entry()}`; },
   exportData: s => `<h3>匯出人格資料</h3><p class="note">包含個人簡介、Persona、理想型、Twin 設定與紀錄，以及你送出的聊天訊息。可以複製保存。</p><div class="row" style="margin:10px 0"><button class="btn sm ghost" data-a="copyExport">${ic('copy')}複製</button></div><pre class="prompt" style="max-height:280px;overflow:auto;font-size:12px">${esc(s.json || '')}</pre>${s.back ? `<button class="btn line block" style="margin-top:12px" data-a="sheet" data-v="${s.back}">返回</button>` : ''}`,
   safety: () => `<h3>封鎖、檢舉與安全</h3><div class="stack small"><p>在真人聊天室中可封鎖或檢舉對方。封鎖後，對方會從你的推薦與聊天列表中隱藏。</p><button class="btn ghost block" data-a="blockedList">${ic('lock')}管理已封鎖的使用者</button><p class="note">原型只會在本機記錄封鎖與檢舉，不會通知審核團隊，也不會阻止伺服器端聯絡。正式流程需由後端與營運審核系統接手。</p></div>`,
-  userSafety: s => `<h3>${esc(s.name)}</h3><div class="stack" style="margin-top:12px">${s.userId && !s.blocked && !s.gone ? `<button class="btn ghost block" data-a="userOpen" data-v="${esc(s.userId)}">${ic('user')}查看個人簡介</button>` : ''}<button class="btn ghost block" data-a="recThis">${ic('clock')}這段聊天紀錄</button>${STORIES.leaveBtns(s)}<button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.gone ? '' : s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">檢舉與封鎖是前端原型操作，紀錄只存在本機。</p>`,
+  userSafety: s => `<h3>${esc(s.name)}</h3><div class="stack" style="margin-top:12px">${s.userId && !s.blocked && !s.gone ? `<button class="btn ghost block" data-a="userOpen" data-v="${esc(s.userId)}">${ic('user')}查看個人卡片</button>` : ''}<button class="btn ghost block" data-a="recThis">${ic('clock')}這段聊天紀錄</button>${STORIES.leaveBtns(s)}<button class="btn ghost block" data-a="reportUser">${ic('bell')}檢舉使用者</button>${s.gone ? '' : s.blocked ? `<button class="btn line block" data-a="unblockUser" data-v="${esc(s.userId)}">解除封鎖</button>` : `<button class="btn danger block" data-a="blockAsk">${ic('lock')}封鎖使用者</button>`}</div><p class="note" style="margin-top:10px">檢舉與封鎖是前端原型操作，紀錄只存在本機。</p>`,
   blockConfirm: s => `<h3>封鎖${esc(s.name)}？</h3><p class="small">封鎖後，對方會從你的聊天列表與配對推薦中隱藏。原型不會通知對方；正式版本需由後端執行封鎖規則。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="blockUser">確認封鎖</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   report: s => `<h3>檢舉${esc(s.name)}</h3><p class="small mute">請選擇最符合的原因。不要在補充欄位填入密碼或其他敏感資料。${s.card ? '送出後，對方不會再出現在配對頁。' : ''}</p><form data-s="report" class="stack" style="margin-top:12px"><label class="f" for="report-reason">檢舉原因</label><select class="inp" id="report-reason" name="reason" required><option value="">請選擇</option><option>騷擾或霸凌</option><option>不當或暴力內容</option><option>疑似未成年人</option><option>冒充他人或 AI 身分不明</option><option>詐騙或索取個資</option><option>其他</option></select><label class="f" for="report-details">補充說明（選填）</label><textarea class="inp" id="report-details" name="details" maxlength="1000" placeholder="描述發生的事情，最多 1000 字"></textarea><button class="btn block" type="submit">送出檢舉</button><p class="note">原型會把紀錄保存在本機，不會送到審核團隊。</p></form>`,
   blockedList: s => `<h3>已封鎖的使用者</h3>${s.items && s.items.length ? `<div class="stack" style="margin-top:12px">${s.items.map(x => `<div class="row between"><span>${esc(x.name)}</span><button class="mini" data-a="unblockUser" data-v="${esc(x.userId)}">解除封鎖</button></div>`).join('')}</div>` : '<p class="note" style="margin-top:12px">目前沒有封鎖任何人。</p>'}<p class="note" style="margin-top:12px">封鎖清單只存在這台裝置，不會同步到其他裝置。</p>`,
@@ -1784,7 +1784,8 @@ A.inviteFrom = async v => {
   if (mode !== 'chat') { V.sheet = { k: 'shareScript' }; renderSheet(); }
 };
 
-/* 聊天 */
+/* 聊天。還沒送出的字在離開時先記著，回來再放回輸入框，不小心滑到也不會不見；只記在這次打開的 App 裡 */
+let drafts = {};
 async function openChat(id) {
   closeChat();
   const meta = S.chats.find(c => c.id === id); if (!meta) return;
@@ -1801,7 +1802,7 @@ async function openChat(id) {
   API.chat.read(id); meta.unread = 0;
   if (isDuo(meta) && !meta.closing_at && duoMode(meta) === 'watch') API.chat.twinMode(id, 'watch');
   V.route = 'chatroom'; render();
-  const inp = $('#msg-in'); if (inp && !inp.disabled && matchMedia('(min-width:700px)').matches) inp.focus();
+  const inp = $('#msg-in'); if (inp && !inp.disabled && drafts[id]) inp.value = drafts[id]; if (inp && !inp.disabled && matchMedia('(min-width:700px)').matches) inp.focus();
 }
 /* 對方回應送花，或我回應對方的花：配對成功，聊天室解除限制 */
 API.realtime.subscribe('matches', async e => {
@@ -1811,7 +1812,7 @@ API.realtime.subscribe('matches', async e => {
   toast(`你和${e.name}配對成功`);
 });
 function closeChat() {
-  if (!V.chat) return; if (V.chat.unsub) V.chat.unsub(); const gift = V.chat.meta.flower; V.chat = null;
+  if (!V.chat) return; const typed = V.route === 'chatroom' && $('#msg-in'); if (typed && !typed.disabled) drafts[V.chat.meta.id] = typed.value; if (V.chat.unsub) V.chat.unsub(); const gift = V.chat.meta.flower; V.chat = null;
   if (gift) refreshMatch().then(() => { if (V.route === 'match' && !V.sheet && !V.mview) render(); }).catch(e => console.warn(e.message));   // 傳過訊息後就不能反悔送花
   API.chat.list().then(l => { S.chats = l; if (V.route === 'chat' && !V.sheet) render(); }).catch(console.error);   // 更新列表上的最後一則訊息
 }
@@ -2115,7 +2116,7 @@ const PICKS = window.MEEROR_PICKS(Object.assign(PC, { today, loadDaily }));
 async function loadAll() {
   const [ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb, works, memories] = await Promise.all([
     API.ideal.schema(), API.persona.get(), API.ideal.get(), API.twin.get(), API.interests.get(), API.scripts.list(), API.chat.list(), API.home.feed(), API.home.notifications(), API.home.continueStories(), API.match.list(), API.match.likedMe(), API.home.shortcuts().catch(() => null), API.onboarding.get().catch(() => null), API.scripts.mine().catch(() => []), API.rooms.memories().catch(() => [])]);
-  scSaved = null; V.idraft = null;
+  scSaved = null; V.idraft = null; drafts = {};
   Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb, works, memories, other: {} });
   S.deck = null; V.mq = null;
   await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn)]);
