@@ -160,6 +160,9 @@ ${p.directives.map(d => '- ' + d).join('\n')}
       scene: { category: pick(PLACES, sc.category), time_of_day: pick(TIMES, sc.time_of_day), mood: pick(MOODS, sc.mood), genre_tags: s.basic.genres }, params: ctx.params.setting, dice: { ...ctx.dice, moves } } };
   }
 
+  /* 玩家看得到的狀態：不含還沒開始的任務、沒遇過的角色與結局進度 */
+  const view = s => ({ place: s.story_state.place, time: s.story_state.time, situation: s.story_state.situation, facts: s.story_state.facts, quests: s.quest_state.filter(q => q.status !== 'waiting'), characters: Object.entries(s.character_state).filter(([, c]) => c.met).map(([name, c]) => ({ name, status: c.status, place: c.place, attitude: c.attitude })) });
+
   async function run(model, ctx, signal, random) {
     ctx.params = P.build(ctx.script.ai, { duo: ctx.story.mode === 'duo' }); ctx.dice = P.roll(ctx.params, random); if (!ctx.story.round) ctx.dice.event = false;   // 開場不加入意外事件
     const v = await L.ask(model, { system: SYSTEM, prompt: prompt(ctx), check: v => check(v, ctx), signal }); return apply(v, ctx);
@@ -174,5 +177,5 @@ ${p.directives.map(d => '- ' + d).join('\n')}
     const l = (a, n, m) => (Array.isArray(a) ? a : []).map(x => S.text(x, m)).filter(Boolean).slice(0, n);
     return { intro: S.text(v.intro, 240), tone: S.text(v.tone, 160), agendas: (v.agendas || []).filter(a => a && names.includes(a.name)).map(a => ({ name: a.name, agenda: S.text(a.agenda, 120) })), seeds: l(v.seeds, 5, 160), issues: l(v.issues, 6, 200) };
   }
-  return { init, prompt, check, apply, run, blueprint, pickEvents, pickCharacters, who, LIMIT, SYSTEM };
+  return { init, view, prompt, check, apply, run, blueprint, pickEvents, pickCharacters, who, LIMIT, SYSTEM };
 });

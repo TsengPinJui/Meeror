@@ -1003,34 +1003,24 @@ VIEWS.derive = () => {
 };
 
 VIEWS.edit = () => {
-  const e = V.ed; if (!e) return ''; const w = e.w, nodes = storyOrder(e.story);
+  const e = V.ed; if (!e) return ''; const w = e.w, t = e.story, back = (t.world.find(x => x.label === '世界背景') || {}).text || '', area = (k, l, v, max, d) => `<div><label class="f" for="wk-${k}">${l}</label><textarea class="inp" id="wk-${k}" name="${k}" maxlength="${max}">${esc(v)}</textarea>${d ? `<p class="note">${d}</p>` : ''}</div>`;
   return `<div class="lib">${subTop('編輯劇本', 'data-a="editBack"', `<span class="badge dark">${STATUS[w.publication_status]}</span>`)}<form class="pad stack" data-s="work">
     <div class="row between">${workOrigin(w)}</div>
     <div><label class="f" for="wk-t">標題</label><input class="inp" id="wk-t" name="title" maxlength="40" value="${esc(w.title)}"></div>
     <div><label class="f" for="wk-d">簡介</label><textarea class="inp" id="wk-d" name="desc" maxlength="200">${esc(w.desc)}</textarea></div>
     <div><p class="f">類型與人數</p><p>${esc(w.genres.join('・'))}・${esc(w.mode)}</p></div>
     ${w.mode === '雙人' ? `<div><label class="f" for="wk-s">每輪思考時間</label><select class="inp" id="wk-s" name="think">${[30, 60, 90, 120, 180, 300].map(n => `<option value="${n}" ${n === (w.think_seconds || 60) ? 'selected' : ''}>${PC.secText(n)}${n === 60 ? '（預設）' : ''}</option>`).join('')}</select><p class="note">兩位玩家每次選擇前可以思考的時間。玩家每輪可以各延長一次 60 秒。</p></div>` : ''}
-    <h2 class="etitle">劇情</h2>
-    ${nodes.map((n, i) => `<details class="enode" ${i ? '' : 'open'}><summary>${n.node.end ? '結局：' + esc(n.node.end) : n.label}${ic('down')}</summary>
-      ${n.node.lines.map((l, k) => `<label class="f" for="ln-${n.id}-${k}">${l.who === 'partner' ? '同伴' : '主持人'}</label><textarea class="inp" id="ln-${n.id}-${k}" name="${n.id}.${k}" maxlength="400">${esc(l.t)}</textarea>`).join('')}
-      ${(n.node.choices || []).length ? `<p class="note">選項：${n.node.choices.map(c => esc(c.t)).join('／')}</p>` : ''}</details>`).join('')}
+    ${w.mode === '雙人' ? `<div><label class="f" for="wk-k">每輪由誰選擇</label><select class="inp" id="wk-k" name="decide">${[['both', '雙方都要選擇'], ['A', '只由第一位玩家選擇'], ['B', '只由第二位玩家選擇']].map(([k, l]) => `<option value="${k}" ${k === (t.decision === 'one' ? t.decider : 'both') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="note">雙方選得不同時，AI 會整理成折衷的結果。</p></div>` : ''}
+    <h2 class="etitle">故事設定</h2><p class="note">劇情由 AI 依玩家的選擇逐輪寫出，每輪三個選項加一個自訂行動。修改會從下一個新的故事開始套用。</p>
+    ${area('bg', '世界背景', back, 800)}${area('opening', '故事起點', t.opening, 500)}${area('goal', '核心目標', t.goal, 200)}
     <div class="cfoot row efoot"><button class="btn grow" type="submit">${w.publication_status === 'draft' ? '儲存草稿' : '儲存'}</button><button class="btn glass" type="submit" name="then" value="play">試玩</button><button class="btn glass" type="submit" name="then" value="publish">授權與發布</button></div></form></div>`;
 };
-/* 依閱讀順序列出劇情節點，標題是走到那裡時的輪次；同一輪有多段劇情時加上分支代號 */
-function storyOrder(st) { const out = [], q = [[st.start, 1]], seen = {}, by = {}; while (q.length) { const [id, round] = q.shift(), node = st.nodes[id]; if (seen[id] || !node) continue; seen[id] = 1; const n = { id, node, round }; out.push(n); if (!node.end) (by[round] = by[round] || []).push(n); (node.choices || []).forEach(c => q.push([c.next, round + 1])); } Object.values(by).forEach(l => l.forEach((n, i) => { n.label = `第 ${n.round} 輪${l.length > 1 ? '・分支 ' + String.fromCharCode(65 + i) : ''}`; })); return out.sort((a, b) => !!a.node.end - !!b.node.end); }
-VIEWS.reader = () => {
-  const r = V.rd; if (!r) return ''; const l = storyOrder(r.story), no = {}; l.forEach(n => { no[n.id] = n.node.end ? '結局' : n.label; });
-  const who = x => x === 'host' ? '' : x === 'partner' ? '同伴' : x.replace(/^[np]:/, '');
-  return `<div class="lib longread">${subTop('閱讀劇本', 'data-a="readBack"', readBtn)}<article class="pad read"><h1>${esc(r.w.title)}</h1>${workOrigin(r.w)}<p class="note">內容包含所有分支與結局。${r.only ? '這是閱讀連結，不包含體驗或衍生權限。' : ''}</p>
-    ${l.map(n => `<section><h2>${n.node.end ? '結局：' + esc(n.node.end) : no[n.id]}</h2>${n.node.lines.map(x => `<p>${who(x.who) ? `<b>${esc(who(x.who))}：</b>` : ''}${esc(x.t)}</p>`).join('')}${(n.node.choices || []).map(c => `<p class="rc">${esc(c.t)}<small>${no[c.next] || ''}</small></p>`).join('')}</section>`).join('')}${r.only ? brandMark() : ''}</article></div>`;
-};
-
-
 /* ---------- 結算頁 ---------- */
 TIPS.summary = ['結算', '保存的故事在「我的故事」，可以重讀、下載和分享，也會出現在「共同回憶」。', '遊玩紀錄預設不公開。', '給同伴的評分會計入玩家評分，對方只看得到平均，不會知道是誰評的。', '直接離開不會被當成不喜歡。也可以在設定關閉依劇本行為的個人化推薦。'];
+const agree = p => p.others.length > 0 && p.me >= 0 && p.me != null && p.others.every(o => o.idx === p.me);   // 自訂行動（-1）各寫各的，不算一致
 VIEWS.summary = () => {
   const R = V.sum; if (!R) return '';
-  const same = R.picks.filter(p => p.others.length && !p.twin && p.others.every(o => o.idx === p.me)).length;
+  const same = R.picks.filter(p => p.others.length && !p.twin && agree(p)).length;
   const duo = R.picks.some(p => p.others.length);
   return `<div class="lib sumpage">${R.bg ? `<div class="sumbg" aria-hidden="true">${img(R.bg, '')}</div>` : ''}<div class="rtop" style="padding:10px 8px 0"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回劇本庫">${ic('back')}</button><b class="grow">${esc(R.script.title)}・結算</b>${qm('summary')}</div>
   <div class="sum"><span class="badge dark">${R.self ? R.mate ? '雙方同意結束' : '由你結束' : '結局'}</span><h1 style="margin-top:8px">${esc(R.end)}</h1>
@@ -1040,8 +1030,8 @@ VIEWS.summary = () => {
    ${R.can ? `<div class="rcard" id="rate">${rateForm()}</div>` : ''}
    <div class="sumfold">${R.picks.length ? `<details class="enode"><summary>${duo ? '你們的選擇' : '這次的選擇'}<small>${R.picks.length} 輪</small>${ic('down')}</summary>
    ${R.picks.map((p, i) => `<div style="margin-top:12px"><p class="small" style="color:#9ba4ba">第 ${i + 1} 輪</p><div class="cmp">
-      <div class="${p.others.length && p.others.every(o => o.idx === p.me) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? '逾時，沒有選擇' : esc(p.texts[p.me])}</div>
-      ${p.others.slice(0, 1).map(o => `<div class="${o.idx === p.me ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}</span><br>${esc(p.texts[o.idx])}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
+      <div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${p.before ? '故事紀錄' : p.twin ? '你的 Twin 代選' : '你'}</span><br>${p.me == null ? p.mine ? esc(p.mine) : /^這部劇本由/.test(p.rule) ? '這一輪由同伴選擇' : '逾時，沒有選擇' : esc(p.mine || p.texts[p.me])}</div>
+      ${p.others.slice(0, 1).map(o => `<div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}</span><br>${esc(o.t || p.texts[o.idx])}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}</details>` : ''}
    ${(R.story.questions || []).length ? `<details class="enode"><summary>可以聊聊的問題${ic('down')}</summary><ul class="talkq">${R.story.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>` : ''}</div>
    <button class="btn glass block" style="margin-top:22px" data-a="go" data-v="scripts">再玩一本</button></div></div>`;
@@ -1273,13 +1263,13 @@ const SHEETS = {
   script: s => {
     const sc = scriptById(s.id), keep = S.cont.find(c => c.script === s.id);
     return `<div class="poster">${img(coverUrl(sc), '')}</div>
-      <div class="dtop"><h3 class="bigt">${esc(sc.title)}</h3><button class="ibtn fav" data-a="fav" data-v="${sc.id}" aria-label="${sc.fav ? '取消收藏' : '收藏'}" aria-pressed="${!!sc.fav}">${ic('heart')}</button></div><p class="stags">${sTags(sc)}</p><p class="small dmeta">${sc.engine === 'ai' ? 'AI 即時推進' : `約 ${sc.mins} 分鐘・${esc(sc.stage)}`}</p>
+      <div class="dtop"><h3 class="bigt">${esc(sc.title)}</h3><button class="ibtn fav" data-a="fav" data-v="${sc.id}" aria-label="${sc.fav ? '取消收藏' : '收藏'}" aria-pressed="${!!sc.fav}">${ic('heart')}</button></div><p class="stags">${sTags(sc)}</p><p class="small dmeta">${sc.engine === 'ai' ? 'AI 即時推進' : `AI 即時推進・${esc(sc.stage)}`}</p>
       <p class="ddesc">${esc(sc.desc)}</p>
       <p class="small dmeta">${[sc.mode === '雙人' ? `每輪思考 ${PC.secText(sc.think_seconds || 60)}` : '', sc.rounds ? sc.rounds.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${sc.rounds.avg_rounds} 輪` : ''].filter(Boolean).join('・')}</p>
       ${workOrigin(sc)}
       ${sc.publication_status === 'draft' ? '' : `<button class="rvlink" data-a="reviewsOpen" data-v="${sc.id}">${rateTag(sc) || '還沒有評價'}<span class="small">查看評價</span>${ic('chev')}</button>`}
       <div class="stack" style="margin-top:14px">
-       ${!sc.rights.play ? '<p class="note">這部作品目前不能體驗。</p>' : sc.engine === 'ai' ? STUDIO.actions(sc) : keep ? `<div class="row"><button class="btn grow" data-a="startRoom" data-v="${sc.id}|player|${esc(keep.id)}">${ic('play')}接著玩（第 ${keep.round} 輪）</button>${sc.mode === '單人' || sc.mine ? `<button class="btn glass" data-a="startRoom" data-v="${sc.id}|player">從頭開始</button>` : ''}</div>${sc.mode === '雙人' && !sc.mine ? duoBtns(sc, 'glass') : ''}`
+       ${sc.rights.play && sc.engine !== 'ai' && !STUDIO.ready() ? '<p class="note">這裡還沒有接上 AI，暫時不能開始新的一輪。</p>' : ''}${!sc.rights.play ? '<p class="note">這部作品目前不能體驗。</p>' : sc.engine === 'ai' ? STUDIO.actions(sc) : keep ? `<div class="row"><button class="btn grow" data-a="startRoom" data-v="${sc.id}|player|${esc(keep.id)}">${ic('play')}接著玩（第 ${keep.round} 輪）</button>${sc.mode === '單人' || sc.mine ? `<button class="btn glass" data-a="startRoom" data-v="${sc.id}|player">從頭開始</button>` : ''}</div>${sc.mode === '雙人' && !sc.mine ? duoBtns(sc, 'glass') : ''}`
          : sc.mode === '單人' ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player">${ic('play')}開始</button>`
          : sc.mine ? `<button class="btn block" data-a="startRoom" data-v="${sc.id}|player">${ic('play')}自己試玩</button>${sc.publication_status === 'draft' ? '' : duoBtns(sc, 'glass')}` : duoBtns(sc, '')}
        ${(l => `<div class="tri" style="grid-template-columns:repeat(${l.length},1fr)">${l.join('')}</div>`)([sc.mode === '雙人' && sc.engine !== 'ai' && sc.rights.play && sc.publication_status !== 'draft' ? `<button data-a="roomsOpen" data-v="${esc(sc.title)}">${ic('eye')}公開房間</button>` : '', sc.rights.read ? `<button data-a="readScript" data-v="${sc.id}">${ic('book')}閱讀</button>` : '', `<button data-a="shareSheet" data-v="${sc.id}" ${sc.rights.share ? '' : 'disabled'}>${ic('link')}分享</button>`, `<button data-a="deriveOpen" data-v="${sc.id}">${ic('branch')}衍生劇本</button>`].filter(Boolean))}</div>${s.shared ? brandMark() : ''}`;
@@ -2021,7 +2011,7 @@ A.licSave = async pub => {
 };
 A.delist = async id => { try { await API.scripts.delist(id); await STUDIO.syncLicense(id); await refreshScripts(); V.sheet = null; render(); toast('已從公開劇本庫下架'); } catch (e) { failToast(e); } };
 A.draftDel = async id => { try { const ai = scriptById(id).engine === 'ai'; await API.scripts.removeDraft(id); if (ai) await STUDIO.removeWork(id); await refreshScripts(); V.sheet = null; go('studio'); toast('草稿已刪除'); } catch (e) { failToast(e); } };
-A.readScript = async (id, el, only) => { try { const w = await ensureScript(id); if (w.engine === 'ai') return STUDIO.read(w, !!only); V.rd = { w, story: await API.scripts.story(id), from: V.route === 'studio' ? 'studio' : 'scripts', only: !!only }; lastRoute = null; go('reader'); } catch (e) { failToast(e); } };
+A.readScript = async (id, el, only) => { try { const w = await ensureScript(id); return await STUDIO.read(w, !!only); } catch (e) { failToast(e); } };
 A.readBack = () => { const r = V.rd; go(r.only ? 'home' : r.from); if (!r.only && r.from === 'scripts') A.openScript(r.w.id); };
 A.shareSheet = id => { V.sheet = { k: 'shareLink', id, links: {} }; renderSheet(); };
 A.mkLink = async type => { const s = V.sheet; try { const l = await API.scripts.shareLink(s.id, type); s.links[type] = l; renderSheet(); } catch (e) { failToast(e); } };
@@ -2034,9 +2024,9 @@ F.takedown = async form => {
   try { await API.scripts.requestTakedown(V.dv.script.id, s.id, s.scope, reason); await A.deriveOpen(V.dv.script.id); toast(API.isMock ? '申請已記錄（原型不會送審）' : '申請已送出，等待平台審核'); } catch (e) { failToast(e); }
 };
 F.work = async (form, ev) => {
-  const e = V.ed, d = { title: form.elements.namedItem('title').value, desc: form.elements.namedItem('desc').value, lines: {} }, then = ev && ev.submitter && ev.submitter.value;
+  const e = V.ed, d = { title: form.elements.namedItem('title').value, desc: form.elements.namedItem('desc').value, tale: Object.fromEntries(['bg', 'opening', 'goal'].map(k => [k, form.elements.namedItem(k).value])) }, then = ev && ev.submitter && ev.submitter.value;
   if (form.elements.namedItem('think')) d.think_seconds = +form.elements.namedItem('think').value;
-  form.querySelectorAll('textarea[name*="."]').forEach(t => { const [n, i] = t.name.split('.'); (d.lines[n] = d.lines[n] || [])[+i] = t.value; });
+  const by = form.elements.namedItem('decide'); if (by) Object.assign(d.tale, by.value === 'both' ? { decision: 'both' } : { decision: 'one', decider: by.value });
   try {
     e.w = await API.scripts.update(e.w.id, d); e.story = await API.scripts.story(e.w.id); await refreshScripts();
     if (then === 'play') return A.startRoom(e.w.id + '|player');
