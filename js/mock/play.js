@@ -320,7 +320,7 @@ window.MOCK_PLAY = function (x) {
     async finish(id, ended_by, story) {
       const l = live[id]; if (!l || l.as !== 'player') return null; const mate = l.solo ? null : l.room.seats[other(mySeat(l.room))];
       if (ended_by === 'player' && mate && !l.endOk) throw new Error('要雙方都同意才能結束');
-      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; if (l.tryout) x.tryout = true; else if (!['partner_left', 'away'].includes(x.ended_by)) friends.finished(mate.user_id); save(); } 
+      const s = closeSession(l, l.vacant ? 'partner_left' : ended_by === 'player' && mate ? 'agreed' : ended_by, story), x = s && db().sessions.find(x => x.id === s.id); if (x && mate) { x.mate = { id: mate.user_id, name: mate.name }; s.mate = { ...x.mate }; if (l.tryout) x.tryout = true; else if (!['partner_left', 'away'].includes(x.ended_by)) friends.finished(mate.user_id); save(); }
       /* 玩完的故事先暫存，由玩家決定要不要保存。試玩也一樣 */
       if (s && story && (story.log || []).length) { db().ended[s.id] = { script: l.room.script_id, with: mate ? mate.name : '', mate_id: mate ? mate.user_id : '', log: clone(story.log), picks: clone(story.rounds || []), end: story.end || '', ai: true, ended_by: x.ended_by, at: x.completed_at }; }
       delete db().progress[l.session]; drop(l.room); return s; },
