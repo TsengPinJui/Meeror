@@ -77,7 +77,7 @@ window.MEEROR_SWIPE = function (C) {
   /* 新的分頁從另一邊接著進來。中途重畫（例如讀到新資料）會從原本的進度接下去 */
   function sync() {
     const p = page(); view.classList.toggle('swipe', !!p); if (!p) { enter = null; if (g) drop(); return; } if (g && g.p.route !== V.route) drop();
-    if (p.bar) view.querySelectorAll(`${p.bar},${p.bar} .tabs`).forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) e.style.touchAction = 'pan-y pinch-zoom'; });   // 分頁列放得下時，在上面滑也算
+    if (p.bar) view.querySelectorAll(`${p.bar},${p.bar} .tabs,${p.bar} .tl`).forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) e.style.touchAction = 'pan-y pinch-zoom'; });   // 分頁列放得下時，在上面滑也算
     const row = p.row && view.querySelector(p.row); if (row) arm(row);
     if (g && g.on) return g.p.on === p.on ? paint(g.p, g.d) : void drop(); if (!enter) return;
     const at = performance.now() - enter.t; if (at > 240) { enter = null; return; }

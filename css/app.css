@@ -1107,9 +1107,11 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .tskip{min-height:44px;margin:-8px -6px -8px 0;padding:0 6px;border:0;background:none;color:#5a6377;font:inherit;font-size:14px}
 .tcard button:focus-visible{outline:2px solid #1f5fc4;outline-offset:2px}
 /* 劇本庫分頁：五個項目排在同一列，放不下時「類型」只留箭頭，點按範圍不變小 */
-.tale .tabs:has(.tmore){justify-content:space-between;gap:12px}.tale .tabs .tmore{min-width:44px}
-@media (max-width:375px){.tale .tabs:has(.tmore){gap:8px}.tale .tabs .tmore{min-width:40px}}
-.tabs .tend{display:flex;flex:none;margin-right:-10px}.tabs .tl{display:contents}.tabs .tmore{position:relative;display:grid;place-items:center}.tabs .tmore svg{width:22px;height:22px}
+.tale .tabs:has(.tmore){gap:12px}.tale .tabs .tend{margin-left:-12px}.tale .tabs .tmore{min-width:44px}
+@media (max-width:375px){.tale .tabs:has(.tmore){gap:8px}.tale .tabs .tend{margin-left:-8px}.tale .tabs .tmore{min-width:40px}}
+.tabs .tend{display:flex;flex:none;margin-right:-10px}/* 分頁在左邊自己捲，右邊三個圖示固定。上、左、右留空間給光束，不然會被捲動區切掉 */
+.tabs .tl{display:flex;flex:1;min-width:0;justify-content:space-between;gap:inherit;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:-10px 0 -1px -18px;padding:10px 18px 1px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.tabs .tl::-webkit-scrollbar{display:none}
+.tabs .tmore{position:relative;display:grid;place-items:center}.tabs .tmore svg{width:22px;height:22px}
 .tale .tabs .tmore.set{color:#fff}.tabs .tmore.set svg{fill:currentColor}.tabs .tmore.set::before{content:'';position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff6b8a;box-shadow:0 0 0 2px #0b0d12}
 .tfilter{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .tfilter button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:none;color:#fff;font:inherit;font-size:14px}.tfilter svg{width:16px;height:16px;color:var(--dmute)}

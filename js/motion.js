@@ -40,12 +40,13 @@ window.MEEROR_MOTION = (function () {
   /* 劇本庫分頁的光條：移到一半時拉長三成五再收回。點分頁和左右滑（js/swipe.js）用同一個算法。
      dx 是兩個分頁的距離，w0、w1 是寬度，q 是 0 到 1 的進度；s 是相對 base 的縮放 */
   const beam = (dx, w0, w1, q, base) => { const w = w0 + (w1 - w0) * q, more = w * .35 * (1 - Math.abs(2 * q - 1)); return { x: dx * q - more / 2, s: (w + more) / base }; };
-  const capture = root => [...root.querySelectorAll(GROUPS)].map(g => { const on = g.querySelector('.on'); if (!on) return null; const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(); return { n: g.children.length, x: b.left - a.left + g.scrollLeft, w: b.width }; });
+  const off = g => { const l = g.querySelector('.tl'); return g.scrollLeft + (l ? l.scrollLeft : 0); };   // 劇本庫的分頁在 .tl 裡捲動
+  const capture = root => [...root.querySelectorAll(GROUPS)].map(g => { const on = g.querySelector('.on'); if (!on) return null; const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(); return { n: g.children.length, x: b.left - a.left + off(g), w: b.width }; });
   function slide(root, was) {
     if (calm() || !was) return;
     [...root.querySelectorAll(GROUPS)].forEach((g, i) => {
       const o = was[i], on = g.querySelector('.on'); if (!o || !on || o.n !== g.children.length) return;
-      const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(), x = b.left - a.left + g.scrollLeft; if (Math.abs(x - o.x) < 2 || !b.width) return;
+      const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(), x = b.left - a.left + off(g); if (Math.abs(x - o.x) < 2 || !b.width) return;
       const cs = getComputedStyle(on), t = { ...SP.soft, fill: 'none' }, from = `translateX(${o.x - x}px) scaleX(${o.w / b.width})`;
       if (g.closest('.libtabs')) { on.animate([0, .5, 1].map(q => { const m = beam(x - o.x, o.w, b.width, q, b.width); return { transform: `translateX(${o.x - x + m.x}px) scaleX(${m.s})`, transformOrigin: '25% 50%' }; }), { ...t, pseudoElement: '::after' }); return; }
       if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') { on.animate([{ transform: from, transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], { ...t, pseudoElement: '::after' }); return; }
