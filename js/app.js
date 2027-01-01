@@ -256,6 +256,15 @@ function paintDots() {
 /* 首頁今日精選與劇本頁大卡共用的自動輪播：每 5 秒換一張，播完回到第一張。碰到、滑動、滑鼠停留、用鍵盤操作、開著面板或引導時先停；
    離開頁面、切到背景、減少動態效果或只有一本時不播。沒有暫停鍵，按住或滑動就會停 */
 const COVER_MS = 5000; let coverT = 0;
+/* 劇本庫大封面按鍵底部的光條（樣式在 css/script.css）：和輪播同時開始、同時走完。不輪播時停在柔和的整條光；
+   停下或換封面時在原處淡出。滑動中會一直重新計時，所以等停穩才重新走 */
+const LIGHT_IN = 240; let light = null;
+function coverLight(car, run, go) {
+  const was = light, bar = { pseudoElement: '::after', easing: 'linear' }; light = null;
+  if (was) { const on = was.a.effect.getComputedTiming().progress > 0; was.a.pause(); const f = on && was.el.isConnected && M.an(was.el, [{ opacity: 1 }, { opacity: 0 }], { ...bar, duration: LIGHT_IN - 40, fill: 'both' }), end = () => { was.a.cancel(); if (f) f.cancel(); }; if (f) f.finished.then(end, end); else end(); }
+  if (!car.matches('.covers')) return; car.classList.toggle('run', run); if (!go) return;
+  const c = car.children[Math.round(car.scrollLeft / car.clientWidth)], el = c && c.querySelector('.row .btn'), a = M.an(el, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { ...bar, delay: LIGHT_IN, duration: COVER_MS - LIGHT_IN, fill: 'both' }); if (a) light = { el, a };
+}
 function autoCovers() {
   clearTimeout(coverT); const car = $('.covers, .dayc'); if (!car || car.children.length < 2) return;
   if (!car.dataset.auto) {
@@ -264,16 +273,15 @@ function autoCovers() {
     [['pointerenter', 1], ['pointerleave', 0]].forEach(([e, on]) => { const h = hold(on); car.addEventListener(e, x => x.pointerType === 'mouse' && h()); });   // 只認滑鼠：觸控點一下也會送出 mouseenter，會讓輪播停住不動
     ['scroll', 'focusin', 'focusout'].forEach(e => car.addEventListener(e, autoCovers, { passive: true }));   // 剛滑過就重新計時
   }
-  if (calm() || document.hidden) return;
+  const run = !calm(), stop = () => { const v = $('#view').getBoundingClientRect(), b = car.getBoundingClientRect(); return car.dataset.hold || V.sheet || $('.tour') || car.querySelector(':focus-visible') || (document.activeElement || {}).id === 's-q' || b.bottom < v.top + b.height / 2; }, go = run && !document.hidden && !stop();
+  coverLight(car, run, go); if (!run || document.hidden) return;
   coverT = setTimeout(() => {
-    if (!car.isConnected) return;
-    const v = $('#view').getBoundingClientRect(), b = car.getBoundingClientRect();
-    if (car.dataset.hold || V.sheet || $('.tour') || car.querySelector(':focus-visible') || (document.activeElement || {}).id === 's-q' || b.bottom < v.top + b.height / 2) return autoCovers();
+    if (!car.isConnected) return; if (!go || stop()) return autoCovers();
     const step = car.children[1].offsetLeft - car.children[0].offsetLeft, n = Math.round(car.scrollLeft / step) + 1;
     if (n < car.children.length && car.scrollLeft < car.scrollWidth - car.clientWidth - 2) car.scrollTo({ left: n * step, behavior: 'smooth' });
     else { car.scrollTo({ left: 0, behavior: 'instant' }); M.an(car, [{ opacity: .2 }, { opacity: 1 }], { duration: 360, easing: 'linear' }); }
     autoCovers();
-  }, COVER_MS);
+  }, go ? COVER_MS : 500);   // 停著時常看一下，能播了就重新計時
 }
 document.addEventListener('visibilitychange', autoCovers);
 /* 配對頁的精選、喜歡我、探索依畫面高度決定一次看到幾張 */
@@ -957,7 +965,7 @@ VIEWS.scripts = () => {
       <div class="in"><h2>${esc(s.title)}</h2><span class="stags">${sTags(s)}</span>${V.played === 'yes' || s.parent ? `<span class="small" style="color:#cdd6ee">${[V.played === 'yes' && (done[s.id] ? '玩完過' : '還沒玩完'), s.parent && '衍生劇本'].filter(Boolean).join('・')}</span>` : ''}${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
       <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}</div>`
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.stab === 'fav' && V.fmode) || (V.played === 'yes' && base.length) ? '沒有符合的劇本' : V.played === 'no' ? '沒有還沒玩過的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || set.length ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${set.length ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
-    <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b><span>找真人一起玩</span></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b><span>建立、加入或觀戰</span></button></div>
+    <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
     ${rail('interest', S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => scriptCard(s)))}
     <div class="sec"><h2>依關係階段</h2></div>
