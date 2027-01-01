@@ -15,3 +15,12 @@ test('聊天時間的「今天、昨天」跟著同一個換日', t => {
   t.mock.timers.enable({ apis: ['Date'], now: at('2027-01-01T00:30:00') }); const iso = s => new Date(at(s)).toISOString();
   assert.equal(R.clockOf(iso('2027-01-01T00:10:00')), '0:10'); assert.equal(R.clockOf(iso('2026-12-31T23:50:00')), '12/31 23:50'); assert.equal(R.ago(iso('2026-12-31T20:00:00')), '昨天'); assert.equal(R.ago(iso('2026-12-30T20:00:00')), '12/30'); assert.equal(R.ago(iso('2025-12-30T20:00:00')), '2025/12/30');
 });
+test('首頁招呼語：凌晨不說早安、晚上不說晚安，每個時段的前後一分鐘都對', () => {
+  const say = (h, m) => DAY.hello(new Date(2027, 0, 1, h, m).getTime());   // 裝置自己的時間
+  for (const [h, m, want] of [[0, 0, '嗨'], [0, 1, '嗨'], [4, 59, '嗨'], [5, 0, '早安'], [10, 59, '早安'], [11, 0, '午安'], [16, 59, '午安'], [17, 0, '嗨'], [23, 59, '嗨']]) assert.equal(say(h, m), want, `${h}:${m}`);
+  assert.equal(DAY.hello(NaN), '嗨'); assert.equal(DAY.hello('x'), '嗨');   // 讀不到時間
+});
+test('首頁招呼語照裝置所在的時區，不是台灣時間；不帶時間就是現在', t => {
+  const was = process.env.TZ; t.after(() => { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }); t.mock.timers.enable({ apis: ['Date'], now: at('2027-01-01T08:00:00') });
+  for (const [zone, want] of [['Asia/Taipei', '早安'], ['America/New_York', '嗨'], ['America/Los_Angeles', '午安'], ['Asia/Taipei', '早安']]) { process.env.TZ = zone; assert.equal(DAY.hello(), want, zone); }
+});
