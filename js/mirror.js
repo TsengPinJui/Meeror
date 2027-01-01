@@ -1,7 +1,7 @@
 /* =====================================================================
  * 鏡面效果：
  * 反光：滑動時一道柔光斜斜掃過卡片或封面，停下時光在外面，不留在臉和標題上。精選（js/picks.js）和劇本庫的大封面共用。
- * 漣漪：點劇本庫的大封面，從手指的地方泛起輕輕的微波，再打開劇本介紹。
+ * 漣漪：點劇本庫的大封面，手指按住時封面微微壓下，放開就彈回、短震一下，同時從手指的地方泛起漣漪，再打開劇本介紹。
  * 進入鏡子：開始玩劇本時，封面泛起微波、浮到中間變成一面上緣半圓、下緣方形的鏡子，光沿著鏡框順時針繞一圈，再往鏡子裡走進去。取代原本的拱門（js/motion.js 的 gate）。
  *   裝置不支援 WebGL，或圖片放在沒有開放 CORS 的網域時，同樣的演出只是沒有水波；圖片完全讀不到才用原本的拱門。
  * 打開保存的故事來讀是另一種演出：翻開書本（js/book.js）。
@@ -9,8 +9,8 @@
  * ===================================================================== */
 window.MEEROR_MIRROR = function (C) {
   const { M, H, $, calm } = C;
-  /* OUT 光完全離開卡片的位置；RIPPLE 點封面的微波；LEAD 微波開始後多久打開介紹；SHARP 畫布解析度上限 */
-  const OUT = 43.4, RIPPLE = 1100, LEAD = 340, SHARP = 1.5, app = $('#app');
+  /* OUT 光完全離開卡片的位置；RIPPLE 點封面的微波；LEAD 微波開始後多久打開介紹；PRESS 按下時縮到多小（和 css/picks.css 一致）；SHARP 畫布解析度上限 */
+  const OUT = 43.4, RIPPLE = 1100, LEAD = 360, PRESS = .97, SHARP = 1.5, app = $('#app');
   /* 進入鏡子的時間（毫秒）：RISE 封面開始浮到中間、UP 浮到定位、RUN 光圈開始繞、LAP 繞完一圈、ALL 走進鏡子 */
   const RISE = 220, UP = 640, RUN = 620, LAP = 1560, ALL = 2120;
 
@@ -31,11 +31,11 @@ window.MEEROR_MIRROR = function (C) {
   /* s 圖片、R 畫布、I 圖片大小、B 圖片鋪滿的範圍、M 鏡面的範圍、Q 下面兩角的圓角、T 上面兩角的圓角、C 微波的中心、t 微波的進度（0 到 1，其他時候沒有波）、Z 圖片往前推多少 */
   const FS = `precision highp float;uniform sampler2D s;uniform vec2 R,I,C;uniform vec4 B,M;uniform float t,W,Q,T,Z;
 void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(q);vec2 n=q/max(d,1.);
- float reach=min(length(B.zw),420.*W),front=t*1.15*reach;
- float env=t>0.&&t<1.?smoothstep(front,front-70.*W,d)*exp(-d/(200.*W))*smoothstep(0.,.1,t)*(1.-smoothstep(.45,1.,t))*smoothstep(0.,34.*W,d):0.;
- float ph=(d-front)/(11.*W);vec2 off=n*sin(ph)*env*4.5*W,h=B.zw*.5,c=B.xy+h;
+ float reach=min(length(B.zw),520.*W),front=t*1.15*reach;
+ float env=t>0.&&t<1.?smoothstep(front,front-70.*W,d)*exp(-d/(260.*W))*smoothstep(0.,.1,t)*(1.-smoothstep(.5,1.,t))*smoothstep(0.,34.*W,d):0.;
+ float ph=(d-front)/(12.5*W);vec2 off=n*sin(ph)*env*7.5*W,h=B.zw*.5,c=B.xy+h;
  vec2 g=p-M.xy-M.zw*.5;float r=g.y<0.?T:Q;vec2 e=abs(g)-M.zw*.5+r;float a=1.-smoothstep(-.75,.75,length(max(e,0.))+min(max(e.x,e.y),0.)-r);
- float k=max(B.z/I.x,B.w/I.y)*Z;vec3 o=texture2D(s,clamp((p-c+off)/(I*k)+.5,.001,.999)).rgb+vec3(.72,.83,1.)*max(0.,cos(ph))*env*.13;
+ float k=max(B.z/I.x,B.w/I.y)*Z;vec3 o=texture2D(s,clamp((p-c+off)/(I*k)+.5,.001,.999)).rgb+vec3(.72,.83,1.)*max(0.,cos(ph))*env*.24;
  gl_FragColor=vec4(o*a,a);}`;
   /* 準備畫布。draw({ box, m, r, top, c, t, z })：box 是圖片鋪滿的範圍，m 是鏡面的範圍（沒有給就和 box 一樣），r 與 top 是下面和上面的圓角，c 微波的中心，都以 app 的 px 為單位。不能用 WebGL 時照樣畫圖，只是沒有水波 */
   function water(im, W, H, still) {
@@ -55,16 +55,20 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
   const play = (el, ms, draw, skip) => new Promise(done => { const t0 = performance.now(), a = M.an(el, [{ opacity: 1 }, { opacity: 1 }], { duration: ms, easing: 'linear', fill: 'both', skip }); const f = () => { const t = a && a.playState !== 'finished' ? Math.min(ms, a.currentTime || 0) : ms; draw(t); if (t < ms && el.isConnected) requestAnimationFrame(f); else done(performance.now() - t0 > ms - 60); }; f(); });
   async function load(url, open) { const im = new Image(); if (!open) im.crossOrigin = 'anonymous'; im.src = url; await Promise.race([im.decode(), new Promise((_, no) => setTimeout(() => no(new Error('圖片太久沒有讀到')), 400))]); return im; }
   let tap = null; addEventListener('pointerdown', e => { tap = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
+  /* 按住大封面。開始捲動或左右滑時瀏覽器會送 pointercancel，封面就先彈回去 */
+  let held = null; const drop = () => { if (held) held.classList.remove('held'); held = null; };
+  addEventListener('pointerdown', e => { drop(); const g = e.isPrimary && e.target.closest && e.target.closest('.cwrap .cgo'); if (g && !calm()) { held = g.closest('.cover'); held.classList.add('held'); } }, { passive: true }); ['pointerup', 'pointercancel', 'blur'].forEach(n => addEventListener(n, drop, { passive: true }));
   /* 手指在鏡面上時從手指的位置開始，按別的地方的按鍵或用鍵盤時從鏡面中間開始。以 app 左上角為準 */
   function origin(box) { const a = app.getBoundingClientRect(), x = tap ? tap.x - a.left : -1, y = tap ? tap.y - a.top : -1; return tap && performance.now() - tap.t < 1200 && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h ? [x, y] : [box.x + box.w / 2, box.y + box.h * .5]; }
 
   /* 點大封面。微波開始一下子就回傳，後面的事不用等它播完。正在播時回傳 false，連點只算一次 */
   let busy = false;
   async function ripple(tile) {
-    if (busy) return false; const pic = tile.querySelector(':scope>img'); if (calm() || !pic || !pic.src) return true; busy = true;
+    if (busy) return false; H.play('ripple'); const pic = tile.querySelector(':scope>img'); if (calm() || !pic || !pic.src) return true; busy = true;
+    M.an(tile, [{ transform: `scale(${PRESS})` }, { transform: 'scale(1.008)', offset: .55 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)' });      // 輕點一下也看得到壓下再彈回
     try {
-      const im = await load(pic.src), a = app.getBoundingClientRect(), b = tile.getBoundingClientRect(), box = { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }, [x, y] = origin(box), fx = water(im, b.width, b.height);
-      if (fx && fx.still) fx.end(); else if (fx) { const at = t => fx.draw({ box: { x: 0, y: 0, w: b.width, h: b.height }, c: [x - box.x, y - box.y], t: t / RIPPLE }); at(0); pic.after(fx.cv); play(fx.cv, RIPPLE, at).then(fx.end); H.play('ripple'); await new Promise(r => setTimeout(r, LEAD)); }
+      const im = await load(pic.src), a = app.getBoundingClientRect(), q = tile.getBoundingClientRect(), b = { width: tile.offsetWidth, height: tile.offsetHeight }, box = { x: q.left + (q.width - b.width) / 2 - a.left, y: q.top + (q.height - b.height) / 2 - a.top, w: b.width, h: b.height }, [x, y] = origin(box), fx = water(im, b.width, b.height);
+      if (fx && fx.still) fx.end(); else if (fx) { const at = t => fx.draw({ box: { x: 0, y: 0, w: b.width, h: b.height }, c: [x - box.x, y - box.y], t: t / RIPPLE }); at(0); pic.after(fx.cv); play(fx.cv, RIPPLE, at).then(fx.end); await new Promise(r => setTimeout(r, LEAD)); }
     } catch (e) { console.warn(e.message); } finally { busy = false; } return true;
   }
 
@@ -96,7 +100,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=p-C;float d=length(
     const box = document.createElement('div'); box.className = 'mpass'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<i class="veil"></i>'; const veil = box.firstChild, rig = document.createElement('div'), fr = document.createElement('canvas'), ha = halo(w, h); rig.className = 'rig'; Object.assign(rig.style, { left: to.x + 'px', top: to.y + 'px', width: w + 'px', height: h + 'px', opacity: 0 }); ha.cv.style.inset = -GLOW + 'px'; rig.append(fr, ha.cv); C.FRAMES.mirror(fr, w, h);
     box.append(fx.cv, rig); let big = 1; const open = k => (W / 2) ** 2 + Math.max(0, H0 / 2 - (glass.h - glass.w) / 2 * k) ** 2 < (glass.w / 2 * k) ** 2 && glass.h * k > H0 && glass.w * k > W; while (!open(big)) big += .05; big *= 1.06;      // 圓弧要大到蓋住畫面上面兩個角，鏡框才完全退到畫面外
     const draw = t => {
-      const u = inOut(part(t, RISE, UP)), v = part(t, LAP, ALL), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), mix = k => from[k] + (glass[k] - from[k]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
+      const u = inOut(part(t, RISE, UP)), v = part(t, LAP, ALL), s = Math.exp(Math.log(big) * v * v * (3 - 2 * v)), dip = (1 - PRESS) * Math.sin(Math.PI * part(t, 0, RISE)), f = { x: from.x + from.w * dip / 2, y: from.y + from.h * dip / 2, w: from.w * (1 - dip), h: from.h * (1 - dip) }, mix = k => f[k] + (glass[k] - f[k]) * u, cx = c1[0], cy = c1[1] + (H0 / 2 - c1[1]) * v;
       const b = v ? { x: cx - glass.w * s / 2, y: cy - glass.h * s / 2, w: glass.w * s, h: glass.h * s } : { x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h') };
       const m = { ...b }; if (v) { const l = Math.max(b.x, -2), tp = Math.max(b.y, -2), e = Math.min(b.x + b.w, W + 2), bt = Math.min(b.y + b.h, H0 + 2); Object.assign(b, { x: l, y: tp, w: e - l, h: bt - tp }); }      // 超出畫面後貼齊邊緣，停下時正好是整個場景
       const late = t > LAP - 60; fx.draw({ box: b, m, r: 8 * u * s, top: m.w / 2 * u, c: late ? [cx, cy] : c0, t: late ? part(t, LAP - 60, ALL + 420) : part(t, 0, 900), z: 1 + .1 * Math.sin(Math.PI * v) });
