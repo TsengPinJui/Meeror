@@ -1,11 +1,11 @@
 /* =====================================================================
  * 左右滑動切換分頁：「我的」、劇本庫、配對頁，並把五個主要頁面接成一條：
- * 首頁 ↔ 劇本庫（為你推薦…收藏）↔ 配對（精選…探索）↔ 聊天列表 ↔「我的」（Persona…Twin 設定）。
+ * 首頁 ↔ 劇本庫（為你推薦…單人）↔ 配對（精選…探索）↔ 聊天列表 ↔「我的」（Persona…Twin 設定）。
  * 手指往左滑到右邊的分頁，往右滑到左邊的分頁。切換一律呼叫原本點分頁的動作，
  * 所以未儲存的提醒、重新讀取都和點分頁相同。
  * 在「推薦」滑動是整頁平移換分頁，不會略過或喜歡，那兩個動作只能用按鍵。
- * 「精選」（試做）：左右滑先翻卡片，翻到最後一位再滑一次才到「推薦」，在第一位往右滑回劇本庫「收藏」；
- * 從「推薦」滑回來時停在最後一位，從「收藏」進來時停在第一位。
+ * 「精選」（試做）：左右滑先翻卡片，翻到最後一位再滑一次才到「推薦」，在第一位往右滑回劇本庫「單人」；
+ * 從「推薦」滑回來時停在最後一位，從「單人」進來時停在第一位。
  * 聊天列表自己的分頁（全部、個人）和聊天室不加。
  * 不觸發的地方：螢幕左右邊緣（留給 Android 返回手勢）、拉桿、輸入框、可拖曳的項目、
  * 精選正在翻牌或起霧時的卡片（手指在擦霧）、橫向卡片列（今日精選、大封面、關係階段輪播等，捲到底也不換分頁）、立體人體。上下捲動優先。
@@ -24,8 +24,8 @@ window.MEEROR_SWIPE = function (C) {
     home: () => ({ tabs: ['home'], on: 'home', after: LIB('rec', '為你推薦') }),
     chat: () => ({ tabs: ['chat'], on: 'chat', before: MATCH('find', '探索'), after: ME }),
     persona: () => ({ tabs: ['overview', 'card', 'ideal', 'twin'], on: V.ptab === 'detail' ? 'overview' : V.ptab, to: A.ptab, bar: '.ptabs', before: CHAT }),
-    scripts: () => ({ tabs: ['rec', 'duo', 'solo', 'fav'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true, before: HOME, after: MATCH('top', '精選') }),
-    match: () => !V.mview ? { tabs: ['top', 'rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true, row: '.mtop', before: LIB('fav', '收藏'), after: CHAT } : null
+    scripts: () => V.stab === 'fav' ? { tabs: ['fav'], on: 'fav', bar: '.libtabs', before: LIB('rec', '為你推薦'), after: MATCH('top', '精選') } : ({ tabs: ['rec', 'duo', 'solo'], on: V.stab, to: A.stab, bar: '.libtabs', line: true, top: true, before: HOME, after: MATCH('top', '精選') }),
+    match: () => !V.mview ? { tabs: ['top', 'rec', 'likes', 'find'], on: V.mmain, to: A.mmain, bar: '.mtabs', line: true, row: '.mtop', before: LIB('solo', '單人'), after: CHAT } : null
   };
   const page = () => { const f = PAGES[V.route], p = f && f(); return p && p.tabs.includes(p.on) ? p : null; };
   const view = $('#view'), next = (p, d) => p.tabs[p.tabs.indexOf(p.on) - Math.sign(d)] || '';

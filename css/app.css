@@ -605,7 +605,6 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 .tale .btn.ghost,.tale .btn.glass{background:rgba(255,255,255,.1);color:#fff}
 .tale .btn.danger{background:none;border:1px solid rgba(255,140,140,.5);color:#ffb3b3}
 .tale .btn:disabled{background:rgba(255,255,255,.12);color:#8d8f96}
-.tale .btn.sm.mk{background:none;border:1px solid rgba(255,255,255,.3)}
 .tale .tabs{display:flex;gap:22px;padding:0;border-radius:0;background:none;border-bottom:1px solid var(--dline)}
 .tale .tabs button{flex:none;min-height:44px;padding:0 0 2px;border-radius:0;background:none;box-shadow:none;color:var(--dmute);font-weight:400;position:relative}
 .tale .tabs button.on{color:#fff;background:none;box-shadow:none}
@@ -775,8 +774,9 @@ ul.cgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-col
 @media (prefers-reduced-motion:reduce){.tw,.caret::after,#sheet .panel,#view.enter>*,.line,.bub{animation:none}.btn,.sitem,.choice,.chip{transition:none}}
 
 /* ---------- 創作與授權 ---------- */
-.mk{margin-left:auto;margin-right:4px;border-radius:999px;min-height:40px}
-.mk svg{width:17px;height:17px}
+/* 劇本庫標題右邊的四個圖示：搜尋、收藏、我的故事、創作 */
+.tacts{display:flex;flex:none;margin-right:-10px}.favs.on{color:#ff6b8a}.favs.on svg{fill:currentColor}.top h1{white-space:nowrap}
+@media (max-width:375px){.tacts .ibtn{width:40px}.top:has(.tacts){gap:6px}}
 .subtop{padding:10px 8px 0;display:flex;align-items:center;min-height:54px}
 .subtop>.small,.subtop>.badge{margin-right:12px}
 .origin{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;color:#c3cbe0}

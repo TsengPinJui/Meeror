@@ -185,7 +185,7 @@ const sLogo = dark => `<span class="slogo${dark ? ' dk' : ''}"><img src="${dark 
 const barLogo = dark => (BRAND_LAYOUT === 'stack' ? sLogo : hLogo)(dark);
 const brandBar = (right, bell = true) => `<div class="brand">${barLogo(isDark())}<span class="grow"></span>${bell ? bellBtn() : ''}${right || ''}</div>`;
 
-/* 「我的故事」的固定入口，只有書本圖示：劇本庫在篩選鍵右邊，「我的」在最上面一行（四個分頁都看得到）。返回時回到原本那一頁 */
+/* 「我的故事」的固定入口，只有書本圖示：劇本庫在標題右邊，「我的」在最上面一行（四個分頁都看得到）。返回時回到原本那一頁 */
 const storyBtn = cls => `<button class="${cls} mybook" data-a="myStories" title="我的故事" aria-label="我的故事">${ic('book')}</button>`;
 
 /* ---------- 版面 ---------- */
@@ -895,11 +895,11 @@ VIEWS.match = () => {
 };
 
 /* ---------- 劇本庫 ---------- */
-const STABS = [['rec', '為你推薦'], ['duo', '雙人共遊'], ['solo', '單人'], ['fav', '收藏']];
+const STABS = [['rec', '為你推薦'], ['duo', '雙人共遊'], ['solo', '單人']];   // 收藏（V.stab 是 fav）不在分頁列，由標題右邊的愛心打開
 const nextStab = () => STABS[(STABS.findIndex(x => x[0] === V.stab) + 1) % STABS.length];   // 分頁列最右邊的「>」，到最後一個再按回到第一個
 const STAGES = [['初次認識', '趣味情境、默契猜測，低社交壓力'], ['建立默契', '合作解謎、共同決策、分工挑戰'], ['深度理解', '價值觀情境、人生選擇、多結局'], ['共同創造', '共同創作、長期連載、專屬雙人世界']];
 const rateTag = s => s.rating && s.rating.count ? `<span class="rt">${ic('starf')}${s.rating.average.toFixed(1)}<small>（${s.rating.count} 則）</small></span>` : '';
-/* 三層篩選取交集：分頁（推薦、雙人、單人、收藏）、類型、我玩過。切換分頁會保留類型；開了「我玩過」就依最近遊玩排序 */
+/* 三層篩選取交集：分頁（推薦、雙人、單人）或收藏、類型、我玩過。切換分頁會保留類型；開了「我玩過」就依最近遊玩排序 */
 const inTab = s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'solo' ? s.mode === '單人' : V.stab === 'fav' ? s.fav : true;
 async function loadPlayed() { S.played = await API.rooms.played(); await Promise.all(S.played.map(p => ensureScript(p.script_id).catch(() => null))); }
 /* 劇本庫的分區都是一排可左右滑動的封面卡片，新增分區時共用這兩個 */
@@ -940,9 +940,9 @@ VIEWS.scripts = () => {
   let l = base.filter(s => inTab(s) && (!V.genre || s.genres.includes(V.genre)));
   if (V.stab === 'rec' && !V.played) l = l.slice().sort((a, b) => b.match - a.match);
   if (q) l = l.filter(s => (s.title + s.genres.join('') + s.desc).includes(q));
-  return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_dark}" alt=""><h1>劇本庫</h1><button class="btn sm glass mk" data-a="go" data-v="studio">${ic('edit')}創作</button><button class="ibtn" data-a="searchToggle" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button></div>
+  return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_dark}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn mk" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('plus')}</button></div></div>
     ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
-    <div class="libtabs"><div class="tabs"><div class="tl" data-keep="stabs" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><div class="tend"><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button>${storyBtn('tmore')}<button class="tmore" data-a="stabNext" title="下一個分類" aria-label="下一個分類：${nextStab()[1]}">${ic('chev')}</button></div></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
+    <div class="libtabs"><div class="tabs"><div class="tl" data-keep="stabs" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><div class="tend"><button class="tmore ${V.genre || V.played ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${V.genre || V.played ? '，已套用' + [V.genre && esc(V.genre), V.played && '我玩過'].filter(Boolean).join('、') : ''}">${ic('funnel')}</button><button class="tmore" data-a="stabNext" title="下一個分類" aria-label="下一個分類：${nextStab()[1]}">${ic('chev')}</button></div></div>${V.genre || V.played ? `<div class="tfilter">${V.genre ? `<button data-a="genre" data-v="${esc(V.genre)}" aria-label="取消類型：${esc(V.genre)}">${esc(V.genre)}${ic('close')}</button>` : ''}${V.played ? `<button data-a="playedToggle" aria-label="取消只看我玩過">我玩過${ic('close')}</button>` : ''}</div>` : ''}</div>
     ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played ? '-played' : ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="small" style="color:#cdd6ee">${V.played ? (done[s.id] ? '玩完過・' : '還沒玩完・') : ''}${s.parent ? '衍生劇本・' : ''}${esc(s.genres.join('・'))}・${esc(s.mode)}</span>${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
       <div class="row"><button class="btn white sm" data-a="openScript" data-v="${s.id}">${ic('play')}開始體驗</button></div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}</div>`
@@ -1399,6 +1399,7 @@ A.tip = id => { V.sheet = { k: 'tip', id }; renderSheet(); };
 A.playedToggle = async () => { if (V.played) { V.played = false; return render(); } try { await loadPlayed(); V.played = true; render(); } catch (e) { failToast(e); } };
 A.stab = v => { V.stab = v; saveUi(); render(); };
 A.stabNext = () => A.stab(nextStab()[0]);
+A.favs = () => { if (V.stab === 'fav') return A.stab(V.stabWas || 'rec'); V.stabWas = V.stab; A.stab('fav'); };   // 再按一次回到原本的分頁
 A.ctab = v => { V.ctab = v; saveUi(); render(); };
 A.searchToggle = () => { V.searching = !V.searching; if (!V.searching) V.q = ''; render(); const i = $('#s-q'); if (i) i.focus(); };
 A.feed = v => { const [a, s] = v.split('|'); if (a === 'invite') { const c = S.chats.find(c => c.type === 'human' && c.name === '思妤'); if (c) return openChat(c.id); A.openScript(s); } else if (a === 'twinlog') A.twinLog(); else go('scripts'); };
