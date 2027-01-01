@@ -83,3 +83,7 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 .tale .wask.enode{border-width:1px 0 0;border-radius:0;padding:0;background:none}.sum .skbox{padding:0;border:0;background:none}
 .onerow+.swrow{margin-top:12px}
 .sum .rcard+.sumfold{margin-top:0;border-top:0}
+/* 劇本匹配：選到的劇本的小封面 */
+.pmcov{display:flex;align-items:center;gap:12px;height:72px;margin-top:14px;overflow:hidden}.pmcov .th{flex:none;width:115px;height:72px;border-radius:4px;overflow:hidden}.pmcov .th img{display:block;width:100%;height:100%;object-fit:cover}.pmcov .grow{min-width:0}.pmcov b,.pmcov .small{display:block}.pmcov b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
+.pmcov.in{animation:pmcov .24s ease-out}.pmcov.swap>*{animation:pmcovs .2s ease-out}
+@keyframes pmcov{from{height:0;margin-top:0;opacity:0}}@keyframes pmcovs{from{opacity:0}}
