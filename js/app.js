@@ -1316,7 +1316,7 @@ A.shortcut = k => (OPEN[k] || (() => go(k)))();
 let scNext = false;
 A.scEnter = async k => {
   V.scTop = $('#sheet .panel').scrollTop; V.scKey = k;
-  if (k === 'notes') { A.notes(); V.sheet.sc = true; return; }
+  if (k === 'notes' || k === 'cast') { OPEN[k](); V.sheet.sc = true; return; }
   V.sheet = null; renderSheet(); scNext = true; try { await A.shortcut(k); } finally { scNext = false; }
 };
 A.scBack = () => { if (holdIdeal(A.scBack)) return; V.fromSc = ''; go('home'); scReopen(); };
