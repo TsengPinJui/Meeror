@@ -18,8 +18,8 @@
  *                          { type:'takeover', status:'approved', by, room, handover }
  *                          { type:'seat-filled', name, room }
  *                          { type:'clock', clock:{ node, ends_at, total, used }, by }   （開始、延長、停止計時；停止時 clock 為 null）
- *                          { type:'timeout', nodeId, me, twin, others, decided, rule, state }   （只推給逾時的玩家）
- *                          { type:'decided', nodeId, decided, rule, state }    （觀戰者收到玩家決定）
+ *                          { type:'timeout', nodeId, me, twin, auto, others, decided, rule }   （只推給逾時的玩家；auto 表示作者設定由同伴選擇）
+ *                          { type:'decided', nodeId, decided, rule }    （觀戰者收到玩家決定；選得不同時 decided 為 null）
  * ===================================================================== */
 (function () {
   const C = window.MEEROR_CONFIG || {};
@@ -118,11 +118,6 @@
       viewed: id => req('POST', '/me/script-views', { script_id: id }),             // 打開劇本介紹時記一筆，只用於本人的推算，不給別人看
       fav: (id, on) => req(on ? 'PUT' : 'DELETE', '/scripts/' + encodeURIComponent(id) + '/favorite')
     },
-    scenes: {
-      list: () => req('GET', '/scenes'),                                           // 共用場景圖，創作時用來挑封面
-      resolve: need => req('POST', '/scenes/resolve', need),                      // 回傳 { asset, fallback }
-      url: asset => asset && asset.asset_uri ? (/^https?:/.test(asset.asset_uri) ? asset.asset_uri : C.ASSET_BASE_URL + asset.asset_uri) : ''
-    },
     rooms: {
       /* 大廳：每筆是房間摘要 { id, script, visibility, status: waiting｜playing, round, total, players, max, spectators, seats, is_owner, can } */
       list: (scope, q) => req('GET', '/rooms?scope=' + scope + '&q=' + encodeURIComponent(q || '')),         // scope：public｜mine
@@ -139,7 +134,9 @@
       solo: (scriptId, resume) => req('POST', '/rooms/solo', { scriptId, resume: resume || '' }),                  // 單人、作者試玩與接續私人進度（resume 是故事編號），有進度時帶 progress。沒有 resume 就是全新的故事
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
-      choose: (roomId, nodeId, idx) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, idx }),
+      choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。decided 為 null 表示兩人選得不同，由 AI 折衷
+      advance: roomId => req('POST', '/rooms/' + roomId + '/advance'),                                        // 由 AI 寫下一輪，回傳 { id, round, scene, lines, choices, end, state }。失敗時選擇會保留，可以再呼叫一次
+      ai: () => req('GET', '/status').then(r => r.ai),                                                        // { ready, reason }
       extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
       setTwin: (roomId, on) => req('PUT', '/rooms/' + roomId + '/twin', { on }),                              // 這個房間逾時是否由自己的 Twin 代選
       startVote: (roomId, d) => req('POST', '/rooms/' + roomId + '/votes', d),                                 // 只有玩家：{ question, options, seconds, applies: choice｜none }
@@ -224,23 +221,34 @@
   /* 清空內容或註銷時，劇本創作與保存的故事也要一起清掉 */
   const onWipe = clear => [['persona', 'deleteAll'], ['auth', 'deleteAccount']].forEach(([k, f]) => { const wipe = window.Api[k][f]; window.Api[k][f] = async () => { await wipe(); await clear(); return { ok: true }; }; });
   const E = window.MeerorEngine, H = E.stories; let studioStore = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
+  /* 劇本背景庫（js/engine/scenes.js）。Api.scenes 給畫面用，Api.sceneAdmin 給素材後台用，介面都由 ROUTES 產生。
+   * asset_uri 有三種：完整網址（CDN、blob）、/scene-files/…（伺服器上的圖檔）、assets/…（跟著 App 的圖） */
+  const sceneUrl = x => { const u = (x && typeof x === 'object' ? x.asset_uri : x) || ''; return !u || /^(https?|blob|data):/.test(u) ? u : u.startsWith('/scene-files/') ? remote + u : C.ASSET_BASE_URL + u; };
+  const PUBLIC = ['list', 'vocab', 'resolve'], share = (api, more) => { window.Api.scenes = { ...Object.fromEntries(PUBLIC.map(k => [k, api[k]])), url: sceneUrl, ...more }; window.Api.sceneAdmin = { ...Object.fromEntries(Object.keys(api).filter(k => !PUBLIC.includes(k)).map(k => [k, api[k]])), vocab: api.vocab, url: sceneUrl }; };
+  /* 沒有伺服器時，後台上傳的圖檔存在這台裝置的 IndexedDB */
+  const sceneDb = (mode, fn) => new Promise((ok, no) => { const r = indexedDB.open('meeror.scenes', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('f', mode), q = fn(t.objectStore('f')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); no(t.error); }; }; });
+  const blobs = {}, localFiles = { put: (k, b, type) => sceneDb('readwrite', s => s.put(new Blob([b], { type }), k)), remove: async k => { await sceneDb('readwrite', s => s.delete(k)); if (blobs[k]) URL.revokeObjectURL(blobs[k]); delete blobs[k]; }, async url(k) { if (!blobs[k]) { const b = await sceneDb('readonly', s => s.get(k)).catch(e => { console.warn(e.message); return null; }); if (b) blobs[k] = blobs[k] || URL.createObjectURL(b); } return blobs[k] || ''; } };
   if (!remote) {
-    const store = studioStore = E.storeBrowser(localStorage), svc = E.service.create({ store, model: E.llm.artifact(window), options: { online: false, mode: 'local' } });
+    const store = studioStore = E.storeBrowser(localStorage), lib = E.scenes.create({ store, files: localFiles, trial: true, admin: { is: async () => true, local: true } }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system } });
+    /* 封面只能選跟著 App 的圖：上傳的圖只在這台裝置 */
+    const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note });
     window.Api.studio = svc.forUser('me'); onWipe(() => store.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
     const session = async () => { const r = await fetch(remote + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: C.STUDIO_ACCESS_CODE || '' }) }), d = await r.json(); if (!r.ok) throw Object.assign(new Error(d.error), { user: true }); own = d.token; try { localStorage.setItem('meeror.studio.token', own); } catch (e) {} };
     const call = async (method, path, body, again) => {
       if (C.STUDIO_API_URL && !own) await session(); let r;
-      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined ? undefined : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
+      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
       if (r.status === 401 && C.STUDIO_API_URL && !again) { own = null; return call(method, path, body, true); }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status }); return d;
     };
+    const send = (m, p, a) => { const path = p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), d = a[0]; return m === 'GET' && d ? call(m, path + '?' + new URLSearchParams(Object.entries(d).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]))) : call(m, path, m === 'GET' || m === 'DELETE' ? undefined : d || {}); };
+    share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, (...a) => send(m, p, a)])), upload: (bytes, kind) => call('POST', '/admin/scenes/files?kind=' + (kind || 'image'), new Blob([bytes])) });
     window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   }
 
   /* 我的故事、聊天室的暫存故事與分享（js/engine/stories.js）。正式後端時呼叫伺服器；
-   * 操作版在瀏覽器執行：固定分支的故事從模擬後端讀，AI 即時推進的故事從 studio 讀，保存的副本留在這台裝置 */
+   * 操作版在瀏覽器執行：房間裡的故事從模擬後端讀，從創作區開始的 AI 故事從 studio 讀，保存的副本留在這台裝置 */
   if (!window.Api.isMock) window.Api.stories = Object.fromEntries(H.ROUTES.map(([m, p, name]) => [name, (...a) => req(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   else {
     const store = studioStore || E.storeBrowser(localStorage), shelf = window.Api.shelf, studio = window.Api.studio;

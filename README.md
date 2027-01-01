@@ -53,9 +53,10 @@ server/               可以獨立執行的伺服器（Node 內建 SQLite、模�
 test/                 引擎與伺服器的測試
 js/play.js            劇本房間與劇本匹配的畫面，由 app.js 啟動
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
-  data.js             假人物、假劇本、劇情節點、場景素材清單、聊天紀錄
+  data.js             假人物、假劇本、場景素材清單、聊天紀錄
+  tales.js            內建示範劇本的設定（世界、角色、目標、結局條件），劇情由 js/engine/story.js 逐輪寫出
   scenes.js           場景代號對應到 assets/scenes 的圖片
-  play.js             劇本房間與劇本匹配的模擬後端，暫定規則集中在最上方的 RULES
+  play.js             劇本房間與劇本匹配的模擬後端，暫定規則集中在最上方的 RULES。其他玩家是模擬的，劇情由接上的 AI 寫
   service.js          MockApi：用 localStorage 假裝資料庫、用計時器假裝即時推播
 ```
 
@@ -63,7 +64,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 1. `js/config.js`：`USE_MOCK: false`，填入 `API_BASE_URL`、`WS_URL`、`ASSET_BASE_URL`。
 2. 刪除 `js/mock/` 資料夾。
-3. 刪除 `index.html` 裡標註「模擬資料」的三行 `<script>`。
+3. 刪除 `index.html` 裡標註「模擬資料」的六行 `<script>`。
 4. 刪除 `js/app.js` 裡的 `mockLine()` 提示列（找 `mockLine` 即可，USE_MOCK 為 false 時本來就不會顯示）。
 
 畫面程式不需要改，只要後端回傳格式與 `js/mock/service.js` 相同。
@@ -106,16 +107,19 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
 | rooms.played | GET /me/played | 開始玩過的劇本，包含還沒玩完的 `[{ script_id, done, at }]`，最近的在前。劇本庫的「玩過沒」篩選使用 |
 | scripts.markPlayed | POST /me/played | AI 劇本開始遊玩時記一筆，內容 `{ script_id }` |
-| rooms.saveProgress | PUT /rooms/:id/progress | `{ node, picks, log }`。私人房間做過選擇後，每一輪自動保存；完成後清除。`rooms.solo` 帶 `resume: true` 或 `rooms.enter` 進入有進度的房間時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, round }]` |
+| rooms.saveProgress | PUT /rooms/:id/progress | `{ picks, log }`，AI 接著寫需要的紀錄由伺服器自己保存。私人房間做過選擇後，每次選完與每一輪自動保存；完成後清除。`rooms.solo` 帶 `resume: true` 或 `rooms.enter` 進入有進度的房間時回傳 `progress`；`home.continueStories` 回傳 `[{ script, with, round }]` |
 | rooms.finish | POST /rooms/:id/finish | `{ ended_by: player｜ending, end, picks }`，記錄完成體驗並取得評價資格 |
 | reviews.list / submit / remove | GET /scripts/:id/reviews、PUT / DELETE /scripts/:id/reviews/mine | 回傳 `{ summary, mine, items, can_review }`；**資格必須由後端以完成紀錄檢查**。每人每部作品一則有效評價，更新時保留 `history` |
 | reviews.helpful / report / insight | /reviews/:id/helpful、/reviews/:id/reports、GET /scripts/:id/reviews/insight | insight 只有作者能讀，每一點附上原評論與樣本數，不足時回傳 `enough: false` |
 | scripts.viewed | POST /me/script-views | 打開劇本介紹時記一筆，內容 `{ script_id }`，只用於本人的推算 |
-| scripts.story / fav | /scripts、/scripts/:id/story、/scripts/:id/favorite | story 為節點圖，每個節點帶結構化場景需求 `scene` |
+| scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件 |
 | scenes.resolve | POST /scenes/resolve | 依規格書 16.2 回傳 `{ asset, fallback: none｜genre｜neutral, source: library }` |
 | rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入，雙方都確認才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
-| rooms.enter / solo / sync / choose / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步、分支決策。私人房間必須拒絕觀戰 |
+| rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。私人房間必須拒絕觀戰 |
+| rooms.choose | POST /rooms/:id/choice | `{ nodeId, index }` 選 AI 的選項，或 `{ nodeId, text }` 自訂行動（200 字內）。回傳 `{ others, decided, rule }`，兩人選得不同時 `decided` 為 null，由 AI 在下一輪折衷 |
+| rooms.advance | POST /rooms/:id/advance | 由 AI 寫下一輪，回傳 `{ id, round, scene, lines, choices, end, state }`。同時呼叫只能寫一次；失敗時選擇要保留，可以再呼叫 |
+| rooms.ai | GET /status | AI 是否可用。不可用時畫面說明原因，不開始故事 |
 | rooms.extendTime / setTwin | POST /rooms/:id/clock/extend、PUT /rooms/:id/twin | 每輪思考時間由作品的 `think_seconds` 決定（預設 60）。每次延長 60 秒，期限由伺服器計算並推播 `clock`；Twin 只有在玩家同意後才能逾時代選，只在該房間有效 |
 | rooms.requestEnd / cancelEnd | POST、DELETE /rooms/:id/end-requests | 雙人提前結束要雙方同意，回傳 `{ agreed, by }`。`rooms.finish` 必須檢查 |
 | rooms.startVote / endVote / vote / comment | /rooms/:id/votes、/rooms/:id/comments | 只有玩家能發起與提前結束投票，只有觀戰者能投票；留言分 `public` 與 `spectator` 頻道 |
@@ -184,13 +188,13 @@ ALLOW_ORIGIN=https://你的網站 npm start
 劇本匹配與劇本房間的規則以產品規格書第 11、12 章為準，原型已依已確認規則實作。以下是規格還沒定案、原型先採用的做法（暫定）：
 
 - 多人劇本：玩家上限改為 2 人後，《霧之記憶》與舊的多人作品改成雙人，原設定留在 `legacy`，可以還原。
-- 分支決策：意見一致就採用，不一致時兩人輪流決定。房主沒有額外的決策權，投票只供參考。
+- 每輪決策：三個 AI 選項加一個自訂行動。意見一致就採用，不一致時由 AI 整理成折衷的結果。作者可以改成只由其中一位玩家選擇。房主沒有額外的決策權，投票只供參考。
 - 留言：公開頻道玩家與觀戰者都能發言，觀戰頻道只有觀戰者能發言；玩家遮蔽時兩個頻道的觀戰留言都隱藏。
 - 投票：2 到 4 個選項，時間為 30 秒、1、2 或 5 分鐘，同時只能有一個投票，結束前可以改票。
 - 接替：只要求體驗授權與房主同意，不需要額外填寫角色資料。
 - 房主離開：等待中會關閉房間；公開房間開始後，玩家離開就不能再回來。玩家斷線與主動離開還沒有區分。
 - 思考時間：作者可選 30、60、90、120、180、300 秒。延長以每輪每位玩家各一次計算。沒有同意 Twin 代選時，逾時的那一輪由同伴決定。同伴離開時暫停計時，單人劇本沒有倒數。
-- 每輪三個 AI 選項加自訂行動已用在 AI 劇本；既有的分支劇本是預先寫好的，走到劇情結局就會結束，同樣用「第 N 輪」顯示，不顯示總數。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
+- 所有劇本都是同一種玩法（使用者 2027-01-01 確認）：內建示範劇本也由 AI 逐輪寫出，不再有預先寫好的分支，用「第 N 輪」顯示，不顯示總數。以前固定分支的進度與作品會自動轉換：已經發生的劇情和選擇保留，接下來由 AI 寫。沒有接上 AI 時不能開始，畫面會說明原因，不用寫好的內容代替。創作區生成的雙人 AI 劇本還不能用房間大廳與找玩伴。點數、連續兩輪掛機與系統找人接替都已寫進規格書 V1.9，但還沒有製作。
 - 邀請與房間沒有期限。大廳只能搜尋劇本名稱與完整房號，沒有其他篩選。
 - 劇本匹配：體驗資格是前提，再優先排評分 3 星以上且完成率 50% 以上的玩家，其中契合度高的在前（已確認）；沒有紀錄的新玩家視為達標（暫定）。未達標只排在後面，不會被排除。完成率與評分不計入契合度；因同伴離開而結束的場次不影響留下的人。契合度四個方向同等重要，沒有資料的方向不列入。關閉「顯示匹配契合者」後不列出候選名單，自己也不會被列出，仍可使用即時配對。
 - 續玩：單人與雙人的私人房間會保留進度，每次遊玩各自一份；重玩同一部劇本是全新的故事，不會覆蓋原本的進度。公開房間有其他玩家，不能中途續玩。
@@ -202,7 +206,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 故事分享：故事卡片（封面、名稱、摘要、結局）與劇本體驗邀請是兩種訊息。閱讀連結預設關閉，只能讀，可以停止。可以附上自己的選擇，絕不附同伴的名字與選擇；和結果不同的選擇不顯示，避免反推。AI 雙人故事的內文會寫到同伴的行動，所以閱讀分享只放開場（暫定）。劇本授權不允許分享內容時不能開閱讀分享，故事卡片仍可傳（暫定）。公開與限制分享的完整權限待確認。
 - 首頁自訂入口：設定清單點左側的圖示或名稱直接進入功能，右側維持排序與增減。返回時回到清單原本的位置：頁面有返回鍵就用它，沒有的在最上方顯示「返回自訂入口」（`js/app.js` 的 `scEnter`、`scBack`）。
 - 品牌標示：會被傳出去的內容結尾放橫式 logo（圖上的英文字）與「鏡伴」（`brandMark`），包含故事卡片、劇本邀請、故事閱讀連結、劇本的閱讀與體驗連結；下載的故事檔以文字「由鏡伴 Meeror 保存」結尾。首頁與「我的」頂端有橫幅；聊天頁標題是圖示加「鏡伴」，劇本庫標題左邊放白色圖示；配對頁只放圖示，在四個分頁左邊。
-- 雙人選擇不同：AI 劇本的提示詞要求整理成折衷的結果，尚未用真實模型驗證。預先寫好的示範劇本沿用固定分支，仍是輪流決定，也沒有自訂行動。
+- 雙人選擇不同：提示詞要求 AI 整理成折衷的結果，尚未用真實模型驗證。
 - 下載：在 Artifact 裡要宣告 `downloads` 才能存檔，沒有時改為顯示全文供複製。原型的閱讀連結只能在同一台裝置打開。
 - 場景檢索：類型 +5、時間 +2、氛圍 +2、天氣 +1、題材每項 +1，6 分以上採用；否則用同題材預設背景，再不行用中性背景；圖片載入失敗也改用中性背景，劇情不中斷。
 - 每日更新：一律在 00:00 換日，時區暫定台灣時間，只由 `js/engine/day.js` 決定。換日時更新精選對象、推薦（依當時相容度重新發一組 10 位，昨天的選擇保留但不能再反悔）、探索與劇本推薦的排序、首頁各區塊、問候語、聊天列表的日期，Persona 每日整理也以此為準。App 開著跨過 00:00 會自動更新；正在看的完整卡片、聊天室、劇本和開著的面板不動，資料在背後換好。即時的不等換日：聊天、通知、喜歡與送花、個人資料與理想型的修改。以經過時間計算的不受影響：聊天室 72 小時、聊天紀錄 90 天、略過後 7 天。Twin 的每日次數與時間上限目前只有設定，之後實作時也用同一個換日。
@@ -245,7 +249,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 - 保存期限：只有聊天訊息保留 90 天。Persona、AI 記憶、Twin 活動、劇本紀錄不套用。Twin 活動只記訊息編號，不另存回覆內容。Twin 活動本身要保留多久待確認。
 - 個人聊天室與 Twin 代聊：每間個人聊天室都有 `mode`，群組沒有。watch、assist 算開，takeover、paused 算關；總設定（全開、全關、自訂）的開關在聊天頁最上列，鈴鐺左邊，由各聊天室推算，一致時記在 `twin.autoChat`，新配對照它決定預設模式。`chat.twinAll(on)`（PUT /chats/twin-mode）一次套用到所有個人聊天室。名稱依雙方即時狀態顯示，`/chats` 需回傳 `mode` 與 `partnerTwin`（對方最後一則是否由 Twin 發出）。`twin.told` 表示已看過第一次代聊的說明。舊資料的 Twin 對話會併入同一個人的聊天室，原本只有真人的聊天室維持本人回覆。
 - 自己的 Twin：聊天頁最上方的獨立卡片，可以改名（`twin.name`，最多 12 字，只有本人看得到），不列入其他對話的分類，不能取消置頂。
-- 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；舊的分支劇本仍然可以修改標題、簡介與每一輪文字。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
+- 劇本創作：新作品使用分步設定或 AI 訪談，生成後內容不能直接修改；早期的作品仍然可以修改標題、簡介、世界背景、故事起點、核心目標與每輪由誰選擇。衍生作品的授權只能與上游相同或更嚴格。核心世界觀以原作簡介呈現，是否違反由人工審核判斷。分享連結不會過期，可由建立者撤銷，原型連結只能在同一台裝置開啟。
 - 劇本評價：整體與四個面向都用五星（已確認）；只有整體必填。作者不能評自己的作品（已確認）。評論滿 5 則才整理重點，原型用關鍵字分類。重複內容或短時間大量評價只加上標記，等待人工複核。熱度公式與創作者點數規則未定，沒有實作。
 - 劇本推薦：原本的契合度，加上評價品質（則數少時往 4 星靠攏）與個人偏好（自己的評價、遊玩、收藏），權重為暫定；關閉「依劇本行為個人化推薦」時不使用個人偏好。
 - 聊天：支援文字、劇本、故事、貼圖與圖片；已讀狀態待後端定案。「故事」目前是自己玩過的劇本結局，可選擇是否附上自己的選擇，不帶出同伴。貼圖為影 Mist（檔名 `yao`）、映 Rose（檔名 `liri`）各 16 張（`assets/stickers`，344×248 去背 WebP）。個人聊天室只有真人接管時能傳貼圖、圖片與故事；和自己的 Twin 只能傳文字與圖片。原型的圖片存在瀏覽器 IndexedDB。

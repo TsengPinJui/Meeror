@@ -8,8 +8,12 @@ window.MEEROR_FEEL = (function () {
   const M = window.MEEROR_MOTION, H = window.MEEROR_HAPTICS, app = () => document.getElementById('app'), rnd = (a, b) => a + Math.random() * (b - a);
 
   /* ---------- 微粒：依天氣、地點、氣氛的順序決定 ---------- */
-  const WEATHER = { '下雪': 'snow', '下雨': 'rain', '起霧': 'mist' }, PLACE = { '太空': 'star', '雪原': 'snow', '森林': 'firefly', '海邊': 'petal', '神殿': 'ember', '室內': 'dust' }, MOOD = { '浪漫': 'petal', '緊張': 'dust', '神秘': 'mist', '溫馨': 'firefly', '危險': 'ember' };
-  const kindOf = s => s ? WEATHER[s.weather] || PLACE[s.category] || MOOD[s.mood] || 'dust' : '';
+  const WEATHER = { snow: 'snow', rain: 'rain', storm: 'rain', foggy: 'mist' }, MOOD = { romantic: 'petal', tense: 'dust', mysterious: 'mist', warm: 'firefly', dangerous: 'ember', eerie: 'mist' };
+  const PLACE = { starry_sky: 'star', space_station: 'star', floating_island: 'star', snow_mountain: 'snow', forest: 'firefly', magic_forest: 'firefly', garden: 'petal', park: 'petal', beach: 'petal', temple: 'ember', altar: 'ember', volcano: 'ember', magic_circle: 'ember' };
+  /* s 是場景需求（格式見 js/engine/scenes.js）。AI 說這一幕不要微粒時就不播 */
+  const moods = s => [].concat((s && s.mood) || []), kindOf = s => !s ? '' : s.visual_effects && s.visual_effects.particles === false ? '' : WEATHER[s.weather] || PLACE[s.subcategory] || MOOD[moods(s)[0]] || 'dust';
+  /* 氣氛改變的光影與震動只有五種，其他氛圍對應到最接近的一種，平靜的不播 */
+  const FEELING = { romantic: '浪漫', joyful: '溫馨', warm: '溫馨', tense: '緊張', epic: '緊張', mysterious: '神秘', eerie: '神秘', dangerous: '危險' };
   /* n 數量、r 大小、vx vy 每秒移動的像素、c 顏色、a 最亮的程度、tw 閃爍 */
   const K = {
     star: { n: 34, r: [.6, 2], vx: [-5, -1], vy: [-1, 1], c: '226,234,255', a: .95, tw: 1 }, dust: { n: 24, r: [.7, 1.8], vx: [-5, 5], vy: [-8, -2], c: '255,236,204', a: .6, tw: 1 },
@@ -60,7 +64,7 @@ window.MEEROR_FEEL = (function () {
     '溫馨': () => glow('warm', [{ opacity: 0 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 1800, easing: 'ease-in-out' })
   };
   let mood = '';
-  function turn(s, stage, opening) { const m = (s || {}).mood || ''; if (m && m !== mood) { mood = m; if (ENTER[m]) ENTER[m](stage); if (!opening) H.play(m); } else if (!opening) H.play('turn'); }
+  function turn(s, stage, opening) { const m = FEELING[moods(s)[0]] || ''; if (m && m !== mood) { mood = m; if (ENTER[m]) ENTER[m](stage); if (!opening) H.play(m); } else if (!opening) H.play('turn'); }
 
   /* ---------- 選擇：從手指按下的地方化開 ---------- */
   let px = null; addEventListener('pointerdown', e => { px = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
@@ -72,7 +76,7 @@ window.MEEROR_FEEL = (function () {
 
   /* ---------- 揭曉：選得一樣時兩個名字靠在一起，光掃過選項；不同時各往一邊 ---------- */
   function reveal(root, who, live) {
-    const same = who.length > 1 && who.every(w => w.idx === who[0].idx), duo = who.length > 1; if (!duo) return;
+    const same = who.length > 1 && who.every(w => w.idx >= 0 && w.idx === who[0].idx), duo = who.length > 1; if (!duo) return;
     const box = root.querySelector('.choices'); if (box) box.classList.add(same ? 'same' : 'split');
     setTimeout(() => { if (!live()) return; H.play(same ? 'together' : 'apart'); const w = root.querySelector('.choice.won'); if (!w || M.calm()) return; if (same) { sweep(w); burst(w.querySelector('.ctags') || w, 'var(--ac)', 12); } }, M.calm() ? 0 : 720);
   }

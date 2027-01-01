@@ -220,6 +220,8 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
       },
       /* 同一個故事的每位玩家讀到同一份狀態，所以看到同一張圖 */
       async view(story_id) { try { await init(); const s = await store.get('scene_sessions', story_id); return s ? await background(s, s.asset_id ? await one(s.asset_id) : null) : null; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
+      /* 故事不在這個資料庫時（操作版的內建劇本），只記下用了哪張圖。r 是 resolve 的結果 */
+      async note({ story_id, script_id, round, result: r }) { if (r && r.changed) await store.batch([put('scene_usage_logs', { id: rid('su'), asset_id: r.scene_asset_id, story_id, script_id, round, reason: r.reason, level: r.background.level, match_score: r.match_score, category: r.session.need.category, subcategory: r.session.need.subcategory, created_at: now() })]); },
       /* 故事刪除時：場景狀態一起刪，使用紀錄只留統計，不再連到那個故事 */
       async wipe(story_id) { return [del('scene_sessions', story_id)].concat((await store.find('scene_usage_logs', { story_id })).map(l => put('scene_usage_logs', { ...l, story_id: '' }))); },
       /* 圖檔能不能對外提供：授權被判定不可使用後就不再送出 */
