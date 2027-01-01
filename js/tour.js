@@ -55,11 +55,11 @@ window.MEEROR_TOUR = function (C) {
   }
   function open(steps, next) { STEPS = steps; from = V.route; then = next || null;
     clearTimeout(wait); V.sheet = null; back = document.activeElement; box = document.createElement('div'); box.className = 'tour'; box.innerHTML = '<div class="tspot" aria-hidden="true"></div><section class="tcard" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1"></section>';
-    $('#app').append(box); ['#view', '#nav', '#sheet'].forEach(q => { $(q).inert = true; }); i = 0; show(0);
+    $('#app').append(box); ['#cast', '#view', '#nav', '#sheet'].forEach(q => { $(q).inert = true; }); i = 0; show(0);
     box.addEventListener('click', e => { const b = e.target.closest('button'); if (busy) return; if (!b) { const x = opt().tap && target(), r = x && x.getBoundingClientRect(); if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) A.ptab(opt().tap); return; } const v = b.dataset.t; if (v === 'tap') A.ptab(opt().tap); else if (v === 'skip') end('skipped'); else if (v === 'next' && i === STEPS.length - 1) end('done'); else show(i + (v === 'next' ? 1 : -1)); });
     M.an(box, [{ opacity: 0 }, { opacity: 1 }], { duration: M.T.state, easing: 'linear' });
   }
-  function close() { if (!box) return; const b = box; box = null; busy = false; ['#view', '#nav', '#sheet'].forEach(q => { $(q).inert = false; }); const a = M.an(b, [{ opacity: 1 }, { opacity: 0 }], { duration: M.T.exit, easing: 'linear', fill: 'forwards' }); M.over(a).then(() => b.remove()); if (back && back.isConnected) back.focus({ preventScroll: true }); }
+  function close() { if (!box) return; const b = box; box = null; busy = false; ['#cast', '#view', '#nav', '#sheet'].forEach(q => { $(q).inert = false; }); const a = M.an(b, [{ opacity: 1 }, { opacity: 0 }], { duration: M.T.exit, easing: 'linear', fill: 'forwards' }); M.over(a).then(() => b.remove()); if (back && back.isConnected) back.focus({ preventScroll: true }); }
   /* 主段看完或略過後執行 then；沒有 then 就回到開始前的頁面。Twin 段留在聊天室 */
   function end(v) {
     const k = kind(), f = then; then = null; close(); mark(k, v); if (k === 'twin') return; V.ptab = 'overview';

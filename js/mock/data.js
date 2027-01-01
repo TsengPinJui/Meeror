@@ -384,11 +384,11 @@ window.MOCK_DATA = {
     { id: 'p6', name: '若寧', hue: 300, online: false, games: [18, 21], stars: [4.7, 14], bio: '喜歡一起做選擇，再聊為什麼。', genres: ['青春', '療癒', '科幻'], favs: ['s1', 's4', 's5'], style: ['雙人共遊'], persona: { communication: ['委婉體貼', 'public'], maturity: ['成熟穩重', 'public'] } },
     { id: 'p7', name: '柏宇', hue: 60, online: true, games: [5, 11], stars: [3.4, 7], bio: '', genres: ['冒險'], favs: ['s3'], style: ['競爭對抗'], persona: {}, listed: false }
   ],
-  /* 公開房間（示範）：seats 是玩家 A（房主）與玩家 B */
+  /* 公開房間（示範）：seats 是玩家 A（房主）與玩家 B；cast 表示正在發送招募廣播 */
   openRooms: [
     { id: 'MIST01', script: 's2', seats: ['p1', 'p2'], round: 1, spectators: 128 },
-    { id: 'STAR22', script: 's1', seats: ['p4', null] },
-    { id: 'CAFE05', script: 's5', seats: ['p3', null] },
+    { id: 'STAR22', script: 's1', seats: ['p4', null], cast: true },
+    { id: 'CAFE05', script: 's5', seats: ['p3', null], cast: true },
     { id: 'MAIL10', script: 's4', seats: ['p6', 'p5'], round: 1, spectators: 23 }
   ],
 
