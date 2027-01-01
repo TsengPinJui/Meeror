@@ -31,6 +31,8 @@ css/script.css        劇本區的統一樣式：明體標題、紙白與灰、�
 js/reading.js         閱讀：字級、行距、讀的時候收起工具。樣式在 css/reading.css，偏好只存在這台裝置
 js/music.js           劇本背景音樂：依劇本類型選曲、循環、淡入淡出與開關
 js/tour.js            新手引導：在實際畫面上介紹各項功能，接在導覽頁後面
+js/ledger.js          遊玩中的「手冊」：狀態、資訊、筆記、紀錄，房間和 AI 故事共用；樣式在 css/ledger.css
+js/tracks-form.js     創作最後一步「狀態與資訊」
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/profile.js          卡片編輯與查看別人的公開簡介
 js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯共用；樣式在 css/card.css
@@ -47,6 +49,8 @@ js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器
   params.js           AI 敘事設定換算成每輪的具體參數
   interview.js        AI 訪談：出題、整理、核對原話
   story.js            每輪的提示詞、檢查與狀態更新
+  tracks.js           狀態追蹤、數值與故事資訊：作者設定、AI 更新的檢查、依座位過濾
+  notes.js            玩家筆記本：權限、自動保存、衝突與舊版本。不接模型，會用到 AI 的模組也碰不到它的資料表
   llm.js              模型接口
   service.js          權限與流程，ROUTES 是 API 的唯一定義
   store-browser.js    沒有伺服器時存在 localStorage
@@ -105,6 +109,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.recordPlay | POST /me/stories | AI 故事結束時記錄一次完成，取得評價資格 |
 | scenes.list | GET /scenes | 可用的共用背景，創作時挑封面 |
 | scenes.vocab | GET /scenes/vocab | 後台目前的分類與標籤 |
+| notes.of(故事編號) | GET、POST /stories/:id/notes；GET、PATCH、DELETE /notes/:id；PUT …/sharing；GET …/revisions；POST …/restore | 玩家筆記本，路徑由 `js/engine/notes.js` 的 ROUTES 產生。`PATCH` 要帶 `version`，別人先改過時回 409 和 `current` |
 | studio.* | 見下方「劇本創作與 AI 遊玩」 | 路徑由 `js/engine/service.js` 的 ROUTES 產生 |
 | scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
@@ -178,6 +183,7 @@ ALLOW_ORIGIN=https://你的網站 npm start
 | GET /status | AI 是否可用、能否連線遊玩 |
 | GET、POST /scripts；GET、DELETE /scripts/:id | 草稿 |
 | PATCH /scripts/:id/modules/:module | 只更新一個模組裡有送來的欄位 |
+| POST /scripts/:id/tracks、/infos；PATCH、DELETE …/tracks/:tid、…/infos/:iid | 追蹤項目與故事資訊，只有草稿能改；AI 提議用 `assist` 的 `module: 'tracks'` |
 | POST /scripts/:id/characters；PATCH、DELETE …/characters/:cid | 角色 |
 | POST /scripts/:id/assist；POST …/suggestions/:sid | AI 提議；採用或不要 |
 | GET、POST /scripts/:id/interview；…/answers、/answers/:seq、/skip、/facts、/finish、/apply | AI 訪談 |
@@ -185,6 +191,19 @@ ALLOW_ORIGIN=https://你的網站 npm start
 | GET、POST /scripts/:id/stories；POST /stories/join；GET /stories/:id；POST …/choices、/advance、/end | 遊玩 |
 
 故事紀錄的路由在 `js/engine/stories.js` 的 ROUTES。聊天室關閉由 `server/index.js` 在啟動時與每 10 分鐘檢查一次；到期後即使還沒刪除也讀不到。
+
+**狀態、數值、資訊與筆記**
+
+| 資料 | 資料表 | 誰能改 |
+|---|---|---|
+| 作者設定 | `state_definitions`、`script_information` | 作者，生成後鎖定 |
+| 這一次故事的狀態與數值 | `story_track_values`（角色、關係、世界、資源、自訂）、`story_states`（任務、人物、地點）、`state_history` | AI，通過檢查才寫入 |
+| 這一次故事的資訊 | `story_information`、`story_information_permissions`（哪個座位從第幾輪知道） | AI，通過檢查才寫入 |
+| 筆記 | `private_notes`、`shared_notes`、`note_permissions`、`note_revisions` | 只有玩家 |
+
+AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有對應事件或原因、超出範圍、提前說出秘密的變化不採用，也不會因此重問。`GET /stories/:id` 的 `book` 已經依座位過濾：沒有權限的項目不送出，未解鎖的資訊只給數量。房間的 `rooms.enter`、`solo` 與 `advance` 也要帶同樣格式的 `book`。
+
+筆記的隔離在後端：`server/index.js` 只有 `notes` 拿到完整的資料庫，其他模組拿到 `Notes.fence(store)`，讀寫筆記的資料表會直接失敗。故事刪除時筆記一起刪除；保存過故事的人仍留著自己的私人筆記，刪掉保存的故事後才消失。
 
 **每一輪**：先存下玩家的選擇，再由程式擲出行動結果與意外事件，把世界規則、相關角色、目前狀態、最近三輪、較早的摘要與重要事件交給模型。模型的回覆要通過檢查（規則逐條確認、視角、篇幅、三個選項、死亡與離場的角色、結局條件等）才會寫入；不合格會要求重寫一次，仍不合格就保留玩家的選擇並請玩家再試。
 

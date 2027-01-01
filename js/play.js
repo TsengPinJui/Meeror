@@ -124,7 +124,7 @@ window.MEEROR_PLAY = function (C) {
     if (w === 'host') return ['host', '主持人']; if (w === 'side') return ['sys sideh', '']; if (/^[np]:/.test(w)) return ['', w.slice(2) + '・劇中角色'];
     if (w === 'partner') { const p = R.as === 'spectator' ? R.seats[1] || R.left : R.partner; return ['', p ? p.name + '・' + p.role : (R.story.roles || {}).partner || '同伴']; } return ['', ''];
   };
-  const adoptRoom = (R, r) => Object.assign(R, { as: r.as, seat: r.seat, role: r.role, owner: r.is_owner, partner: r.partner, seats: r.seats, state: r.state, need: r.need, clock: r.clock });
+  const adoptRoom = (R, r) => Object.assign(R, { as: r.as, seat: r.seat, role: r.role, owner: r.is_owner, partner: r.partner, seats: r.seats, state: r.state, book: r.book, sid: r.story_id, need: r.need, clock: r.clock });
   const voteRows = v => v.options.map((o, i) => { const pct = v.total ? Math.round(v.counts[i] / v.total * 100) : 0, spec = V.room.as === 'spectator' && !v.closed;
     return spec ? `<button class="choice ${V.room.myVote === i ? 'on' : ''}" data-a="vote" data-v="${i}" aria-pressed="${V.room.myVote === i}"><span class="bar" style="width:${pct}%"></span><span>${esc(o)}<span class="pct">${pct}%</span></span></button>`
       : `<div class="vrow"><div class="row between"><span>${esc(o)}</span><b class="pct">${pct}%</b></div><div class="b"><i class="bar" style="width:${pct}%"></i></div></div>`; }).join('');
@@ -195,15 +195,11 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
         ${choosing ? `<form class="stcomp rown" data-s="roomOwn"><label class="sr" for="r-own">自訂行動</label><textarea class="inp" id="r-own" rows="2" maxlength="200" placeholder="或者，寫下你自己的行動" data-i="roomOwn">${esc(R.text)}</textarea><button class="btn">行動</button></form>` : ''}<div id="r-clock">${clockBar(R)}</div>` : ''}
      ${R.phase === 'settle' && !R.left ? R.err ? `<div class="stnote rset" role="alert"><p>${esc(R.err)}</p><p class="note">${spec ? '再試一次會從這一輪繼續。' : '選擇已經存好，再試一次會從這裡繼續。'}</p><button class="btn sm" data-a="roomRetry">再試一次</button></div>` : `<p class="stthink rset" role="status">${!R.node || R.node === 'r0' ? '故事正在開始' : spec || !R.solo ? '故事正在回應兩個人的選擇' : '故事正在回應你的選擇'}</p>` : ''}
      ${vacancy(R)}<div id="r-vote">${votePanel(R)}</div>
-     <nav class="rtools" aria-label="房間工具">${tool('sheet', 'recap', 'book', '前情')}${tool('sheet', 'storyState', 'layers', '狀態')}${pub ? tool('toCrowd', '', 'chat', '觀眾席') : ''}${pub && !spec && !end ? tool('voteNew', '', 'hand', '投票') : ''}</nav></div>${crowdPanel(R)}</div>`;
+     <nav class="rtools" aria-label="房間工具">${C.LED.button({ id: R.sid || R.id }, '', '手冊')}${pub ? tool('toCrowd', '', 'chat', '觀眾席') : ''}${pub && !spec && !end ? tool('voteNew', '', 'hand', '投票') : ''}</nav></div>${crowdPanel(R)}</div>`;
   };
   A.toCrowd = () => { const el = $('.crowd'); if (el) el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'end' }); };
-  SHEETS.recap = () => { const R = V.room, l = R.log.slice(0, R.from); return `<h3>前情</h3><div class="recap">${l.map(lineHtml).join('') || '<p class="mute">故事才剛開始。</p>'}</div>`; };
-  SHEETS.storyState = () => {
-    const x = V.room.state, Q = { active: '進行中', done: '已完成', failed: '失敗' }, C2 = { active: '', left: '已離場', dead: '已死亡' }, li = l => l.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('');
-    const rows = [['現在', [x.place && ['地點', x.place], x.time && ['時間', x.time]].filter(Boolean)], ['目標', x.quests.map(q => [q.name, Q[q.status] || ''])], ['遇過的人', x.characters.map(c => [c.name, [C2[c.status], c.place, c.attitude].filter(Boolean).join('・')])], ['已經知道的事', x.facts.map(f => [f.key, f.value])]].filter(r => r[1].length);
-    return `<h3>故事狀態</h3>${x.situation ? `<p>${esc(x.situation)}</p>` : ''}<p class="small mute">屬於角色與故事。有人接替時會完整保留，前一位玩家的個人資料不會交接。</p>${rows.map(([t, l]) => `<h4 class="qh">${t}</h4><ul class="sstate">${li(l)}</ul>`).join('')}`;
-  };
+  /* 手冊（js/ledger.js）：狀態、資訊、筆記與前情。觀戰者沒有筆記 */
+  C.LED.use('room', () => { const R = V.room; if (!R) return null; const nm = s => { const p = R.seats.find(p => p && p.seat === s); return p ? p.name : ''; }; return { id: R.sid || R.id, book: R.book, state: R.state, round: R.round, mine: R.as === 'player' ? [R.seat] : [], names: { A: nm('A'), B: nm('B') }, notes: R.as === 'player' && !!R.sid, log: () => { const l = R.log.slice(0, R.phase === 'end' ? undefined : R.from); return l.length ? `<div class="recap">${l.map(lineHtml).join('')}</div>` : ''; } }; });
   SHEETS.roomMenu = () => {
     const R = V.room, pub = R.type === 'public', sc = R.scene;
     return `<h3>故事選單</h3><p class="small mute">${R.solo ? '單人劇本' : pub ? '公開房間：開放觀戰、投票與留言' : '私人房間：只有受邀玩家，不開放觀戰'}。</p>
@@ -251,12 +247,13 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   /* 進入一輪。r0 是 AI 還在寫第一輪時的開場；resumed：接續進度時，這一輪的台詞已經在紀錄裡 */
   async function enterNode(nid, resumed, scene) {
     const R = V.room; if (!R) return; const node = R.story.nodes[nid], wait = !node.round; if (!await setScene(R, node.scene, scene)) return;
-    R.node = nid; R.round = node.round || 1; R.pick = null; R.own = ''; R.text = ''; R.reveal = null; if (node.state) R.state = node.state;
+    R.node = nid; R.round = node.round || 1; R.pick = null; R.own = ''; R.text = ''; R.reveal = null; if (node.state) { R.state = node.state; R.book = node.book; }
     if (R.vote && R.vote.closed) R.vote = null;
     if (!resumed) { const n = R.log.length; R.from = n && R.log[n - 1].cls === 'sys' ? n - 1 : n; }   // 上一輪的決定留一行，接得上前後
     if (!resumed) node.lines.forEach(l => { if (l.who === 'role') return R.log.push({ cls: 'sys', k: 'role', t: l.t }); const [cls, who] = speaker(R, l.who); R.log.push({ cls, who, t: l.t }); });
     if (node.end) { R.phase = 'end'; R.endTitle = node.end; R.log.push({ cls: 'sys', t: '結局：' + node.end }); } else if (wait) R.phase = 'settle'; else { R.phase = 'choose'; API.rooms.sync(R.id, nid); }
     render(); $('#view').scrollTop = 0; M.beat($('#view'), !resumed && R.round === 1); if (node.end && !resumed) FEEL.ending(() => $('.finale h1')); else FEEL.turn(node.scene, $('#stage'), resumed || wait);
+    if (!resumed && !wait) C.LED.turn({ id: R.sid || R.id, book: R.book, round: R.round, mine: [] });
     if (!resumed) await keepProgress(R); if (wait) proceed(R);
   }
   const keepProgress = async (R, add = []) => { if (!canKeep(R)) return; try { await API.rooms.saveProgress(R.id, { picks: R.picks, log: R.log.concat(add) }); S.cont = await API.home.continueStories(); } catch (e) { console.error(e); } };

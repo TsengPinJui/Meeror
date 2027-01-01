@@ -464,7 +464,7 @@ window.MockApi = (function () {
   function closeChat(c) {
     ['chat', 'twin'].forEach(k => stop(k + c.id));
     shelfRows().filter(x => x.room_id === c.id).forEach(x => {
-      const p = db.progress[x.id]; if (p && p.room) db.rooms = db.rooms.filter(r => r.id !== p.room); delete db.progress[x.id]; delete db.ended[x.id];
+      const p = db.progress[x.id]; if (p && p.room) db.rooms = db.rooms.filter(r => r.id !== p.room); delete db.progress[x.id]; delete db.ended[x.id]; emit('stories', { type: 'gone', id: x.id });
       const s = db.sessions.find(o => o.id === x.id); if (s) { s.rounds = (s.picks || []).length; s.end = ''; s.picks = []; s.cleared = true; }   // 只留下「玩過」這件事，選擇與結局不留
     });
     const keys = db.messages.filter(m => m.room_id === c.id && m.type === 'image').map(m => m.content.image); keys.forEach(k => { if (pics[k]) { URL.revokeObjectURL(pics[k]); delete pics[k]; } }); if (keys.length) idb('readwrite', o => keys.forEach(k => o.delete(k))).catch(() => {});
@@ -797,7 +797,8 @@ window.MockApi = (function () {
         closeDue(); const playing = !!db.progress[id], p = db.progress[id] || db.ended[id]; if (!p) throw new Error('這個故事已經不在了'); const w = work(p.script) || {};
         const r = T.fromTree({ id, script_id: p.script, title: w.title || '已移除的劇本', summary: w.desc, cover: w.cover, log: p.log, picks: p.picks, end: p.end, status: playing ? 'playing' : 'completed', ended_by: p.ended_by, mate: p.with ? { name: p.with } : null, at: p.at }); if (p.tale || p.ai) r.source = 'ai'; return r;   // 劇情會帶出同伴的選擇，分享時照 AI 故事處理
       },
-      async discard(id) { if (!db.ended[id]) throw new Error('進行中的故事不能從這裡刪除'); delete db.ended[id]; save(); return { ok: true }; },
+      async discard(id) { if (!db.ended[id]) throw new Error('進行中的故事不能從這裡刪除'); delete db.ended[id]; save(); emit('stories', { type: 'gone', id }); return { ok: true }; },
+      party: async id => play.party(id),
       async canShare(script) { const w = work(script); return !!w && rights(w).share; },
       async member(id) { closeDue(); return db.chats.some(c => c.id === id); }
     },
