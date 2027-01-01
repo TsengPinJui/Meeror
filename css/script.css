@@ -53,7 +53,7 @@ button.wempty{color:#fff!important;border-color:rgba(255,255,255,.6)!important}.
 .tale .read .rc{border-radius:0;background:none;border-top:1px solid var(--dline);padding:10px 0;margin-top:0}.tale .read section p+.rc{margin-top:10px}.read .rc+.rc{margin-top:0!important}
 .efoot{margin:0 -18px -16px;z-index:2}.efoot .btn{padding:0 14px}
 @media (max-width:360px){.efoot .btn,.row.pair>.btn{font-size:15px;padding:0 8px;gap:5px}.rfind .btn{padding:0 10px}.dtop .bigt{font-size:25px!important}}
-.tale .seg button:not(.on){color:var(--dmute)}#sheet .tale .fplay{border-color:var(--dline)!important}.read>.note+p{margin-top:12px}
+.tale .seg button:not(.on){color:var(--dmute)}#sheet .tale .seg{background:rgba(255,255,255,.08);border-radius:6px}#sheet .tale .seg button{border-radius:4px}#sheet .tale .seg button:has(svg){display:flex;align-items:center;justify-content:center;gap:6px}#sheet .tale .seg svg{width:18px;height:18px}#sheet .tale .seg button.on{background:var(--paper);color:var(--pink);box-shadow:none}.qh small{margin-left:8px;font-weight:400;font-size:13px}.read>.note+p{margin-top:12px}
 .tale .ibtn:hover{background:rgba(255,255,255,.08)}
 /* 劇本庫頂端大封面：滿版、一次一張，底部淡入頁面底色，進度條疊在左下角 */
 .libtabs{padding:6px 18px 12px}.libtabs:has(+.cwrap){padding-bottom:0}.libtabs:has(+.cwrap) .tfilter{padding-bottom:10px}

@@ -6,7 +6,7 @@
  * ===================================================================== */
 window.MEEROR_TOUR = function (C) {
   const { M, API, S, V, A, $, esc, ic, go, calm } = C, KEY = 'meeror.tour';
-  /* [頁面, 目標, 標題, 說明, 「我」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
+  /* [頁面, 目標, 標題, 說明, 「我的」的分頁, { tap 要使用者親自打開的分頁, label 按鈕文字 }] */
   const MAIN = [
     ['home', '.quick', '從首頁開始', '今日精選和常用功能都在這裡。這排入口可以自己換，按右上方的滑桿圖示就能調整。'],
     ['scripts', '.pgate', '一起走進故事', '用劇本匹配找玩伴，或開房間找朋友。想一個人玩，上面有單人劇本。'],
@@ -24,9 +24,9 @@ window.MEEROR_TOUR = function (C) {
     ['chatroom', '.composer', '和你的 Twin 對話', '想到什麼都可以告訴它。不知道聊什麼，就點它給的回覆。'],
     ['chatroom', '.msgs', '它會記錄你的畫像', '聊到重要的喜好和想法，按訊息下方的「記住」，它就會記下來。沒有你的授權，它不會說給別人聽。'],
     ['chatroom', '.chead', '它可以替你聊天', '剛配對到新對象時，它會先幫你開場。每間聊天室都能換你接手，也可以全部關閉，由你選擇。'],
-    ['chatroom', '.chead .tname', '風格和權限都能調整', '到「我」的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
+    ['chatroom', '.chead .tname', '風格和權限都能調整', '到「我的」裡的「Twin 設定」，可以改名字、聊天風格、不談的話題和權限。']
   ];
-  const PARTS = [['home', '首頁'], ['scripts', '劇本'], ['match', '配對'], ['persona', '我'], ['chatroom', 'Twin']];
+  const PARTS = [['home', '首頁'], ['scripts', '劇本'], ['match', '配對'], ['persona', '我的'], ['chatroom', 'Twin']];
   /* hush：主段剛被略過，這次進聊天室先不打擾；force：從設定重看時接著播 Twin 段 */
   let STEPS = MAIN, from = 'home', then = null, box = null, i = 0, wait = 0, back = null, busy = false, hush = 0, force = false;
   const guest = () => S.user && S.user.email === 'guest@local', keyOf = k => k === 'twin' ? KEY + '.twin' : KEY;
@@ -70,7 +70,7 @@ window.MEEROR_TOUR = function (C) {
   const did = (k, v) => { if (box && !busy && k === 'ptab' && opt().tap === v) show(i + 1); };
   async function show(n) {
     const first = n === 0 && i === 0, r = STEPS[n][0], tab = STEPS[n][4], turn = tab && V.ptab !== tab; i = n; busy = true;
-    if (tab) V.ptab = tab; if (r === 'match') V.mmain = 'rec'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = false; V.searching = false; V.q = ''; }
+    if (tab) V.ptab = tab; if (r === 'match') V.mmain = 'rec'; if (r === 'scripts') { V.stab = 'rec'; V.genre = ''; V.played = ''; V.fmode = ''; V.searching = false; V.q = ''; }
     if (V.route !== r || turn) go(r); if (!box) return; const card = box.querySelector('.tcard'), last = n === STEPS.length - 1, mine = STEPS.filter(x => x[0] === r), at = mine.indexOf(STEPS[n]) + 1, seg = PARTS.findIndex(x => x[0] === r);
     card.innerHTML = `<div class="row between"><span class="small mute">${PARTS[seg][1]}${mine.length > 1 ? `　${at} / ${mine.length}` : ''}</span><button class="tskip" data-t="skip">略過引導</button></div><div class="tseg5" role="img" aria-label="第 ${seg + 1} 段，共 ${PARTS.length} 段">${PARTS.map((x, k) => `<i style="--p:${k < seg ? 1 : k === seg ? at / mine.length : 0}"></i>`).join('')}</div><h2 id="tour-t">${esc(STEPS[n][2])}</h2><p>${esc(STEPS[n][3])}</p>${last && kind() === 'twin' ? '<p class="small mute">想再看一次，從設定裡的「重看新手引導」打開。</p>' : ''}<div class="row between tbtn">${n ? `<button class="btn sm ghost" data-t="back">上一步</button>` : '<span></span>'}<button class="btn sm" data-t="${opt().tap ? 'tap' : 'next'}">${opt().tap ? opt().label : ''}${opt().tap ? '' : !last ? '下一步' : kind() === 'twin' ? '開始聊天' : '認識你的 Twin'}</button></div>`;
     const el = target(); if (el && getComputedStyle(el).position !== 'sticky') { const v = $('#view'), a = v.getBoundingClientRect(), b = el.getBoundingClientRect(); v.scrollTop += b.top - a.top - Math.max(76, Math.min(150, (a.height - b.height) / 3)); }
