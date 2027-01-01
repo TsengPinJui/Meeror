@@ -1,10 +1,6 @@
 /* 我的故事、聊天室的暫存故事與關閉倒數 */
 .skclose{display:flex;align-items:center;gap:10px;margin:8px 14px 0;padding:10px 12px;border-radius:12px;background:#fdf0dc;color:#5b3a00;font-size:13.5px;line-height:1.5}
 .skclose p{flex:1;min-width:0}.skclose b{display:inline}.skclose p>b{display:block;font-size:14.5px}.skclose .btn{flex:none}
-.skbar{display:flex;gap:8px;margin:8px 0 0;padding:0 14px;overflow-x:auto;scrollbar-width:none;flex:none}.skbar::-webkit-scrollbar{display:none}
-.skbar button{display:flex;align-items:center;gap:9px;flex:none;max-width:210px;min-height:48px;padding:5px 12px 5px 5px;border-radius:12px;background:#eceff6;color:var(--ink);text-align:left}
-.skbar .th{width:38px;height:38px;border-radius:9px;overflow:hidden;flex:none;background:#dfe4ef}.skbar .th img{width:100%;height:100%;object-fit:cover;display:block}
-.skbar span:not(.th){min-width:0}.skbar b,.skbar small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skbar b{font-size:14px}.skbar small{font-size:12px;color:#5f6b82}
 .skok{flex:none;color:#2f6bff}.skok svg{width:15px;height:15px;display:block}
 .skleft{display:block;font-size:12.5px;color:#8a5200;margin-top:2px}.dark .skleft{color:#ffd98a}
 .skbox{margin-top:18px;padding:14px;border:1px solid var(--dline);border-radius:12px;text-align:left}.skbox p>b,.skbox p>span{display:block}.skbox p>span{margin-top:3px;font-size:14px;color:var(--dmute)}.skbox .row{gap:10px;margin-top:12px}

@@ -36,7 +36,7 @@ window.MEEROR_MOTION = (function () {
   const stagger = (els, o = {}) => [...els].forEach((el, i) => an(el, [{ opacity: 0, transform: `translateY(${o.y || 10}px)` }, { opacity: 1, transform: 'none' }], { duration: o.duration || T.enter, delay: (o.delay || 0) + Math.min(i, o.max || 8) * (o.step || 40), skip: true }));
 
   /* ---------- 分頁與切換：選取的底色或底線滑到新的位置 ---------- */
-  const GROUPS = '.tabs,.seg,.modebar';
+  const GROUPS = '.tabs,.seg';
   /* 劇本庫分頁的光條：移到一半時拉長三成五再收回。點分頁和左右滑（js/swipe.js）用同一個算法。
      dx 是兩個分頁的距離，w0、w1 是寬度，q 是 0 到 1 的進度；s 是相對 base 的縮放 */
   const beam = (dx, w0, w1, q, base) => { const w = w0 + (w1 - w0) * q, more = w * .35 * (1 - Math.abs(2 * q - 1)); return { x: dx * q - more / 2, s: (w + more) / base }; };
@@ -145,6 +145,7 @@ window.MEEROR_MOTION = (function () {
     const k = kind === 'twin' ? [{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1.05)', opacity: .9, offset: .7 }, { transform: 'scale(1)', opacity: 0 }] : kind === 'private' ? [{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .45 }, { transform: 'scale(1)', opacity: 0 }] : [{ transform: 'scale(.8)', opacity: .9 }, { transform: 'scale(1.9)', opacity: 0 }];
     over(an(i, k, { duration: 520, easing: E.out })).then(() => i.remove());
   }
+
   /* 發言權交接：光環先拉長到兩個人，再收到接手的那一個 */
   function handoff(el, x0, w0) {
     const x1 = el.offsetLeft, w1 = el.offsetWidth; if (x0 === x1 && w0 === w1) return; const l = Math.min(x0, x1), r = Math.max(x0 + w0, x1 + w1);

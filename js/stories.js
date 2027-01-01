@@ -37,11 +37,19 @@ window.MEEROR_STORIES = function (C) {
   /* ---------- 聊天室：暫存的故事與關閉倒數 ---------- */
   async function loadChat(c) { if (!c || c.meta.type !== 'human') return; try { const l = await X.inRoom(c.meta.id); await load(l); c.stories = l; } catch (e) { console.warn(e.message); } }
   async function reload() { if (V.route === 'chatroom') await loadChat(V.chat); if (V.route === 'mystories') await fill(); }
-  const strip = c => {
+  /* 有人退出：關閉倒數與還沒保存的故事 */
+  const closing = c => {
     const l = c.stories || [], at = c.meta.closing_at, un = l.filter(x => x.status !== 'waiting' && (!x.record_id || x.stale));
-    return `${at ? `<div class="skclose" role="status"><p><b>${c.meta.gone ? '對方已註銷帳號' : c.meta.left_by === 'me' ? '你已退出' : esc(c.meta.name) + '已退出'}，聊天室還有 ${left(at)}關閉</b><span>關閉後，聊天內容和沒保存的故事都會刪除。${un.length ? `還有 ${un.length} 個故事沒保存。` : l.length ? '故事都保存好了。' : ''}</span></p>${un.length ? '<button class="btn sm" data-a="skAll">全部保存</button>' : ''}</div>` : ''}
-      ${l.length ? `<div class="skbar" data-keep="skbar" role="group" aria-label="這個聊天室的故事">${l.map(x => `<button data-a="skItem" data-v="${esc(x.id)}" aria-label="${esc(x.title)}，${esc(state(x))}${x.record_id && !x.stale ? '，已保存' : ''}">${th(x.script_id)}<span><b>${esc(x.title)}</b><small>${esc(state(x))}</small></span>${x.record_id && !x.stale ? `<i class="skok">${ic('starf')}</i>` : ''}</button>`).join('')}</div>` : ''}`;
+    return at ? `<div class="skclose" role="status"><p><b>${c.meta.gone ? '對方已註銷帳號' : c.meta.left_by === 'me' ? '你已退出' : esc(c.meta.name) + '已退出'}，聊天室還有 ${left(at)}關閉</b><span>關閉後，聊天內容和沒保存的故事都會刪除。${un.length ? `還有 ${un.length} 個故事沒保存。` : l.length ? '故事都保存好了。' : ''}</span></p>${un.length ? '<button class="btn sm" data-a="skAll">全部保存</button>' : ''}</div>` : '';
   };
+  /* 標題下面那一行（js/chat-bar.js）中間的故事：優先放進行中的。只有一個時點了直接打開，有好幾個時先列出來 */
+  const okay = x => x.record_id && !x.stale;
+  const chip = c => {
+    const l = c.stories || [], x = l.find(y => y.status === 'playing') || l[0], n = l.length; if (!x) return '';
+    return `<button ${n > 1 ? 'data-a="skList" aria-haspopup="dialog"' : `data-a="skItem" data-v="${esc(x.id)}"`} aria-label="${esc(x.title)}，${esc(state(x))}${okay(x) ? '，已保存' : ''}${n > 1 ? `。看這個聊天室的 ${n} 個故事` : ''}"><span><span class="th">${img(coverUrl(scriptById(x.script_id)), '')}${n > 1 ? `<em>+${n - 1}</em>` : ''}</span><span class="cb-t"><b>${esc(x.title)}</b><small>${esc(state(x))}${okay(x) ? `<i class="skok">${ic('starf')}</i>` : ''}</small></span></span></button>`;
+  };
+  A.skList = () => sheet({ k: 'skList' });
+  SHEETS.skList = () => `<h3>這個聊天室的故事</h3><div class="stack" style="margin-top:10px">${((V.chat || {}).stories || []).map(x => `<button class="srow" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><span class="small mute">${esc(state(x))}${okay(x) ? '・已保存' : ''}</span></span>${ic('chev')}</button>`).join('')}</div>`;
   A.skAll = attempt(async () => { const c = V.chat, l = c.stories.filter(x => x.status !== 'waiting' && (!x.record_id || x.stale)); for (const x of l) await save(x.kind, x.id); await loadChat(c); render(); toast(`已保存 ${l.length} 個故事`); });
   const find = id => [].concat((V.chat || {}).stories || [], (V.mine || {}).temp || []).find(x => x.id === id);
   A.skItem = id => { const x = find(id); if (x) sheet({ k: 'skItem', x }); };
@@ -91,7 +99,7 @@ window.MEEROR_STORIES = function (C) {
 
   /* ---------- 閱讀 ---------- */
   async function read(d, el) {
-    const s = await ensureScript(d.r.script_id), box = el && el.closest('.recr,.skbar button,.scard,.inv'), at = M.pick(box && box.querySelector('.th,.im')), url = at ? at.url : coverUrl(s);
+    const s = await ensureScript(d.r.script_id), box = el && el.closest('.recr,.scard,.inv'), at = M.pick(box && box.querySelector('.th,.im')), url = at ? at.url : coverUrl(s);
     return BOOK.open(url && { url, rect: at && at.rect }, { title: d.r.title, text: d.r.summary }, () => shown(d));
   }
   /* 封面翻開後換成閱讀頁 */
@@ -170,5 +178,5 @@ window.MEEROR_STORIES = function (C) {
 
   /* 閱讀連結：網址 #story=代碼。還沒登入時先記著，進首頁後再打開 */
   async function openLink() { const m = /^#story=([\w-]+)$/.exec(location.hash); if (m) { V.storyLink = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } if (!V.storyLink || !S.user) return; const t = V.storyLink; V.storyLink = ''; return A.srShared(t); }
-  return { keep, keepBox, loadChat, strip, leaveBtns, onRoom, rowNote, openLink };
+  return { keep, keepBox, loadChat, closing, chip, leaveBtns, onRoom, rowNote, openLink };
 };
