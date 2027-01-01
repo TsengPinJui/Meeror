@@ -10,6 +10,8 @@ window.MEEROR_PICKS = function (C) {
   const { V, S, M, H, $, calm, today, loadDaily, render, MIRROR, SOUL } = C, view = $('#view'), FOG = window.MEEROR_FOG(C), KEY = 'meeror.picks';
   /* 換人：SHIFT 滑走時往旁邊移多少（鏡面寬度的 %）、GROW 放大多少、MIST 換到一半時霧有多濃 */
   const SHIFT = 15, GROW = .07, MIST = .92;
+  /* CALM 擦亮之後多久內（毫秒）不換人也不換分頁：手指可能還在來回擦 */
+  const CALM = 900;
   /* 翻面的時間（毫秒）：IN 鏡子浮現、HOLD 背面停留、TURN 轉半圈（轉過來是兩次）、REST 轉過來後停一下 */
   const IN = 420, HOLD = 380, TURN = 430, REST = 200;
 
@@ -19,11 +21,13 @@ window.MEEROR_PICKS = function (C) {
   const keep = () => { try { localStorage.setItem(KEY, drawDay()); } catch (e) {} };
 
   /* ---------- 換人 ---------- */
-  let row = null, cells = [], lights = [], veil = null, step = 1, raf = 0, at = 0, used = false, idle = 0;
+  let row = null, cells = [], lights = [], veil = null, snaps = [], from = -1, step = 1, raf = 0, at = 0, used = false, idle = 0;
   const sweep = c => c && MIRROR.sweep(c.querySelector('.mglare')), now = () => Math.max(0, Math.min(cells.length - 1, Math.round(row.scrollLeft / step)));   // 反光共用 js/mirror.js
-  function measure() { const l = row.querySelectorAll('.msnap'); step = l.length > 1 ? l[1].offsetLeft - l[0].offsetLeft || 1 : row.clientWidth || 1; SOUL.put(row.querySelector('.msoul')); }
+  function measure() { snaps = [...row.querySelectorAll('.msnap')]; step = snaps.length > 1 ? snaps[1].offsetLeft - snaps[0].offsetLeft || 1 : row.clientWidth || 1; SOUL.put(row.querySelector('.msoul')); }
+  /* 一次手勢最多換一位：手指按下時，只留下前後一位可以停。i 是 -1 時全部恢復 */
+  function near(i) { from = i; snaps.forEach((e, k) => { e.style.scrollSnapAlign = i < 0 || Math.abs(k - i) < 2 ? '' : 'none'; }); }
   function paint() {
-    raf = 0; if (!row || !row.isConnected) return; const flat = calm(), q = row.scrollLeft / step, n = now();
+    raf = 0; if (!row || !row.isConnected) return; const flat = calm(), x = row.scrollLeft / step, q = from < 0 ? x : Math.max(from - 1, Math.min(from + 1, x)), n = Math.max(0, Math.min(cells.length - 1, Math.round(q)));
     cells.forEach((c, i) => {
       const p = Math.max(-1, Math.min(1, i - q)), b = c.firstElementChild, far = Math.abs(p), s = flat ? (i === n ? 1 : 0) : Math.max(0, Math.min(1, (.72 - far) / .44));
       c.classList.toggle('on', i === n); b.style.opacity = s.toFixed(3); b.style.transform = flat || far < .002 || !s ? '' : `translateX(${(p * SHIFT).toFixed(2)}%) scale(${(1 + GROW * far).toFixed(4)})`; MIRROR.shine(b.querySelector('.mglare'), p);
@@ -31,7 +35,7 @@ window.MEEROR_PICKS = function (C) {
     lights.forEach((b, i) => { b.classList.toggle('on', i === n); if (i === n) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     veil.style.opacity = flat ? 0 : (MIST * Math.sin(Math.PI * Math.max(0, Math.min(1, q - Math.floor(q)))) ** 1.5).toFixed(3);
   }
-  const show = i => row.scrollTo({ left: i * step, behavior: calm() ? 'auto' : 'smooth' });
+  const show = i => { near(-1); row.scrollTo({ left: i * step, behavior: calm() ? 'auto' : 'smooth' }); };
   /* 停下來：只有使用者自己滑到另一位才泛光，程式把位置放回去時不做 */
   function settle() {
     if (!row || !row.isConnected) return; const n = now(); if (n === at) return; at = n; if (!used) return; H.play('tick'); if (calm()) return;
@@ -47,7 +51,7 @@ window.MEEROR_PICKS = function (C) {
   /* ---------- 起霧 ----------
    * V.fog：今天的卡片翻開了，還沒擦亮。中途重畫會重新蓋上霧，離開精選就不再補 */
   let stopFog = null;
-  function wipe() { if (stopFog) stopFog(); stopFog = null; if (!V.fog || !row || !row.isConnected) return; FOG.cover(cells); const r = row, n = now(); stopFog = FOG.wipe(r, cells, n, () => { V.fog = false; stopFog = null; if (r === row) sweep(cells[n]); }); }
+  function wipe() { if (stopFog) stopFog(); stopFog = null; if (!V.fog || !row || !row.isConnected) return; FOG.cover(cells); const r = row, n = now(); stopFog = FOG.wipe(r, cells, n, rub => { V.fog = false; stopFog = null; if (r === row) sweep(cells[n]); if (rub) { V.hold = performance.now() + CALM; r.classList.add('fogged'); setTimeout(() => { if (!V.fog) r.classList.remove('fogged'); }, CALM); } }); }
   function unfog() { V.fog = false; if (stopFog) stopFog(); stopFog = null; if (row) FOG.bare(row); }
   function draw() {
     const first = !V.draw; if (first) { V.draw = { t: performance.now() }; V.fog = true; keep(); } FOG.cover(cells);
@@ -74,8 +78,9 @@ window.MEEROR_PICKS = function (C) {
   function start() {
     const el = view.querySelector('.mtop'); if (!el) { unfog(); row = null; finish(); return; }
     if (el !== row) {
-      row = el; cells = [...el.querySelectorAll('.mcell')]; lights = [...el.querySelectorAll('.mlights button')]; veil = el.querySelector('.mveil'); used = false; cells.forEach(c => c.querySelector('.mt-in').before(MIRROR.glass())); measure(); at = now(); el.addEventListener('scroll', onScroll, { passive: true }); if (ENDS) el.addEventListener('scrollend', settle);
+      row = el; cells = [...el.querySelectorAll('.mcell')]; lights = [...el.querySelectorAll('.mlights button')]; veil = el.querySelector('.mveil'); used = false; from = -1; cells.forEach(c => c.querySelector('.mt-in').before(MIRROR.glass())); measure(); at = now(); el.addEventListener('scroll', onScroll, { passive: true }); if (ENDS) el.addEventListener('scrollend', settle);
       lights.forEach((b, i) => { b.onclick = () => show(i); }); cells.forEach((c, i) => c.firstElementChild.addEventListener('focus', e => { if (i !== now() && e.target.matches(':focus-visible')) { used = true; show(i); } }));      // 用鍵盤移到下一位時，鏡子跟著換人
+      el.addEventListener('pointerdown', () => near(now()), { passive: true }); ['wheel', 'keydown'].forEach(k => el.addEventListener(k, () => near(-1), { passive: true }));
       ['pointerdown', 'wheel', 'keydown'].forEach(k => el.addEventListener(k, () => { used = true; }, { passive: true }));
     }
     paint(); if (V.draw && !calm()) return draw(); if (V.fog) { if (calm()) return unfog(); if (!stopFog || !el.classList.contains('fogged')) wipe(); return; } if (calm() || V.sheet || document.hidden || drawn()) return;

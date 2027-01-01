@@ -40,17 +40,17 @@ window.MEEROR_FOG = function ({ M, H }) {
   }
   const bare = root => root.querySelectorAll('.mfog,.mfoghint').forEach(e => e.remove());
 
-  /* 開始可以擦。at：正中間那一張；done：全部清楚之後。回傳停止的函式 */
+  /* 開始可以擦。at：正中間那一張；done：全部清楚之後，參數是有沒有用手指擦過。回傳停止的函式 */
   function wipe(row, cells, at, done) {
     const cv = cells[at].querySelector('.mfog'); if (!cv) { bare(row); return done(), () => {}; }
-    const x = cv.getContext('2d'), w = cv.width, h = cv.height, seen = new Set(), born = performance.now(), hint = document.createElement('span'); let down = null, last = null, far = 0, over = false, timer = setTimeout(clear, AUTO);
+    const x = cv.getContext('2d'), w = cv.width, h = cv.height, seen = new Set(), born = performance.now(), hint = document.createElement('span'); let down = null, last = null, far = 0, rub = false, over = false, timer = setTimeout(clear, AUTO);
     hint.className = 'mfoghint'; hint.setAttribute('aria-hidden', 'true'); hint.innerHTML = FINGER + '擦亮鏡面'; cv.after(hint); row.classList.add('fogged'); M.an(hint, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
     const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * w, (e.clientY - r.top) / r.height * h]; };
     function dab(a, b) { x.globalCompositeOperation = 'destination-out'; x.drawImage(dot(), a - BRUSH, b - BRUSH); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const i = Math.floor(a / w * GX) + u, j = Math.floor(b / h * GY) + v; if (i >= 0 && i < GX && j >= 0 && j < GY) seen.add(i + j * GX); } }
     const on = {
       /* 用來略過翻牌的那一下不算擦 */
       pointerdown: e => { if (e.button || !e.isPrimary || e.timeStamp < born || !e.target.closest('.mtop')) return; down = e.pointerId; far = 0; last = pos(e); clearTimeout(timer); hint.remove(); cv.dataset.touched = 1; dab(...last); H.play('tick'); },
-      pointermove: e => { if (e.pointerId !== down) return; const l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (l.length ? l : [e]).forEach(k => { const [a, b] = pos(k), d = Math.hypot(a - last[0], b - last[1]), n = Math.ceil(d / 9); for (let i = 1; i <= n; i++) dab(mix(last[0], a, i / n), mix(last[1], b, i / n)); far += d; last = [a, b]; }); if (seen.size > GX * GY * ENOUGH) clear(); },
+      pointermove: e => { if (e.pointerId !== down) return; const l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (l.length ? l : [e]).forEach(k => { const [a, b] = pos(k), d = Math.hypot(a - last[0], b - last[1]), n = Math.ceil(d / 9); for (let i = 1; i <= n; i++) dab(mix(last[0], a, i / n), mix(last[1], b, i / n)); far += d; if (far > 24) rub = true; last = [a, b]; }); if (seen.size > GX * GY * ENOUGH) clear(); },
       pointerup: e => { if (e.pointerId !== down) return; down = null; if (far < 8) clear(); else timer = setTimeout(clear, REST); }
     };
     on.pointercancel = on.pointerup; for (const k in on) addEventListener(k, on[k], { passive: true });
@@ -61,7 +61,7 @@ window.MEEROR_FOG = function ({ M, H }) {
       cells.forEach((c, i) => { const f = i !== at && c.querySelector('.mfog'); if (f) M.an(f, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 160, easing: 'ease-out', fill: 'both' }); });
       (function step(t) {
         if (gone) return; const q = clamp((t - t0) / OPEN), r = Math.max(1, full * (1 - (1 - q) ** 2)), g = x.createRadialGradient(a, b, r * .55, a, b, r); g.addColorStop(0, '#000'); g.addColorStop(1, 'transparent');
-        x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, 0, w, h); if (q < 1) return requestAnimationFrame(step); stop(); done();
+        x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, 0, w, h); if (q < 1) return requestAnimationFrame(step); stop(); done(rub);
       })(t0);
     }
     return stop;
