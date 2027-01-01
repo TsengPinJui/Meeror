@@ -24,7 +24,7 @@
   const no = (m, s) => { throw new UserError(m, s); };
 
   return { ROUTES, UserError, create: function ({ store, model, random, options }) {
-    const opt = Object.assign({ online: false, mode: 'local' }, options), rnd = random || Math.random;
+    const opt = Object.assign({ online: false, mode: 'local', scenes: null }, options), rnd = random || Math.random;
     const bytes = n => { const c = typeof crypto !== 'undefined' && crypto.getRandomValues; if (!c) throw new Error('需要 crypto'); return crypto.getRandomValues(new Uint8Array(n)); };
     const id = (p, n = 14) => p + [...bytes(n)].map(b => CHARS[b % CHARS.length]).join(''), now = () => new Date().toISOString();
     const put = (t, row) => ({ put: t, row }), del = (t, i) => ({ del: t, id: i }), busy = new Set();
@@ -74,7 +74,8 @@
     async function viewStory(u, stid) {
       const { st, players, mine } = await openStory(u, stid), state = await store.get('story_states', stid), rounds = (await store.find('story_rounds', { story_id: stid })).sort((a, b) => a.round - b.round), dec = await store.find('decision_log', { story_id: stid }), s = await load(st.script_id), need = needed(st), cur = dec.filter(d => d.round === st.round);
       const shown = d => d.round < st.round || (mine.length === 1 && mine.includes(d.seat));
-      return { id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
+      const background = opt.scenes ? await opt.scenes.view(stid) : null;   // 背景跟著故事走，每位玩家讀到同一張
+      return { background, id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
         players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen: need.filter(x => cur.some(d => d.seat === x)),
         rounds: rounds.map(r => ({ round: r.round, beats: r.beats, choices: r.choices, scene: r.scene, moves: (r.dice || {}).moves || [], params: r.params, decisions: dec.filter(d => d.round === r.round && (shown(d) || st.status !== 'playing')).map(d => ({ seat: d.seat, kind: d.kind, text: d.text })) })),
         state: { place: state.story_state.place, time: state.story_state.time, situation: state.story_state.situation, facts: state.story_state.facts, quests: state.quest_state.filter(q => q.status !== 'waiting'), characters: Object.entries(state.character_state).filter(([, c]) => c.met).map(([name, c]) => ({ name, status: c.status, place: c.place, attitude: c.attitude })) },
@@ -85,9 +86,10 @@
         const sid = st.id, cur = await store.get('stories', sid); if (cur.status !== 'playing' || cur.phase !== 'settling') return;
         await mustAI(); const script = await load(cur.script_id), bp = await store.get('script_blueprints', cur.script_id), state = await store.get('story_states', sid), rounds = (await store.find('story_rounds', { story_id: sid })).sort((a, b) => a.round - b.round);
         const events = (await store.find('event_log', { story_id: sid })).sort((a, b) => a.round - b.round || a.seq - b.seq), decisions = (await store.find('decision_log', { story_id: sid })).sort((a, b) => a.round - b.round || (a.seat < b.seat ? -1 : 1));
-        const r = await T.run(model, { script, blueprint: bp, story: cur, state, rounds, events, decisions }, undefined, rnd), done = r.state.ending_state.reached, at = now();
+        const r = await T.run(model, { script, blueprint: bp, story: cur, state, rounds, events, decisions, scenes: opt.scenes ? await opt.scenes.brief(sid) : null }, undefined, rnd), done = r.state.ending_state.reached, at = now();
         const still = await store.get('stories', sid); if (!still || still.status !== 'playing') return;   // 等待 AI 時故事已經結束，或聊天室已經關閉
-        await store.batch([put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, ...r.round, result: '', created_at: at }),
+        const bg = opt.scenes ? await opt.scenes.plan({ story_id: sid, script_id: cur.script_id, round: r.round.round, need: r.round.scene }) : { ops: [], scene: r.round.scene };
+        await store.batch([...bg.ops, put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, ...r.round, scene: bg.scene, result: '', created_at: at }),
           ...r.events.map((e, i) => put('event_log', { id: `${sid}:${r.round.round}:${i}`, story_id: sid, round: r.round.round, seq: i, ...e })), put('stories', { ...cur, round: r.round.round, phase: done ? 'ended' : 'choosing', status: done ? 'completed' : 'playing', ended_by: done ? 'ending' : '', updated_at: at })]);
       });
     }
@@ -271,7 +273,7 @@
     /* 聊天室還開著、而且自己在裡面，才能在那裡開始或加入故事。由聊天室的模組檢查 */
     const mustRoom = async (u, room) => { if (!opt.room) no('這裡沒有聊天室'); await opt.room(u, room); };
     /* 刪除一個故事的所有資料 */
-    async function wipe(stid) { const ops = [del('stories', stid), del('story_states', stid)]; for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log']) (await store.find(t, { story_id: stid })).forEach(r => ops.push(del(t, r.id))); return ops; }
+    async function wipe(stid) { const ops = [del('stories', stid), del('story_states', stid), ...(opt.scenes ? await opt.scenes.wipe(stid) : [])]; for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log']) (await store.find(t, { story_id: stid })).forEach(r => ops.push(del(t, r.id))); return ops; }
     /* 給聊天室的模組呼叫，沒有網址 */
     const system = {
       /* 有人退出：進行中的故事停在目前的地方，內容留到聊天室關閉 */
