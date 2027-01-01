@@ -225,7 +225,11 @@
    * 有 STUDIO_API_URL 或正式後端時呼叫伺服器；都沒有時，引擎直接在瀏覽器執行，資料存在這台裝置，AI 使用開啟者的 Claude */
   /* 清空內容或註銷時，劇本創作與保存的故事也要一起清掉 */
   const onWipe = clear => [['persona', 'deleteAll'], ['auth', 'deleteAccount']].forEach(([k, f]) => { const wipe = window.Api[k][f]; window.Api[k][f] = async () => { await wipe(); await clear(); return { ok: true }; }; });
-  const E = window.MeerorEngine, H = E.stories; let studioStore = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
+  const E = window.MeerorEngine, H = E.stories, N = E.notes; let studioStore = null, vault = null, far = null; const remote = C.STUDIO_API_URL || (window.Api.isMock ? '' : C.API_BASE_URL);
+  /* 玩家筆記本（js/engine/notes.js）。房間故事（編號 ps 開頭）在操作版存在這台裝置；AI 故事跟著劇本伺服器，沒有伺服器時也存在這台裝置。
+   * Api.notes.of(故事編號) 回傳 { list, create, get, save, share, remove, revisions, restore }，權限都在 notes.js 檢查，不在畫面 */
+  let near = null; const partyOf = async id => { if (/^ps/.test(id)) return window.Api.shelf.party(id); const l = studioStore ? await studioStore.find('story_players', { story_id: id }) : []; if (!l.length) throw new Error('找不到這個故事'); return { players: l.map(p => ({ user_id: p.user_id, name: p.name })) }; };
+  const gone = async id => { if (near) await near.system.wipeStory(id, (await vault.find('story_records', { source_id: id })).map(r => r.owner_id)); };
   /* 劇本背景庫（js/engine/scenes.js）。素材後台是另一個頁面（admin/），這裡沒有後台介面。
    * asset_uri 有三種：完整網址（CDN、blob）、/scene-files/…（伺服器上的圖檔）、assets/…（跟著 App 的圖） */
   const sceneUrl = x => { const u = (x && typeof x === 'object' ? x.asset_uri : x) || ''; return !u || /^(https?|blob|data):/.test(u) ? u : u.startsWith('/scene-files/') ? remote + u : C.ASSET_BASE_URL + u; };
@@ -234,10 +238,11 @@
   const sceneFile = k => new Promise((ok, no) => { const r = indexedDB.open('meeror.scenes', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const q = r.result.transaction('f').objectStore('f').get(k); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => { r.result.close(); no(q.error); }; }; });
   const blobs = {}, localFiles = { async url(k) { if (!blobs[k]) { const b = await sceneFile(k).catch(e => { console.warn(e.message); return null; }); if (b) blobs[k] = blobs[k] || URL.createObjectURL(b); } return blobs[k] || ''; } };
   if (!remote) {
-    const store = studioStore = E.storeBrowser(localStorage), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system } });
+    /* 會用到 AI 的模組拿 store，碰不到筆記的資料表；只有筆記本用 vault */
+    vault = E.storeBrowser(localStorage); const store = studioStore = N.fence(vault), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system, wiped: async ids => { for (const x of ids) await gone(x); } } });
     /* 封面只能選跟著 App 的圖：上傳的圖只在這台裝置 */
     const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note });
-    window.Api.studio = svc.forUser('me'); onWipe(() => store.clear());
+    window.Api.studio = svc.forUser('me'); onWipe(() => vault.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
     const session = async () => { const r = await fetch(remote + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: C.STUDIO_ACCESS_CODE || '' }) }), d = await r.json(); if (!r.ok) throw Object.assign(new Error(d.error), { user: true }); own = d.token; try { localStorage.setItem('meeror.studio.token', own); } catch (e) {} };
@@ -245,26 +250,31 @@
       if (C.STUDIO_API_URL && !own) await session(); let r;
       try { r = await fetch(remote + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined ? body : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
       if (r.status === 401 && C.STUDIO_API_URL && !again) { own = null; return call(method, path, body, true); }
-      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status }); return d;
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status, current: d.current }); return d;
     };
     share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, d => call(m, p, m === 'GET' ? undefined : d || {})])) });
+    far = Object.fromEntries(N.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
     window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   }
+
+  if (window.Api.isMock) { vault = vault || E.storeBrowser(localStorage); near = N.create({ store: vault, hooks: { party: (u, id) => partyOf(id) } }); window.Api.realtime.subscribe('stories', e => { if (e.type === 'gone') gone(e.id).catch(console.error); }); }
+  window.Api.notes = { of: sid => { const b = far && !(window.Api.isMock && /^ps/.test(sid)) ? far : near.forUser('me'); return { ...b, list: () => b.list(sid), create: d => b.create(sid, d) }; } };
 
   /* 我的故事、聊天室的暫存故事與分享（js/engine/stories.js）。正式後端時呼叫伺服器；
    * 操作版在瀏覽器執行：房間裡的故事從模擬後端讀，從創作區開始的 AI 故事從 studio 讀，保存的副本留在這台裝置 */
   if (!window.Api.isMock) window.Api.stories = Object.fromEntries(H.ROUTES.map(([m, p, name]) => [name, (...a) => req(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   else {
-    const store = studioStore || E.storeBrowser(localStorage), shelf = window.Api.shelf, studio = window.Api.studio;
+    const store = studioStore || N.fence(E.storeBrowser(localStorage)), shelf = window.Api.shelf, studio = window.Api.studio;
     const lib = H.create({ store, hooks: {
       snapshot: async (u, d) => { if (d.kind !== 'ai') return shelf.snapshot(d.id); const v = await studio.story(d.id), w = await window.Api.scripts.get(v.script_id).catch(() => null); return H.fromAI(v, { summary: w && w.desc, cover: w && w.cover }); },
       shelf: async () => (await shelf.rows()).concat((await studio.myStories().catch(e => { console.warn(e.message); return []; })).map(x => ({ ...x, kind: 'ai', room_id: null, closing_at: null }))).sort((a, b) => a.updated_at < b.updated_at ? 1 : -1),
-      canShare: (u, id) => shelf.canShare(id), member: (u, id) => shelf.member(id)
+      canShare: (u, id) => shelf.canShare(id), member: (u, id) => shelf.member(id),
+      removed: async (u, id) => { if (near && !(await partyOf(id).catch(() => null))) await near.system.wipeMine(id, u); }
     } });
     window.Api.stories = { ...lib.forUser('me'), discard: id => shelf.discard(id) };
     window.Api.realtime.subscribe('chats', e => { if (e.type === 'gone') lib.system.renameMate('me', e.was, e.name).catch(console.error); if (e.type === 'closed') lib.system.roomClosed(e.room_id).catch(console.error); });
     /* 註冊新帳號時，模擬資料會重來，前一位使用者保存的故事也要一起清掉 */
     const signup = window.Api.auth.signup; window.Api.auth.signup = async d => { const r = await signup(d); for (const x of await lib.api.list('me')) await lib.api.remove('me', x.id); return r; };
-    if (!studioStore) onWipe(() => store.clear());
+    if (!studioStore) onWipe(() => vault.clear());
   }
 })();

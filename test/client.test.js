@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), { createServer } = require('../server/index.js'), R = require('../js/engine/social.js'), fake = require('./fake-model.js');
 const SRC = fs.readFileSync(path.join(__dirname, '../js/api.js'), 'utf8');
 function client(base, token) {
-  const ls = { 'meeror.token': token }, win = { MEEROR_CONFIG: { USE_MOCK: false, API_BASE_URL: base }, MeerorEngine: { social: R, service: require('../js/engine/service.js'), stories: require('../js/engine/stories.js'), scenes: require('../js/engine/scenes.js') } };
+  const ls = { 'meeror.token': token }, win = { MEEROR_CONFIG: { USE_MOCK: false, API_BASE_URL: base }, MeerorEngine: { social: R, service: require('../js/engine/service.js'), stories: require('../js/engine/stories.js'), scenes: require('../js/engine/scenes.js'), notes: require('../js/engine/notes.js') } };
   const ctx = vm.createContext({ window: win, localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => delete ls[k] }, fetch, console, setTimeout, location: {}, URL, URLSearchParams, Blob }); vm.runInContext(SRC, ctx); return win.Api;
 }
 /* 素材後台的獨立頁面用的 admin/client.js */

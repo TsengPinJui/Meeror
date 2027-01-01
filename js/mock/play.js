@@ -87,8 +87,11 @@ window.MOCK_PLAY = function (x) {
    * 每輪都有摘要，所以全文只留模型會用到的最近幾輪，進度不會越存越大 */
   const AI = () => window.MeerorEngine.story, model = () => window.MeerorEngine.llm.local(window), cut = (l, n) => l.slice(-n);
   const mustAI = async () => { if (!(await model().ready()).ready) throw window.MeerorEngine.llm.fail('ai_unavailable'); };
-  const newTale = () => ({ round: 0, due: true, state: null, rounds: [], events: [], decisions: [] }), nowOf = l => l.tale.rounds[l.tale.rounds.length - 1], sideNow = (l, seat) => AI().sideOf(nowOf(l), seat), choicesOf = (l, seat) => l.tale.due ? [] : sideNow(l, seat).choices, seatOf = l => l.as === 'player' ? mySeat(l.room) : null, asking = l => needs(l).some(s => choicesOf(l, s).length);
+  const newTale = () => ({ round: 0, due: true, state: null, rounds: [], events: [], decisions: [], ledger: null, history: [] }), nowOf = l => l.tale.rounds[l.tale.rounds.length - 1], sideNow = (l, seat) => AI().sideOf(nowOf(l), seat), choicesOf = (l, seat) => l.tale.due ? [] : sideNow(l, seat).choices, seatOf = l => l.as === 'player' ? mySeat(l.room) : null, asking = l => needs(l).some(s => choicesOf(l, s).length);
   const stateOf = l => l.tale.state || (l.tale.state = AI().init(taleOf(l.room.script_id).script));
+  /* 追蹤項目、數值與故事資訊（js/engine/tracks.js），跟著這一次故事走。bookOf 只含這個座位看得到的內容 */
+  const TR = () => window.MeerorEngine.tracks, ledgerOf = l => l.tale.ledger || (l.tale.ledger = (x => TR().init(x, x.tracks, x.infos))(taleOf(l.room.script_id).script));
+  const bookOf = l => { const seat = seatOf(l), name = s => s === seat ? '你' : (l.room.seats[s] || {}).name || roleOf(l.room.script_id, s); return TR().view({ script: taleOf(l.room.script_id).script, state: stateOf(l), ledger: ledgerOf(l) }, { seats: seat ? [seat] : [], author: (work(l.room.script_id) || {}).creator_user_id === 'me', history: (l.tale.history || []).slice().reverse(), names: { A: name('A'), B: name('B') } }); };
   /* 這次故事目前的背景：tale.scene 是背景庫上一次的結果，帶回去就會得到同一張圖 */
   /* scene 是共同的背景；兩人分開時，第二位玩家那邊另外存在 scene_b，會合就拿掉 */
   const SCN = () => window.Api.scenes, sceneNow = l => seatOf(l) === 'B' && l.tale.scene_b || l.tale.scene, sceneOf = l => sceneNow(l) ? { ...sceneNow(l).need, prev: sceneNow(l) } : (nowOf(l) || taleOf(l.room.script_id)).scene || taleOf(l.room.script_id).scene;
@@ -97,19 +100,19 @@ window.MOCK_PLAY = function (x) {
   function nodeOf(l) {
     const r = nowOf(l), e = stateOf(l).ending_state, seat = seatOf(l), own = x => sideNow(l, x), name = x => (l.room.seats[x] || {}).name || roleOf(l.room.script_id, x), both = !seat && r.sides;
     const lines = linesOf(r.beats).concat(both ? SEATS.filter(x => own(x).beats.length).flatMap(x => [{ who: 'side', t: name(x) + '那邊' }].concat(linesOf(own(x).beats))) : seat ? linesOf(own(seat).beats) : [], e.reached && e.reason ? { who: 'host', t: e.reason } : []);
-    return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), lines, facing: seat ? own(seat).facing : '', choices: (seat ? needs(l).includes(seat) ? own(seat).choices : [] : r.choices).map(t => ({ t })), groups: both ? needs(l).filter(x => own(x).choices.length).map(x => ({ name: name(x), facing: own(x).facing, choices: own(x).choices })) : null, asking: asking(l), end: e.reached ? e.name : '', state: AI().view(stateOf(l), seat) };
+    return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), lines, facing: seat ? own(seat).facing : '', choices: (seat ? needs(l).includes(seat) ? own(seat).choices : [] : r.choices).map(t => ({ t })), groups: both ? needs(l).filter(x => own(x).choices.length).map(x => ({ name: name(x), facing: own(x).facing, choices: own(x).choices })) : null, asking: asking(l), end: e.reached ? e.name : '', state: AI().view(stateOf(l), seat), book: bookOf(l) };
   }
   /* 寫下一輪。同時呼叫只會寫一次；失敗時 due 不變，選擇還在，可以再試 */
   function writeNext(l) {
     if (l.telling) return l.telling; if (!l.tale.due) return Promise.resolve(nodeOf(l));
     l.telling = (async () => {
       await mustAI(); const t = l.tale, x = taleOf(l.room.script_id), state = stateOf(l); l.abort = new AbortController();
-      const r = await AI().run(model(), { script: x.script, blueprint: x.blueprint, story: { mode: x.script.interaction.mode, round: t.round }, state, rounds: t.rounds, events: t.events, decisions: t.decisions, scenes: await SCN().vocab().then(vocab => ({ vocab, now: t.scene && t.scene.need, now_b: t.scene_b && t.scene_b.need }), e => { console.warn(e.message); return null; }) }, l.abort.signal), n = r.round.round;
+      const r = await AI().run(model(), { script: x.script, blueprint: x.blueprint, story: { mode: x.script.interaction.mode, round: t.round }, state, ledger: ledgerOf(l), rounds: t.rounds, events: t.events, decisions: t.decisions, scenes: await SCN().vocab().then(vocab => ({ vocab, now: t.scene && t.scene.need, now_b: t.scene_b && t.scene_b.need }), e => { console.warn(e.message); return null; }) }, l.abort.signal), n = r.round.round;
       if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled');   // 等 AI 的時候已經離開，選擇留著，回來再寫
       const { beats, choices, sides, scene } = r.round, before = t.scene, pic = async (need, prev) => { const b = await SCN().resolve({ ...need, prev }); if (SCN().note) await SCN().note({ story_id: l.session || l.room.id, script_id: l.room.script_id, round: n, result: b }); return b.session; }, apart = sides && sides.B.scene; let sa = t.scene, sb = null;
       try { sa = await pic(scene, before); if (apart) sb = await pic(apart, t.scene_b || before); } catch (e) { console.warn('[背景庫]', e.message); }   // 挑不到背景也不影響劇情
       if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled'); t.scene = sa; t.scene_b = sb;
-      Object.assign(t, { round: n, due: false, state: r.state, rounds: cut(t.rounds.concat({ round: n, beats, choices, sides, scene }), AI().LIMIT.recent), events: cut(t.events.concat(r.events.map((e, i) => ({ round: n, seq: i, ...e }))), 60) });
+      Object.assign(t, { round: n, due: false, state: r.state, ledger: r.ledger, history: cut((t.history || []).concat(r.history), 80), rounds: cut(t.rounds.concat({ round: n, beats, choices, sides, scene }), AI().LIMIT.recent), events: cut(t.events.concat(r.events.map((e, i) => ({ round: n, seq: i, ...e }))), 60) });
       l.node = 'r' + n; l.room.round = n; if (mineRooms().includes(l.room)) save(); return nodeOf(l);
     })().finally(() => { l.telling = null; });
     return l.telling;
@@ -135,7 +138,7 @@ window.MOCK_PLAY = function (x) {
     const r = l.room, seat = mySeat(r), mate = seat && r.seats[other(seat)], x = taleOf(r.script_id);
     return { id: r.id, story_id: l.session || '', script_id: r.script_id, type: r.visibility, as: l.as, seat, role: seat ? r.seats[seat].role : '', is_owner: r.owner_id === 'me', solo: !!l.solo, tryout: !!l.tryout, clock: clockView(l),
       partner: mate ? { name: mate.name, hue: mate.hue, role: mate.role } : null, seats: SEATS.map(s => r.seats[s] && { seat: s, name: r.seats[s].name, role: r.seats[s].role, owner: r.seats[s].user_id === r.owner_id }),
-      spectators: r.spectators || 0, round: l.tale.round || 1, state: AI().view(stateOf(l), seat), need: needs(l),
+      spectators: r.spectators || 0, round: l.tale.round || 1, state: AI().view(stateOf(l), seat), book: bookOf(l), need: needs(l),
       /* now：目前這一輪；還在等 AI 寫的時候是 null，畫面先顯示開場，再呼叫 advance */
       story: { roles: x.roles, partner: x.partner, questions: x.questions, now: l.tale.due ? null : nodeOf(l), intro: { id: 'r0', round: 0, scene: sceneOf(l), lines: [{ who: 'host', t: x.blueprint.intro }], me: seat ? x.script.story[seat === 'A' ? 'player_a' : 'player_b'] : '' } } };
   }
@@ -292,6 +295,7 @@ window.MOCK_PLAY = function (x) {
     async leave(id) {
       const l = live[id]; if (l && l.abort) l.abort.abort(); stop(id); stop(id + ':vote'); stop(id + ':round'); stop(id + ':clock'); delete live[id];
       if (l && l.as === 'player' && l.room.visibility === 'public') drop(l.room);              // 公開房間不能中途續玩（暫定）
+      if (l && l.session && !db().progress[l.session] && !db().ended[l.session]) emit('stories', { type: 'gone', id: l.session });
       return true;
     },
     /* 進入新的一輪。觀戰時由程式扮演兩位玩家：先發起投票，再自己做決定 */
@@ -438,5 +442,7 @@ window.MOCK_PLAY = function (x) {
       duo(scriptId); mustPlay('me', scriptId); mustPlay(userId, scriptId); const r = await rooms.create(scriptId, 'private'), o = find(r.id); if (confirmed) { o.seats.A.ok = true; o.seats.A.twin = !!twin && twinReady(); save(); } return rooms.invite(r.id, userId);
     }
   };
-  return { rooms, playmatch, roundNow, applyRules: RULES };
+  /* 這個故事裡有哪些玩家，給筆記本確認身分用。同伴是模擬的 */
+  const party = sid => { const l = Object.values(live).find(l => l.session === sid && l.as === 'player'), p = db().progress[sid] || db().ended[sid]; if (!l && !p) throw new Error('找不到這個故事'); const mate = l ? l.room.seats[other(mySeat(l.room))] : p.with ? { user_id: p.mate_id || 'mate', name: p.with } : null; return { players: [{ user_id: 'me', name: '你' }].concat(mate ? { user_id: mate.user_id, name: mate.name } : []) }; };
+  return { party, rooms, playmatch, roundNow, applyRules: RULES };
 };

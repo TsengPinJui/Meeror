@@ -9,19 +9,21 @@
  * 身分目前是匿名代碼，正式上線要改接會員系統，只需要換掉 identify()。
  * ===================================================================== */
 const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } = require('node:crypto'), { readFile } = require('node:fs/promises'), { join } = require('node:path');
-const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), openFiles = require('./files.js');
+const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), openFiles = require('./files.js'), Notes = require('../js/engine/notes.js');
 /* 後台頁面用到的檔案，其他檔案一律不從這裡提供 */
 const PAGE = /^(admin\/(index\.html|ui\.css|ui\.js|client\.js|engine\.js)|css\/app\.css|js\/config\.js|js\/engine\/(schema|scenes|store-browser)\.js|assets\/scenes\/[a-z]+\.webp)$/, MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp' };
 
 function createServer({ env = process.env, model, file, random, clock } = {}) {
   model = model || provider(env);
-  const store = openStore(file || env.DB_FILE || 'meeror.db'), files = openFiles(env), digest = s => createHash('sha256').update(s).digest('hex'), adminHash = env.SCENE_ADMIN_CODE ? digest(env.SCENE_ADMIN_CODE) : '';
+  /* 玩家筆記只有 notes 拿得到完整的儲存。會用到 AI 的模組一律拿 store：讀寫筆記的資料表會直接失敗 */
+  const vault = openStore(file || env.DB_FILE || 'meeror.db'), store = Notes.fence(vault), files = openFiles(env), digest = s => createHash('sha256').update(s).digest('hex'), adminHash = env.SCENE_ADMIN_CODE ? digest(env.SCENE_ADMIN_CODE) : '';
   /* 背景素材庫。管理者用代碼登入，換掉 SCENE_ADMIN_CODE 後，用舊代碼登入的人立刻失效 */
   const scenes = Scenes.create({ store, files, trial: env.SCENE_TRIAL === '1' }), desk = ScenesAdmin.create({ lib: scenes, admin: {
     async is(u) { const a = adminHash && await store.get('scene_admins', u); return !!a && a.code_hash === adminHash; },
     async login(u, code) { if (!adminHash) throw new Service.UserError('伺服器還沒設定管理代碼', 403); if (!timingSafeEqual(Buffer.from(digest(code)), Buffer.from(adminHash))) throw new Service.UserError('管理代碼不正確', 403); await store.batch([{ put: 'scene_admins', row: { id: u, code_hash: adminHash, created_at: new Date().toISOString() } }]); }
   } });
-  const svc = Service.create({ store, model, random, options: { online: true, mode: 'server', scenes: scenes.system, room: (u, id) => social.system.canPlay(u, id) } });
+  const svc = Service.create({ store, model, random, options: { online: true, mode: 'server', scenes: scenes.system, room: (u, id) => social.system.canPlay(u, id), wiped: async ids => { for (const x of ids) await notes.system.wipeStory(x, (await store.find('story_records', { source_id: x })).map(r => r.owner_id)); } } });
+  const notes = Notes.create({ store: vault, clock, hooks: { party: async (u, id) => { const l = await store.find('story_players', { story_id: id }); if (!l.length) throw new Service.UserError('找不到這個故事', 404); return { players: l.map(p => ({ user_id: p.user_id, name: p.name })) }; } } });
   const social = Social.create({ store, model, clock, onLeave: room => svc.system.stopRoom(room), onClose: async room => { await svc.system.wipeRoom(room); await stories.system.roomClosed(room); } });
   /* 我的故事與分享。故事內容由伺服器從引擎讀，不接受畫面送來的內容 */
   const stories = Stories.create({ store, clock, hooks: {
@@ -29,6 +31,7 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
     shelf: async u => { const l = []; for (const x of await svc.api.myStories(u)) { const r = x.room_id && await store.get('chat_rooms', x.room_id); l.push({ ...x, kind: 'ai', closing_at: (r && r.closing_at) || null }); } return l; },
     waiting: async (u, room) => (await store.find('stories', { room_id: room, status: 'playing' })).filter(x => x.phase === 'waiting').map(x => ({ id: x.id, kind: 'ai', script_id: x.script_id, title: x.title, mode: x.mode, status: 'waiting', round: 0, end: '', mate: '', room_id: room, join_code: x.owner_id === u ? '' : x.join_code, updated_at: x.updated_at })),
     member: (u, room) => social.system.member(u, room),
+    removed: async (u, id) => { if (!await store.get('stories', id)) await notes.system.wipeMine(id, u); },
     canShare: async (u, id) => { const [s, l] = await Promise.all([store.get('scripts', id), store.get('script_licenses', id)]); return !!s && s.status === 'generated' && !!l && l.publication === 'public' && l.share !== 'no'; }
   } });
   const allow = String(env.ALLOW_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean), sha = s => createHash('sha256').update(s).digest('hex'), perMin = +env.AI_PER_MINUTE || 12;
@@ -41,8 +44,8 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
   const closeDue = () => social.system.closeDue().then(n => { if (n) console.log('[聊天室] 已關閉 ' + n + ' 間'); }).catch(e => console.error('[聊天室]', e.message)); closeDue(); const closer = setInterval(closeDue, 600000); closer.unref();
   /* Persona 每日整理：00:00 換日時整理前一天有聊天的人，之後每 30 分鐘檢查一次，補做還沒成功的。同時間只跑一輪 */
   let busy = false; const organize = () => { if (busy) return; busy = true; social.system.organizeAll().then(n => { if (n) console.log('[每日整理] 已整理 ' + n + ' 人的 Persona'); }).catch(e => console.error('[每日整理]', e.message)).then(() => { busy = false; }); }; const tidy = () => scenes.system.sweep().catch(e => console.error('[背景庫]', e.message)), tidier = setInterval(tidy, 3600000); tidier.unref(); const turn = DAY.watch(organize), daily = setInterval(organize, 1800000); daily.unref(); keep.unref();
-  const apis = { ...svc.api, ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])), ...Object.fromEntries(Stories.ROUTES.map(r => ['library.' + r[2], stories.api[r[2]]])), ...Object.fromEntries(Scenes.ROUTES.map(r => ['scenes.' + r[2], scenes.api[r[2]]])), ...Object.fromEntries(ScenesAdmin.ROUTES.map(r => ['scenes.' + r[2], desk.api[r[2]]])) };
-  const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name]), Stories.ROUTES.map(([m, p, name]) => [m, p, 'library.' + name]), Scenes.ROUTES.concat(ScenesAdmin.ROUTES).map(([m, p, name]) => [m, p, 'scenes.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
+  const apis = { ...svc.api, ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])), ...Object.fromEntries(Stories.ROUTES.map(r => ['library.' + r[2], stories.api[r[2]]])), ...Object.fromEntries(Notes.ROUTES.map(r => ['notes.' + r[2], notes.api[r[2]]])), ...Object.fromEntries(Scenes.ROUTES.map(r => ['scenes.' + r[2], scenes.api[r[2]]])), ...Object.fromEntries(ScenesAdmin.ROUTES.map(r => ['scenes.' + r[2], desk.api[r[2]]])) };
+  const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name]), Stories.ROUTES.map(([m, p, name]) => [m, p, 'library.' + name]), Notes.ROUTES.map(([m, p, name]) => [m, p, 'notes.' + name]), Scenes.ROUTES.concat(ScenesAdmin.ROUTES).map(([m, p, name]) => [m, p, 'scenes.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
   const identify = req => { const t = /^Bearer (.+)$/.exec(req.headers.authorization || ''); const u = t && store.users.byHash(sha(t[1])); return u && u.id; };
   const codeOk = c => { if (!env.ACCESS_CODE) return true; const a = Buffer.from(sha(String(c || ''))), b = Buffer.from(sha(env.ACCESS_CODE)); return timingSafeEqual(a, b); };
   const body = (req, max = 262144) => new Promise((ok, no) => { let s = '', n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Service.UserError('內容太長', 413)); req.destroy(); } else s += c; }); req.on('end', () => { if (!s) return ok({}); try { const v = JSON.parse(s); ok(v && typeof v === 'object' ? v : {}); } catch (e) { no(new Service.UserError('格式不正確')); } }); req.on('error', no); });
@@ -71,11 +74,11 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
       if (r.name === 'scenes.login' && over('admin:' + req.socket.remoteAddress, 5)) return send(429, { error: '試太多次了，請一分鐘後再試' });
       const args = m.slice(1).map(decodeURIComponent); if (req.method !== 'GET' && req.method !== 'DELETE') args.push(await body(req, r.name === 'social.saveDraft' ? 900000 : undefined)); else if (r.name === 'scenes.assets') args.push(Object.fromEntries(url.searchParams)); send(200, await apis[r.name](user, ...args));
     } catch (e) {
-      if (e.user) return send(e.status || 400, { error: e.message }); if (e.ai) return send(503, { error: e.message, code: e.code }); if (e instanceof URIError) return send(400, { error: '網址不正確' });
+      if (e.user) return send(e.status || 400, { error: e.message, ...(e.current ? { current: e.current } : {}) }); if (e.ai) return send(503, { error: e.message, code: e.code }); if (e instanceof URIError) return send(400, { error: '網址不正確' });
       console.error(e); send(500, { error: '伺服器發生錯誤' });
     }
   });
-  server.social = social; server.scenes = scenes; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); clearInterval(tidier); turn.stop(); store.close(); }); return server;
+  server.social = social; server.notes = notes; server.scenes = scenes; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); clearInterval(tidier); turn.stop(); store.close(); }); return server;
 }
 module.exports = { createServer };
 if (require.main === module) { const port = +process.env.PORT || 8787; createServer().listen(port, () => console.log('鏡伴劇本伺服器：http://localhost:' + port)); }

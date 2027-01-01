@@ -107,7 +107,7 @@
         const old = (await saved(u)).get(s.source_id), t = now(), r = { id: old ? old.id : 'sr' + code(), owner_id: u, ...s, saved_at: old ? old.saved_at : t, updated_at: t }; await store.batch([put('story_records', r)]); return full(u, r);
       },
       async get(u, id) { return full(u, await mine(u, id)); },
-      async remove(u, id) { const r = await mine(u, id); await store.batch([{ del: 'story_records', id: r.id }, ...(await links(id)).map(l => ({ del: 'story_links', id: l.id }))]); return { ok: true }; },
+      async remove(u, id) { const r = await mine(u, id); await store.batch([{ del: 'story_records', id: r.id }, ...(await links(id)).map(l => ({ del: 'story_links', id: l.id }))]); if (hooks.removed && r.source_id) await hooks.removed(u, r.source_id); return { ok: true }; },
       /* 分享前的預覽，和別人看到的一樣 */
       async preview(u, id, d) { const r = await mine(u, id); return shareView(r, d); },
       /* 閱讀連結預設沒有。d：{ on, picks }。關閉後代碼就失效，再打開會是新的代碼 */
