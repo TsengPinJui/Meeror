@@ -4,6 +4,7 @@
  *   場景（#scape）：每部劇本一層，左右滑時疊化，微粒與音樂跟著換
  *   選劇本：大畫面和下面一排小封面都能左右滑，手指在哪一個，另一個就跟著走
  *   兩道光：你是藍光、同伴是紫光，人到了才亮。要開始時滑到一起，接 js/app.js 的 duo，再走進鏡框
+ *   等的時候可以先看劇本背景（js/prologue-view.js）：文字在上面自己捲動，兩道光、狀態和按鍵固定在下面
  * ===================================================================== */
 window.MEEROR_SCAPE = function (C) {
   const { M, H, FEEL, MUSIC, V, $, esc, ic, coverUrl, scriptById, calm, duo } = C;
@@ -84,12 +85,12 @@ window.MEEROR_SCAPE = function (C) {
 
   /* ---------- 兩道光 ---------- */
   let told = '';
-  const lines = s => (String(s.desc || '').match(/[^。！？]+[。！？]?/g) || []).slice(0, 3);
-  /* d：{ s 劇本, head 右上角的按鍵, back 返回的動作, mate { name, on 到了, ok 準備好了 }, me { ok }, status, act, cls } */
+  const lines = s => String(s.desc || '').match(/[^。！？]+[。！？]?/g) || [];
+  /* d：{ s 劇本, seat 自己的位置, list 還沒決定是哪一部時可能會玩到的, head 右上角的按鍵, back 返回的動作, mate { name, on 到了, ok 準備好了 }, me { ok }, status, act, cls } */
   function lights(d) {
-    const s = d.s, key = V.route + (s ? s.id : ''), fresh = key !== told; told = key;
+    const s = d.s, key = V.route + (s ? s.id : ''), fresh = key !== told, o = s && { seat: d.seat, skip: s.desc || '' }, more = s ? C.PRO.has(s.id, o) ? C.PRO.slot(s.id, o) : '' : C.PRO.maybe(d.list || []), l = s ? more ? lines(s) : lines(s).slice(0, 3) : []; told = key;
     return `<div class="imm lit ${d.cls || ''}${fresh ? ' fresh' : ''}"><header class="ihd">${d.back ? `<button class="ibtn" data-a="${d.back}" aria-label="返回">${ic('back')}</button>` : ''}<span class="grow"></span>${d.head || ''}</header>
-      <div class="prol">${s ? `<h1>${esc(s.title)}</h1><p>${lines(s).map((t, i) => `<span style="--n:${i}">${esc(t)}</span>`).join('')}</p>` : ''}</div>
+      <div class="prol${more ? ' reads' : ''}"${more ? ' data-keep="prol" tabindex="0" role="region" aria-label="劇本背景"' : ''}>${s ? `<h1>${esc(s.title)}</h1><p>${l.map((t, i) => `<span style="--n:${i}">${esc(t)}</span>`).join('')}</p>` : ''}${more}</div>
       <div class="lights"><div class="orb me${d.me.ok ? ' rdy' : ''}"><i class="ringo"></i><i class="core"></i><b>你${d.me.ok ? '<small>準備好了</small>' : ''}</b></div><div class="orb mate${d.mate.on ? '' : ' off'}${d.mate.ok ? ' rdy' : ''}"><i class="ringo"></i><i class="core"></i><b>${esc(d.mate.name || '同伴')}${d.mate.ok ? '<small>準備好了</small>' : ''}</b></div></div>
       <div class="wact"><p class="st" role="status">${d.status}</p>${d.act || ''}</div></div>`;
   }
@@ -99,7 +100,9 @@ window.MEEROR_SCAPE = function (C) {
   /* 兩道光滑到圓鏡的最下面，再各畫半圈碰在一起。live()：還在同一個畫面 */
   async function meet(live) {
     const el = $('.imm.lit'), box = el && el.querySelector('.lights'); if (!box) return; el.classList.add('going'); const w = box.clientWidth, k = Math.min(app.clientWidth * .0046, app.clientHeight * .0024);
-    if (!calm()) { [['.me', 1], ['.mate', -1]].forEach(([q, d]) => M.an(el.querySelector(q), [{ transform: 'none' }, { transform: `translate(${d * w * .25}px,${73 * k}px) scale(.7)` }], { duration: 440, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'both' })); await pause(430); if (!live()) return; }
+    /* 上面放了背景時，兩道光的位置比較低，相遇的時候往上移，圓鏡才會在畫面中間 */
+    const up = !el.querySelector('.reads') ? 0 : Math.max(0, box.getBoundingClientRect().top - app.getBoundingClientRect().top + box.clientHeight * .46 - app.clientHeight * .58); box.style.setProperty('--up', up + 'px');
+    if (!calm()) { [['.me', 1], ['.mate', -1]].forEach(([q, d]) => M.an(el.querySelector(q), [{ transform: 'none' }, { transform: `translate(${d * w * .25}px,${73 * k - up}px) scale(.7)` }], { duration: 440, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'both' })); await pause(430); if (!live()) return; }
     el.querySelectorAll('.orb').forEach(o => { o.style.visibility = 'hidden'; }); box.insertAdjacentHTML('beforeend', duo('', '', 'bare')); box.lastChild.style.setProperty('--k', k + 'px'); H.play('found'); await pause(1500);
   }
   return { sync, src, pickView, marks, mode, cover, lights, forget, pop, pause, meet, debug: () => ({ p, ids, tune: heard }) };

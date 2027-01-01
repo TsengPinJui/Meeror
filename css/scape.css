@@ -46,7 +46,7 @@
 .wact{flex:none;min-height:110px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 20px calc(14px + env(safe-area-inset-bottom));text-align:center}.wact .st{min-height:28px;margin-bottom:12px;font-size:18px;line-height:1.5;text-shadow:var(--sh)}.wact .st small{display:block;font-size:15px;color:#e6e7ea}
 .tale .wact .btn.glass{background:rgba(20,21,26,.62);border:1px solid rgba(255,255,255,.4);color:#fff}.wact .tlink{color:#f0f0f2;font-size:16px;min-height:48px;text-shadow:var(--sh)}.wact .btn+.btn{margin-top:10px}.wact .caste{margin-top:8px;text-align:left;padding:0 4px}
 .going .ihd,.going .prol,.going .wact{opacity:0;transition:opacity .3s;pointer-events:none}.going .orb b,.going .ringo{opacity:0!important}
-.lights .duo{position:absolute;left:0;right:0;top:calc(46% - var(--k)*102.6);pointer-events:none}
+.lights .duo{position:absolute;left:0;right:0;top:calc(46% - var(--k)*102.6 - var(--up,0px));pointer-events:none}
 @media (prefers-reduced-motion:no-preference){
 .orb .core{animation:orbb 2.6s ease-in-out infinite alternate}.orb.mate .core{animation-delay:-1.3s}.orb.off .core{animation:none}@keyframes orbb{from{opacity:.78}to{opacity:1}}
 .orb.pop .core{animation:orbp .9s cubic-bezier(.2,.9,.25,1)}@keyframes orbp{0%{transform:scale(.1);opacity:0}45%{transform:scale(1.7);opacity:1}100%{transform:scale(1)}}
