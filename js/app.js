@@ -951,7 +951,7 @@ VIEWS.scripts = () => {
   let l = base.filter(s => inTab(s) && (!V.genre || s.genres.includes(V.genre)));
   if (V.stab === 'rec' && V.played !== 'yes') l = l.slice().sort((a, b) => b.match - a.match);
   if (q) l = l.filter(s => (s.title + s.genres.join('') + s.desc).includes(q));
-  return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_dark}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn mk" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('edit')}</button></div></div>
+  return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_dark}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('edit')}</button></div></div>
     ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
     <div class="libtabs"><div class="tabs"><div class="tl" data-keep="stabs" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><div class="tend"><button class="tmore ${set.length ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${set.length ? '，已套用' + set.map(x => esc(x[2])).join('、') : ''}">${ic('funnel')}</button><button class="tmore" data-a="stabNext" title="下一個分類" aria-label="下一個分類：${nextStab()[1]}">${ic('chev')}</button></div></div>${set.length ? `<div class="tfilter">${set.map(([a, v, t]) => `<button data-a="${a}" data-v="${esc(v)}" aria-label="取消篩選：${esc(t)}">${esc(t)}${ic('close')}</button>`).join('')}</div>` : ''}</div>
     ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played || ''}${V.fmode || ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
@@ -978,7 +978,7 @@ const subTop = (t, back, extra = '') => `<div class="rtop subtop"><button class=
 const TIPS = {}, qm = k => `<button class="qm" data-a="tip" data-v="${k}" aria-label="說明" aria-haspopup="dialog"><i>?</i></button>`;
 const workRow = (w, attrs, tail = '') => `<div class="wrow"><button class="grow" ${attrs}><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${w.parent ? '衍生・第 ' + w.derivation_depth + ' 代' : '原始'}・${esc(w.mode)}・${esc(w.creator)}</span></span></button>${tail}</div>`;
 
-VIEWS.studio = () => `<div class="lib">${subTop('我的創作', 'data-a="studioBack"')}
+VIEWS.studio = () => `<div class="lib">${subTop('我的創作', 'data-a="go" data-v="scripts"')}
   <div class="pad"><button class="newwork" data-a="createStart"><i>${ic('plus')}</i><span class="grow"><b>創建新劇本</b><span class="small">自己填寫，或和 AI 聊聊你的想法</span></span>${ic('chev')}</button>
   <p class="note" style="margin:10px 2px 0">想從別人的故事延伸？打開劇本，選「衍生劇本」。</p>
   ${STUDIO.drafts()}
@@ -1306,10 +1306,7 @@ const SHEETS = {
  * ===================================================================== */
 const A = {};
 /* 從導覽列進配對頁一律先到推薦、進「我的」一律先到 Persona，不記住上次的分頁；入口與今日精選直接呼叫 go，再自己指定分頁 */
-/* 劇本庫的「創作」鍵擴大成創作頁，返回時縮回去。從別的入口進來就用一般的換頁 */
-A.studioIn = (v, el) => M.grow(el, () => { go('studio'); V.mkOpen = true; });
-A.studioBack = () => { const was = V.mkOpen; V.mkOpen = false; return was ? M.shrink($('#view'), () => $('.lib .mk'), () => go('scripts')) : go('scripts'); };
-A.go = (r, el) => { if (r === 'studio' && el && el.classList.contains('mk')) return A.studioIn(r, el); V.mkOpen = false; if (r === 'match') { V.mmain = 'rec'; V.mopen = ''; if (V.route === 'match') $('#view').scrollTop = 0; }
+A.go = r => { if (r === 'match') { V.mmain = 'rec'; V.mopen = ''; if (V.route === 'match') $('#view').scrollTop = 0; }
   if (r === 'persona') { if (V.route === 'persona') { $('#view').scrollTop = 0; return A.ptab('overview'); } V.ptab = 'overview'; V.idraft = null; V.iundo = null; saveUi(); }
   go(r);
 };
