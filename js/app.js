@@ -447,10 +447,9 @@ const daySlides = () => (V.htab === 's' ? [] : (S.daily && S.daily.items) || [])
   .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
 const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : '目前沒有符合必要條件的新對象，可以到理想型放寬條件。';
 VIEWS.home = () => {
-  const h = DAY.parts().h, hi = h < 11 ? '早安' : h < 18 ? '午安' : '晚安';
   const day = daySlides(), n = day.length;
   return `${brandBar('', true, true)}
-  <div class="hello"><h1>${hi}，${esc(RANGE.shortName((S.profile || {}).nickname || S.user.name))} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
+  <div class="hello"><h1><span id="hi">${DAY.hello()}</span>，${esc(RANGE.shortName((S.profile || {}).nickname || S.user.name))} <span aria-hidden="true">👋</span></h1><p class="mute">今天想探索新故事，或認識有趣的人？</p></div>
   <section class="dayw" aria-label="今日精選"><div class="dayh"><h2>今日精選</h2><div class="dayt" role="group" aria-label="只看其中一類">${[['p', '精選對象'], ['s', '精選劇本']].map(([k, t]) => `<button aria-pressed="${V.htab === k}" class="${V.htab === k ? 'on' : ''}" data-a="htab" data-v="${k}">${t}</button>`).join('')}</div></div>
     ${n ? `<div class="hscroll dayc" data-keep="day-${V.htab}-${(S.daily || {}).day}">${day.join('')}</div>` : `<p class="dayno">${dayEmpty()}</p>`}
     <div class="dayb">${n > 1 ? `<div class="dots">${day.map((x, i) => `<button data-a="dayGo" data-v="${i}" aria-label="第 ${i + 1} 則精選"><i></i></button>`).join('')}</div>` : '<span></span>'}<button class="qedit" data-a="sheet" data-v="shortcuts" aria-label="自訂入口" title="自訂入口">${ic('sliders')}</button></div></section>
@@ -1575,6 +1574,9 @@ const today = DAY.today;
 async function loadDaily() { try { S.daily = await API.match.daily(today()); } catch (e) { console.warn(e.message); } }
 async function freshDaily() { if (!S.user) return; const was = JSON.stringify(S.daily); await V.mq; await loadDaily(); if (V.route === 'home' && !V.sheet && JSON.stringify(S.daily) !== was) render(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; TURN.check(); if (V.route === 'home') freshDaily(); });
+/* 首頁開著跨過時段，或切回 app 時，只換招呼語那幾個字，不重畫整頁 */
+const sayHi = () => { const e = $('#hi'), t = DAY.hello(); if (e && e.textContent !== t) e.textContent = t; };
+setInterval(sayHi, 20000); document.addEventListener('visibilitychange', sayHi);
 /* 換日：App 開著跨過 00:00，或隔天才切回來時，重新讀取每日更新的內容。
  * 正在看的完整卡片、聊天室、劇本和開著的面板都不動，只在背後換好資料；正在推薦看的那一位留著，下一位才是新的一組。
  * 回傳 false 表示現在不適合，DAY.watch 會稍後再試 */
