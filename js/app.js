@@ -2120,9 +2120,9 @@ async function loadAll() {
   S.deck = null; V.mq = null;
   await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn)]);
 }
-/* 載入畫面在 index.html。平常是兩道光相遇，載得再快也先讓光碰在一起（MET 毫秒）再從中間打開；30 分鐘內用過就是短版（純黑反光），只等反光掃過（QUICK 毫秒） */
-const MET = 1350, QUICK = 480, boot = $('#boot'), bootCopy = boot && boot.cloneNode(true);
-function bootMet() { if (!boot || calm()) return Promise.resolve(); const q = boot.classList.contains('q'), a = boot.querySelector(q ? '.glint i' : '.star').getAnimations()[0]; return a ? sleep(Math.max(0, (q ? QUICK : MET) - (a.currentTime || 0))) : Promise.resolve(); }
+/* 載入畫面在 index.html。平常是淺藍的起霧鏡子，載得再快也先擦開、看得到水滴流下（MET 毫秒）再淡出；30 分鐘內用過就是短版（純黑反光），只等反光掃過（QUICK 毫秒） */
+const MET = 1600, QUICK = 480, boot = $('#boot'), bootCopy = boot && boot.cloneNode(true);
+function bootMet() { if (!boot || calm()) return Promise.resolve(); const q = boot.classList.contains('q'), a = boot.querySelector(q ? '.glint i' : '.wipe').getAnimations()[0]; return a ? sleep(Math.max(0, (q ? QUICK : MET) - (a.currentTime || 0))) : Promise.resolve(); }
 function bootOff(el) { if (calm()) return el.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('open'); setTimeout(() => el.remove(), el.classList.contains('q') ? 180 : 620); })); }
 const bootDone = () => { if (boot) bootOff(boot); seen(); };
 /* App 還開著，離開 AWAY 以上再回來時也閃過同一道反光。內容本來就在，所以不擋操作；正在玩、等待、生成、聊天或開著面板時不播 */
@@ -2133,7 +2133,7 @@ function bootFlash() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { leftAt = Date.now(); if (S.user) seen(); } else if (leftAt && Date.now() - leftAt >= AWAY) bootFlash(); });
 addEventListener('pagehide', () => { if (S.user) seen(); });
-/* ---------- 兩道光相遇的短版：配對成功、找到劇本玩伴 ----------
+/* ---------- 兩道光相遇：配對成功、找到劇本玩伴 ----------
  * 左右兩人各在一邊，藍光和紫光各畫半圈，在上面碰在一起變成一面圓鏡。只播一次，約 1.1 秒，按鍵一開始就能按。樣式在 css/app.css 的 .duo，大小用 --k（1px 時高 190）。
  * cls 可以加：low 小一號、rest 不播只放最後的樣子、bare 不要底色（疊在場景上）、wait 等人（自己的光在，對方的光暗著），拿掉 wait 就開始相遇 */
 function duo(left, right, cls = '') { return `<div class="duo ${cls}" aria-hidden="true"><i class="dl"></i><i class="dr"></i><div class="dm"><i class="disc"></i><span class="me">${left}</span><span class="you">${right}</span><span class="hl"><i></i></span><span class="hr"><i></i></span><span class="al"><i></i></span><span class="ar"><i></i></span><svg class="star" viewBox="-50 -50 100 100"><path fill="#fff" d="M0-48Q5-5 48 0Q5 5 0 48Q-5 5-48 0Q-5-5 0-48Z"/></svg></div></div>`; }

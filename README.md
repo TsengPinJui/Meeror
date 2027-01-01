@@ -5,7 +5,7 @@
 ## 檔案結構
 
 ```
-index.html            頁面骨架與載入順序，以及打開 App 的載入畫面（兩道光相遇成一面圓鏡；樣式寫在檔案裡，才能在其他檔案載完前顯示，由 js/app.js 的 bootDone 收掉。30 分鐘內用過就改成約半秒的純黑反光，從背景回來也用它；兩道光相遇的短版用在配對成功和找到玩伴，是 js/app.js 的 duo）
+index.html            頁面骨架與載入順序，以及打開 App 的載入畫面（淺藍的起霧鏡子擦開後看見 logo，水滴流下；樣式寫在檔案裡，才能在其他檔案載完前顯示，由 js/app.js 的 bootDone 收掉。30 分鐘內用過就改成約半秒的純黑反光，從背景回來也用它；兩道光相遇用在配對成功和找到玩伴，是 js/app.js 的 duo）
 css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖
                       scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）。品牌名「鏡伴」是 js/app.js 裡的 SVG 外框，取自 Noto Sans TC 字重 700（SIL OFL 1.1）
