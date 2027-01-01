@@ -889,7 +889,7 @@ function matchLikes() {
 }
 function matchFind() {
   const l = S.explore || [];
-  return l.length ? `<div class="mfill mfind">${l.map(c => `<button class="mrow" data-a="mview" data-v="${c.id}" ${frameData(c)}><span class="mpic">${portrait(c)}</span><span class="mr-in"><b>${esc(c.name)} <i>${c.age || ''}</i>${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</b><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span>${fitTag(c)}${findInfo(c)}<span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span></span></button>`).join('')}</div>`
+  return l.length ? `<div class="mfill mfind">${l.map(c => `<button class="mrow" data-a="mview" data-v="${c.id}"><span class="mpic" data-v="${c.id}" ${frameData(c)}>${portrait(c)}<span class="mname${[...(c.name || '')].reduce((n, x) => n + (x > '\u2e7f' ? 2 : 1), 0) > 8 ? ' long' : ''}"><b>${esc(c.name)}</b> <span>${c.age || ''}${c.online ? '<i class="on" role="img" aria-label="在線上"></i>' : ''}</span></span></span><span class="mr-in"><span class="loc">${ic('pin')}${esc([c.city, c.job].filter(Boolean).join('・') || '未提供地區')}</span>${fitTag(c)}${findInfo(c)}<span class="mbio">${esc(c.bio || '還沒有填寫簡介')}</span></span></button>`).join('')}</div>`
     : `<div class="empty"><b>目前沒有可以探索的人</b><p class="small" style="margin:6px 0 14px">略過的人滿 7 天後可能會再出現，也可以調整理想型條件。</p><button class="btn sm" data-a="toIdeal">調整理想型條件</button></div>`;
 }
 /* 從精選、喜歡我、探索或首頁點進來的完整卡片 */
