@@ -1023,7 +1023,7 @@ VIEWS.edit = () => {
     <div><label class="f" for="wk-t">標題</label><input class="inp" id="wk-t" name="title" maxlength="40" value="${esc(w.title)}"></div>
     <div><label class="f" for="wk-d">簡介</label><textarea class="inp" id="wk-d" name="desc" maxlength="200">${esc(w.desc)}</textarea></div>
     <div><p class="f">類型與人數</p><p>${esc(w.genres.join('・'))}・${esc(w.mode)}</p></div>
-    ${w.mode === '雙人' ? `<div><label class="f" for="wk-s">每輪思考時間</label><select class="inp" id="wk-s" name="think">${[30, 60, 90, 120, 180, 300].map(n => `<option value="${n}" ${n === (w.think_seconds || 60) ? 'selected' : ''}>${PC.secText(n)}${n === 60 ? '（預設）' : ''}</option>`).join('')}</select><p class="note">兩位玩家每次選擇前可以思考的時間。玩家每輪可以各延長一次 60 秒。</p></div>` : ''}
+    ${w.mode === '雙人' ? `<div><label class="f" for="wk-s">每輪思考時間</label><select class="inp" id="wk-s" name="think">${[30, 60, 90, 120, 180, 300].map(n => `<option value="${n}" ${n === (w.think_seconds || 60) ? 'selected' : ''}>${PC.secText(n)}${n === 60 ? '（預設）' : ''}</option>`).join('')}</select><p class="note">兩位玩家每次選擇前可以思考的時間。玩家每輪可以各延長一次 60 秒，時間到還沒送出就由 AI 選最保守的行動。</p></div>` : ''}
     ${w.mode === '雙人' ? `<div><label class="f" for="wk-k">每輪由誰選擇</label><select class="inp" id="wk-k" name="decide">${[['both', '雙方都要選擇'], ['A', '只由第一位玩家選擇'], ['B', '只由第二位玩家選擇']].map(([k, l]) => `<option value="${k}" ${k === (t.decision === 'one' ? t.decider : 'both') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="note">兩人在同一個世界，各自面對自己的處境與選項，兩邊的選擇都會影響故事。</p></div>` : ''}
     <h2 class="etitle">故事設定</h2><p class="note">劇情由 AI 依玩家的選擇逐輪寫出，每輪三個選項加一個自訂行動。修改會從下一個新的故事開始套用。</p>
     ${area('bg', '世界背景', back, 800)}${area('opening', '故事起點', t.opening, 500)}${area('goal', '核心目標', t.goal, 200)}

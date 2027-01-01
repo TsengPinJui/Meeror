@@ -76,7 +76,7 @@ window.MEEROR_PLAY = function (C) {
     await SCAPE.meet(live); if (!live()) return; await M.gate(SCAPE.src(), sh => A.enterRoom(id + '|player', null, sh)); if (!live()) return; const s = V.sheet; A.roomsOpen('mine'); if (s) sheet(s);
   }
   const secText = C.secText = n => n < 60 ? n + ' 秒' : n % 60 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : n / 60 + ' 分鐘';
-  TIPS.waiting = () => { const r = V.wr || { think_seconds: 60 }; return ['開始之前', '同伴到了以後，兩個人都按「準備」，故事就會開始。', '公開房間會出現在大廳，其他人可以自己加入或觀戰；私人房間不開放觀戰。', `每輪思考時間 ${secText(r.think_seconds)}，每人每輪可以延長一次 60 秒。`]; };
+  TIPS.waiting = () => { const r = V.wr || { think_seconds: 60 }; return ['開始之前', '同伴到了以後，兩個人都按「準備」，故事就會開始。', '公開房間會出現在大廳，其他人可以自己加入或觀戰；私人房間不開放觀戰。', `每輪思考時間 ${secText(r.think_seconds)}，每人每輪可以延長一次 60 秒。時間到還沒送出行動，由 AI 替他選最保守的。`]; };
   /* 可以邀請的人：聊過天的，加上推薦玩家 */
   async function loadAsk(r) {
     const known = S.chats.filter(x => x.type === 'human' && x.userId && !x.flower && !x.closing_at).map(x => ({ id: x.userId, name: x.name, hue: x.hue, tag: '聊過天' })), c = await API.playmatch.candidates({ scope: 'one', ids: [r.script.id] }).catch(e => { console.warn(e.message); return { list: [] }; });
