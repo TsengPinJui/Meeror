@@ -5,7 +5,7 @@
  * 時間上限與每人同時一則由伺服器決定（模擬版在 js/mock/play.js 的 RULES）。
  * ===================================================================== */
 window.MEEROR_CAST = function (C) {
-  const { API, S, V, A, SHEETS, H, $, esc, ic, av, img, coverUrl, scriptById, toast, failToast, render, renderSheet, calm } = C;
+  const { API, S, V, A, SHEETS, H, $, esc, ic, av, img, coverUrl, toast, failToast, render, renderSheet, calm } = C;
   const PAGES = { home: 1, scripts: 1, chat: 1 }, QUIET = { waiting: 1, room: 1, aistory: 1 }, SPEED = 48;   // SPEED：每秒跑幾 px
   const box = $('#cast'), hidden = new Set(); let list = [], key = '', timer = 0, asked = 0;
   const until = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -39,17 +39,15 @@ window.MEEROR_CAST = function (C) {
   A.castJoin = async id => { try { C.waitIn(await API.rooms.join(id)); } catch (e) { failToast(e); V.sheet = null; renderSheet(); load(); } };
 
   /* ---------- 發送 ---------- */
-  /* 放在各個邀請清單最上面的入口。只有能建立房間的雙人劇本才有 */
-  const entry = (script, room) => !C.duos().some(s => s.id === script) ? '' : `<button class="srow caste" data-a="${room ? 'castRoom' : 'castNew'}"${room ? '' : ` data-v="${esc(script)}"`}><i>${ic('horn')}</i><span class="grow"><b>發送招募廣播</b><span class="small mute">讓所有人都能看到並加入</span></span>${ic('chev')}</button>`;
-  A.castNew = id => { V.sheet = { k: 'castNew', id: id || '' }; renderSheet(); };
-  A.castRoom = () => { V.sheet = { k: 'castNew', id: V.wr.script.id, room: V.wr.id }; renderSheet(); };
-  SHEETS.castNew = s => { if (!s.id) return `<h3>招募哪一部劇本的玩伴？</h3><div class="stack">${C.duos().map(w => `<button class="srow" data-a="castNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・約 ${w.mins} 分鐘</span></span>${ic('chev')}</button>`).join('')}</div>`;
-    const w = scriptById(s.id); return `<h3>發送招募廣播</h3><p class="castp">${ic('horn')}<span>${text({ kind: 'open', host: { name: S.user.name }, script: w })}</span></p>
-      <ul class="tips"><li>會在所有人的首頁、劇本和聊天頁最上方顯示你的名字和劇本。</li><li>第一位加入的人就是你的玩伴，雙方都確認後才開始。</li><li>最多 10 分鐘，有人加入或關閉房間就結束。一次只能有一則。</li>${s.room ? '' : '<li>會先建立一間私人房間，不開放觀戰。</li>'}</ul><button class="btn block" style="margin-top:16px" data-a="castSend">送出廣播</button>`; };
+  /* 和邀請一個人一樣，點一下就發送到全服，不再確認。放在各個邀請清單的最上面，只有能建立房間的雙人劇本才有 */
+  const entry = (script, room) => !C.duos().some(s => s.id === script) ? '' : `<button class="srow caste" data-a="${room ? 'castRoom' : 'castNew'}"${room ? '' : ` data-v="${esc(script)}"`}><i>${ic('horn')}</i><span class="grow"><b>發送招募廣播</b></span>${ic('send')}</button>`;
   let busy = false;
-  A.castSend = async () => { const s = V.sheet; if (busy) return; busy = true; try { const r = await API.rooms.broadcast(s.room ? { roomId: s.room } : { scriptId: s.id }); H.play('ok'); C.waitIn(r); toast('已送出招募廣播'); } catch (e) { failToast(e); } finally { busy = false; } };
+  async function send(d) { if (busy) return; busy = true; try { const r = await API.rooms.broadcast(d); H.play('ok'); V.sheet = null; if (V.route === 'waiting' && V.wr && V.wr.id === r.id) { C.showWr(r); renderSheet(); } else C.waitIn(r); toast('已發送到全服'); } catch (e) { failToast(e); } finally { busy = false; } }
+  A.castRoom = () => send({ roomId: V.wr.id });
+  A.castNew = id => { if (id) return send({ scriptId: id }); V.sheet = { k: 'castNew' }; renderSheet(); };   // 從首頁入口進來還沒有劇本，選了哪一部就直接發送
+  SHEETS.castNew = () => `<h3>招募哪一部劇本的玩伴？</h3><div class="stack">${C.duos().map(w => `<button class="srow" data-a="castNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・約 ${w.mins} 分鐘</span></span>${ic('send')}</button>`).join('')}</div>`;
   A.castStop = async id => { try { const r = await API.rooms.stopBroadcast(id); if (V.wr && V.wr.id === id) C.showWr(r); toast('已停止招募廣播'); } catch (e) { failToast(e); } };
 
   API.realtime.subscribe('broadcasts', e => { if (!S.user) return; if (e.type === 'joined' && !QUIET[V.route]) { H.play('ok'); toast(`${e.name}加入了你招募的《${e.title}》`); } load(); });
-  return { load, sync, entry, until };
+  return { load, sync, entry };
 };

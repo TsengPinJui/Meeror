@@ -12,4 +12,3 @@
 @keyframes castrun{to{transform:translateX(-50%)}}
 .caste{margin:10px 0}.caste>i{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(128,150,200,.16)}
 .castw{margin:12px 0}.castw .mute{display:block}.castn{margin:12px 0}
-.castp{display:flex;align-items:center;gap:10px;margin:12px 0;padding:11px 14px;border-radius:12px;background:rgba(128,150,200,.14);font-size:14px}
