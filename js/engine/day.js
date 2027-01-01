@@ -9,6 +9,7 @@
  *   parts(time)      { y, m, d, h, min }，顯示日期與時刻用
  *   shift(day, n)    往後 n 天
  *   startOf(day)     那一天 00:00 的時間戳
+ *   hello(time)      首頁的招呼語。只有這個照裝置自己的時鐘，不用上面的時區
  *   watch(fn)        換日時呼叫 fn(今天, 之前那天)；fn 回傳 false 或失敗表示還不能換，稍後再試。回傳 { check, stop }
  * ===================================================================== */
 (function (root, make) {
@@ -35,5 +36,7 @@
     }
     arm(); return { check, stop() { off = true; clearTimeout(timer); } };
   }
-  return { ZONE, today, dayOf, parts, shift, startOf, watch };
+  /* 人在哪裡就照那裡的時間打招呼。「晚安」多半是睡前道別，半夜說「早安」也不對，所以傍晚到清晨都說「嗨」；讀不到時間時也是 */
+  function hello(time = Date.now()) { const h = new Date(time).getHours(); return h >= 5 && h < 11 ? '早安' : h >= 11 && h < 17 ? '午安' : '嗨'; }
+  return { ZONE, today, dayOf, parts, shift, startOf, hello, watch };
 });
