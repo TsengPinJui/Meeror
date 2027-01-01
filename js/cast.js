@@ -10,7 +10,7 @@ window.MEEROR_CAST = function (C) {
   const box = $('#cast'), hidden = new Set(); let list = [], key = '', timer = 0, asked = 0;
   const until = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
   const shown = () => list.filter(c => !hidden.has(c.id) && (!c.ends_at || c.ends_at > Date.now()));
-  const text = c => { const t = `《${esc(c.script.title)}》`; return c.kind === 'ready' ? `<b>${esc(c.mate)}</b>加入了${t}，回房間確認` : c.kind === 'mine' ? `<b>你</b>正在招募${t}的玩伴` : `<b>${esc(c.host.name)}</b>招募${t}玩伴・${esc(c.script.genres[0] || '雙人')}・還缺 1 人`; };
+  const text = c => { const t = `《${esc(c.script.title)}》`; return c.kind === 'ready' ? `<b>${esc(c.mate)}</b>加入了${t}，回房間開始` : c.kind === 'mine' ? `<b>你</b>正在招募${t}的玩伴` : `<b>${esc(c.host.name)}</b>招募${t}玩伴・${esc(c.script.genres[0] || '雙人')}・還缺 1 人`; };
 
   async function load() {
     asked = Date.now(); try { list = await API.rooms.broadcasts(); } catch (e) { console.warn(e.message); list = []; }
@@ -33,8 +33,8 @@ window.MEEROR_CAST = function (C) {
   A.castOpen = id => { const c = list.find(x => x.id === id); if (!c) return; if (c.kind !== 'open') return A.goRoom(c.room_id); S.other[c.script.id] = S.other[c.script.id] || c.script; V.sheet = { k: 'castOpen', c }; renderSheet(); };
   SHEETS.castOpen = ({ c }) => { const more = shown().filter(x => x.kind === 'open' && x.id !== c.id);
     return `<h3>招募玩伴</h3><div class="row castw">${av(c.host.name, c.host.hue, 44)}<span class="grow"><b>${esc(c.host.name)}</b><span class="small mute">房主・開放到 ${until(c.ends_at)}</span></span></div>
-      <button class="srow" data-a="openScript" data-v="${esc(c.script.id)}"><span class="th">${img(coverUrl(c.script), '')}</span><span class="grow"><b>${esc(c.script.title)}</b><span class="small mute">${esc(c.script.genres.join('・'))}・約 ${c.script.mins} 分鐘</span><span class="small mute">你的角色：${esc(c.role)}</span></span>${ic('chev')}</button>
-      <p class="note castn">${c.visibility === 'public' ? '公開房間，其他人可以觀戰。' : '私人房間，不開放觀戰。'}加入後，雙方都確認才會開始。</p><button class="btn block" data-a="castJoin" data-v="${esc(c.room_id)}">加入房間</button>
+      <button class="srow" data-a="openScript" data-v="${esc(c.script.id)}"><span class="th">${img(coverUrl(c.script), '')}</span><span class="grow"><b>${esc(c.script.title)}</b><span class="small mute">${esc(c.script.genres.join('・'))}・${esc(c.script.stage)}</span><span class="small mute">你的角色：${esc(c.role)}</span></span>${ic('chev')}</button>
+      ${c.visibility === 'public' ? '<p class="note castn">公開房間，其他人可以觀戰。</p>' : ''}<button class="btn block" data-a="castJoin" data-v="${esc(c.room_id)}">一起玩</button>
       ${more.length ? `<h4 class="qh">其他招募</h4><div class="stack">${more.map(x => `<button class="srow" data-a="castOpen" data-v="${esc(x.id)}"><span class="th">${img(coverUrl(x.script), '')}</span><span class="grow"><b>${esc(x.script.title)}</b><span class="small mute">${esc(x.host.name)}・${esc(x.script.genres.join('・'))}</span></span>${ic('chev')}</button>`).join('')}</div>` : ''}`; };
   A.castJoin = async id => { try { C.waitIn(await API.rooms.join(id)); } catch (e) { failToast(e); V.sheet = null; renderSheet(); load(); } };
 
@@ -42,10 +42,11 @@ window.MEEROR_CAST = function (C) {
   /* 和邀請一個人一樣，點一下就發送到全服，不再確認。放在各個邀請清單的最上面，只有能建立房間的雙人劇本才有 */
   const entry = (script, room) => !C.duos().some(s => s.id === script) ? '' : `<button class="srow caste" data-a="${room ? 'castRoom' : 'castNew'}"${room ? '' : ` data-v="${esc(script)}"`}><i>${ic('horn')}</i><span class="grow"><b>發送招募廣播</b></span>${ic('send')}</button>`;
   let busy = false;
-  async function send(d) { if (busy) return; busy = true; try { const r = await API.rooms.broadcast(d); H.play('ok'); V.sheet = null; if (V.route === 'waiting' && V.wr && V.wr.id === r.id) { C.showWr(r); renderSheet(); } else C.waitIn(r); toast('已發送到全服'); } catch (e) { failToast(e); } finally { busy = false; } }
+  async function send(d) { if (busy) return; busy = true; try { if (!(await API.rooms.ai()).ready) { V.sheet = { k: 'noAI' }; return renderSheet(); }   // 沒有接上 AI 就不能開始，先不招募
+    const r = await API.rooms.broadcast(d); H.play('ok'); V.sheet = null; if (V.route === 'waiting' && V.wr && V.wr.id === r.id) { C.showWr(r); renderSheet(); } else C.waitIn(r); toast('已發送到全服'); } catch (e) { failToast(e); } finally { busy = false; } }
   A.castRoom = () => send({ roomId: V.wr.id });
   A.castNew = id => { if (id) return send({ scriptId: id }); V.sheet = { k: 'castNew' }; renderSheet(); };   // 從首頁入口進來還沒有劇本，選了哪一部就直接發送
-  SHEETS.castNew = () => `<h3>招募哪一部劇本的玩伴？</h3><div class="stack">${C.duos().map(w => `<button class="srow" data-a="castNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・約 ${w.mins} 分鐘</span></span>${ic('send')}</button>`).join('')}</div>`;
+  SHEETS.castNew = () => `<h3>招募哪一部劇本的玩伴？</h3><div class="stack">${C.duos().map(w => `<button class="srow" data-a="castNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・${esc(w.stage)}</span></span>${ic('send')}</button>`).join('')}</div>`;
   A.castStop = async id => { try { const r = await API.rooms.stopBroadcast(id); if (V.wr && V.wr.id === id) C.showWr(r); toast('已停止招募廣播'); } catch (e) { failToast(e); } };
 
   API.realtime.subscribe('broadcasts', e => { if (!S.user) return; if (e.type === 'joined' && !QUIET[V.route]) { H.play('ok'); toast(`${e.name}加入了你招募的《${e.title}》`); } load(); });

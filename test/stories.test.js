@@ -56,8 +56,8 @@ test('伺服器：聊天室裡一起玩、退出倒數、保存、關閉後刪�
 
 /* ---------- 操作版的模擬後端 ---------- */
 const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
-function boot(ls = {}) {
-  const win = { addEventListener() {}, matchMedia: () => ({ matches: false }) }; win.window = win; Object.assign(win, { localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => delete ls[k] }, console, setTimeout: (f, ms) => { const t = setTimeout(f, Math.min(ms || 0, 5)); return t; }, clearTimeout, setInterval: () => 0, clearInterval, location: { href: '', hash: '' }, URL, structuredClone, crypto, TextEncoder });
+function boot(ls = {}, model = require('./fake-model.js')()) {
+  const win = { addEventListener() {}, matchMedia: () => ({ matches: false }) }; win.window = win; Object.assign(win, { localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => delete ls[k] }, console, setTimeout: (f, ms) => { const t = setTimeout(f, Math.min(ms || 0, 5)); return t; }, clearTimeout, setInterval: () => 0, clearInterval, location: { href: '', hash: '' }, URL, structuredClone, crypto, TextEncoder, AbortController, claude: model && { use: async () => async text => ({ text: await model.complete({ system: text, prompt: text }) }) } });
   const ctx = vm.createContext(win); [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="(js\/(?:config|api|engine\/\w[\w-]*|mock\/\w+)\.js)"/g)].forEach(m => vm.runInContext(fs.readFileSync(path.join(root, m[1]), 'utf8'), ctx, { filename: m[1] }));
   return Object.assign(win.Api, { later: h => vm.runInContext(`(() => { const n = Date.now; Date.now = () => n() + ${h} * 36e5; })()`, ctx) });
 }
@@ -65,8 +65,8 @@ const plain = x => JSON.parse(JSON.stringify(x));
 test('操作版：同一聊天室有多個故事，各自保留進度；退出 72 小時後刪除沒保存的', async () => {
   const api = boot(), { rooms, stories, chat } = api, start = async script => { const x = await rooms.inviteByChat(script, 'c1', 'private'); for (let i = 0; i < 80 && (await rooms.get(x.room.id)).seats.some(s => s.empty); i++) await new Promise(r => setTimeout(r, 10)); await rooms.confirm(x.room.id, true); for (let i = 0; i < 80 && (await rooms.get(x.room.id)).status !== 'playing'; i++) await new Promise(r => setTimeout(r, 10)); return rooms.enter(x.room.id, 'player'); };
   await chat.twinMode('c1', 'takeover'); const before = plain(await stories.inRoom('c1')); assert.equal(before.length, 1);   // 示範資料裡和思妤的《星海彼端》
-  const node = Object.keys((await api.scripts.story('s1')).nodes)[1], one = await start('s1'); assert.equal(one.progress, undefined);   // 重玩同一部是全新的故事
-  await rooms.saveProgress(one.id, { node, picks: [{ me: 1, others: [], decided: 1, texts: ['a', 'b'] }], log: [{ cls: 'host', t: '新的開始' }] }); await rooms.leave(one.id);
+  const one = await start('s1'); assert.equal(one.progress, undefined);   // 重玩同一部是全新的故事
+  await rooms.advance(one.id); await rooms.saveProgress(one.id, { picks: [{ me: 1, others: [], decided: 1, texts: ['a', 'b'] }], log: [{ cls: 'host', t: '新的開始' }] }); await rooms.leave(one.id);
   const l = plain(await stories.inRoom('c1')); assert.equal(l.length, 2); assert.equal(new Set(l.map(x => x.id)).size, 2); assert.ok(l.every(x => x.script_id === 's1' && x.status === 'playing')); const old = l.find(x => x.id === before[0].id); assert.deepEqual(old, before[0]);
   const back = await rooms.solo('s1', old.id); assert.notEqual(back.progress.log[0].t, '新的開始'); await rooms.leave(back.id);
 

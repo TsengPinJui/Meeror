@@ -23,7 +23,13 @@
   class UserError extends Error { constructor(message, status) { super(message); this.status = status || 400; this.user = true; } }
   const no = (m, s) => { throw new UserError(m, s); };
 
-  return { ROUTES, UserError, create: function ({ store, model, random, options }) {
+  /* 給玩家看的劇本介紹。不含角色秘密、隱藏內容與結局條件 */
+  function describe(s, bp) {
+    const pick = (m, o) => Object.entries(S.MODULES[m].fields).filter(([k, d]) => !d.hidden && S.applies(d, s) && !S.isEmpty(o[k]) && !['cover', 'name'].includes(k)).map(([k, d]) => ({ label: d.label, text: S.show(d, o[k]) }));
+    return { id: s.id, title: s.basic.title, intro: bp ? bp.intro : '', canon: s.canon, world: pick('world', s.world), characters: s.characters.map(c => ({ name: c.name, identity: c.identity, appearance: c.appearance, personality: c.personality })), opening: s.story.opening, goal: s.story.goal, players: [s.story.player_a].concat(S.isDuo(s) ? [s.story.player_b] : []).filter(Boolean), interaction: pick('interaction', s.interaction), ai: pick('ai', s.ai) };
+  }
+
+  return { ROUTES, UserError, describe, create: function ({ store, model, random, options }) {
     const opt = Object.assign({ online: false, mode: 'local' }, options), rnd = random || Math.random;
     const bytes = n => { const c = typeof crypto !== 'undefined' && crypto.getRandomValues; if (!c) throw new Error('需要 crypto'); return crypto.getRandomValues(new Uint8Array(n)); };
     const id = (p, n = 14) => p + [...bytes(n)].map(b => CHARS[b % CHARS.length]).join(''), now = () => new Date().toISOString();
@@ -77,7 +83,7 @@
       return { id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
         players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen: need.filter(x => cur.some(d => d.seat === x)),
         rounds: rounds.map(r => ({ round: r.round, beats: r.beats, choices: r.choices, scene: r.scene, moves: (r.dice || {}).moves || [], params: r.params, decisions: dec.filter(d => d.round === r.round && (shown(d) || st.status !== 'playing')).map(d => ({ seat: d.seat, kind: d.kind, text: d.text })) })),
-        state: { place: state.story_state.place, time: state.story_state.time, situation: state.story_state.situation, facts: state.story_state.facts, quests: state.quest_state.filter(q => q.status !== 'waiting'), characters: Object.entries(state.character_state).filter(([, c]) => c.met).map(([name, c]) => ({ name, status: c.status, place: c.place, attitude: c.attitude })) },
+        state: T.view(state),
         ending: state.ending_state.reached ? { type: state.ending_state.type, name: state.ending_state.name, reason: state.ending_state.reason } : null };
     }
     async function advanceStory(st) {
@@ -228,8 +234,7 @@
       },
       /* 給玩家看的介紹。不含秘密、隱藏內容與結局條件 */
       async publicView(u, sid) {
-        const s = await load(sid); if (s.status !== 'generated' || (s.owner_id !== u && s.license.publication !== 'public')) no('這部劇本沒有公開', 403); const bp = await store.get('script_blueprints', sid), pick = (m, o) => Object.entries(S.MODULES[m].fields).filter(([k, d]) => !d.hidden && S.applies(d, s) && !S.isEmpty(o[k]) && !['cover', 'name'].includes(k)).map(([k, d]) => ({ label: d.label, text: S.show(d, o[k]) }));
-        return { id: sid, title: s.basic.title, intro: bp ? bp.intro : '', canon: s.canon, world: pick('world', s.world), characters: s.characters.map(c => ({ name: c.name, identity: c.identity, appearance: c.appearance, personality: c.personality })), opening: s.story.opening, goal: s.story.goal, players: [s.story.player_a].concat(S.isDuo(s) ? [s.story.player_b] : []).filter(Boolean), interaction: pick('interaction', s.interaction), ai: pick('ai', s.ai), stats: await stats(sid) };
+        const s = await load(sid); if (s.status !== 'generated' || (s.owner_id !== u && s.license.publication !== 'public')) no('這部劇本沒有公開', 403); return { ...describe(s, await store.get('script_blueprints', sid)), stats: await stats(sid) };
       },
 
       /* 這位使用者參與的所有故事，不分劇本 */

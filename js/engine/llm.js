@@ -48,5 +48,7 @@
       }
     };
   }
-  return { ask, parse, artifact, fail, AIError, COPY };
+  /* 整個 app 共用同一個，授權只會問一次 */
+  let one = null; const local = win => one || (one = artifact(win));
+  return { ask, parse, artifact, local, fail, AIError, COPY };
 });

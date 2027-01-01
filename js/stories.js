@@ -24,12 +24,12 @@ window.MEEROR_STORIES = function (C) {
 
   /* ---------- 保存 ---------- */
   const save = async (kind, id) => { const r = await X.save({ kind, id }); kept[id] = r.id; return r; };
-  A.skKeep = attempt(async v => { const [kind, id] = v.split('|'); await save(kind, id); toast('已保存到我的故事'); await reload(); if (V.sheet && V.sheet.k === 'skItem') V.sheet = null; render(); });
+  A.skKeep = attempt(async v => { const [kind, id] = v.split('|'); await save(kind, id); toast('已保存到我的故事'); if (C.keepMemory) await C.keepMemory(id); await reload(); if (V.sheet && V.sheet.k === 'skItem') V.sheet = null; render(); });
   A.skDown = attempt(async v => { const [kind, id] = v.split('|'); await download(kind === 'rec' ? await X.get(id) : await X.peek({ kind, id })); });
   /* 結算頁與 AI 故事結束時的保存區 */
   function keepBox(id, kind = 'tree') {
     if (!id) return ''; const rec = kept[id];
-    return `<div class="skbox"><p><b>${rec ? '已保存到我的故事' : '這個故事還沒有保存'}</b><span>${rec ? '聊天室關閉後仍然看得到。' : '保存後會放進「我的故事」，可以重讀、下載和分享。'}</span></p><div class="row">${rec ? `<button class="btn sm grow" data-a="srOpen" data-v="${esc(rec)}">${ic('book')}閱讀與分享</button>` : `<button class="btn sm grow" data-a="skKeep" data-v="${kind}|${esc(id)}">${ic('star')}保存故事</button>`}<button class="btn sm ghost grow" data-a="skDown" data-v="${kind}|${esc(id)}">${ic('import')}下載</button></div></div>`;
+    return `<div class="skbox"><div class="row">${rec ? `<button class="btn sm grow" data-a="srOpen" data-v="${esc(rec)}">${ic('book')}閱讀與分享</button>` : `<button class="btn sm grow" data-a="skKeep" data-v="${kind}|${esc(id)}">${ic('star')}保存故事</button>`}<button class="btn sm ghost grow" data-a="skDown" data-v="${kind}|${esc(id)}">${ic('import')}下載</button></div></div>`;
   }
 
   /* ---------- 聊天室：暫存的故事與關閉倒數 ---------- */
