@@ -141,7 +141,7 @@
       saveProgress: (roomId, p) => req('PUT', '/rooms/' + roomId + '/progress', p),   // { node, picks, log }，私人房間每一輪自動保存
       sync: (roomId, nodeId, n) => req('POST', '/rooms/' + roomId + '/sync', { nodeId }),   // 回合同步／重連
       choose: (roomId, nodeId, d) => req('POST', '/rooms/' + roomId + '/choice', { nodeId, ...d }),            // d：{ index } 選 AI 的選項，或 { text } 自訂行動。回傳 { others, rule }，others 帶同伴的處境 facing、選擇 t 與那邊的劇情 lines
-      advance: roomId => req('POST', '/rooms/' + roomId + '/advance'),                                        // 由 AI 寫下一輪，回傳 { id, round, scene, lines, choices, end, state }。失敗時選擇會保留，可以再呼叫一次
+      advance: roomId => req('POST', '/rooms/' + roomId + '/advance'),                                        // 由 AI 寫下一輪，回傳 { id, round, scene, lines, choices, end, state, book }，book 是狀態、數值與資訊（js/engine/tracks.js 的 view）。失敗時選擇會保留，可以再呼叫一次
       ai: () => req('GET', '/status').then(r => r.ai),                                                        // { ready, reason }
       extendTime: roomId => req('POST', '/rooms/' + roomId + '/clock/extend'),                                 // 每次 60 秒，每輪每位玩家一次；期限由伺服器計算
       startVote: (roomId, d) => req('POST', '/rooms/' + roomId + '/votes', d),                                 // 只有玩家：{ question, options, seconds, applies: choice｜none }

@@ -93,7 +93,7 @@ window.MEEROR_STORIES = function (C) {
     return BOOK.open(url && { url, rect: at && at.rect }, { title: d.r.title, text: d.r.summary }, () => shown(d));
   }
   /* 封面翻開後換成閱讀頁 */
-  function shown(d) { const from = V.route === 'sread' ? V.sr.from : V.route === 'mystories' || V.route === 'chatroom' ? V.route : ['summary', 'aistory', 'room'].includes(V.route) ? 'mystories' : V.route; V.sr = { from, chat: V.route === 'chatroom' ? V.chat.meta.id : (V.sr || {}).chat, ...d }; V.sheet = null; go('sread'); C.freshRoute(); }
+  function shown(d) { const from = V.route === 'sread' ? V.sr.from : V.route === 'mystories' || V.route === 'chatroom' ? V.route : ['summary', 'aistory', 'room'].includes(V.route) ? 'mystories' : V.route; V.sr = { from, chat: V.route === 'chatroom' ? V.chat.meta.id : (V.sr || {}).chat, ...d }; V.sheet = null; go('sread'); C.freshRoute(); const me = V.sr, sid = me.r.source_id || ''; if (sid && ['mine', 'temp'].includes(me.mode)) API.notes.of(sid).list().then(l => { me.notes = l.mine; if (V.sr === me && me.notes.length) render(); }, () => {}); }   // 自己留著的筆記；沒有就不顯示
   A.srOpen = attempt(async (id, el) => read({ mode: 'mine', r: await X.get(id) }, el));
   A.srTemp = attempt(async (v, el) => { const [kind, id] = v.split('|'); return read({ mode: 'temp', v, r: await X.peek({ kind, id }) }, el); });
   A.srShared = attempt(async (token, el) => read({ mode: 'shared', r: await X.open(token) }, el));
@@ -108,6 +108,7 @@ window.MEEROR_STORIES = function (C) {
       ${r.summary ? `<p class="sksum">${esc(r.summary)}</p>` : ''}
       ${own ? `<div class="row skact">${d.mode === 'mine' ? `<button class="btn sm grow" data-a="srShare">${ic('send')}分享</button><button class="btn sm ghost grow" data-a="skDown" data-v="rec|${esc(r.id)}">${ic('import')}下載</button>` : `<button class="btn sm grow" data-a="skKeep" data-v="${esc(d.v)}">${ic('star')}保存故事</button><button class="btn sm ghost grow" data-a="skDown" data-v="${esc(d.v)}">${ic('import')}下載</button>`}</div>` : ''}
       <div class="asbeats">${body(r, own)}</div>
+      ${own && d.notes && d.notes.length ? `<h4 class="skround">你的筆記</h4>${d.notes.map(n => `<article class="ldinfo"><header><b>${esc(n.title || '筆記')}</b></header><p>${esc(n.content).replace(/\n/g, '<br>')}</p></article>`).join('')}<p class="note">只有你看得到，不會跟著分享或下載。</p>` : ''}
       ${r.cut ? '<p class="stnote">之後的劇情是回應兩個人的選擇寫成的，為了不透露同伴做了什麼，這裡只放開場。</p>' : ''}
       ${shared && r.picks && r.cut && r.picks.length ? `<h4 class="skround">分享者的選擇</h4><ol class="spk">${r.picks.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
       <div class="skend"><span>${r.status === 'playing' ? '' : '結局'}</span><h2>${esc(r.ending || T.endText(r))}</h2>${r.ending_note ? para(r.ending_note) : ''}</div>

@@ -108,20 +108,22 @@ window.MEEROR_STUDIO = function (C) {
   };
   A.stDecide = async v => { const [id, ok] = v.split('|'), x = ST.s.suggestions.find(x => x.id === id); try { if (!(await flush())) return; ST.s = await X.decide(ST.s.id, id, { accept: !!ok }); if (ok && x && x.module === 'characters') ST.open = (ST.s.characters[ST.s.characters.length - 1] || {}).id; render(); } catch (e) { failToast(e); } };
 
-  const STEPS = D.STEPS.filter(m => m !== 'license');
+  /* 最後一步「狀態與資訊」不是欄位模組，畫面在 js/tracks-form.js */
+  const TF = window.MEEROR_TRACKS_FORM(C, { X, st: () => ST, flush: () => flush(), set: s => { ST.s = s; mark('已儲存'); }, ai: () => ai.ai.ready });
+  const STEPS = D.STEPS.filter(m => m !== 'license').concat('tracks'), STEP = { ...MOD, tracks: { label: '狀態與資訊', hint: '遊玩時要記住、讓玩家隨時查看的事。可以先跳過。', fields: {} } };
   /* 套用目前的遊玩方式決定要不要顯示雙人欄位，未儲存的選擇也算 */
   const now = () => ({ ...ST.s, basic: { ...ST.s.basic, players: val('basic', 'players') }, interaction: { ...ST.s.interaction, mode: val('interaction', 'mode'), decision: val('interaction', 'decision') } });
   const shownFields = m => Object.keys(MOD[m].fields).filter(k => D.applies(MOD[m].fields[k], now()));
   function vForm() {
-    const m = STEPS[ST.step], M = MOD[m], s = ST.s, miss = x => s.missing.some(y => y.module === x);
+    const m = STEPS[ST.step], M = STEP[m], s = ST.s, miss = x => s.missing.some(y => y.module === x);
     const chars = () => `${s.characters.map((c, i) => `<div class="stchar ${ST.open === c.id ? 'on' : ''}"><div class="row between"><button type="button" class="grow" data-a="stChar" data-v="${c.id}" aria-expanded="${ST.open === c.id}"><b>${esc(val(m, 'name', c.id) || `第 ${i + 1} 位角色`)}</b><span class="small mute">${esc(val(m, 'identity', c.id) || '還沒有身分')}</span></button><button type="button" class="ibtn" data-a="stCharDel" data-v="${c.id}" aria-label="移除這位角色">${ic('close')}</button></div>${ST.open === c.id ? `<div class="stack">${ai.ai.ready ? `<button type="button" class="btn sm line" data-a="stAssist" data-v="characters||${c.id}" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'characters.' + c.id ? 'AI 思考中' : '請 AI 補上空白欄位'}</button>` : ''}${Object.keys(M.fields).map(k => fieldUI(m, k, c.id)).join('')}</div>` : ''}</div>`).join('')}
       ${s.suggestions.filter(x => x.module === 'characters').map(x => sugUI(x)).join('')}<div class="row"><button type="button" class="btn line grow" data-a="stCharAdd">${ic('plus')}新增角色</button>${ai.ai.ready ? `<button type="button" class="btn line grow" data-a="stAssist" data-v="characters||" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'characters' ? 'AI 思考中' : '請 AI 提議角色'}</button>` : ''}</div>`;
     return `<div class="lib cask">${subTop(s.parent_title ? `衍生《${esc(s.parent_title)}》` : '創建劇本', 'data-a="stExit"', `<span class="small mute stsave" id="st-save" role="status">${ST.saved}</span>`)}
-      <nav class="ststeps" aria-label="步驟">${STEPS.map((x, i) => `<button data-a="stGo" data-v="${i}" class="${i === ST.step ? 'on' : ''}${miss(x) ? ' miss' : ''}" ${i === ST.step ? 'aria-current="step"' : ''} aria-label="${MOD[x].label}${miss(x) ? '，還有必填' : ''}"><i></i></button>`).join('')}</nav>
+      <nav class="ststeps" aria-label="步驟">${STEPS.map((x, i) => `<button data-a="stGo" data-v="${i}" class="${i === ST.step ? 'on' : ''}${miss(x) ? ' miss' : ''}" ${i === ST.step ? 'aria-current="step"' : ''} aria-label="${STEP[x].label}${miss(x) ? '，還有必填' : ''}"><i></i></button>`).join('')}</nav>
       <div class="pad grow stform"><p class="small mute">第 ${ST.step + 1} 步，共 ${STEPS.length} 步</p><h1>${M.label}</h1><p class="note">${M.hint}</p>${ST.step ? '' : noAI()}
-      ${ai.ai.ready ? `<div class="row stways">${ST.step === 0 ? `<button type="button" class="btn sm line" data-a="stTalk">${s.interview ? '回到 AI 訪談' : '改用 AI 訪談'}</button>` : ''}${m === 'characters' || m === 'interaction' ? '' : `<button type="button" class="btn sm line" data-a="stAssist" data-v="${m}||" ${ST.busy ? 'disabled' : ''}>${ST.busy === m ? 'AI 思考中' : '請 AI 補上空白欄位'}</button>`}</div>` : ''}
+      ${ai.ai.ready ? `<div class="row stways">${ST.step === 0 ? `<button type="button" class="btn sm line" data-a="stTalk">${s.interview ? '回到 AI 訪談' : '改用 AI 訪談'}</button>` : ''}${['characters', 'interaction', 'tracks'].includes(m) ? '' : `<button type="button" class="btn sm line" data-a="stAssist" data-v="${m}||" ${ST.busy ? 'disabled' : ''}>${ST.busy === m ? 'AI 思考中' : '請 AI 補上空白欄位'}</button>`}</div>` : ''}
       ${m === 'world' && s.canon ? `<div class="stcanon"><b>原作的核心世界觀</b>${para(s.canon)}<p class="note">會一起交給 AI，不能修改。</p></div>` : ''}
-      ${m === 'characters' ? chars() : shownFields(m).map(k => fieldUI(m, k)).join('')}
+      ${m === 'characters' ? chars() : m === 'tracks' ? TF.step() : shownFields(m).map(k => fieldUI(m, k)).join('')}
       ${m === 'interaction' ? `<p class="note">自訂行動會比 AI 選項多花點數，費率還沒公布，目前不會扣點。劇本頁會顯示玩家的平均體驗輪數。</p>` : ''}</div>
       <div class="cfoot row">${ST.step ? `<button class="btn line" data-a="stGo" data-v="${ST.step - 1}">上一步</button>` : ''}<button class="btn grow" data-a="stGo" data-v="${ST.step + 1}">${ST.step === STEPS.length - 1 ? '預覽劇本' : '下一步'}</button></div></div>`;
   }
@@ -194,7 +196,7 @@ window.MEEROR_STUDIO = function (C) {
    * 預覽與正式生成
    * ===================================================================== */
   function vPreview() {
-    const s = ST.s, w = now(), lic = MOD.license.fields, edit = m => `<button class="sthelp" data-a="stGo" data-v="${STEPS.indexOf(m)}" aria-label="修改${MOD[m].label}">修改</button>`;
+    const s = ST.s, w = now(), lic = MOD.license.fields, edit = m => `<button class="sthelp" data-a="stGo" data-v="${STEPS.indexOf(m)}" aria-label="修改${STEP[m].label}">修改</button>`;
     const sec = (t, m, body) => `<section class="strev"><div class="row between"><h2>${t}</h2>${edit(m)}</div>${body}</section>`, dl = (m, keys, quiet) => { const l = keys.filter(k => D.applies(D.field(m, k), w) && !D.isEmpty(s[m][k])); return l.length ? `<dl class="dinfo">${l.map(k => `<div><dt>${D.field(m, k).label}</dt><dd>${D.field(m, k).type === 'list' ? s[m][k].map(x => esc(x)).join('<br>') : nl(D.show(D.field(m, k), s[m][k]))}</dd></div>`).join('')}</dl>` : quiet ? '' : '<p class="note">還沒有填寫</p>'; };
     return `<div class="lib cask">${subTop('劇本預覽', `data-a="stGo" data-v="${STEPS.length - 1}"`, `<span class="small mute stsave" id="st-save" role="status">${ST.saved}</span>`)}<div class="stcover">${img(coverSrc(s.basic.cover), '')}<div><h1>${esc(s.basic.title || '還沒命名')}</h1><p>${esc([...s.basic.genres, D.isDuo(s) ? '雙人' : '單人', ...s.basic.themes].join('・'))}</p></div></div>
       <div class="pad grow stform">${s.missing.length ? `<div class="stnote"><p>生成前還需要：</p><div class="chips">${s.missing.map(x => `<button class="chip" data-a="stGo" data-v="${STEPS.indexOf(x.module)}">${x.label}</button>`).join('')}</div></div>` : ''}
@@ -205,6 +207,7 @@ window.MEEROR_STUDIO = function (C) {
       ${sec('玩家任務與核心衝突', 'story', dl('story', ['player_a', 'player_b', 'bond', 'goal', 'stages', 'conflict', 'events']))}
       ${sec('互動規則', 'interaction', `${dl('interaction', ['mode', 'decision', 'decider', 'think_seconds'])}<p class="note">每輪三個 AI 選項加一個自訂行動，沒有固定總輪數。</p>`)}
       ${sec('AI 敘事', 'ai', dl('ai', Object.keys(MOD.ai.fields)))}
+      ${sec('狀態與資訊', 'tracks', TF.preview())}
       ${sec('結局條件', 'story', `${s.story.endings.length ? s.story.endings.map(e => `<div class="stfact"><p><b>${esc(e.name || '未命名')}</b>・${(D.ENDINGS.find(o => o[0] === e.type) || [0, ''])[1]}</p><p class="small mute">${esc(e.condition)}</p></div>`).join('') : '<p class="note">沒有設定，AI 會依劇情自然收尾。</p>'}${dl('story', ['death', 'betrayal', 'leave', 'hidden'], 1)}`)}
       <section class="strev"><h2>發布與授權</h2><p class="note">${MOD.license.hint}</p>${Object.keys(lic).map(k => fieldUI('license', k)).join('')}</section></div>
       <div class="cfoot"><button class="btn block" data-a="stGenAsk" ${s.missing.length || !ai.ai.ready ? 'disabled' : ''}>確認並正式生成</button>${ai.ai.ready ? '' : '<p class="note">接上 AI 後才能生成，設定已經存成草稿。</p>'}</div></div>`;
@@ -290,7 +293,7 @@ window.MEEROR_STUDIO = function (C) {
   /* 新的一輪：文字一段一段出現，最後才是選項；場景的氣氛改變時畫面跟著變 */
   function arrive(st, was) {
     const v = $('#view'), r = st.rounds[st.rounds.length - 1]; if (st.status !== 'playing') return FEEL.ending(() => $('.asend h1'));
-    if (st.round === was.round || !r) return; M.beat(v, r.round === 1, { lines: '.asbeats>*', acts: '.asact>*' }); FEEL.turn(r.scene, $('#as-bg'), false);
+    if (st.round === was.round || !r) return; M.beat(v, r.round === 1, { lines: '.asbeats>*', acts: '.asact>*' }); FEEL.turn(r.scene, $('#as-bg'), false); C.LED.turn(ledger());
   }
   const sceneNow = () => { const r = AS && AS.st.rounds[AS.st.rounds.length - 1], b = AS && AS.bg; return r ? b ? { category: b.category, subcategory: b.subcategory, weather: b.weather, mood: b.mood, visual_effects: b.effects } : r.scene : null; };
   async function advance() {
@@ -327,7 +330,7 @@ window.MEEROR_STUDIO = function (C) {
       : duoHere && st.need.length > 1 && AS.seat !== who ? `<div class="aspass"><h2>輪到${esc(shortOf(st, who))}</h2><p class="note">${st.chosen.length ? '上一位已經選好，內容會在兩位都選完後揭曉。' : '接下來是各自的劇情與選項，另一位先不要看。'}</p><button class="btn block" data-a="asSeat" data-v="${who}">我是${esc(shortOf(st, who))}</button></div>`
       : `${duoHere && r.sides ? `<article class="asbeats asown">${beats(r.sides[who].beats)}</article>` : ''}<h2 class="asask">${esc(r.sides && r.sides[who].facing) || `${duoHere ? esc(shortOf(st, who)) + '，' : ''}你要怎麼做？`}</h2>${st.think_seconds ? `<p class="note" id="as-time" role="timer">${left()}</p>` : ''}<div class="asopts">${(r.sides ? r.sides[who].choices : r.choices).map((c, i) => `<button data-a="asPick" data-v="${i}">${esc(c)}</button>`).join('')}</div>
         <form class="stcomp" data-s="asOwn"><label class="sr" for="as-own">自訂行動</label><textarea class="inp" id="as-own" rows="2" maxlength="200" placeholder="或者，寫下你自己的行動" data-i="asText">${esc(AS.text)}</textarea><button class="btn">行動</button></form><p class="note">自訂行動會多花點數，費率還沒公布，目前不會扣點。</p>`;
-    return `<div class="lib asview"><div class="asbg" id="as-bg" data-s="${esc(SCN.key(AS.bg, AS.scene))}">${lay(AS.scene, AS.bg)}</div><div class="asbody">${subTop(esc(st.title), 'data-a="asLeave"', end ? '' : `${C.musicBtn()}<button class="ibtn" data-a="asState" aria-label="故事狀態">${ic('book')}</button><button class="ibtn" data-a="asMenu" aria-label="更多">${ic('more')}</button>`)}
+    return `<div class="lib asview"><div class="asbg" id="as-bg" data-s="${esc(SCN.key(AS.bg, AS.scene))}">${lay(AS.scene, AS.bg)}</div><div class="asbody">${subTop(esc(st.title), 'data-a="asLeave"', end ? C.LED.button({ id: st.id }, 'ibtn') : `${C.musicBtn()}${C.LED.button({ id: st.id }, 'ibtn')}<button class="ibtn" data-a="asMenu" aria-label="更多">${ic('more')}</button>`)}
       <div class="asplace"><b>${esc(st.state.place || '')}</b><span>${[st.round ? `第 ${st.round} 輪` : '', st.state.time].filter(Boolean).map(esc).join('・')}</span></div>
       ${st.rounds.length > 1 ? `<button class="stskip aslog" data-a="asLog">回顧前面的故事</button>` : ''}
       ${st.phase === 'waiting' ? `<div class="aspass"><h2>邀請對方加入</h2>${st.join_code ? `<p class="ascode">${esc(st.join_code)}</p><button class="btn block" data-a="asCopy">複製邀請碼</button>` : ''}<p class="note">對方加入後，故事就會開始。</p></div>` : ''}
@@ -338,9 +341,10 @@ window.MEEROR_STUDIO = function (C) {
   A.asLeave = async () => { const f = AS.from; FEEL.reset(); clearTimeout(AS.poll); if (f === 'studio') { try { await refresh(); } catch (e) { console.warn(e.message); } } open(['studio', 'scripts', 'home', 'derive'].includes(f) ? f : 'scripts'); };
   A.asCopy = async () => { try { await navigator.clipboard.writeText(AS.st.join_code); toast('已複製邀請碼'); } catch (e) { toast('無法自動複製，請手動抄下邀請碼'); } };
   A.asLog = () => sheet({ k: 'asLog' });
-  SHEETS.asLog = () => `<h3>${esc(AS.st.title)}</h3><div class="asbeats">${AS.st.rounds.map(r => `<h4 class="sth4">第 ${r.round} 輪</h4>${beats(r.beats)}${sideHtml(AS.st, r, AS.st.phase === 'choosing' && AS.st.mine.length > 1 && r.round === AS.st.round ? [] : byMine(AS.st))}${picks(AS.st, r)}`).join('')}</div>`;
-  A.asState = () => sheet({ k: 'asState' });
-  SHEETS.asState = () => { const x = AS.st.state, me = AS.st.players.filter(p => AS.st.mine.includes(p.seat)), Q = { active: '進行中', done: '已完成', failed: '失敗' }; return `<h3>故事狀態</h3>${x.situation ? `<p>${esc(x.situation)}</p>` : ''}${me.map(p => `<p class="small mute">${esc(N.shortName(p.name))}：${esc(p.identity)}</p>`).join('')}<h4 class="sth4">目標</h4>${x.quests.map(q => `<p>${esc(q.text || q.title || q.name || '')}<span class="small mute">　${Q[q.status] || ''}</span></p>`).join('') || '<p class="note">還沒有</p>'}<h4 class="sth4">遇過的人</h4>${x.characters.map(c => `<p><b>${esc(c.name)}</b><span class="small mute">　${esc([c.status, c.place, c.attitude].filter(Boolean).join('・'))}</span></p>`).join('') || '<p class="note">還沒有</p>'}<h4 class="sth4">已經知道的事</h4>${(Array.isArray(x.facts) ? x.facts.map(f => [f.key, f.value]) : Object.entries(x.facts || {})).map(([k, v]) => `<p>${esc(k)}：${esc(v)}</p>`).join('') || '<p class="note">還沒有</p>'}`; };
+  SHEETS.asLog = () => `<h3>${esc(AS.st.title)}</h3>${logHtml()}`;
+  /* 手冊（js/ledger.js）：狀態、資訊、筆記與紀錄 */
+  const logHtml = () => AS.st.rounds.length ? `<div class="asbeats">${AS.st.rounds.map(r => `<h4 class="sth4">第 ${r.round} 輪</h4>${beats(r.beats)}${sideHtml(AS.st, r, AS.st.phase === 'choosing' && AS.st.mine.length > 1 && r.round === AS.st.round ? [] : byMine(AS.st))}${picks(AS.st, r)}`).join('')}</div>` : '', ledger = () => AS && { id: AS.st.id, book: AS.st.book, state: AS.st.state, round: AS.st.round, mine: AS.st.mine, names: { A: shortOf(AS.st, 'A'), B: shortOf(AS.st, 'B') }, notes: true, log: logHtml };
+  C.LED.use('aistory', ledger);
   A.asMenu = () => sheet({ k: 'asMenu' });
   SHEETS.asMenu = () => { const st = AS.st, mine = st.players.find(p => p.me), on = st.link === 'online'; return `<h3>故事選單</h3>${C.READ.rows()}<div class="setgrp"><div>${C.feelRows()}</div></div><p class="small mute" style="margin-top:14px">離開時進度會自動保存，之後可以從劇本頁接著玩。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="asLeave">先離開</button>${on && mine && mine.wants_end ? '<button class="btn line block" data-a="asEndCancel">取消結束的請求</button>' : `<button class="btn danger block" data-a="asEndGo">${on && st.players.length > 1 ? '提出結束故事' : '結束這個故事'}</button>`}</div>${on && st.players.length > 1 ? '<p class="note">兩位玩家都同意才會結束。</p>' : ''}`; };
   A.asEndGo = async () => { const me = AS; try { const st = await X.end(me.st.id, {}); V.sheet = null; await took(me, st); render(); if (st.status === 'playing') toast('已送出，等對方同意'); } catch (e) { failToast(e); } };
