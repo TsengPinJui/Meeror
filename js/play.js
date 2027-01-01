@@ -381,7 +381,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   A.pmAuto = async () => {
     if (!await needAI()) return;
     const s = { k: 'pmFind', st: 'search' }; sheet(s); let r; try { r = await API.playmatch.auto(crit(), PM.skip); } catch (e) { if (V.sheet === s) V.sheet = null; renderSheet(); return failToast(e); }
-    if (V.sheet !== s) return; if (r.status === 'found') Object.assign(s, { st: 'found', p: r.player, id: r.player.script.id }); else s.st = 'none'; renderSheet();
+    if (V.sheet !== s) return; if (r.status === 'found') Object.assign(s, { st: 'found', p: r.player, id: r.player.script.id }); else s.st = 'none'; renderSheet(); if (s.st === 'found') { H.play('found'); s.met = true; }   // 換劇本或開關 Twin 會重畫，只有剛找到時播
   };
   A.pmStop = async () => { await API.playmatch.cancel(); V.sheet = null; renderSheet(); };
   A.pmNext = () => { PM.skip.push(V.sheet.p.id); return A.pmAuto(); };
@@ -392,7 +392,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   A.pmNow = id => { PM.scope = 'one'; PM.ids = [id]; PM.skip = []; return A.pmAuto(); };
   SHEETS.pmFind = s => s.st === 'search' ? `<div class="pmwait" aria-live="polite"><i class="spin"></i><h3>正在尋找在線玩家</h3><button class="btn line block" data-a="pmStop">取消</button></div>`
     : s.st === 'none' ? `<h3>目前沒有合適的在線玩家</h3><div class="stack" style="margin-top:14px"><button class="btn block" data-a="pmRetry">再找一次</button>${PM.scope === 'one' && PM.ids[0] ? C.CAST.entry(PM.ids[0]) : ''}</div>`
-      : `<div class="row pmgot">${av(s.p.name, s.p.hue, 60)}<div class="grow"><h3>找到${esc(s.p.name)}</h3><p class="small mute">劇本契合度${s.p.score == null ? '未知' : ' ' + s.p.score + '%'}</p></div></div>${recRow(s.p.record)}${partsRow(s.p, true)}<div class="onerow" data-keep="pmrow" style="margin-top:12px">${pickScript(s.p, s.id)}</div>${S.twin && (S.twin.paused || S.twin.revoked) ? '' : twinRow(s.twin, 'pmTwin')}<div class="stack" style="margin-top:10px"><button class="btn block" data-a="pmYes">一起玩</button><button class="btn ghost block" data-a="pmNext">換一位</button></div>`;
+      : `<div class="pmgot">${C.duo(C.duoMe(56), av(s.p.name, s.p.hue, 56), 'low' + (s.met ? ' rest' : ''))}<div class="grow"><h3>找到${esc(s.p.name)}</h3><p class="small mute">劇本契合度${s.p.score == null ? '未知' : ' ' + s.p.score + '%'}</p></div></div>${recRow(s.p.record)}${partsRow(s.p, true)}<div class="onerow" data-keep="pmrow" style="margin-top:12px">${pickScript(s.p, s.id)}</div>${S.twin && (S.twin.paused || S.twin.revoked) ? '' : twinRow(s.twin, 'pmTwin')}<div class="stack" style="margin-top:10px"><button class="btn block" data-a="pmYes">一起玩</button><button class="btn ghost block" data-a="pmNext">換一位</button></div>`;
 
   async function refreshMates() { const r = await API.playmatch.candidates({ scope: 'any' }).catch(e => { console.warn(e); return { list: [] }; }); S.mates = r.list.filter(p => p.eligible); }
   $('#view').addEventListener('scroll', () => { if (V.route === 'room') FEEL.depth($('#view'), $('#stage')); }, { passive: true });
