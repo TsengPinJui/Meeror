@@ -5,23 +5,23 @@
 .cb-mode b,.cb-act b{font-size:14px;line-height:1.4}
 .cb-mode>span{gap:3px;padding:0 6px 0 2px}.cb-mode>span>svg{width:14px;height:14px;margin-left:-2px;color:#5f6b82}
 .chbar .cb-act{flex:0 1 auto}.chbar .cb-act>span{padding:0 10px;background:var(--soft);color:#1c62cf}.chbar .cb-act.to-watch>span{background:#f0ecfd;color:#5a43a8}.cb-act b{overflow:hidden;text-overflow:ellipsis}
-.chbar .qm{justify-content:center;width:44px;margin:0 -8px 0 -3px}.chbar .qm i{border-color:#8a94a7;color:#5f6b82}
 /* 雙人頭：--h 頭像大小、--g 間隔、--p 圈圈離頭像多遠。圈圈的移動在 js/motion.js 的 handoff */
 .heads{--g:10px;--p:4px;position:relative;display:flex;flex:none;gap:var(--g);padding:var(--p)}.chbar .heads{--g:5px;--p:3px}.mpick .heads{--g:6px;--p:3px}
 .heads .wr{position:absolute;top:0;left:0;width:calc(var(--h) + 2*var(--p));height:calc(var(--h) + 2*var(--p));border-radius:99px;border:2px solid var(--violet)}
 .heads .av{transition:opacity .2s,filter .2s}.heads .av img{width:100%;height:100%;object-fit:cover;display:block}.heads.watch .av:nth-child(2),.heads.takeover .av:nth-child(1),.heads.paused .av{opacity:.38;filter:saturate(.2)}
 .heads.takeover .wr{left:calc(var(--h) + var(--g));border-color:var(--blue)}.heads.assist .wr,.heads.paused .wr{width:calc(2*var(--h) + var(--g) + 2*var(--p))}.heads.paused .wr{border:1.5px dashed #98a1b5}
-/* 中間的故事：放不下時名稱先截短，最後只剩封面 */
-.cb-story{display:flex;flex:1 1 0;min-width:36px}.chbar .cb-story button{flex:0 1 auto;border-radius:10px}.chbar .cb-story button>span{gap:5px;padding:0 7px 0 4px;border-radius:10px;overflow:hidden}
+/* 中間的故事：撐滿左右兩顆之間，封面和文字靠左、箭頭靠右。沒有故事時這一格照樣佔位置，左右兩顆不會跑掉。放不下時名稱先截短，最後只剩封面 */
+.cb-story{display:flex;flex:1 1 0;min-width:36px;container-type:inline-size}.chbar .cb-story button{flex:1;border-radius:10px}.chbar .cb-story button>span{flex:1;gap:5px;padding:0 7px 0 4px;border-radius:10px;overflow:hidden}
 .cb-story .th{position:relative;flex:none;width:28px;height:28px;border-radius:7px;overflow:hidden;background:#dfe4ef}.cb-story .th img{display:block;width:100%;height:100%;object-fit:cover}
 .cb-story em{position:absolute;right:0;bottom:0;padding:0 3px;border-radius:5px 0 0;background:rgba(20,28,46,.8);color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:14px}
-.cb-story .cb-t b,.cb-story .cb-t small{display:block;overflow:hidden;text-overflow:ellipsis;text-align:left}.cb-story .cb-t b{font-size:13px;line-height:1.3}.cb-story .cb-t small{font-size:11.5px;line-height:1.25;color:#56627a}
+.cb-story .cb-t{flex:1}.cb-story .cb-t b,.cb-story .cb-t small{display:block;overflow:hidden;text-overflow:ellipsis;text-align:left}.cb-story .cb-t b{font-size:13px;line-height:1.3}.cb-story .cb-t small{font-size:11.5px;line-height:1.25;color:#56627a}
+.cb-story button>span>svg{flex:none;width:12px;height:12px;margin-left:-2px;color:#5f6b82}
 .cb-story .skok svg{width:12px;height:12px;display:inline-block;margin-left:3px;vertical-align:-1px}
-@media (max-width:340px){.cb-story .cb-t{display:none}.chbar .cb-story button>span{padding-right:4px}}
+@container (max-width:88px){.cb-story .cb-t{display:none}.chbar .cb-story button>span{padding-right:4px}}
 /* 不能輸入時，輸入框的位置是一顆按鍵 */
 .composer .cb-lock{text-align:left;color:#667286;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* 換模式與說明的面板 */
+/* 換模式的面板。標題旁的「？」展開說明，展開時填滿藍色 */
+.qm[aria-expanded]{flex:none}.qm[aria-expanded] i{border-color:#8a94a7;color:#5f6b82}.qm[aria-expanded=true] i{border-color:var(--blue);background:var(--blue);color:#fff}
 .mpick{display:grid;gap:8px;margin-top:14px}.mpick button{display:flex;align-items:center;gap:13px;width:100%;min-height:64px;padding:10px 14px 10px 10px;border:1.5px solid var(--line);border-radius:14px;text-align:left}
-.mpick b,.mpick small{display:block}.mpick b{font-size:16px;line-height:1.4}.mpick small{font-size:13.5px;line-height:1.45;color:#51607a}
+.mpick b,.mpick small{display:block}.mpick b{font-size:16px;line-height:1.4}.mpick small{font-size:13.5px;line-height:1.45;color:#51607a;text-wrap:pretty}
 .mpick button>i{flex:none;width:20px;height:20px;border:1.5px solid #a6aebf;border-radius:50%}.mpick .on{border-color:var(--blue);background:var(--soft)}.mpick .on>i{border:6px solid var(--blue)}.mpick button[disabled]{opacity:.45;cursor:not-allowed}
-.mhelp{display:grid;gap:14px;margin:14px 0 0;padding:0;list-style:none}.mhelp li{display:flex;align-items:center;gap:14px}.mhelp .grow>b,.mhelp .grow>span{display:block}.mhelp .grow>span{font-size:14px;line-height:1.55;color:#51607a}
