@@ -19,7 +19,7 @@ test('一行從左到右：雙人頭與模式、故事、接手；四種模式�
     assert.match(h, new RegExp(`class="heads ${md}"[^>]*><div class="av ai"[^>]*></div><div class="av me"[^>]*></div><i class="wr">`), md);   // Twin 在左、本人在右，圈圈跟著模式
     assert.ok(h.includes(`aria-label="目前是${BAR.nameOf(md)}，換成其他模式"`), md); [...h.matchAll(/<button[^>]*>/g)].forEach(x => assert.match(x[0], /aria-label="[^"]+"/, md));
   }
-  assert.deepEqual(acts(BAR.row({ mode: 'watch' }, '')), ['sheet:pairMode', 'twinMode:takeover']);   // 沒有故事就空著
+  assert.deepEqual(acts(BAR.row({ mode: 'watch' }, '')), ['sheet:pairMode', 'twinMode:takeover']); assert.match(BAR.row({ mode: 'watch' }, ''), /<\/button><div class="cb-story"><\/div><button class="cb-act/); const css = read('css/chat-bar.css'); assert.match(css, /\.cb-story\{display:flex;flex:1 1 0/); assert.match(css, /\.cb-story button\{flex:1[;}]/);   // 沒有故事就空著
 });
 test('Twin 在設定裡停止運作：沒有「交給 Twin」，面板不能選旁觀和協作，並帶去設定', () => {
   const { BAR, SHEETS, V } = stage({ stopped: true }); assert.deepEqual(acts(BAR.row({ mode: 'takeover' }, '')), ['sheet:pairMode']); assert.match(BAR.row({ mode: 'watch' }, ''), /heads paused.*我來回/);
