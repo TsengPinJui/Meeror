@@ -30,7 +30,7 @@ module.exports = function open(file) {
     async removeBefore(t, c, time) { return Number(db.prepare(`DELETE FROM ${q(t)} WHERE ${col(t, c)} < ?`).run(time).changes); },
     /* 某個時間欄位已經到期的資料 */
     async due(t, c, time) { return db.prepare(`SELECT * FROM ${q(t)} WHERE ${col(t, c)} <= ?`).all(time).map(r => out(t, r)); },
-    users: { all: () => db.prepare('SELECT id FROM users').all().map(r => r.id), has: id => !!db.prepare('SELECT 1 FROM users WHERE id = ?').get(String(id)), byHash: h => db.prepare('SELECT id FROM users WHERE token_hash = ?').get(h), add: (id, h) => db.prepare('INSERT INTO users VALUES (?,?,?)').run(id, h, new Date().toISOString()) },
+    users: { all: () => db.prepare('SELECT id FROM users').all().map(r => r.id), has: id => !!db.prepare('SELECT 1 FROM users WHERE id = ?').get(String(id)), since: id => (db.prepare('SELECT created_at FROM users WHERE id = ?').get(String(id)) || {}).created_at || '', byHash: h => db.prepare('SELECT id FROM users WHERE token_hash = ?').get(h), add: (id, h) => db.prepare('INSERT INTO users VALUES (?,?,?)').run(id, h, new Date().toISOString()) },
     close: () => db.close()
   };
 };

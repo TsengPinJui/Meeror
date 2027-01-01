@@ -52,7 +52,7 @@ window.MEEROR_RECORDS = function (C) {
   VIEWS.rmem = () => { const on = S.twin.memory !== false, l = S.mems || [], learned = (S.persona.learned || []).length;
     return page('rmem', `<p class="note">你同意 Twin 長期記住的內容。和 Persona、聊天紀錄分開保存，沒有 ${KEEP} 天期限，可以隨時刪除。</p>
       <div class="card" style="margin-top:12px"><div class="row between"><span><b>允許 Twin 保留長期記憶</b><br><span class="use">關閉後不會新增，Twin 也不使用已有的記憶，Persona 也不再依聊天整理</span></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="允許 Twin 保留長期記憶" data-a="memAllow"></button></div></div>
-      ${l.map(m => `<div class="recm row"><span class="grow"><p>${esc(m.content)}</p><time>${esc(R.ago(m.created_at))}由你確認</time></span><button class="ibtn" data-a="memForget" data-v="${esc(m.id)}" aria-label="刪除這則記憶">${ic('close')}</button></div>`).join('') || '<p class="empty">還沒有記憶。和自己的 Twin 聊天時，點訊息下方的「記住」就會存到這裡。</p>'}
+      ${l.map(m => `<div class="recm row"><span class="grow"><p>${esc(m.content)}</p><time>${esc(R.ago(m.created_at))}由你確認</time></span><button class="ibtn" data-a="memForget" data-v="${esc(m.id)}" aria-label="刪除這則記憶">${ic('close')}</button></div>`).join('') || '<p class="empty">還沒有記憶。和自己的 Twin 聊天時，點訊息下方的「記住」就會存到這裡。</p>' + (on ? `<div class="talkrow">${C.HINTS.talkBtn()}</div>` : '')}
       ${learned ? `<p class="note" style="margin-top:14px">另有 ${learned} 則「最近從聊天學到的」，可以在 Persona 查看，會一起刪除。</p>` : ''}
       <button class="btn danger block" style="margin-top:18px" data-a="sheet" data-v="delMem" ${l.length + learned ? '' : 'disabled'}>刪除 AI 記憶</button>`); };
   A.memAllow = async () => { S.twin.memory = S.twin.memory === false; render(); try { await API.twin.save(S.twin); } catch (e) { failToast(e); } };

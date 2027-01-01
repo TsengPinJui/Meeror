@@ -29,6 +29,7 @@
     chat_messages: { cols: ['room_id', 'sender_id', 'type', 'content', 'sent_at', 'by_twin', 'ai_label', 'status', 'visible_to'], json: ['content', 'by_twin'] },
     twin_activity_logs: { cols: ['owner_id', 'room_id', 'partner_id', 'message_id', 'at', 'mode', 'action', 'replied', 'taken_over', 'stop_reason'], json: ['replied', 'taken_over'] },
     persona_memories: { cols: ['user_id', 'content', 'source', 'created_at'], json: [] },
+    user_hints: { cols: ['state', 'updated_at'], json: ['state'] },                                                                        // 小提示出現與關閉的紀錄，id 是使用者，規則在 js/engine/hints.js
     persona_digests: { cols: ['day', 'at', 'learned', 'tried', 'tries'], json: ['learned'] }                                              // 每日整理，id 是使用者：整理到哪一天、上次更新時間、最近從聊天學到的內容
   };
   const INDEX = { persona_fields: ['user_id'], persona_field_permissions: ['user_id'], chat_rooms: ['pair_key', 'closing_at'], chat_members: ['room_id', 'user_id'], chat_messages: ['room_id', 'sent_at'], twin_activity_logs: ['owner_id'], persona_memories: ['user_id'] };

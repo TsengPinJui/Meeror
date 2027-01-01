@@ -31,6 +31,8 @@ css/script.css        劇本區的統一樣式：明體標題、紙白與灰、�
 js/reading.js         閱讀：字級、行距、讀的時候收起工具。樣式在 css/reading.css，偏好只存在這台裝置
 js/music.js           劇本背景音樂：依劇本類型選曲、循環、淡入淡出與開關
 js/tour.js            新手引導：在實際畫面上介紹各項功能，接在導覽頁後面
+js/import-view.js     從其他 AI 匯入 Persona 的畫面，註冊頁與面板共用；樣式在 css/hints.css
+js/hint-view.js       小提示的畫面，以及空白頁、故事結束後「和 Twin 聊聊」的入口；樣式在 css/hints.css
 js/ledger.js          遊玩中的「手冊」：狀態、資訊、筆記、紀錄，房間和 AI 故事共用；樣式在 css/ledger.css
 js/tracks-form.js     創作最後一步「狀態與資訊」
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
@@ -41,6 +43,8 @@ js/account.js          刪除 AI 記憶、刪除我的所有資料、註銷帳�
 js/records.js          我的紀錄：聊天紀錄、Twin 互動紀錄、AI 記憶、劇本紀錄，各自一頁；樣式在 css/social.css
 js/engine/day.js       換日：全 app 唯一判斷「今天」的地方，時區只改這裡的 ZONE，瀏覽器與伺服器共用
 js/engine/persona-ai.js Persona 每日整理與理想型魔法棒的規則，瀏覽器與伺服器共用
+js/engine/import.js   交給其他 AI 的提示詞，以及把回答讀成一項一項資料的規則，瀏覽器與伺服器共用
+js/engine/hints.js    ★ 小提示什麼時候出現、什麼時候不再出現，次數與間隔都在 RULES，瀏覽器與伺服器共用
 js/engine/social.js    個人簡介、Persona 權限、聊天、Twin 授權與紀錄的共用規則，瀏覽器與伺服器共用
 js/stories.js          我的故事、閱讀頁、故事分享、聊天室的暫存故事與關閉倒數；樣式在 css/stories.css
 js/engine/library.js  劇本庫「優先顯示」的排序，以及個人卡片推薦劇本的上限；瀏覽器與伺服器共用
@@ -89,7 +93,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | auth.login / signup / me | POST /auth/login、POST /auth/signup、GET /me | 回傳 `{ user, token }`，token 以 Bearer 帶入 |
 | persona.get / save | GET / PUT /persona | `fields[]` 每項含 `priv: public｜twin｜private`。年齡、身高、體重只收整數（可留空），後端也要檢查 |
 | persona.generate | POST /persona/generate | 回傳 `{ desc, traits }` |
-| persona.importParse | POST /persona/import/parse | 回傳 `{ facts, confirmed, unconfirmed, unknown }`，原始文字不保存 |
+| persona.importParse | POST /persona/import/parse | `{ text }`，回傳 `{ facts, confirmed, unconfirmed, unknown, dropped }`，原始文字不保存。前三個是 `{ id, label, value, soft? }` 的陣列，`id` 是 Persona 欄位、`extra`（性格補充）或 `story`（故事類型），`soft` 表示比較私人；`unknown` 是項目名稱；`dropped` 是拿掉的敏感項目數。規則是 `js/engine/import.js` 的 `parse`，`server/` 已經有這個網址 |
 | persona.publicView | GET /persona/public-preview | **後端依權限過濾**，只回公開欄位 |
 | persona.exportData / deleteMemory / deleteAll | GET /persona/export、DELETE /twin/memory、DELETE /me/data | 匯出與刪除。deleteAll 只清空內容，帳號、封鎖名單與檢舉紀錄保留，不登出 |
 | auth.deleteAccount | DELETE /me | 註銷：帳號和所有資料都刪除，成功後才登出。規則見「註銷帳號」 |
@@ -99,6 +103,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | twin.get / save / log | /twin/settings、/twin/log | `mimic`（預設 true）表示表現風格模仿主人，依 Persona 的相處風格推得，對應表是 `js/app.js` 的 `MIMIC`，後端產生 Twin 回覆時要用同一套規則；關閉後用 `style` 六項表現風格（low｜mid｜high）。`style.privacy` 不模仿，一律以使用者設定為準。兩者都與行為權限 `autoChat`、`contact`、`offline` 分開；另有話題界線、離線上限、暫停、撤銷。資料權限永遠優先於表現風格 |
 | interests.get / save | /interests | Onboarding 偏好 |
 | onboarding.get / save | GET、PUT /onboarding | 註冊後兩個步驟的狀態：`{ persona, stories }` 為空字串、done 或 skipped，`hidden` 表示關閉首頁提醒；沒有紀錄回傳 null。流程為歡迎頁 → 註冊或訪客 → 打造 Persona → 展開故事 → 新手引導 → 自己的 Twin 聊天室（可直接前往首頁） |
+| hints.get / mark / set | GET、POST、PUT /hints | 小提示的紀錄。mark 送 `{ id: twin｜import, event: shown｜opened｜closed｜done, spot }`，或 `{ event: quiet }`；set 送 `{ on }`。三個都回傳 `{ on, since, quiet, shown, opened, closed, done }`，只有日期與種類。沒有紀錄的人從註冊那天算起，已經和自己的 Twin 說過話的記成 done。刪除所有資料時保留，關掉的提示才不會回來。`server/` 已經有這個網址（`user_hints`） |
 | home.feed / notifications / continueStories | /home/feed、/notifications、/home/continue | 首頁模組 |
 | home.shortcuts / saveShortcuts | GET、PUT /home/shortcuts | 首頁自訂入口：代號陣列（1–8 個，依顯示順序），沒設定過回傳 null。代號定義在 app.js 的 `SHORTCUTS`，依類型分成交友配對、劇本、AI Twin、我、聊天、通知六組。功能改名或搬家時只改名稱與連結，代號不變，使用者選過的入口才會保留。預設為 pmatch、ideal、likes、twin。新功能適合從首頁進入時加在這裡，不改預設 |
 | match.list / act | GET /match/recommendations、POST /match/:id/:action | list 回傳 `{ results:[…], excludedCount }`；action 為 `like｜pass｜flower`，回傳 `{ status: liked｜matched｜passed, flower, room_id?, match? }`，送花時 `room_id` 是和對方的聊天室，畫面直接打開。推薦結果的 `flower` 表示我送過花，`room_id` 是還在等回應的聊天室 |
@@ -278,6 +283,8 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 推薦的劇本（`recs`，使用者 2027-01-01 確認）：放在個人卡片「喜歡的劇本類型」下面，本人從公開劇本庫挑，最多 5 部。卡片上先寫最多 2 個名稱，第二個放不下就不顯示；右邊的書本按鍵附總數，點了往下展開全部的封面與名稱，再點封面看劇本介紹。只存劇本編號，改名、換封面會跟著變，下架後別人就看不到，本人在編輯時可以移除。和其他欄位一樣先存成草稿，按「公開」別人才看得到；不影響相容度，魔法棒也不會改。
 - 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
 - 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 15 步，其中一步要使用者親自打開「卡片編輯」。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
+- 小提示（使用者 2027-01-01 要求多一些引導，但不能讓人覺得煩）：只有「和 Twin 聊聊」和「帶入其他 AI 對你的了解」兩種，出現在首頁（自訂入口下面，和「還有設定可以補完」同一格，兩者不會同時出現）與 Persona 總覽（Persona 卡片下面），是版面裡的一格，不蓋住內容。聊天、故事、配對、等待與付款的畫面一律沒有。暫定的次數與間隔都在 `js/engine/hints.js` 的 `RULES`：註冊隔天起才出現；出現過之後至少隔 3 天；同一天只有一種、只在一個位置；每種最多 3 天；按 × 關掉的那一種不再出現，另一種也休息 14 天；點進去的當天不再出現；已經和 Twin 說過話、已經匯入過，就不再提示那一種；相處風格填了 3 項以上不提示匯入；Twin 暫停、撤銷或關閉記憶時兩種都不出現；剛收起「還有設定可以補完」時休息 3 天，之後首頁也不提示匯入。紀錄跟著帳號，換裝置一樣。設定的「偏好」可以整個關掉，重新打開會從頭算。文字只說做了有什麼好處，不說資料不夠，也不說會影響配對。
+- 固定的引導入口（不算次數）：「最近從聊天學到的」與 AI 記憶還是空的時候、理想型魔法棒找不到依據時、劇本結算頁與 AI 故事結束後，都可以直接去和 Twin 聊聊。從故事過去時，輸入框先放好「我剛玩了《…》。」，不會自己送出，也不寫同伴的事。匯入 Persona 另外放進設定的「我的資料」與自訂入口（「匯入資料」，不是預設）。
 - 群組聊天暫緩：`js/config.js` 的 `GROUP_CHAT` 為 false 時，介面不顯示群組分頁與群組聊天室，程式與示範資料保留。
 - 「我的故事」固定入口：只有書本圖示，在劇本庫標題右邊和「我的」最上面一行的鈴鐺左邊（四個分頁都看得到）。返回時回到原本那一頁與分頁。首頁自訂入口的選項照舊。
 - 劇本庫標題右邊由左到右是搜尋、收藏（愛心）、我的故事（書本）、創作（筆）。收藏不在分頁列：點愛心只看收藏，再點一次回到原本的分頁。下排只放分類，右邊是篩選和「>」（換到下一個分類，最後一個再按回到第一個）；放不下時只有分頁文字會捲動，並自動捲到選到的那一個。
@@ -287,6 +294,8 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 學校（`school`）：卡片編輯基本資訊的選填項目，最多 20 字，只能由本人填寫、未經驗證。公開時，探索與完整個人卡片用校名取代學歷（`shownBasics`）；沒填或關掉顯示就照舊寫學歷。填入時顯示開關會自動打開（暫定），按公開後才對外。理想型的學歷條件仍看學歷，不看校名。魔法棒不會送出或推測校名，Twin 送出訊息前會攔下沒有公開的校名。示範人物的校名都是虛構的。
 - 年薪（`income`）：卡片編輯基本資訊的選填項目，單位新台幣萬元，1 到 9999 的整數，只能由本人填寫。沒填就不顯示；填入時顯示開關會自動打開（暫定），按公開後才對外。輸入處註明自行填寫、未經驗證與誰看得到。魔法棒不會推測或填寫，也不把年薪當素材。填了但沒公開（含草稿）時，Twin 送出的訊息若帶出這個數字會被擋下。理想型的年薪是雙向拉桿，可設必要、加分與是否公開；暫定 0 到 300、每格 10，拉到最右邊代表 300 萬元以上，兩端都拉滿等於不限。對方沒填或沒公開都是「未知」，不會被排除，也不計分。
 - Persona 每日整理（`js/engine/persona-ai.js` 的 `organize`）：有聊天的日子，隔天 00:00 後整理一次，沒聊天就不動。只讀本人親自打的文字，不讀對方、Twin 代聊、系統提示與群組。結果存在 `persona_digests`，畫面是 Persona 分頁的「最近從聊天學到的」，預設收合，說明放在「？」；分成「你說過」與「AI 推測」，每一則都要能在原話找到依據；同時更新人格描述，但不改本人填的欄位，也不自動公開。描述設為公開或完全私人時不改寫描述。敏感主題與聯絡方式不記錄。遵守「允許 Twin 保留長期記憶」，關閉期間的聊天之後也不會回頭讀。整理出來的內容只給自己的 Twin，不受聊天 90 天期限影響，可以逐則刪除。暫定：伺服器在 00:00 換日時整理，之後每 30 分鐘補做一次，失敗同一天最多試 3 次，停很久時最多補 7 天。**操作版沒有伺服器排程**，由打開 Persona 頁時補做，需要接上開啟者的 Claude；沒有接上就不整理，也不顯示假結果。
+- 從其他 AI 匯入（`js/engine/import.js`）：畫面上一律寫「GPT、Gemini、Claude、Muse 等 AI」，不列成只限某幾家，要改只改 `AIS`。提示詞只問現在真的用得到的項目：性別、年齡、居住地、學經歷、星座、MBTI、興趣、七項相處風格、說話習慣、價值觀、生活習慣、相處期待、喜歡的故事類型；選項取自 `PERSONA_FIELDS`，欄位改了提示詞跟著改。身高、體重、身材不問，回答裡有寫才讀。要求對方把說過的和推測的分開，不寫密碼、證件、地址、聯絡方式、學校與公司名稱、收入、健康、政治宗教、感情經歷和其他人的資料。
+- 匯入的確認：每一項都由本人勾選才會存，下面寫出目前的權限與用途。說過的預設勾選；推測的、比較私人的（和 Twin「不談的話題」同一份定義）、會取代原本內容的都不預設勾選；已經有的不再列出。有欄位的放進欄位，說話習慣、價值觀、生活習慣、相處期待放進「性格補充」並寫上名稱，故事類型併進故事喜好。密碼、證件、電話、信箱、地址直接拿掉，只說拿掉幾項。沒有分段的回答一律當成推測。解析不呼叫 AI，貼上的原文不保存；舊提示詞拿到的回答也讀得懂。
 - 理想型魔法棒（`composeIdeal`）：按下就授權這一次，由 Twin 依 Persona 列出建議與依據，勾選後才填入，按「儲存設定」才生效，可以復原。本人設過的條件預設不勾；新增的一律是加分且不公開，取代時保留原本的必要或加分。性別、年齡、外型、距離、學歷、職業、年薪、星座與 MBTI 不推測，完全私人的 Persona 欄位不使用。沒有接上 AI 時只用填好的欄位直接對應。 兩處魔法棒按鈕是同一個線條圖示，沒有底色，白色描邊讓它疊在照片上也看得清楚。
 - 公開的理想型：在卡片編輯逐項打開，預設全部不公開。公開時把條件的文字存進個人簡介（`ideal`），沒公開的條件不會存進去，但仍用於配對。之後改了理想型設定，卡片編輯會提示更新。
 - Persona 與個人簡介：Persona 由 AI 整理、只能透過補充資料、匯入、重新生成或每日整理更新；個人簡介由使用者自己寫，配對、候選名單與聊天對象都讀它。沒寫時顯示系統草稿（`draftProfile`），只使用公開的 Persona 欄位，是固定句型。
