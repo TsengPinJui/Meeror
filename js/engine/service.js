@@ -6,8 +6,8 @@
  * ROUTES 同時產生伺服器的路由與前端的 HTTP 呼叫，介面只定義一次。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates); }
-})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js'), require('./themes.js'), require('./covers.js'), require('./upgrade.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates, E.themes, E.covers, E.upgrade); }
+})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT, TH, CV, UP) {
   const ROUTES = [
     ['GET', '/status', 'status'],
     ['GET', '/scripts', 'list'], ['POST', '/scripts', 'create'], ['GET', '/scripts/:id', 'get'], ['DELETE', '/scripts/:id', 'remove'],
@@ -31,7 +31,7 @@
   }
 
   return { ROUTES, UserError, describe, create: function ({ store, model, random, options }) {
-    const opt = Object.assign({ online: false, mode: 'local', scenes: null, wiped: null }, options), rnd = random || Math.random;
+    const opt = Object.assign({ online: false, mode: 'local', scenes: null, covers: null, wiped: null }, options), rnd = random || Math.random;
     const bytes = n => { const c = typeof crypto !== 'undefined' && crypto.getRandomValues; if (!c) throw new Error('需要 crypto'); return crypto.getRandomValues(new Uint8Array(n)); };
     const id = (p, n = 14) => p + [...bytes(n)].map(b => CHARS[b % CHARS.length]).join(''), now = () => new Date().toISOString();
     const put = (t, row) => ({ put: t, row }), del = (t, i) => ({ del: t, id: i }), busy = new Set();
@@ -64,7 +64,7 @@
     const msgRow = (sid, seq, role, text) => put('interview_messages', { id: sid + ':' + seq, session_id: sid, seq, role, text, edited: 0 });
     async function viewInterview(sid) {
       const x = await store.get('interview_sessions', sid); if (!x) return null; const msgs = await messages(sid), item = (p, o) => ({ path: p, label: I.labelOf(p), text: S.show(I.defOf(p), o.value), value: o.value, quote: o.quote || '', reason: o.reason || '', source: o.source || '' });
-      return { status: x.status, messages: msgs.map(m => ({ seq: m.seq, role: m.role, text: m.text, edited: !!m.edited })), question: x.question, waiting: msgs.length > 0 && msgs[msgs.length - 1].role === 'user', facts: Object.entries(x.facts).map(([p, o]) => item(p, o)), guesses: Object.entries(x.guesses).map(([p, o]) => item(p, o)), todo: I.plan(x).map(p => ({ path: p, label: I.labelOf(p) })) };
+      return { status: x.status, messages: msgs.map(m => ({ seq: m.seq, role: m.role, text: m.text, edited: !!m.edited })), question: x.question, waiting: msgs.length > 0 && msgs[msgs.length - 1].role === 'user', facts: Object.entries(x.facts).filter(([p]) => I.defOf(p)).map(([p, o]) => item(p, o)), guesses: Object.entries(x.guesses).map(([p, o]) => item(p, o)), todo: I.plan(x).map(p => ({ path: p, label: I.labelOf(p) })) };
     }
     /* 讓 AI 回應最後一則使用者訊息。失敗時訊息還在，可以再試一次 */
     async function respond(x, note) {
@@ -128,16 +128,17 @@
       async status() { const r = await model.ready(); return { ai: r, mode: opt.mode, online: !!opt.online }; },
       async list(u) {
         const rows = (await store.find('scripts', { owner_id: u, status: 'editing' })).sort((a, b) => a.updated_at < b.updated_at ? 1 : -1), out = [];
-        for (const r of rows) { const iv = await store.get('interview_sessions', r.id); out.push({ id: r.id, title: r.title || '', parent_title: r.parent_title || '', cover: r.cover || '', interview: iv && iv.status !== 'applied' ? iv.status : '', facts: iv ? Object.keys(iv.facts).length : 0, updated_at: r.updated_at }); }
+        for (const r of rows) { const iv = await store.get('interview_sessions', r.id); out.push({ id: r.id, title: r.title || '', parent_title: r.parent_title || '', cover: r.cover || '', theme: r.theme || '', interview: iv && iv.status !== 'applied' ? iv.status : '', facts: iv ? Object.keys(iv.facts).length : 0, updated_at: r.updated_at }); }
         return out;
       },
-      /* parent：衍生的來源，{ id, title, canon, genres, mode, cover }。引擎裡有原作時，核心世界觀與授權以原作為準 */
+      /* parent：衍生的來源，{ id, title, canon, theme, tags, mode, cover }。引擎裡有原作時，核心世界觀與授權以原作為準 */
       async create(u, d) {
         const p = d && d.parent, sid = id('sc'), at = now(), row = { id: sid, owner_id: u, status: 'editing', parent_id: null, parent_title: '', canon: '', source_id: null, created_at: at, updated_at: at, ...S.blank('basic') }, inter = S.blank('interaction');
         if (p) {
           const o = await store.get('scripts', String(p.id || '')); row.parent_id = S.text(p.id, 60); row.parent_title = S.text(p.title, 40); row.canon = S.text(p.canon, 1200); row.title = S.text(row.parent_title + '：', 40);
           if (o) { const os = await load(o.id); if (os.owner_id !== u && (os.license.publication !== 'public' || os.license.license_policy === 'no_derive')) no('原作的授權不允許衍生', 403); row.parent_title = os.basic.title; row.canon = canonOf(os); }
-          row.genres = S.clean(S.field('basic', 'genres'), p.genres); row.cover = S.text(p.cover, 40); if (S.clean(S.field('interaction', 'mode'), p.mode)) inter.mode = S.clean(S.field('interaction', 'mode'), p.mode);
+          row.theme = S.clean(S.field('basic', 'theme'), p.theme); row.tags = S.clean(S.field('basic', 'tags'), p.tags); row.cover = CV.keyOf(p.cover) ? '' : S.text(p.cover, 40);   // 原作者上傳的封面不帶過來，由衍生的作者自己上傳
+          if (S.clean(S.field('interaction', 'mode'), p.mode)) inter.mode = S.clean(S.field('interaction', 'mode'), p.mode);
         }
         await store.batch([put('scripts', row), ...MULTI.filter(m => m !== 'basic').map(m => put(S.MODULES[m].table, { id: sid, script_id: sid, ...(m === 'interaction' ? inter : S.blank(m)) }))]); return full(sid);
       },
@@ -150,8 +151,9 @@
       },
       /* 只更新一個模組裡有送來的欄位。授權在生成後仍然可以修改 */
       async patch(u, sid, module, data) {
-        const M = S.module(module); if (!M || M.many) no('沒有這個設定模組', 404); if (M.locked) no('收費設定還沒有開放'); const s = module === 'license' ? await own(u, sid) : await editing(u, sid);
+        const M = S.module(module); if (!M || M.many) no('沒有這個設定模組', 404); if (M.locked) no('收費設定還沒有開放'); const s = module === 'license' || (module === 'basic' && Object.keys(data || {}).every(k => ['cover', 'music'].includes(k))) ? await own(u, sid) : await editing(u, sid);   // 封面與音樂不影響劇情，生成後還能換
         const d = S.cleanModule(module, data), row = module === 'basic' ? await store.get('scripts', sid) : (await store.get(M.table, sid)) || { id: sid, script_id: sid, ...S.blank(module) }, ops = [], keys = Object.keys(d).filter(k => JSON.stringify(d[k]) !== JSON.stringify(s[module][k]) || !S.isEmpty(d[k])); if (!keys.length) return full(sid);
+        if (module === 'basic' && d.cover && d.cover !== s.basic.cover && !(opt.covers && await opt.covers.owns(u, d.cover))) no('找不到這張封面，請重新上傳'); if (d.music && !/^MU\d+$/.test(d.music)) no('找不到這首音樂');
         Object.entries(d).forEach(([k, v]) => { row[k] = S.isEmpty(v) && M.fields[k].fallback ? M.fields[k].fallback : v; ops.push(S.isEmpty(v) ? del('script_confirmations', `${sid}:${module}:${k}`) : mark(sid, module, k, 'user')); });
         if (module === 'basic') ops.push(put('scripts', { ...row, updated_at: now() })); else ops.push(put(M.table, row), await touch(sid)); await store.batch(ops); return full(sid);
       },
@@ -187,7 +189,7 @@
           if (M.many && !d.character_id) { const c = await I.newCharacter(model, s); got = { '+': c }; }
           else {
             const c = M.many ? s.characters.find(c => c.id === d.character_id) : null; if (M.many && !c) no('找不到這位角色', 404); if (M.many && !c.name) no('先填角色名稱，AI 才知道是誰'); base = M.many ? 'characters.' + c.id : module; const cur = c || s[module], pre = c ? `characters.${c.name}.` : module + '.';
-            const conf = await store.find('script_confirmations', { script_id: sid, module }), asked = d.field && S.field(module, d.field) ? [d.field] : Object.keys(M.fields).filter(k => k !== 'cover' && S.applies(M.fields[k], s) && (M.fields[k].fallback ? !conf.some(x => x.field === k) : S.isEmpty(cur[k]))); if (!asked.length) no('這一步都填好了');
+            const conf = await store.find('script_confirmations', { script_id: sid, module }), asked = d.field && S.field(module, d.field) && !['cover', 'music'].includes(d.field) ? [d.field] : Object.keys(M.fields).filter(k => !['cover', 'music'].includes(k) && S.applies(M.fields[k], s) && (M.fields[k].fallback ? !conf.some(x => x.field === k) : S.isEmpty(cur[k]))); if (!asked.length) no('這一步都填好了');
             const r = await I.suggest(model, s, asked.map(k => pre + k), d.field && !S.isEmpty(cur[d.field]) ? '這個欄位已經有內容，請提出另一個不同但一致的版本。' : ''); Object.entries(r).forEach(([p, v]) => { got[p.slice(pre.length)] = v; });
           }
           const old = await store.find('script_suggestions', { script_id: sid, module: base, status: 'pending' });
@@ -210,8 +212,8 @@
       async startInterview(u, sid, d) {
         const s = await editing(u, sid), text = clip(d && d.idea); if (await store.get('interview_sessions', sid)) no('這部劇本已經有訪談，可以接著聊'); await mustAI();
         /* 已經填好的欄位直接帶進來，不重複詢問 */
-        const facts = {}, conf = await store.find('script_confirmations', { script_id: sid }); conf.forEach(c => { const v = s[c.module] && s[c.module][c.field]; if (c.module !== 'license' && !S.isEmpty(v)) facts[c.module + '.' + c.field] = { value: v, quote: '', msg: 0, source: 'user' }; }); s.characters.forEach(c => Object.keys(S.MODULES.characters.fields).forEach(k => { if (c.name && !S.isEmpty(c[k])) facts[`characters.${c.name}.${k}`] = { value: c[k], quote: '', msg: 0, source: 'user' }; }));
-        if (s.parent_id && s.basic.genres.length) { facts['basic.genres'] = { value: s.basic.genres, quote: '', msg: 0, source: 'parent' }; facts['interaction.mode'] = { value: s.interaction.mode, quote: '', msg: 0, source: 'parent' }; }
+        const facts = {}, conf = await store.find('script_confirmations', { script_id: sid }); conf.forEach(c => { const v = s[c.module] && s[c.module][c.field]; if (I.defOf(c.module + '.' + c.field) && !S.isEmpty(v)) facts[c.module + '.' + c.field] = { value: v, quote: '', msg: 0, source: 'user' }; }); s.characters.forEach(c => Object.keys(S.MODULES.characters.fields).forEach(k => { if (c.name && !S.isEmpty(c[k])) facts[`characters.${c.name}.${k}`] = { value: c[k], quote: '', msg: 0, source: 'user' }; }));
+        if (s.parent_id && s.basic.theme) { facts['basic.theme'] = { value: s.basic.theme, quote: '', msg: 0, source: 'parent' }; if (s.basic.tags.length) facts['basic.tags'] = { value: s.basic.tags, quote: '', msg: 0, source: 'parent' }; facts['interaction.mode'] = { value: s.interaction.mode, quote: '', msg: 0, source: 'parent' }; }
         const x = { id: sid, script_id: sid, owner_id: u, status: 'active', facts, guesses: {}, skipped: s.canon ? ['world.background'] : [], asked: [], question: null, created_at: now() };
         await store.batch([saveSession(x), msgRow(sid, 1, 'user', text)]); x.canon = s.canon; return lock('iv:' + sid, () => respond(x));
       },
@@ -244,7 +246,7 @@
       /* 整理：還空著的重要欄位請 AI 各提一個建議，仍然是推測。已經有推測的不重複產生 */
       async finishInterview(u, sid) {
         const { s, x } = await session(u, sid); return lock('iv:' + sid, async () => {
-          const draft = build(s, x.facts), duo = S.isDuo(draft), want = ['basic.title', 'basic.summary', 'basic.genres', 'basic.themes', 'world.background', 'world.rules', 'story.player_a', 'story.player_b', 'story.goal', 'story.opening', 'story.stages', 'story.endings', 'ai.pov', 'ai.style', 'ai.pace', 'ai.detail'].filter(p => !x.facts[p] && !x.guesses[p] && (duo || !I.defOf(p).duo) && !(p === 'world.background' && s.canon));
+          const draft = build(s, x.facts), duo = S.isDuo(draft), want = ['basic.title', 'basic.summary', 'basic.theme', 'basic.tags', 'basic.keywords', 'world.background', 'world.rules', 'story.player_a', 'story.player_b', 'story.goal', 'story.opening', 'story.stages', 'story.endings', 'ai.pov', 'ai.style', 'ai.pace', 'ai.detail'].filter(p => !x.facts[p] && !x.guesses[p] && (duo || !I.defOf(p).duo) && !(p === 'world.background' && s.canon));
           if (want.length) { await mustAI(); Object.assign(x.guesses, await I.suggest(model, draft, want, '這是訪談後的整理。')); } x.status = 'review'; await store.batch([saveSession(x)]); return viewInterview(sid);
         });
       },
@@ -367,6 +369,8 @@
     function canonOf(s) { return S.text([s.canon, `《${s.basic.title}》`, ...['era', 'geography', 'background', 'conflict', 'rules', 'limits'].filter(k => !S.isEmpty(s.world[k])).map(k => S.MODULES.world.fields[k].label + '：' + S.show(S.MODULES.world.fields[k], s.world[k]))].filter(Boolean).join('\n'), 1200); }
     /* 訪談中的設定暫時組成劇本，給 AI 整理時參考；不寫入資料庫 */
     function build(s, facts) { const o = JSON.parse(JSON.stringify(s)); Object.entries(facts).forEach(([p, f]) => { const { m, name, k } = I.split(p); if (m !== 'characters') o[m][k] = f.value; else { let c = o.characters.find(c => c.name === name); if (!c) { c = { ...S.blank('characters'), name }; o.characters.push(c); } c[k] = f.value; } }); return o; }
+    /* 舊的劇本類型只在第一次使用時轉換，轉完才開始服務 */
+    let ready = null; const init = () => ready || (ready = UP.scripts(store).catch(e => { ready = null; throw e; })), after = o => Object.keys(o).forEach(k => { const f = o[k]; o[k] = async (...a) => { await init(); return f(...a); }; }); after(api); after(system);
     return { api, system, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   } };
 });

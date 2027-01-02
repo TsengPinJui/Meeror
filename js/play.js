@@ -44,7 +44,7 @@ window.MEEROR_PLAY = function (C) {
   /* 建立房間：點一下就開好，先是私人房間，邀請名單與「公開房間」開關都收在等待畫面的按鍵裡 */
   let making = false;
   A.roomNew = async id => { if (!id) return sheet({ k: 'roomNew' }); if (making) return; making = true; try { if (await needAI()) waitIn(await API.rooms.create(id, 'private')); } catch (e) { failToast(e); } finally { making = false; } };
-  SHEETS.roomNew = () => `<h3>選一部雙人劇本</h3><div class="stack">${duos().map(w => `<button class="srow" data-a="roomNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(w.genres.join('・'))}・${esc(w.stage)}</span></span>${ic('chev')}</button>`).join('')}</div>`;
+  SHEETS.roomNew = () => `<h3>選一部雙人劇本</h3><div class="stack">${duos().map(w => `<button class="srow" data-a="roomNew" data-v="${w.id}"><span class="th">${img(coverUrl(w), '')}</span><span class="grow"><b>${esc(w.title)}</b><span class="small mute">${esc(C.TH.brief(w).join('・'))}・${esc(w.stage)}</span></span>${ic('chev')}</button>`).join('')}</div>`;
 
   /* ---------- 等待畫面：邀請、公開房間與招募廣播都走這裡。同伴到了以後，兩人各按一次「準備」才開始；離開時取消準備 ----------
    * 即時配對不經過這裡，找到人就直接開始（見最下面）。畫面在 js/scape.js */
@@ -107,7 +107,7 @@ window.MEEROR_PLAY = function (C) {
   C.inviteCard = m => {
     const s = scriptById(m.script), st = m.status, b = (a, v, t, k = '') => `<button class="btn sm grow ${k}" data-a="${a}" data-v="${esc(v)}">${t}</button>`;
     const act = !s.id || !s.rights.play ? '<p class="note">這部作品目前無法體驗</p>' : m.room_id && st === 'accepted' ? b('goRoom', m.room_id, '前往房間') : m.room_id && m.me ? `<p class="small">等待對方回覆</p>${b('goRoom', m.room_id, '前往房間')}` : st === 'pending' ? b('inviteYes', m.invite_id, '接受邀請') + b('inviteNo', m.invite_id, '婉拒', 'glass') : `${st === 'declined' ? '<p class="small">已婉拒</p>' : ''}${b('openScript', s.id, '看這部劇本')}`;
-    return `<div class="inv ${m.me ? 'me' : ''}"><div class="im">${img(coverUrl(s), '')}</div><div class="in">${m.from ? `<span class="small" style="color:#a9c4ff">${esc(m.from)} ${st ? '邀請你一起玩' : '分享了劇本'}</span><br>` : ''}<b>${esc(s.title)}</b><p class="small" style="color:#c3cbe0">${esc((s.genres || []).join('・'))}・${esc(s.mode)}${st ? '・' + (m.room === 'public' ? '公開房間，可觀戰' : '私人房間') : ''}</p><div class="row iact">${act}</div>${C.brandMark()}</div></div>`;
+    return `<div class="inv ${m.me ? 'me' : ''}"><div class="im">${img(coverUrl(s), '')}</div><div class="in">${m.from ? `<span class="small" style="color:#a9c4ff">${esc(m.from)} ${st ? '邀請你一起玩' : '分享了劇本'}</span><br>` : ''}<b>${esc(s.title)}</b><p class="small" style="color:#c3cbe0">${esc(C.TH.brief(s).join('・'))}・${esc(s.mode)}${st ? '・' + (m.room === 'public' ? '公開房間，可觀戰' : '私人房間') : ''}</p><div class="row iact">${act}</div>${C.brandMark()}</div></div>`;
   };
   A.inviteYes = async id => { try { const r = await API.rooms.respondInvite(id, true); closeChat(); waitIn(r); } catch (e) { failToast(e); } };
   A.inviteNo = async id => { try { await API.rooms.respondInvite(id, false); toast('已婉拒邀請'); } catch (e) { failToast(e); } };
@@ -164,7 +164,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   };
   /* 每部作品與每個場景有自己的色調，只用在小面積的標示 */
   const TINT = { SC001: '#b9c3ea', SC002: '#b7c4c2', SC003: '#e2b48f', SC004: '#e9bdb0', SC005: '#b9acd6', SC006: '#dfba8c', SC007: '#a9b9e6' };
-  C.tint = a => `--ac:${TINT[a && a.scene_asset_id] || '#c9ced8'}`;
+  C.tint = a => `--ac:${TINT[a && (a.base_id || a.scene_asset_id)] || '#c9ced8'}`;
   /* 思考時間：平時是一條慢慢縮短的細線，最後 10 秒才加重 */
   const clockLeft = c => Math.max(0, Math.ceil((c.ends_at - Date.now()) / 1000)), mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
   const clockHint = (R, n) => R.as === 'spectator' ? '玩家思考中' : n > 10 || !mine(R) || R.phase !== 'choose' ? '思考時間' : '沒有送出行動，AI 會替你選最保守的';

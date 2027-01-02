@@ -84,7 +84,7 @@ test('相容度的簡介部分只看公開的個人簡介', async () => {
   const hi = await save(['好奇心強']), lo = await save(['完全不同']); assert.ok(hi.score > lo.score); assert.ok(hi.reasons.some(x => /好奇心強/.test(x)));
 });
 test('劇本瀏覽紀錄：打開三部才推算，預設收藏不算，關閉個人化就刪除', async () => {
-  const A = boot(), wand = async () => (await A.profile.compose({ ...await A.profile.get(), nickname: '我' })).card; const l = (await A.scripts.list()).filter(s => !s.mine && s.genres.includes('療癒')).slice(0, 3); assert.equal(l.length, 3);
+  const A = boot(), wand = async () => (await A.profile.compose({ ...await A.profile.get(), nickname: '我' })).card; const l = (await A.scripts.list()).filter(s => !s.mine && s.tags.includes('療癒')).slice(0, 3); assert.equal(l.length, 3);
   for (const s of l.slice(0, 2)) await A.scripts.viewed(s.id); assert.notEqual((await wand()).genresFrom, 'act'); await A.scripts.viewed(l[2].id); const c = await wand(); assert.equal(c.genresFrom, 'act'); assert.ok(c.genres.includes('療癒'));
   await A.twin.save({ ...await A.twin.get(), scriptPersonal: false }); assert.deepEqual({ ...(await A.persona.exportData()).scriptViews }, {}); assert.equal((await A.scripts.viewed(l[0].id)).ok, false); assert.notEqual((await wand()).genresFrom, 'act');
 });

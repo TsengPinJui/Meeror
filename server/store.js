@@ -1,11 +1,11 @@
 /* SQLite 儲存。資料表由 js/engine/schema.js（劇本）與 js/engine/social.js（個人簡介、聊天、紀錄）展開，每個模組一張表、每個欄位一欄。
  * 之後要換成 PostgreSQL 之類的資料庫，只要提供同樣的 get、find、batch。 */
 const { DatabaseSync } = require('node:sqlite');
-const SCHEMA = require('../js/engine/schema.js'), SOCIAL = require('../js/engine/social.js'), STORIES = require('../js/engine/stories.js'), SCENES = require('../js/engine/scenes.js'), MUSIC = require('../js/engine/music.js'), TRACKS = require('../js/engine/tracks.js'), NOTES = require('../js/engine/notes.js'), MATES = require('../js/engine/mates.js');
-const TABLES = { ...SCHEMA.TABLES, ...SOCIAL.TABLES, ...STORIES.TABLES, ...SCENES.TABLES, ...MUSIC.TABLES, ...TRACKS.TABLES, ...NOTES.TABLES, ...MATES.TABLES, scene_admins: { cols: ['code_hash', 'created_at'], json: [] } };
+const SCHEMA = require('../js/engine/schema.js'), SOCIAL = require('../js/engine/social.js'), STORIES = require('../js/engine/stories.js'), SCENES = require('../js/engine/scenes.js'), MUSIC = require('../js/engine/music.js'), COVERS = require('../js/engine/covers.js'), TRACKS = require('../js/engine/tracks.js'), NOTES = require('../js/engine/notes.js'), MATES = require('../js/engine/mates.js');
+const TABLES = { ...SCHEMA.TABLES, ...SOCIAL.TABLES, ...STORIES.TABLES, ...SCENES.TABLES, ...MUSIC.TABLES, ...COVERS.TABLES, ...TRACKS.TABLES, ...NOTES.TABLES, ...MATES.TABLES, scene_admins: { cols: ['code_hash', 'created_at'], json: [] } };
 
 /* 依現有欄位自動補上新欄位，不會刪除資料 */
-const INDEX = { scripts: ['owner_id'], script_characters: ['script_id'], script_suggestions: ['script_id'], script_confirmations: ['script_id'], interview_messages: ['session_id'], stories: ['script_id', 'join_code', 'room_id'], story_players: ['story_id', 'user_id'], story_rounds: ['story_id'], event_log: ['story_id'], decision_log: ['story_id'], ...SOCIAL.INDEX, ...STORIES.INDEX, ...SCENES.INDEX, ...MUSIC.INDEX, ...TRACKS.INDEX, ...NOTES.INDEX, ...MATES.INDEX };
+const INDEX = { ...COVERS.INDEX, scripts: ['owner_id'], script_characters: ['script_id'], script_suggestions: ['script_id'], script_confirmations: ['script_id'], interview_messages: ['session_id'], stories: ['script_id', 'join_code', 'room_id'], story_players: ['story_id', 'user_id'], story_rounds: ['story_id'], event_log: ['story_id'], decision_log: ['story_id'], ...SOCIAL.INDEX, ...STORIES.INDEX, ...SCENES.INDEX, ...MUSIC.INDEX, ...TRACKS.INDEX, ...NOTES.INDEX, ...MATES.INDEX };
 const q = n => '"' + n + '"';
 
 module.exports = function open(file) {

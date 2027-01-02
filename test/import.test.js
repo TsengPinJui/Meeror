@@ -1,6 +1,6 @@
 /* 從其他 AI 匯入 Persona：提示詞和欄位一致、讀得懂不同 AI 的回答、敏感內容不進來、每一項都落在對的地方 */
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const R = require('../js/engine/social.js'), I = require('../js/engine/import.js'), PA = require('../js/engine/persona-ai.js'), openStore = require('../server/store.js'), Social = require('../server/social.js');
+const R = require('../js/engine/social.js'), TH = require('../js/engine/themes.js'), I = require('../js/engine/import.js'), PA = require('../js/engine/persona-ai.js'), openStore = require('../server/store.js'), Social = require('../server/social.js');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const me = (vals = {}) => R.cleanPersona({ fields: Object.entries(vals).map(([id, value]) => ({ id, value, priv: R.PERSONA_FIELDS.find(f => f.id === id).priv })) });
 const flat = (r, b) => Object.fromEntries(r[b].map(x => [x.label || x.id, x.value])), all = r => I.BUCKETS.flatMap(b => r[b]), val = (p, id) => p.fields.find(f => f.id === id).value;
@@ -8,7 +8,7 @@ const flat = (r, b) => Object.fromEntries(r[b].map(x => [x.label || x.id, x.valu
 /* ---------- 提示詞 ---------- */
 test('提示詞：選項和 Persona 欄位、故事類型一致，保留不要寫敏感資料的要求，不限定哪一家 AI', () => {
   R.PERSONA_FIELDS.filter(f => f.group === '相處風格').forEach(f => assert.ok(I.PROMPT.includes(`${f.label}（${f.options.filter(Boolean).join('／')}）`), f.label));
-  const ob = /\['故事類型', \[([^\]]+)\]\]/.exec(read('js/app.js'))[1].replace(/'/g, '').split(', '); assert.deepEqual(I.STORY, ob);
+  assert.match(read('js/app.js'), /\['喜歡的主題', TH\.LIKE_THEMES\],\s+\['喜歡的標籤', TH\.HOT\]/); assert.deepEqual(I.STORY, TH.LIKE_THEMES.concat(TH.HOT));
   ['密碼', '證件號碼', '地址', '電話', '帳號', '公司名稱', '收入', '健康', '政治與宗教', '感情經歷', '家人'].forEach(w => assert.match(I.PROMPT.split('只寫我本人的事')[1], new RegExp(w))); I.HEADS.forEach(h => assert.ok(I.PROMPT.includes(h)));
   assert.doesNotMatch(I.PROMPT, /GPT|Gemini|Claude|Muse|鏡伴|Meeror/i); assert.doesNotMatch(I.PROMPT, /身高|體重|身材/); assert.ok(I.PROMPT.length < 900);
 });
@@ -31,7 +31,7 @@ const NEW = `【我說過或確認過的】
 - 幽默感：喜歡幽默
 - 說話習慣：常用短句，偶爾講冷笑話
 - 相處期待：希望對方直接說想法，不要猜
-- 喜歡的故事類型：奇幻、懸疑推理
+- 喜歡的故事類型：懸疑、奇幻、推理
 
 【不清楚的】
 - 星座
@@ -39,7 +39,7 @@ const NEW = `【我說過或確認過的】
 - 生活習慣`;
 function same(r, name) {
   assert.deepEqual(flat(r, 'facts'), { 性別: '女', 年齡: '31', 居住地: '台南市', 學經歷: '大學，設計相關，平面設計師', 興趣: '攝影、老電影、手沖咖啡', 價值觀: '重視誠實與守時' }, name);
-  assert.deepEqual(flat(r, 'unconfirmed'), { 外向程度: '內向', 幽默感: '喜歡幽默', 說話習慣: '常用短句，偶爾講冷笑話', 相處期待: '希望對方直接說想法，不要猜', 喜歡的故事類型: '奇幻、懸疑推理' }, name); assert.deepEqual(r.unknown, ['星座', 'MBTI', '生活習慣'], name); assert.equal(r.dropped, 0);
+  assert.deepEqual(flat(r, 'unconfirmed'), { 外向程度: '內向', 幽默感: '喜歡幽默', 說話習慣: '常用短句，偶爾講冷笑話', 相處期待: '希望對方直接說想法，不要猜', 喜歡的故事類型: '懸疑、魔幻、推理' }, name); assert.deepEqual(r.unknown, ['星座', 'MBTI', '生活習慣'], name); assert.equal(r.dropped, 0);
 }
 const lines = NEW.split('\n').filter(Boolean), item = l => /^- (.+?)：(.+)$/.exec(l);
 const SHAPES = {
@@ -106,7 +106,7 @@ test('預設勾選：說過的勾、推測的不勾、會取代原本內容的�
 test('只寫入勾選的項目，各自放到對的欄位；沒勾的推測不會進 Persona，原本的權限不變', () => {
   const was = me({ interests: '登山', extra: '慢熟，但熟了很能聊。' }); was.fields.find(f => f.id === 'interests').priv = 'private'; const v = I.review(I.parse(NEW), was, ['科幻']); v.sel.unconfirmed = v.unconfirmed.map(x => ['extraversion', 'story'].includes(x.id) || x.label === '說話習慣');
   const out = I.apply(was, I.chosen(v), ['科幻']), p = out.persona; assert.deepEqual(['gender', 'age', 'city', 'interests', 'extraversion', 'humor', 'zodiac'].map(id => val(p, id)), ['女', '31', '台南市', '登山、攝影、老電影、手沖咖啡', '內向', '', '']);
-  assert.equal(val(p, 'extra'), '慢熟，但熟了很能聊；價值觀：重視誠實與守時；說話習慣：常用短句，偶爾講冷笑話'); assert.deepEqual(out.picks, ['科幻', '奇幻', '懸疑推理']); assert.equal(p.fields.find(f => f.id === 'interests').priv, 'private'); assert.equal(val(was, 'gender'), ''); assert.doesNotThrow(() => R.cleanPersona(p));
+  assert.equal(val(p, 'extra'), '慢熟，但熟了很能聊；價值觀：重視誠實與守時；說話習慣：常用短句，偶爾講冷笑話'); assert.deepEqual(out.picks, ['科幻', '懸疑', '魔幻', '推理']); assert.equal(p.fields.find(f => f.id === 'interests').priv, 'private'); assert.equal(val(was, 'gender'), ''); assert.doesNotThrow(() => R.cleanPersona(p));
   const more = I.apply(p, [{ id: 'extra', label: '價值觀', value: '在意隱私' }], []).persona; assert.match(val(more, 'extra'), /價值觀：重視誠實與守時、在意隱私；說話習慣/);
 });
 test('放不下的項目會回報，不會悄悄截掉', () => {

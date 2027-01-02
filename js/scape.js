@@ -31,7 +31,7 @@ window.MEEROR_SCAPE = function (C) {
   }
   function to(id) { let i = ids.indexOf(id); if (i < 0) { ids.push(id); addLay(id); i = ids.length - 1; if (!i) return paint(0); } if (Math.abs(i - p) < .01) paint(i); else cut(i); }
   /* 換劇本時停一下才換音樂，快速滑過不會一首首載入 */
-  function ambience(s) { FEEL.scene($('#atmos'), s.coverAsset || {}); clearTimeout(tune); if (heard === s.id) return; tune = setTimeout(() => { heard = s.id; MUSIC.scene(s.genres || []); }, heard ? 700 : 0); }
+  function ambience(s) { FEEL.scene($('#atmos'), s.coverAsset || {}); clearTimeout(tune); if (heard === s.id) return; tune = setTimeout(() => { heard = s.id; MUSIC.scene(s); }, heard ? 700 : 0); }
   /* 每次重畫後呼叫。回傳目前是不是這裡的畫面；不是就收掉場景 */
   function sync(id) {
     app.classList.toggle('scaped', !!ON[V.route]); if (!ON[V.route]) { clearTimeout(tune); heard = ''; stopAuto(); if (ids.length) build([]); return false; }
@@ -48,7 +48,7 @@ window.MEEROR_SCAPE = function (C) {
     PM = state; list = C.duos(); if (!list.some(s => s.id === PM.cur)) PM.cur = list.length ? list[0].id : '';
     return `<div class="imm pick"><header class="ihd"><button class="ibtn" data-a="go" data-v="scripts" aria-label="返回">${ic('back')}</button><h1>劇本匹配</h1>${C.musicBtn()}${C.qm('pmatch')}</header>
       <div class="imodes" role="radiogroup" aria-label="匹配條件">${MODES.map(([k, t]) => `<button role="radio" data-a="pmScope" data-v="${k}">${t}</button>`).join('')}</div>
-      <div class="ibox"><div id="pk-pager" tabindex="0" role="group" aria-label="左右滑換劇本">${list.map(s => `<article class="pg" aria-label="${esc(s.title)}"><h2>${esc(s.title)}</h2><p class="gm">${ic('users')}雙人　${esc((s.genres || []).join('・'))}</p><p class="ds">${esc(s.desc)}</p><button class="add" data-a="pmPick" data-v="${esc(s.id)}"></button></article>`).join('')}</div><div class="anyone"><h2>不限劇本</h2><p>配對到誰，就玩最適合你們的那一部。</p></div></div>
+      <div class="ibox"><div id="pk-pager" tabindex="0" role="group" aria-label="左右滑換劇本">${list.map(s => `<article class="pg" aria-label="${esc(s.title)}"><h2>${esc(s.title)}</h2><p class="gm">${ic('users')}雙人　${esc(C.TH.brief(s).join('・'))}</p><p class="ds">${esc(s.desc)}</p><button class="add" data-a="pmPick" data-v="${esc(s.id)}"></button></article>`).join('')}</div><div class="anyone"><h2>不限劇本</h2><p>配對到誰，就玩最適合你們的那一部。</p></div></div>
       <div id="pk-strip" role="group" aria-label="劇本封面">${list.map(s => `<button data-a="pmCover" data-v="${esc(s.id)}" aria-label="${esc(s.title)}"><span>${pic(s)}</span><i class="tk">${ic('tick')}</i></button>`).join('')}</div>
       <div class="pfoot"><button class="btn block" id="pk-go" data-a="pmAuto"></button></div></div>`;
   }
