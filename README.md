@@ -37,7 +37,7 @@ js/hint-view.js       小提示的畫面，以及空白頁、故事結束後「�
 js/ledger.js          遊玩中的「手冊」：狀態、資訊、筆記、紀錄，房間和 AI 故事共用；樣式在 css/ledger.css
 js/tracks-form.js     創作最後一步「狀態與資訊」
 js/dress.js           劇本的封面（作者上傳）、遊玩背景與背景音樂（都從素材庫選，可以不選），創作與編輯頁共用
-js/survey.js          故事喜好調查的畫面：一頁選完、滑劇本、先看看這幾部；樣式在 css/survey.css，主題的小圖在 assets/survey（從 assets/scenes 剪的，來源見那裡的 CREDITS.md）
+js/survey.js          故事喜好調查的畫面：一頁選完、滑劇本、先看看這幾部；樣式在 css/survey.css，主題的小圖在 assets/survey（從 assets/scenes 剪的，來源見 assets/survey/CREDITS.md）
 js/series.js          劇集的畫面：劇集頁、新增與編輯、加入劇本、邀請與回覆、分享，以及劇本介紹裡的「相關劇集」；樣式在 css/series.css
 js/looks.js           劇本的介面風格：遊玩時套用、字型用到才載入、進場，以及創作時的選擇與實際大小的預覽；樣式在 css/looks.css（素頁就是原本的樣子，不在裡面）
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css

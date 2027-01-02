@@ -108,5 +108,3 @@
 2. 避開看得清楚的人臉、商標、招牌文字，和別人的角色或作品。
 3. 剪成 900×1600 的 WebP，盡量在 120 KB 以內。主體放在畫面的上半部，下半部會被文字蓋住。
 4. 在 `js/engine/backdrops.js` 加一列，這張表補一行。
-
-`assets/survey/` 是故事喜好調查的主題小圖，從這裡的圖剪成 200×200：浪漫 sea、懸疑 fogcity、古風 courtyard、溫馨 room、科幻 cockpit、驚悚 mansion、冒險 floating_island、年代 station、災難 flooded_city。作者與來源和原圖相同。
