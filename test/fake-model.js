@@ -16,7 +16,7 @@ module.exports = function fake(over = {}) {
       else if (/故事主持人/.test(system)) { v = round(p); if (over.round) v = over.round(v, p) || v; }
       else if (/準備資料/.test(system)) v = { intro: '一段給玩家看的介紹文字，故事即將開始。', tone: '壓抑而溫柔的基調，慢慢推進。', agendas: [...p.matchAll(/角色「(.+?)」/g)].map(m => ({ name: m[1], agenda: '先觀察玩家' })), seeds: ['停電'], issues: [] };
       else if (/新角色/.test(p)) v = { character: { name: '林醫師', identity: '醫生', goal: '救人' }, reason: '適合' };
-      else v = { items: [...p.matchAll(/^((?:basic|world|story|ai|interaction|characters)\.\S+?)（/gm)].map(m => m[1]).map(k => ({ path: k, reason: '一致', value: /themes|rules|limits|stages|events/.test(k) ? ['一項內容'] : /endings/.test(k) ? [{ type: 'success', name: '黎明', condition: '找到出口' }] : /genres/.test(k) ? ['科幻'] : /ai\.pov/.test(k) ? 'first' : /ai\.style/.test(k) ? 'film' : /ai\.pace/.test(k) ? 'slow' : /ai\.detail/.test(k) ? 'rich' : /death|betrayal|leave/.test(k) ? 'yes' : '建議內容' })) };
+      else v = { items: [...p.matchAll(/^((?:basic|world|story|ai|interaction|characters)\.\S+?)（/gm)].map(m => m[1]).map(k => ({ path: k, reason: '一致', value: /keywords|rules|limits|stages|events/.test(k) ? ['一項內容'] : /endings/.test(k) ? [{ type: 'success', name: '黎明', condition: '找到出口' }] : /basic\.theme/.test(k) ? '科幻' : /basic\.tags/.test(k) ? ['宇宙', '科技'] : /ai\.pov/.test(k) ? 'first' : /ai\.style/.test(k) ? 'film' : /ai\.pace/.test(k) ? 'slow' : /ai\.detail/.test(k) ? 'rich' : /death|betrayal|leave/.test(k) ? 'yes' : '建議內容' })) };
       return '```json\n' + JSON.stringify(v) + '\n```';
     } };
 };

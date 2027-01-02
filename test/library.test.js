@@ -37,7 +37,7 @@ test('自己的收藏與開始玩各算一位，取消收藏就扣回來', async
   await api.scripts.fav('s7', false); assert.equal((await pop('s7')).favs, was.favs);
 });
 test('公開時間只記第一次：下架再公開不會變成最新', async () => {
-  const api = boot(), d = await api.scripts.adopt({ id: 'mine1', title: '我的新劇本', genres: ['科幻'], mode: '單人', desc: '測試', license_policy: 'derive_public', share: true }); assert.equal(d.published_at, null);
+  const api = boot(), d = await api.scripts.adopt({ id: 'mine1', title: '我的新劇本', theme: '科幻', tags: ['宇宙'], mode: '單人', desc: '測試', license_policy: 'derive_public', share: true }); assert.equal(d.published_at, null);
   const a = await api.scripts.publish('mine1'); assert.ok(Date.parse(a.published_at)); await api.scripts.delist('mine1'); await new Promise(r => setTimeout(r, 15)); assert.equal((await api.scripts.publish('mine1')).published_at, a.published_at);
   assert.equal(ids(L.order(await api.scripts.list(), 'new'))[0], 'mine1');
 });

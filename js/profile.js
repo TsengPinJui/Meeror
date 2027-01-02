@@ -212,7 +212,7 @@ window.MEEROR_PROFILE = function (C) {
   };
   A.ceWand = async () => {
     const pc = V.pc; if (pc.busy) return; pc.busy = true; pc.open = ''; render();
-    try { const was = copy(pc.d), w = await API.profile.compose({ ...out(pc.d), photos: [], avatar: null }); if (V.pc !== pc) return; pc.d = { ...form(w.card), photos: was.photos, avatar: was.avatar }; pc.undo = was; touch(); if (!w.ai) toast(w.only ? '沒有公開的資料可以寫簡介，只推算了劇本類型' : '目前沒有接上 AI，只補上空白的部分和劇本類型'); } catch (e) { failToast(e); }
+    try { const was = copy(pc.d), w = await API.profile.compose({ ...out(pc.d), photos: [], avatar: null }); if (V.pc !== pc) return; pc.d = { ...form(w.card), photos: was.photos, avatar: was.avatar }; pc.undo = was; touch(); if (!w.ai) toast(w.only ? '沒有公開的資料可以寫簡介，只推算了喜歡的主題和標籤' : '目前沒有接上 AI，只補上空白的部分和喜歡的主題、標籤'); } catch (e) { failToast(e); }
     pc.busy = false; if (onCard()) { render(); if (pc.undo) $('#view').scrollTop = 0; }
   };
   A.ceUndo = () => { V.pc.d = V.pc.undo; V.pc.undo = null; V.pc.open = ''; touch(); render(); toast('已復原'); };

@@ -219,7 +219,7 @@ window.MockApi = (function () {
   /* 相容度的權重都是暫定值：必要條件一項抵兩項加分條件；雙方理想型佔 70%，雙方公開的個人簡介佔 30% */
   const WEIGHT = { must: 2, nice: 1, ideal: .7, bio: .3, bioOf: { interests: 3, topics: 2, tags: 1 } };
   /* 個人簡介比對：只讀兩張公開卡片，不讀 Persona。目前是關鍵字與標籤比對，沒有使用 AI 模型，看不懂語意相近但用字不同的內容。
-     兩邊都有內容的項目才列入；喜歡的劇本類型屬於劇本契合度，不列入 */
+     兩邊都有內容的項目才列入；喜歡的主題和標籤屬於劇本契合度，不列入 */
   const WORDS = (() => { const m = {}; ['interests', 'habits'].forEach(k => { const d = DEF[k]; (d.options || []).forEach(o => { m[o.toLowerCase()] = o; }); Object.entries(d.aliases || {}).forEach(([a, o]) => { m[a.toLowerCase()] = o; }); }); return Object.entries(m); })();
   const wordsIn = s => { const x = String(s || '').toLowerCase(); return [...new Set(WORDS.filter(([k]) => x.includes(k)).map(([, o]) => o))]; };
   const norm = l => [...new Set(l.flatMap(x => { const w = wordsIn(x); return w.length ? w : [String(x).trim().toLowerCase()]; }))];
