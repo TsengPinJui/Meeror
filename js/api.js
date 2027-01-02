@@ -245,6 +245,9 @@
    * asset_uri 有三種：完整網址（CDN、blob）、/scene-files/…（伺服器上的圖檔）、assets/…（跟著 App 的圖） */
   const sceneUrl = x => { const u = (x && typeof x === 'object' ? x.asset_uri : x) || ''; return !u || /^(https?|blob|data):/.test(u) ? u : u.startsWith('/scene-files/') ? remote + u : C.ASSET_BASE_URL + u; };
   const share = (api, more) => { window.Api.scenes = { ...api, url: sceneUrl, ...more }; };
+  /* 素材庫的音樂（js/engine/music.js）。list 是每個主題現在播哪一首；builtIn 是後端還沒有這個介面時，跟著 App 的那幾首。
+   * 跟著 App 的音檔一律從同一個網站讀，不走圖片的 CDN */
+  const tune = list => { window.Api.music = { list, builtIn: () => E.music.builtIn(E.scenes.seedVocab().tags.genre), url: t => t.asset_uri.startsWith('/scene-files/') ? remote + t.asset_uri : t.asset_uri }; };
   /* 沒有伺服器時，在同一個網站的後台上傳的圖檔存在這台裝置的 IndexedDB，這裡只讀 */
   const sceneFile = k => new Promise((ok, no) => { const r = indexedDB.open('meeror.scenes', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const q = r.result.transaction('f').objectStore('f').get(k); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => { r.result.close(); no(q.error); }; }; });
   const blobs = {}, localFiles = { async url(k) { if (!blobs[k]) { const b = await sceneFile(k).catch(e => { console.warn(e.message); return null; }); if (b) blobs[k] = blobs[k] || URL.createObjectURL(b); } return blobs[k] || ''; } };
@@ -252,7 +255,7 @@
     /* 會用到 AI 的模組拿 store，碰不到筆記的資料表；只有筆記本用 vault */
     vault = E.storeBrowser(localStorage); const store = studioStore = N.fence(vault), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system, wiped: async ids => { for (const x of ids) await gone(x); } } });
     /* 封面只能選跟著 App 的圖：上傳的圖只在這台裝置 */
-    const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note });
+    const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note }); tune(E.music.create({ scenes: lib }).forUser('me').list);
     window.Api.studio = svc.forUser('me'); onWipe(() => vault.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
@@ -263,7 +266,7 @@
       if (r.status === 401 && C.STUDIO_API_URL && !again) { own = null; return call(method, path, body, true); }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status, current: d.current }); return d;
     };
-    share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, d => call(m, p, m === 'GET' ? undefined : d || {})])) });
+    share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, d => call(m, p, m === 'GET' ? undefined : d || {})])) }); tune(() => call('GET', '/music'));
     far = Object.fromEntries(N.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
     window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
   }

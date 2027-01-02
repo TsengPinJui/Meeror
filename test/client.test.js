@@ -2,12 +2,12 @@
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), { createServer } = require('../server/index.js'), R = require('../js/engine/social.js'), fake = require('./fake-model.js');
 const SRC = fs.readFileSync(path.join(__dirname, '../js/api.js'), 'utf8');
 function client(base, token) {
-  const ls = { 'meeror.token': token }, win = { MEEROR_CONFIG: { USE_MOCK: false, API_BASE_URL: base }, MeerorEngine: { social: R, service: require('../js/engine/service.js'), stories: require('../js/engine/stories.js'), scenes: require('../js/engine/scenes.js'), notes: require('../js/engine/notes.js') } };
+  const ls = { 'meeror.token': token }, win = { MEEROR_CONFIG: { USE_MOCK: false, API_BASE_URL: base }, MeerorEngine: { social: R, service: require('../js/engine/service.js'), stories: require('../js/engine/stories.js'), scenes: require('../js/engine/scenes.js'), music: require('../js/engine/music.js'), notes: require('../js/engine/notes.js') } };
   const ctx = vm.createContext({ window: win, localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => delete ls[k] }, fetch, console, setTimeout, location: {}, URL, URLSearchParams, Blob }); vm.runInContext(SRC, ctx); return win.Api;
 }
 /* 素材後台的獨立頁面用的 admin/client.js */
 function desk(base) {
-  const m = {}, win = { MEEROR_CONFIG: {}, MeerorEngine: { scenes: require('../js/engine/scenes.js'), scenesAdmin: require('../admin/engine.js') } }, ctx = vm.createContext({ window: win, document: { documentElement: { dataset: { api: base } } }, sessionStorage: { getItem: k => m[k] || null, setItem: (k, v) => { m[k] = v; } }, fetch, console, URLSearchParams, Blob });
+  const m = {}, win = { MEEROR_CONFIG: {}, MeerorEngine: { scenes: require('../js/engine/scenes.js'), scenesAdmin: require('../admin/engine.js'), music: require('../js/engine/music.js'), musicAdmin: require('../admin/music.js') } }, ctx = vm.createContext({ window: win, document: { documentElement: { dataset: { api: base } } }, sessionStorage: { getItem: k => m[k] || null, setItem: (k, v) => { m[k] = v; } }, fetch, console, URLSearchParams, Blob });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../admin/client.js'), 'utf8'), ctx); return win.MeerorSceneAdmin;
 }
 test('前端 API 對伺服器：簡介、Persona、聊天、AI 記憶', async t => {
@@ -30,6 +30,13 @@ test('前端 API 對伺服器：背景素材後台與故事背景', async t => {
   assert.equal((await a.me()).admin, false); await assert.rejects(a.login({ code: 'x' }), /不正確/); await a.login({ code: 'k' }); assert.equal((await a.summary()).total, 7); assert.equal((await a.assets({ mood: 'tense', status: '', page: 1 })).total, 1);
   const png = Buffer.alloc(64); Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]).copy(png); png.write('IHDR', 12); png.writeUInt32BE(1080, 16); png.writeUInt32BE(1920, 20); const f = await a.upload(new Uint8Array(png), 'image'); await a.addAssets({ items: [{ file: f.file, name: '山洞', category: 'nature', subcategory: 'cave', usage_rights: { source: 'a', license: 'b', scope: 'c' }, rights_status: 'confirmed', safety_checked: true, status: 'active' }] });
   assert.equal(client(base, tok).sceneAdmin, undefined); const r = await u.resolve({ category: 'nature', subcategory: 'cave' }); assert.equal(r.scene_asset_id, 'SC008'); assert.equal((await fetch(u.url(r.asset))).status, 200); assert.equal(u.url(r.background), u.url(r.asset)); assert.equal((await a.patchAssets({ ids: ['SC008'], set: { status: 'disabled' } })).updated, 1); await a.removeAsset('SC008'); await assert.rejects(a.asset('SC008'), /找不到/);
+});
+
+test('前端 API 對伺服器：後台換掉主題的通用音樂，App 讀到新的並拿得到音檔', async t => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'mu-')), s = createServer({ env: { SCENE_ADMIN_CODE: 'k', SCENE_DIR: dir }, model: fake(), file: ':memory:' }); await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }); const base = 'http://127.0.0.1:' + s.address().port + '/v1', tok = (await (await fetch(base + '/session', { method: 'POST' })).json()).token, { music: u } = client(base, tok), a = desk(base), pick = async g => require('../js/engine/music.js').pick(await u.list(), [g]);
+  await assert.rejects(a.music.all(), /管理者/); await a.login({ code: 'k' }); assert.equal((await a.music.all()).items.length, 8); const now = await pick('青春'); assert.deepEqual([now.music_asset_id, u.url(now)], ['MU007', 'assets/music/youth.mp3'], '內建的音檔跟著 App 走，不繞到伺服器'); assert.deepEqual(JSON.parse(JSON.stringify(u.builtIn())), await u.list());
+  const f = await a.music.upload(new Uint8Array(fs.readFileSync(path.join(__dirname, '../assets/music/youth.mp3')))), n = await a.music.add({ file: f.file, name: '新的青春', themes: ['youth'], usage_rights: { source: 'a', license: 'b', scope: 'c' }, rights_status: 'confirmed', heard: true, status: 'active' }); await a.music.setTheme('youth', { default_asset_id: n.id }); await assert.rejects(a.music.remove(n.id), /請先換一首/);
+  const got = await pick('青春'), file = await fetch(u.url(got)); assert.equal(got.name, '新的青春'); assert.deepEqual([file.status, (await file.arrayBuffer()).byteLength], [200, f.bytes]); await a.music.setTheme('youth', { default_asset_id: 'MU007' }); await a.music.remove(n.id); assert.equal((await pick('青春')).music_asset_id, 'MU007');
 });
 
 test('前端 API 對伺服器：筆記的新增、衝突與權限', async t => {

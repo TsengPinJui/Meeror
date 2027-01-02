@@ -9,7 +9,7 @@ index.html            頁面骨架與載入順序，以及打開 App 的載入�
 css/app.css           所有樣式（色彩依規格書 3.4）
 assets/               hero_sky.svg（首頁橫幅）、auth_sky.svg 與 auth_clouds.svg（登入頁背景），皆為原創向量圖
                       scenes/（7 張原創場景圖）、fonts/（劇本區的明體字型子集，授權見 OFL.txt）。品牌名「鏡伴」是 js/app.js 裡的 SVG 外框，取自 Noto Sans TC 字重 700（SIL OFL 1.1）
-                      music/（8 首背景音樂，來源與授權見 CREDITS.md）
+                      music/（素材庫內建的 8 首音樂，一個主題一首，來源與授權見 CREDITS.md）
                       logo/（正式 logo 的去背版：horizontal 橫式、word 只有英文字、icon 圖示，light／navy 用在淺底、dark／glow 用在深底；app_icon_192.png 是 favicon 與 app 圖示。_navy 結尾是把黑色部分換成深藍的試用版，由 js/app.js 的 LOGO_INK 切換。首頁是一行：圖示、鏡伴、Meeror，由 HOME_LOGO 切換。「我」與聊天頁是上下兩行（鏡伴大、Meeror 小），由 BRAND_LAYOUT 切換。配對頁只有圖示，劇本庫是打開的書（icon_book：發光版去掉小星點、加粗門右邊的細框，縮到 40 高才看得清楚）加「劇本庫」。原始檔在 source/，程式不載入）
                       intro_*.webp（導覽頁插畫，取自設計稿）
                       frames/（三種立體雕花鏡框的拼圖，和進入鏡子用的整面拱形鏡框 arch.webp，由 source/carve.py 算出來，沒有外部素材；重算後把輸出的位置貼回 js/frames.js 的 CUT。source/ 程式不載入）
@@ -29,7 +29,7 @@ js/haptics.js         震動回饋：所有震動節奏集中在這裡，畫面�
 js/feel.js            沉浸式劇本的現場感：場景微粒、氣氛改變、選擇、揭曉、倒數與結局；樣式在 css/feel.css
 css/script.css        劇本區的統一樣式：明體標題、紙白與灰、圓角、點按範圍。長說明收進「？」的做法在 js/app.js 的 TIPS 與 qm
 js/reading.js         閱讀：字級、行距、讀的時候收起工具。樣式在 css/reading.css，偏好只存在這台裝置
-js/music.js           劇本背景音樂：依劇本類型選曲、循環、淡入淡出與開關
+js/music.js           劇本背景音樂：循環、淡入淡出與開關。播哪一首由素材庫決定（js/engine/music.js）
 js/tour.js            新手引導：在實際畫面上介紹各項功能，接在導覽頁後面
 js/import-view.js     從其他 AI 匯入 Persona 的畫面，註冊頁與面板共用；樣式在 css/hints.css
 js/hint-view.js       小提示的畫面，以及空白頁、故事結束後「和 Twin 聊聊」的入口；樣式在 css/hints.css
@@ -63,7 +63,8 @@ js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器
   llm.js              模型接口
   service.js          權限與流程，ROUTES 是 API 的唯一定義
   store-browser.js    沒有伺服器時存在 localStorage
-  scenes.js           劇本背景庫：分類、標籤、檢索、換圖判斷與後台介面
+  scenes.js           素材庫的場景圖：分類、標籤、檢索與換圖判斷
+  music.js            素材庫的音樂：每個主題一首通用音樂，遊戲依這一局的主題取用。加新主題的步驟寫在檔頭
 server/               可以獨立執行的伺服器（Node 內建 SQLite、模型供應商）
 test/                 引擎與伺服器的測試
 js/play.js            劇本房間、劇本匹配與推薦玩家的畫面與流程，由 app.js 啟動
@@ -71,7 +72,7 @@ js/turn-view.js       每一輪的「行動」鍵，以及同伴離開、回來�
 js/scape.js           選劇本、找玩伴、等同伴共用的全螢幕場景與兩道光；樣式在 css/scape.css
 js/prologue-view.js  等待時先看的劇本背景與前情提要：等同伴、等第一輪、接續故事與手冊共用；樣式在 css/prologue.css
 js/scene-view.js      劇本背景的亮度、色調、霧氣與模糊
-admin/                背景素材後台，只給管理者用的獨立頁面，App 不載入。公開的網站不要放這個資料夾，由伺服器在 /admin/ 提供
+admin/                素材後台（場景圖與音樂），只給管理者用的獨立頁面，App 不載入。公開的網站不要放這個資料夾，由伺服器在 /admin/ 提供。音樂的規則在 music.js、畫面在 music-ui.js
 js/cast.js            招募廣播：發送，以及首頁、劇本庫、聊天列表頂端的跑馬燈；樣式在 css/cast.css
 js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整個刪除
   data.js             假人物、假劇本、場景素材清單、聊天紀錄
@@ -137,7 +138,8 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.viewed | POST /me/script-views | 打開劇本介紹時記一筆，內容 `{ script_id }`，只用於本人的推算 |
 | scripts.story / fav | /scripts/:id/story、/scripts/:id/favorite | story 是閱讀用的劇本介紹，格式和 `GET /scripts/:id/public` 相同，另帶 `decision`、`decider`。不含角色秘密、隱藏內容與結局條件。等同伴與等第一輪時也會先讀，給玩家看劇本背景；讀不到時照原本的畫面走 |
 | scenes.resolve | POST /scenes/resolve | 傳場景需求，回傳背景與 `scene_asset_id`、`asset_uri`、`aspect_ratio`、`match_score` |
-| （後台專用，App 不呼叫） | /admin/scenes/… | 背景素材後台，完整路徑見 `admin/engine.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb` |
+| music.list | GET /music | 每個主題（劇本類型）現在播哪一首：`{ fallback, themes: [{ key, name, music: { music_asset_id, name, artist, asset_uri, loop_start, loop_end } 或 null }] }`。回傳 404 時，App 改用跟著 App 的 8 首 |
+| （後台專用，App 不呼叫） | /admin/scenes/…、/admin/music/… | 素材後台，完整路徑見 `admin/engine.js` 與 `admin/music.js` 的 ROUTES；圖檔另外送到 `POST /admin/scenes/files?kind=image｜thumb`，音檔送到 `POST /admin/music/files` |
 | rooms.list / get / create / join / confirm / quit | /rooms、/rooms/:id/... | 房間大廳與等待畫面。摘要格式見 `js/api.js`；公開或私人在建立時決定，滿 2 人後拒絕加入。同伴到了以後，兩人各按一次「準備」（confirm）才開始 |
 | rooms.invite / inviteByChat / respondInvite | /rooms/:id/invites、/rooms/chat-invites、/room-invites/:id | 只有房主能邀請；伺服器要檢查雙方的體驗授權 |
 | rooms.enter / solo / sync / leave / saveMemory | /rooms/... | 進入房間、單人與作者試玩、回合同步。回傳的 `story` 帶 `now`（目前這一輪，還在等 AI 寫時是 null）、`intro`、`roles`、`questions`；`need` 是這一輪要選的座位。`sync` 是有人進入這一輪，這時才開始倒數。私人房間必須拒絕觀戰 |
@@ -187,7 +189,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ALLOW_ORIGIN=https://你的網站 npm start
 ```
 
-其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。背景素材庫：`SCENE_ADMIN_CODE`（後台管理代碼。設定後，用瀏覽器開伺服器網址加 `/admin/` 並輸入代碼就能進後台；沒設定就沒有這個頁面）、`SCENE_DIR`（圖檔資料夾）、`SCENE_CDN_URL`（選填，圖片改由 CDN 提供）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
+其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。素材庫（場景圖與音樂）：`SCENE_ADMIN_CODE`（後台管理代碼。設定後，用瀏覽器開伺服器網址加 `/admin/` 並輸入代碼就能進後台；沒設定就沒有這個頁面）、`SCENE_DIR`（圖檔與音檔的資料夾）、`SCENE_CDN_URL`（選填，圖片與音檔改由 CDN 提供，CDN 要保留 `Access-Control-Allow-Origin`，音樂才讀得到）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
 
 **API**（都在 `/v1` 之下）
 
@@ -299,7 +301,7 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 劇本庫篩選：漏斗圖示的面板有人數（不限、雙人、單人）、玩過沒（不限、沒玩過、有玩過）、類型，可以同時套用。人數和分頁是同一件事：選雙人就切到「雙人共遊」，不限就是「為你推薦」，所以兩邊不會矛盾；在收藏裡選人數則留在收藏。切換分頁會保留另外兩項。「有玩過」包含還沒玩完的劇本。
 - 優先顯示（使用者 2027-01-01 確認）：篩選面板最上面可以選熱門、最新、評分，只換順序，不會藏起任何劇本，能和人數、玩過沒、類型、搜尋、收藏一起用。沒選就照原本的推薦順序（「有玩過」是最近玩的在前），再點一次取消。規則在 `js/engine/library.js`：最新看第一次公開的時間；評分看畫面上的平均星數，同分時評價多的在前，還沒有評價的排在最後；熱門是近 30 天開始玩的人數 ×3 加上收藏人數 ×2（比重與天數暫定）。下方「依你的興趣推薦」與「依關係階段」不受影響。人數是示範資料，`server/` 還沒有劇本庫，正式版由後端統計。
 - 推薦的劇本（`recs`，使用者 2027-01-01 確認）：放在個人卡片「喜歡的劇本類型」下面，本人從公開劇本庫挑，最多 5 部。卡片上先寫最多 2 個名稱，第二個放不下就不顯示；右邊的書本按鍵附總數，點了往下展開全部的封面與名稱，再點封面看劇本介紹。只存劇本編號，改名、換封面會跟著變，下架後別人就看不到，本人在編輯時可以移除。和其他欄位一樣先存成草稿，按「公開」別人才看得到；不影響相容度，魔法棒也不會改。
-- 背景音樂：依劇本的第一個已知類型選曲，類型不在清單內時用療癒。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
+- 背景音樂（使用者 2027-01-02 要求納入素材庫）：每個主題在素材庫有一首通用音樂，遊戲依這一局劇本的第一個類型播放；那個類型沒有可用的音樂時看下一個類型，都沒有就用療癒。主題就是後台的「題材」標籤，可以增加。在後台換掉通用音樂後，App 下次進入故事就播新的（清單最多沿用 10 分鐘）。授權沒確認的不能啟用；標為不可使用後就不再提供，改播同主題的其他音樂；正在當通用音樂的要先換一首才能停用或刪除。上傳的要聽過整首才能啟用，內建的 8 首已經在播，後台標示「沒試聽」。預設開啟，開關記在這個裝置（`meeror.music`）。瀏覽器要求先有點按才能發聲；切到背景時暫停。
 - 導覽頁與新手引導：導覽頁是歡迎、打造 Persona、展開故事三頁；新手引導是實際畫面上的逐步說明，分五段共 15 步，其中一步要使用者親自打開「卡片編輯」。前四段接在導覽頁後面，Twin 段在第一次進入自己的 Twin 聊天室時出現。引導只自動出現一次，可以略過，也能從設定重看。狀態存在 `onboarding.tour` 與 `onboarding.twin`；同一個裝置的訪客看過後再註冊，不會重複出現（`meeror.tour`）。
 - 小提示（使用者 2027-01-01 要求多一些引導，但不能讓人覺得煩）：只有「和 Twin 聊聊」和「帶入其他 AI 對你的了解」兩種，出現在首頁（自訂入口下面，和「還有設定可以補完」同一格，兩者不會同時出現）與 Persona 總覽（Persona 卡片下面），是版面裡的一格，不蓋住內容。聊天、故事、配對、等待與付款的畫面一律沒有。暫定的次數與間隔都在 `js/engine/hints.js` 的 `RULES`：註冊隔天起才出現；出現過之後至少隔 3 天；同一天只有一種、只在一個位置；每種最多 3 天；按 × 關掉的那一種不再出現，另一種也休息 14 天；點進去的當天不再出現；已經和 Twin 說過話、已經匯入過，就不再提示那一種；相處風格填了 3 項以上不提示匯入；Twin 暫停、撤銷或關閉記憶時兩種都不出現；剛收起「還有設定可以補完」時休息 3 天，之後首頁也不提示匯入。紀錄跟著帳號，換裝置一樣。設定的「偏好」可以整個關掉，重新打開會從頭算。文字只說做了有什麼好處，不說資料不夠，也不說會影響配對。
 - 固定的引導入口（不算次數）：「最近從聊天學到的」與 AI 記憶還是空的時候、理想型魔法棒找不到依據時、劇本結算頁與 AI 故事結束後，都可以直接去和 Twin 聊聊。從故事過去時，輸入框先放好「我剛玩了《…》。」，不會自己送出，也不寫同伴的事。匯入 Persona 另外放進設定的「我的資料」與自訂入口（「匯入資料」，不是預設）。
