@@ -12,10 +12,10 @@ window.MEEROR_LOOKS = function (C) {
   /* ---------- 字型 ----------
      內文的字型有完整的七份；標題的字型比較有個性，只做前幾份常用字（assets/fonts/titles.txt 一行一種：代號、份數、這幾份裡缺的字）。
      EAST 這幾種的標點位置和台灣的習慣不同，標點用別的字型 */
-  const DIR = 'assets/fonts/', BODY = ['kai', 'round', 'tech', 'heavy'], LATIN = ['hud', 'type'];
-  const FONT = { kai: 'Kai', round: 'Round', tech: 'Tech', heavy: 'Heavy', hud: 'Hud', type: 'Type', hand: 'Hand', brush: 'Brush', press: 'Press', mega: 'Mega', puff: 'Puff', sign: 'Sign', jag: 'Jag', noir: 'Noir' };
-  const USE = { scroll: ['kai', 'brush'], letter: ['hand'], trail: ['round', 'sign'], quilt: ['round', 'puff'], hud: ['tech', 'hud'], alert: ['heavy', 'mega'], case: ['type', 'noir'], ticket: ['press'], rift: ['jag'] }, HEAD = { scroll: 'brush', letter: 'hand', trail: 'sign', quilt: 'puff', hud: 'tech', alert: 'mega', case: 'noir', ticket: 'press', rift: 'jag' };
-  const ASCII = 'U+20-FF,U+2014,U+2026,U+2192,U+3000-303F,U+30FB,U+FF00-FF5E', EAST = ['brush', 'mega', 'jag', 'noir', 'sign'], got = {}; let parts = null, lines = null, heads = {};
+  const DIR = 'assets/fonts/', BODY = ['kai', 'round', 'tech', 'heavy'], LATIN = ['hud', 'type', 'led'];
+  const FONT = { kai: 'Kai', round: 'Round', tech: 'Tech', heavy: 'Heavy', hud: 'Hud', type: 'Type', hand: 'Hand', brush: 'Brush', press: 'Press', mega: 'Mega', puff: 'Puff', sign: 'Sign', jag: 'Jag', noir: 'Noir', show: 'Show', led: 'Led' };
+  const USE = { scroll: ['kai', 'brush'], letter: ['hand'], trail: ['round', 'sign'], quilt: ['round', 'puff'], hud: ['tech', 'hud'], alert: ['heavy', 'mega'], case: ['type', 'noir'], ticket: ['press'], rift: ['jag'], arena: ['show', 'led', 'heavy'] }, HEAD = { scroll: 'brush', letter: 'hand', trail: 'sign', quilt: 'puff', hud: 'tech', alert: 'mega', case: 'noir', ticket: 'press', rift: 'jag', arena: 'show' };
+  const ASCII = 'U+20-FF,U+2014,U+2026,U+2192,U+3000-303F,U+30FB,U+FF00-FF5E', EAST = ['brush', 'mega', 'jag', 'noir', 'sign', 'show'], got = {}; let parts = null, lines = null, heads = {};
   const text = f => fetch(DIR + f).then(r => { if (!r.ok) throw new Error('字型清單載入失敗 ' + r.status); return r.text(); }).then(t => t.trim().split('\n'));
   /* looks.txt 一行是一份，第一份是程式裡的字和最常用的字。讀不到就用手機內建的字型 */
   const split = () => parts || (parts = Promise.all([text('looks.txt'), text('titles.txt')]).then(([a, b]) => { lines = a; b.forEach(l => { const [k, n, miss] = l.split(' '); heads[k] = { n: +n, miss: miss || '' }; }); return a.map(l => [...l].map(c => 'U+' + c.codePointAt(0).toString(16)).join()); }).catch(e => { parts = null; throw e; }));

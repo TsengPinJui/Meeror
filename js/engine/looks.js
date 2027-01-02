@@ -26,6 +26,7 @@
     { key: 'trail', name: '探路', theme: '冒險', line: '羅盤裡的圖、木牌書名，選項是方向路標' },
     { key: 'ticket', name: '票根', theme: '年代', line: '報紙頭條的書名、泛黃老照片，選項是硬紙車票' },
     { key: 'alert', name: '警報', theme: '災難', line: '新聞快報的畫面、無線電對話，選項是整片的警示牌' },
+    { key: 'arena', name: '賽場', theme: '話題', line: '攝影棚的大螢幕、跳出來的字幕和號碼布，選項是搶答鈕' },
     { key: 'plain', name: '素頁', theme: '其它', line: '紙白明體和細線，什麼故事都合適' }
   ];
   const PLAIN = 'plain', get = k => LOOKS.find(l => l.key === k) || null, forTheme = t => (LOOKS.find(l => l.theme === (T.themeOf(t) || {}).name) || get(PLAIN)).key;

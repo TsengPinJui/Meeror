@@ -9,7 +9,7 @@
 | kai-0…6 | 墨卷的內文 | LXGW WenKai TC | Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC) | SIL OFL 1.1 |
 | round-0…6 | 探路、拼布的內文 | Huninn | Copyright 2025 The Huninn Project Authors (https://github.com/justfont/Huninn) | SIL OFL 1.1 |
 | tech-0…6 | 光屏的標題 | WDXL Lubrifont TC | Copyright 2025 The WDXL Lubrifont Project Authors (https://github.com/NightFurySL2001/WD-XL-font) | SIL OFL 1.1 |
-| heavy-0…6 | 警報的問題與選項 | Noto Sans TC Black | (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' | SIL OFL 1.1 |
+| heavy-0…6 | 警報的問題與選項、賽場的問題 | Noto Sans TC Black | (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' | SIL OFL 1.1 |
 | hand-0…5 | 信箋（內文與標題） | Iansui 芫荽 | Copyright 2025 The Iansui Project Authors (https://github.com/ButTaiwan/iansui) | SIL OFL 1.1 |
 | brush-0…3 | 墨卷的標題 | Yuji Boku | Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji) | SIL OFL 1.1 |
 | press-0…5 | 票根的標題 | Noto Serif TC Black | (c) 2017-2024 Adobe (http://www.adobe.com/). | SIL OFL 1.1 |
@@ -18,6 +18,8 @@
 | sign-0…5 | 探路的標題 | LXGW Marker Gothic | Copyright 2024 The LXGW Marker Gothic Project Authors (https://github.com/lxgw/LxgwMarkerGothic) | SIL OFL 1.1 |
 | jag-0…4 | 裂影的標題 | Reggae One | Copyright 2020 The Reggae Project Authors (https://github.com/fontworks-fonts/Reggae/), all rights reserved. | SIL OFL 1.1 |
 | noir-0…5 | 卷宗的標題 | Shippori Antique | Copyright 2020 The Shippori Antique Project Authors (https://github.com/fontdasu/ShipporiAntique) | SIL OFL 1.1 |
+| show-0…4 | 賽場的標題 | Potta One | Copyright 2020 The Potta Project Authors (https://github.com/go108go/Potta), all rights reserved. | SIL OFL 1.1 |
+| led | 賽場的倒數數字 | Doto Black | Copyright 2024-2024 The Doto Project Authors (https://github.com/oliverlalan/Doto) | SIL OFL 1.1 |
 | hud | 光屏的英文與數字 | Chakra Petch SemiBold | Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) | SIL OFL 1.1 |
 | type | 卷宗的英文與數字 | Special Elite | Copyright (c) 2010 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved. | Apache 2.0 |
 
