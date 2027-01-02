@@ -3,7 +3,7 @@
  * 只透過 window.Api 取得資料，不直接讀取模擬資料。
  * ===================================================================== */
 {
-const API = window.Api, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes;
+const API = window.Api, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes, TASTE = window.MeerorEngine.taste;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* 正式 logo：英文 Meeror 用圖上的字，中文「鏡伴」用一般字體。原始檔在 assets/logo/source */
@@ -150,7 +150,7 @@ function portrait(c) {
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
 let V = { route: 'auth', authMode: 'login', ptab: 'overview', htab: '', mmain: 'rec', mview: null, mopen: '', stab: 'rec', theme: '', tags: [], iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
-  ob: { step: 0, choice: 'quick', picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
+  ob: { step: 0, choice: 'quick', picks: {} }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (!['rec', 'duo', 'solo', 'fav'].includes(V.stab)) V.stab = 'rec'; if (!['all', 'human', 'group'].includes(V.ctab)) V.ctab = 'all'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
 
@@ -338,7 +338,7 @@ VIEWS.auth = () => {
 };
 
 /* ---------- 導覽頁：三個畫面，每件事只出現一次 ----------
- * 1 歡迎（intro，第一次開啟時顯示）→ 註冊或訪客 → 2 打造 Persona → 3 展開故事 → 首頁。
+ * 1 歡迎（intro，第一次開啟時顯示）→ 註冊或訪客 → 2 打造 Persona → 3 故事喜好調查（js/survey.js）→ 首頁。
  * 第 2、3 頁（onboard）同時是介紹也是設定，都能略過；略過的步驟由首頁的提醒卡片補完。
  * V.ob.solo 為 persona｜stories 時只補做那一步，做完或返回都回到首頁。 */
 const introSeen = v => { try { if (v) localStorage.setItem('meeror.intro', '1'); return !!localStorage.getItem('meeror.intro'); } catch (e) { return true; } };
@@ -358,29 +358,11 @@ const ART_PERSONA = `<svg class="iart" viewBox="0 0 396 490" aria-hidden="true">
   <g fill="url(#ic3)" filter="url(#is)"><circle cx="108" cy="103" r="38"/><circle cx="280" cy="46" r="25" opacity=".85"/><circle cx="54" cy="281" r="25" opacity=".8"/><circle cx="329" cy="354" r="36"/></g>
   <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M96 124v-9c-7-5-10-11-10-18 0-12 9-20 21-20s20 8 20 19l5 9-5 2v7c0 3-2 4-5 4h-6v6"/><path d="M106 88l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5z" fill="#fff" stroke="none"/>
    <path d="M280 58s-12-7-12-15a6.5 6.5 0 0 1 12-3.5 6.5 6.5 0 0 1 12 3.5c0 8-12 15-12 15z"/><path d="M43 291v-9M54 291v-16M65 291v-23"/><path d="M313 368c-2-18 8-31 32-30 2 20-9 33-27 30M311 372c6-10 13-17 22-23"/></g></svg>`;
-const ART_STORY = () => `<svg class="iart" viewBox="0 0 396 490" aria-hidden="true"><defs>
-  <linearGradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#d6e4ff"/></linearGradient>
-  <filter id="is" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#5b86d8" flood-opacity=".28"/></filter>
-  <clipPath id="ip"><rect x="-75" y="-75" width="150" height="150" rx="10"/></clipPath></defs>
-  ${blob}<rect x="138" y="28" width="104" height="120" rx="14" fill="#e6eeff" stroke="#d3e1fd" stroke-width="2" transform="rotate(9 190 88)"/>
-  <path d="M378 250c20 70-90 196-268 176" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-  <path d="M44 190l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM318 18l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5z" fill="#c4d7fb"/>
-  ${[['girl', 277, 146], ['boy', 127, 316]].map(([k, x, y]) => `<g transform="translate(${x} ${y}) rotate(-10)"><rect x="-87" y="-87" width="174" height="174" rx="18" fill="#fff" filter="url(#is)"/><image href="assets/intro_${k}.webp" x="-75" y="-75" width="150" height="150" clip-path="url(#ip)"/></g>`).join('')}
-  <g fill="#fff" filter="url(#is)"><path d="M112 122c25 0 45 16 45 37 0 9-4 17-10 23l3 13-14-5c-7 4-15 6-24 6-25 0-45-16-45-37s20-37 45-37z"/><path d="M296 270c24 0 43 17 43 39s-19 39-43 39c-8 0-16-2-22-6l-17 6 5-17c-6-6-9-14-9-22 0-22 19-39 43-39z"/></g>
-  <g fill="#5b8ff0"><circle cx="94" cy="160" r="5"/><circle cx="112" cy="159" r="5"/><circle cx="130" cy="158" r="5"/></g><path d="M296 327s-19-11-19-24a10 10 0 0 1 19-5 10 10 0 0 1 19 5c0 13-19 24-19 24z" fill="#ff8b9d"/></svg>`;
 const obDots = n => `<div class="idots" role="img" aria-label="第 ${n} 頁，共 3 頁">${[1, 2, 3].map(i => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</div>`;
 VIEWS.intro = () => `<div class="intro first"><img class="iscene" src="assets/intro_scene.webp" alt="">
     <header><img src="${LOGO.icon_navy}" alt=""><b class="iname">${CN}<img class="lword" src="${LOGO.word_light}" alt="Meeror"></b><h1>認識自己・理解他人<br>遇見對的人</h1><p>透過 AI 與故事互動，<br>開啟更深度的社交相遇。</p></header>
     <footer>${obDots(1)}<button class="ibig" data-a="introDone">開始探索${ic('next')}</button>${S.user ? '' : '<p class="ilogin">已有帳號？<button data-a="introLogin">登入</button></p>'}</footer></div>`;
 
-const OB_Q = [
-  ['喜歡的主題', TH.LIKE_THEMES],
-  ['喜歡的標籤', TH.HOT],
-  ['平常喜歡的作品', ['戲劇', '電影', '小說', '電玩', '動畫', '劇本殺']],
-  ['遊玩方式', ['單人沉浸', '雙人共遊', '競爭對抗', '解謎推理', '角色扮演']],
-  ['故事氛圍', ['溫暖', '神秘', '緊張刺激', '甜蜜', '輕鬆搞笑', '深刻感人']],
-  ['希望怎麼和別人一起體驗', ['和朋友', '和新認識的人', '和伴侶', '先一個人就好']]
-];
 /* 快速建立與匯入的表單頁 */
 const obForm = ({ title, sub, body, foot }) => `<div class="ob"><header class="obtop"><button class="iprev" data-a="obBack" aria-label="上一步">${ic('back')}</button></header>
     <h1 tabindex="-1">${title}</h1><p class="obsub">${sub}</p>${body}<footer class="obfoot">${foot}</footer></div>`;
@@ -405,12 +387,7 @@ VIEWS.onboard = () => {
         <div><label class="f" for="q-extra">用一句話介紹自己</label><input class="inp" id="q-extra" name="extra" value="${f('extra')}" aria-describedby="q-extra-u">${useOf('extra', 'q-extra-u')}</div>
       </form>`, foot: `<button class="ibig" type="submit" form="ob-quick">建立 Persona${ic('tick')}</button>` });
   }
-  const group = ([q, arr], gi) => `<div class="qgroup"><h2>${q}</h2><div class="chips">${arr.map(x => `<button class="chip ${o.picks[x] ? 'on' : ''}" data-a="obTag" data-v="${esc(x)}" aria-pressed="${!!o.picks[x]}">${esc(x)}</button>`).join('')}${gi === 0 ? o.custom.map(x => `<button class="chip on" data-a="obTag" data-v="${esc(x)}" aria-pressed="true">${esc(x)}</button>`).join('') : ''}</div></div>`;
-  return `<div class="ob obstory">${ART_STORY()}<h1 tabindex="-1">展開你的<em>故事</em></h1><p class="obsub">選幾個喜歡的主題和標籤，推薦更合你的胃口。</p><p class="use" style="text-align:center">只用來推薦劇本，不會顯示給別人。之後可以在設定變更。</p>
-    ${group(OB_Q[0], 0)}${group(OB_Q[1], 1)}
-    ${o.more ? OB_Q.slice(2).map((q, i) => group(q, i + 2)).join('') + `<div class="qgroup"><h2><label for="ob-custom">自訂</label></h2><form data-s="obCustom" class="row"><input class="inp grow" id="ob-custom" name="t" placeholder="例如：時間旅行、密室逃脫"><button class="btn sm" type="submit">加入</button></form></div>`
-      : `<button class="obmore" data-a="obMore">更多偏好（選填）${ic('down')}</button>`}
-    <footer class="obfoot">${o.solo ? '' : obDots(3)}<div class="row between"><button class="iprev" data-a="obBack" aria-label="${o.solo ? '回首頁' : '上一步'}">${ic('back')}</button><button class="ibig" data-a="obDone">${o.solo ? '儲存' : '開始使用'}${ic('tick')}</button></div>${o.solo ? '' : '<button class="obskip" data-a="obSkipStory">稍後再選</button>'}</footer></div>`;
+  return SURVEY.view(o);
 };
 
 /* ---------- 首頁 ---------- */
@@ -447,7 +424,7 @@ const todoCard = () => {
 /* 今日精選：預設 6 張一起輪播，精選對象在前、精選劇本在後；選了其中一類就只輪播那一類，再點一次取消。劇本沿用劇本庫推薦順序的前 3 本 */
 const dayTag = t => t ? `<span class="dtag">${t}</span>` : '';
 const daySlides = () => (V.htab === 's' ? [] : (S.daily && S.daily.items) || []).map(({ user: c, status }) => `<button class="day man" style="--h:${+c.hue || 220}" data-a="dailyOpen" data-v="${c.id}"><span class="dpic">${portrait(c)}</span><span class="din">${dayTag([V.htab ? '' : '精選對象', { matched: '已配對', liked: '已喜歡' }[status]].filter(Boolean).join('・'))}<b>${esc(c.name)} ${c.age || ''}</b><span class="small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="dfit">${ic('heart')}相容度 ${c.score}%</span></span></button>`)
-  .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(TH.brief(s).join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
+  .concat(V.htab === 'p' ? [] : S.scripts.filter(TASTE.fair).sort(TASTE.byFit).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(TH.brief(s).join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
 const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : '目前沒有符合必要條件的新對象，可以到理想型放寬條件。';
 VIEWS.home = () => {
   const day = daySlides(), n = day.length;
@@ -947,7 +924,7 @@ VIEWS.scripts = () => {
   const q = V.q.trim();
   const done = {}, base = V.played === 'yes' ? (S.played || []).map(p => { done[p.script_id] = p.done; return scriptById(p.script_id); }).filter(s => s.id) : V.played === 'no' ? S.scripts.filter(s => !(S.played || []).some(p => p.script_id === s.id)) : S.scripts, set = libSet();
   let l = base.filter(s => inTab(s) && (!V.theme || s.theme === V.theme) && V.tags.every(t => s.tags.includes(t)));
-  if (V.fsort) l = LIB.order(l, V.fsort); else if (V.stab === 'rec' && V.played !== 'yes') l = l.slice().sort((a, b) => b.match - a.match);
+  if (V.fsort) l = LIB.order(l, V.fsort); else if (V.stab === 'rec' && V.played !== 'yes') l = l.slice().sort(TASTE.byFit);
   if (q) l = l.filter(s => [s.title, ...TH.all(s), s.desc].some(x => x.includes(q)));
   return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_book}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('edit')}</button></div></div>
     ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱、主題或標籤" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
@@ -958,7 +935,7 @@ VIEWS.scripts = () => {
       : `<div class="empty" style="color:var(--dmute)"><p>${q || V.theme || V.tags.length || (V.stab === 'fav' && V.fmode) || (V.played === 'yes' && base.length) ? '沒有符合的劇本' : V.played === 'no' ? '沒有還沒玩過的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || set.length ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${set.length ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
     <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
-    ${rail('interest', S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => scriptCard(s)))}
+    ${rail('interest', S.scripts.filter(s => TASTE.fair(s) && l[0] !== s).sort(TASTE.byFit).map(s => scriptCard(s)))}
     ${SERIES.rail()}
     <div class="sec"><h2>依關係階段</h2></div>
     ${STAGES.map(([t, d], i) => { const a = S.scripts.filter(s => s.stage === t); return `<section class="stage" aria-label="${t}"><h3>${t}</h3><p class="small mute">${d}</p>${a.length ? fan('stage' + i, t, a) : '<p class="small mute stage-no">即將推出</p>'}</section>`; }).join('')}
@@ -1234,7 +1211,7 @@ const SHEETS = {
     return `<h3>設定與資料</h3>
       ${setGroup('我的資料', setRow('edit', '卡片編輯', 'pfOpen', '', '別人看到的照片、介紹與資料') + setRow('lock', '資料與隱私權限', 'privOpen', '', 'Persona 每項資料的用途') + setRow('twin', 'Twin 設定', 'twinSet', '', '授權、風格與不談的話題') + setRow('import', '匯入 Persona', 'sheet', 'import', `從 ${IMPORT.AIS} 帶入`))}
       ${setGroup('我的紀錄', setRow('chat', '聊天紀錄', 'recChat', '', '依對象和日期查看，保留 90 天') + setRow('clock', 'Twin 互動紀錄', 'twinLog', '', '替你回覆、接管與停止的紀錄') + setRow('chip', 'AI 記憶', 'recMem', '', '你同意 Twin 記住的內容') + setRow('clap', '劇本紀錄', 'recPlay', '', '進度、選擇、結局與回憶'))}
-      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的主題和標籤。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div><div class="setrow"><i>${ic('bell')}</i><span class="grow"><b>小提示</b><small>偶爾在首頁和 Persona 出現，提醒你可以和 Twin 聊聊或匯入資料</small></span><button class="sw ${HINTS.on() ? 'on' : ''}" role="switch" aria-checked="${HINTS.on()}" aria-label="小提示" data-a="hintsOn"></button></div>` + feelRows() + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
+      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價和滑過的劇本調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的主題和標籤。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div><div class="setrow"><i>${ic('bell')}</i><span class="grow"><b>小提示</b><small>偶爾在首頁和 Persona 出現，提醒你可以和 Twin 聊聊或匯入資料</small></span><button class="sw ${HINTS.on() ? 'on' : ''}" role="switch" aria-checked="${HINTS.on()}" aria-label="小提示" data-a="hintsOn"></button></div>` + feelRows() + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
       ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
       ${setGroup('隱私與安全', setRow('shield', '封鎖、檢舉與安全', 'sheet', 'safety') + setRow('import', '匯出我的人格資料', 'exportData'))}
       ${setGroup('刪除資料', setRow('chip', '刪除 AI 記憶', 'sheet', 'delMem') + setRow('minus', '刪除我的所有資料', 'sheet', 'delAll', '', 'warn'))}
@@ -1402,8 +1379,7 @@ A.feed = v => { const [a, s] = v.split('|'); if (a === 'invite') { const c = S.c
 const obGo = step => { V.ob.step = step; $('#view').scrollTop = 0; render(); const h = $('.ob h1'); if (h) h.focus({ preventScroll: true }); };
 /* 開始註冊後的步驟；solo 表示從首頁或設定只補做一步 */
 function startOb(step, solo, replay) {
-  const all = OB_Q.flatMap(q => q[1]), picks = (S.interests && S.interests.picks) || [];
-  V.ob = { step, solo: solo || '', replay: !!replay, more: !!solo, choice: 'quick', picks: Object.fromEntries(picks.map(x => [x, true])), custom: picks.filter(x => !all.includes(x)) };
+  V.ob = { step, solo: solo || '', replay: !!replay, choice: 'quick', ...SURVEY.fields() };
   go('onboard'); $('#view').scrollTop = 0;
 }
 async function markOb(d) {
@@ -1417,10 +1393,7 @@ async function personaStep(state) {
   await markOb({ persona: state }); V.route = 'onboard'; obGo(2);
 }
 A.obPickWay = v => { V.ob.choice = v; obGo(1); };
-A.obMore = () => { V.ob.more = true; render(); };
-A.obBack = () => V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step === 0 ? go('intro') : obGo(0);
-/* 不採用這一頁的選擇；重看導覽頁時保留原本存好的喜好 */
-A.obSkipStory = () => { if (V.ob.replay) return go('home'); V.ob.picks = {}; V.ob.custom = []; return A.obDone(); };
+A.obBack = () => SURVEY.prev() ? undefined : V.ob.step === 1 ? obGo(0) : V.ob.solo ? go('home') : V.ob.step === 0 ? go('intro') : obGo(0);
 A.obSkipPersona = () => personaStep('skipped');
 A.obStart = k => { if (holdIdeal(() => A.obStart(k))) return; startOb(k === 'persona' ? 0 : 2, k); };
 A.todoHide = async () => { HINTS.quiet(); await markOb({ hidden: true }); render(); toast('已隱藏，之後可以從「我的」和設定補上'); };
@@ -1433,16 +1406,7 @@ const obImported = async ({ done, left }) => {
   if (hasPersona()) V.scanDue = true; else if (!await playGen(makePersona)) return personaStep('skipped');
   if (V.ob.solo || left.length) toast(`已加入 ${done.length} 項資料${left.length ? `，有 ${left.length} 項放不下` : ''}`); await personaStep('done');
 };
-A.obTag = v => { V.ob.picks[v] = !V.ob.picks[v]; if (!V.ob.picks[v]) V.ob.custom = V.ob.custom.filter(x => x !== v); render(); };
-/* 沒有選任何項目就等於略過 */
-A.obDone = async () => {
-  const picks = Object.keys(V.ob.picks).filter(k => V.ob.picks[k]), had = !!(S.interests && (S.interests.picks || []).length);
-  const d = picks.length ? { picks } : { picks, skipped: true };
-  if (picks.length || had || !S.interests) { await API.interests.save(d); S.interests = d; }
-  await markOb({ stories: picks.length ? 'done' : 'skipped' });
-  if (V.ob.solo || V.ob.replay) { if (picks.length) toast('故事喜好已儲存'); return go('home'); }
-  if (!TOUR.first(meetTwin)) await meetTwin();
-};
+const afterSurvey = async () => { if (!TOUR.first(meetTwin)) await meetTwin(); };
 /* 第一次進入：新手引導之後帶到自己的 Twin，想先逛的人可以從最下方離開 */
 async function meetTwin() {
   try { const id = await API.chat.twinWelcome(); S.chats = await API.chat.list(); await openChat(id); V.chat.first = true; render(); }
@@ -2082,6 +2046,7 @@ const CARD = window.MEEROR_CARD(Object.assign(PC, { cicon, traitIcon: t => TRAIT
 const FRIENDS = window.MEEROR_FRIENDS(PC); PC.FRIENDS = FRIENDS;
 const TOUR = window.MEEROR_TOUR(PC);
 /* ---------- 從其他 AI 匯入（js/import-view.js）與小提示（js/hint-view.js） ---------- */
+const SURVEY = window.MEEROR_SURVEY(Object.assign(PC, { markOb, loadPlayed, afterSurvey }));   // 故事喜好調查（js/survey.js）
 const IMPORT = window.MEEROR_IMPORT(Object.assign(PC, { PRIV, useNote, markOb, obImported, TOUR, todoCard })), HINTS = PC.HINTS = window.MEEROR_HINT(PC);
 /* AI 故事結束時，保存區下面接一個和 Twin 聊聊的入口 */
 PC.keepBox = (id, kind) => STORIES.keepBox(id, kind) + (kind === 'ai' ? `<div class="talkrow">${HINTS.storyBtn(STUDIO.title(), '', 'line block')}</div>` : '');
