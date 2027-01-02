@@ -7,7 +7,7 @@
   else { const E = root.MeerorEngine; E.scenesAdmin = make(E.scenes); }
 })(typeof self !== 'undefined' ? self : this, function (SC) {
   'use strict';
-  const { KINDS, RATIOS, ratioOf, findKey, txt, list, uniq, clean, score, no } = SC;
+  const { KINDS, RATIOS, inspect, ratioOf, findKey, txt, list, uniq, clean, score, no } = SC;
   const ROUTES = [
     ['GET', '/admin/scenes/me', 'me'], ['POST', '/admin/scenes/login', 'login'], ['GET', '/admin/scenes/summary', 'summary'], ['POST', '/admin/scenes/try', 'tryNeed'],
     ['GET', '/admin/scenes/assets', 'assets'], ['POST', '/admin/scenes/assets', 'addAssets'], ['PATCH', '/admin/scenes/assets', 'patchAssets'],
@@ -18,20 +18,6 @@
 
   /* ---------- 圖檔檢查 ---------- */
   const FILE = { maxBytes: 8 * 1024 * 1024, minSide: 720, maxSide: 4096, thumbMax: 400 * 1024 };
-  /* 從檔頭讀出真正的格式與尺寸，不相信副檔名。只收 JPEG、PNG、WebP */
-  function inspect(b) {
-    const u16 = i => b[i] << 8 | b[i + 1], le = (i, n) => { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + b[i + k]; return v; }, str = (i, n) => String.fromCharCode(...b.slice(i, i + n));
-    if (!b || b.length < 32) return null;
-    if (b[0] === 0x89 && str(1, 3) === 'PNG' && str(12, 4) === 'IHDR') return { mime: 'image/png', ext: 'png', width: u16(16) * 65536 + u16(18), height: u16(20) * 65536 + u16(22) };
-    if (str(0, 4) === 'RIFF' && str(8, 4) === 'WEBP') {
-      const k = str(12, 4), m = { mime: 'image/webp', ext: 'webp' };
-      if (k === 'VP8X') return { ...m, width: 1 + le(24, 3), height: 1 + le(27, 3) };
-      if (k === 'VP8 ' && b[23] === 0x9d && b[24] === 1 && b[25] === 0x2a) return { ...m, width: le(26, 2) & 0x3fff, height: le(28, 2) & 0x3fff };
-      if (k === 'VP8L' && b[20] === 0x2f) { const v = le(21, 4); return { ...m, width: 1 + v % 16384, height: 1 + Math.floor(v / 16384) % 16384 }; } return null;
-    }
-    if (b[0] === 0xff && b[1] === 0xd8) for (let i = 2; i + 9 < b.length;) { if (b[i] !== 0xff) return null; const k = b[i + 1]; if (k === 0xff) { i++; continue; } if (k >= 0xc0 && k <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(k)) return { mime: 'image/jpeg', ext: 'jpg', width: u16(i + 7), height: u16(i + 5) }; i += 2 + u16(i + 2); }
-    return null;
-  }
   /* 回傳不能用的原因，可以用就是空字串 */
   function fileWhy(m, bytes, kind) {
     if (!m || !m.width || !m.height) return '只能上傳 JPEG、PNG 或 WebP 圖片'; if (kind === 'thumb') return bytes > FILE.thumbMax ? '縮圖太大' : '';

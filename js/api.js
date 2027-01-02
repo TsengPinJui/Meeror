@@ -241,9 +241,18 @@
    * Api.notes.of(故事編號) 回傳 { list, create, get, save, share, remove, revisions, restore }，權限都在 notes.js 檢查，不在畫面 */
   let near = null; const partyOf = async id => { if (/^ps/.test(id)) return window.Api.shelf.party(id); const l = studioStore ? await studioStore.find('story_players', { story_id: id }) : []; if (!l.length) throw new Error('找不到這個故事'); return { players: l.map(p => ({ user_id: p.user_id, name: p.name })) }; };
   const gone = async id => { if (near) await near.system.wipeStory(id, (await vault.find('story_records', { source_id: id })).map(r => r.owner_id)); };
+  /* 作者上傳的封面（js/engine/covers.js）。正式後端存在伺服器；操作版存在這台裝置的 IndexedDB，開 App 時先讀出來，畫面才能直接顯示。
+   * 瀏覽器不給用 IndexedDB 時，只在這次開啟期間保留 */
+  const coverBlobs = {}, coverDb = (mode, f) => new Promise((ok, no) => { if (typeof indexedDB === 'undefined') return ok(null); let r; try { r = indexedDB.open('meeror.covers', 1); } catch (e) { return no(e); } r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('f', mode), q = f(t.objectStore('f')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); no(t.error); }; }; });
+  const coverDrop = k => { if (coverBlobs[k]) URL.revokeObjectURL(coverBlobs[k]); delete coverBlobs[k]; }, coverFiles = {
+    async put(k, bytes, mime) { const b = new Blob([bytes], { type: mime }); try { await coverDb('readwrite', s => s.put(b, k)); } catch (e) { if (e && e.name === 'QuotaExceededError') throw Object.assign(new Error('這台裝置的儲存空間滿了，封面沒有存起來'), { user: true }); console.warn(e && e.message); } coverBlobs[k] = URL.createObjectURL(b); },
+    async remove(k) { await coverDb('readwrite', s => s.delete(k)); coverDrop(k); },
+    async load() { const keys = await coverDb('readonly', s => s.getAllKeys()) || [], l = keys.length ? await coverDb('readonly', s => s.getAll()) : []; keys.forEach((k, i) => { if (!coverBlobs[k]) coverBlobs[k] = URL.createObjectURL(l[i]); }); },
+    async clear() { await coverDb('readwrite', s => s.clear()); Object.keys(coverBlobs).forEach(coverDrop); }
+  };
   /* 劇本背景庫（js/engine/scenes.js）。素材後台是另一個頁面（admin/），這裡沒有後台介面。
-   * asset_uri 有三種：完整網址（CDN、blob）、/scene-files/…（伺服器上的圖檔）、assets/…（跟著 App 的圖） */
-  const sceneUrl = x => { const u = (x && typeof x === 'object' ? x.asset_uri : x) || ''; return !u || /^(https?|blob|data):/.test(u) ? u : u.startsWith('/scene-files/') ? remote + u : C.ASSET_BASE_URL + u; };
+   * asset_uri 有四種：完整網址（CDN、blob）、/scene-files/…（伺服器上的圖檔）、assets/…（跟著 App 的圖）、file:cv…（作者上傳的封面） */
+  const sceneUrl = x => { const u = (x && typeof x === 'object' ? x.asset_uri : x) || '', k = E.covers.keyOf(u); if (k) return coverBlobs[k] || (remote ? remote + '/scene-files/' + k : sceneUrl((x || {}).plain_uri)); return !u || /^(https?|blob|data):/.test(u) ? u : u.startsWith('/scene-files/') ? remote + u : C.ASSET_BASE_URL + u; };
   const share = (api, more) => { window.Api.scenes = { ...api, url: sceneUrl, ...more }; };
   /* 素材庫的音樂（js/engine/music.js）。list 是每個主題現在播哪一首；builtIn 是後端還沒有這個介面時，跟著 App 的那幾首。
    * 跟著 App 的音檔一律從同一個網站讀，不走圖片的 CDN */
@@ -251,21 +260,29 @@
   /* 沒有伺服器時，在同一個網站的後台上傳的圖檔存在這台裝置的 IndexedDB，這裡只讀 */
   const sceneFile = k => new Promise((ok, no) => { const r = indexedDB.open('meeror.scenes', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onerror = () => no(r.error); r.onsuccess = () => { const q = r.result.transaction('f').objectStore('f').get(k); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => { r.result.close(); no(q.error); }; }; });
   const blobs = {}, localFiles = { async url(k) { if (!blobs[k]) { const b = await sceneFile(k).catch(e => { console.warn(e.message); return null; }); if (b) blobs[k] = blobs[k] || URL.createObjectURL(b); } return blobs[k] || ''; } };
+  /* 示範資料裡的作品只在這台裝置，所以封面也跟著放這裡；劇本伺服器上的劇本（onServer）封面放伺服器 */
+  let covers = null, farCover = null; const coverLib = () => covers || (covers = E.covers.create({ store: vault || (vault = E.storeBrowser(localStorage)), files: coverFiles, used: () => window.Api.shelf ? window.Api.shelf.covers() : [] }));
+  window.Api.covers = {
+    async ready() { if (!window.Api.isMock) return; try { await coverFiles.load(); await coverLib().system.sweep(); } catch (e) { console.warn('封面讀取失敗', e && e.message); } },
+    async upload(blob, onServer) { return (farCover && (onServer || !window.Api.isMock) ? await farCover(blob) : await coverLib().upload('me', new Uint8Array(await blob.arrayBuffer()))).cover; }
+  };
+  if (window.Api.isMock) onWipe(() => coverFiles.clear().catch(e => console.warn(e && e.message)));
   if (!remote) {
     /* 會用到 AI 的模組拿 store，碰不到筆記的資料表；只有筆記本用 vault */
-    vault = E.storeBrowser(localStorage); const store = studioStore = N.fence(vault), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system, wiped: async ids => { for (const x of ids) await gone(x); } } });
-    /* 封面只能選跟著 App 的圖：上傳的圖只在這台裝置 */
+    vault = vault || E.storeBrowser(localStorage); const store = studioStore = N.fence(vault), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system, covers: coverLib().system, wiped: async ids => { for (const x of ids) await gone(x); } } });
+    /* 還沒有封面時的預設圖只用跟著 App 的圖：後台上傳的圖只在這台裝置 */
     const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note }); tune(E.music.create({ scenes: lib }).forUser('me').list);
     window.Api.studio = svc.forUser('me'); onWipe(() => vault.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
     const session = async () => { const r = await fetch(remote + '/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: C.STUDIO_ACCESS_CODE || '' }) }), d = await r.json(); if (!r.ok) throw Object.assign(new Error(d.error), { user: true }); own = d.token; try { localStorage.setItem('meeror.studio.token', own); } catch (e) {} };
     const call = async (method, path, body, again) => {
-      if (C.STUDIO_API_URL && !own) await session(); let r;
-      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined ? body : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
+      if (C.STUDIO_API_URL && !own) await session(); let r; const file = typeof Blob !== 'undefined' && body instanceof Blob;
+      try { r = await fetch(remote + path, { method, headers: { 'Content-Type': file ? body.type : 'application/json', Authorization: 'Bearer ' + (C.STUDIO_API_URL ? own : token) }, body: body === undefined || file ? body : JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error('連不上劇本伺服器，請稍後再試'), { user: true }); }
       if (r.status === 401 && C.STUDIO_API_URL && !again) { own = null; return call(method, path, body, true); }
       const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || '沒有完成，請再試一次'), { user: true, ai: r.status === 503, code: d.code, status: r.status, current: d.current }); return d;
     };
+    farCover = b => call('POST', '/covers', b);
     share({ ...Object.fromEntries(E.scenes.ROUTES.map(([m, p, name]) => [name, d => call(m, p, m === 'GET' ? undefined : d || {})])) }); tune(() => call('GET', '/music'));
     far = Object.fromEntries(N.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
     window.Api.studio = Object.fromEntries(E.service.ROUTES.map(([m, p, name]) => [name, (...a) => call(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
@@ -289,6 +306,6 @@
     window.Api.realtime.subscribe('chats', e => { if (e.type === 'gone') lib.system.renameMate('me', e.was, e.name).catch(console.error); if (e.type === 'closed') lib.system.roomClosed(e.room_id).catch(console.error); });
     /* 註冊新帳號時，模擬資料會重來，前一位使用者保存的故事也要一起清掉 */
     const signup = window.Api.auth.signup; window.Api.auth.signup = async d => { const r = await signup(d); for (const x of await lib.api.list('me')) await lib.api.remove('me', x.id); return r; };
-    if (!studioStore) onWipe(() => vault.clear());
+    if (!studioStore) onWipe(() => vault && vault.clear());
   }
 })();

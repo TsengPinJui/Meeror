@@ -11,8 +11,8 @@
  * 之後接 AI 即時生圖時，在 create 的 sources 加一個來源，畫面不用改。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(); else { const E = root.MeerorEngine = root.MeerorEngine || {}; E.scenes = make(); }
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js')); else { const E = root.MeerorEngine = root.MeerorEngine || {}; E.scenes = make(E.themes); }
+})(typeof self !== 'undefined' ? self : this, function (TH) {
   const pairs = s => s.trim().split(/\s+/).map(x => x.split(':'));
 
   /* ---------- 初始的分類與標籤。只在資料庫是空的時候寫入，之後一律以後台的內容為準 ---------- */
@@ -22,22 +22,22 @@
     ['indoor', '室內場景', 'room:一般房間 living_room:客廳 bedroom:臥室 restaurant:餐廳 cafe:咖啡廳 library:圖書館 classroom:學校教室 office:辦公室 laboratory:實驗室 hospital:醫院 temple:神殿 tavern:酒館 hotel:旅館 basement:地下室 museum:博物館 cinema:電影院'],
     ['fantasy', '奇幻與特殊', 'starry_sky:星空 magic_forest:魔法森林 otherworld:異世界 dreamscape:夢境空間 magic_circle:魔法陣 floating_island:浮空島 future_city:未來都市 space_station:太空站 virtual_world:虛擬世界 mystic_ruins:神秘遺跡 labyrinth:地下迷宮 altar:神秘祭壇']
   ].map(([key, name, subs]) => ({ key, name, subs: pairs(subs).map(([key, name]) => ({ key, name })) }));
-  const KINDS = { time_of_day: '時間', weather: '天氣', mood: '氛圍', genre: '題材', style: '美術風格' };
+  const KINDS = { time_of_day: '時間', weather: '天氣', mood: '氛圍', genre: '主題', style: '美術風格' };
   const SEED_TAGS = {
     time_of_day: 'dawn:黎明 day:白天 dusk:黃昏 night:夜晚', weather: 'clear:晴朗 cloudy:多雲 foggy:起霧 rain:下雨 storm:暴風雨 snow:下雪',
     mood: 'romantic:浪漫 tense:緊張 mysterious:神秘 warm:溫馨 dangerous:危險 calm:平靜 lonely:孤獨 sad:哀傷 joyful:歡樂 epic:壯闊 eerie:詭譎',
-    genre: 'fantasy:奇幻 scifi:科幻 suspense:懸疑 mystery:推理 healing:療癒 youth:青春 daily:日常 adventure:冒險', style: 'realistic_illustration:寫實插畫 anime:動畫風 watercolor:水彩 photo:攝影 three_d:3D'
+    genre: TH.THEMES.map(t => t.key + ':' + t.name).join(' '), style: 'realistic_illustration:寫實插畫 anime:動畫風 watercolor:水彩 photo:攝影 three_d:3D'
   };
   /* 第一批圖：App 原本就有的 7 張。專案負責人 2027-01-01 確認可以正式使用 */
   const OWN = { source: '專案自製：由 Claude 撰寫的 Python 程式算圖產生，沒有使用外部圖片、圖庫或生圖工具', source_url: '', license: '專案自製，無第三方素材', scope: 'App 內背景與劇本封面', holder: '鏡伴 Meeror 專案', note: '' }, SEEDED = { rights_status: 'confirmed', rights_confirmed_by: '專案負責人', rights_confirmed_at: '2027-01-01T07:38:15.000Z', status: 'active' };
   const seedAsset = (id, name, category, subcategory, time_of_day, weather, mood, genre_tags, file) => ({ scene_asset_id: id, name, category, subcategory, time_of_day, weather, mood, genre_tags, visual_style: 'realistic_illustration', aspect_ratio: '2:3', resolution: '960x1440', asset_uri: `assets/scenes/${file}.webp`, usage_rights: OWN });
   const SEED_ASSETS = [
-    seedAsset('SC001', '星港夜空', 'fantasy', 'starry_sky', 'night', 'clear', ['romantic', 'calm', 'epic'], ['scifi', 'healing'], 'space'),
-    seedAsset('SC002', '霧中老街', 'city', 'street', 'night', 'foggy', ['mysterious', 'lonely'], ['suspense', 'mystery'], 'fogcity'),
-    seedAsset('SC003', '黃昏森林', 'nature', 'forest', 'dusk', 'clear', ['warm', 'calm'], ['fantasy', 'adventure', 'healing'], 'forest'),
-    seedAsset('SC004', '黎明海邊', 'nature', 'beach', 'dawn', 'clear', ['romantic', 'calm'], ['daily', 'youth', 'healing'], 'sea'),
-    seedAsset('SC005', '古老神殿', 'indoor', 'temple', 'night', 'any', ['dangerous', 'mysterious'], ['fantasy', 'adventure'], 'temple'),
-    seedAsset('SC006', '暖燈室內', 'indoor', 'room', 'night', 'any', ['warm', 'calm'], ['daily', 'suspense', 'healing'], 'room'),
+    seedAsset('SC001', '星港夜空', 'fantasy', 'starry_sky', 'night', 'clear', ['romantic', 'calm', 'epic'], ['scifi', 'romance'], 'space'),
+    seedAsset('SC002', '霧中老街', 'city', 'street', 'night', 'foggy', ['mysterious', 'lonely'], ['suspense', 'thriller'], 'fogcity'),
+    seedAsset('SC003', '黃昏森林', 'nature', 'forest', 'dusk', 'clear', ['warm', 'calm'], ['adventure', 'ancient', 'other'], 'forest'),
+    seedAsset('SC004', '黎明海邊', 'nature', 'beach', 'dawn', 'clear', ['romantic', 'calm'], ['romance', 'other'], 'sea'),
+    seedAsset('SC005', '古老神殿', 'indoor', 'temple', 'night', 'any', ['dangerous', 'mysterious'], ['adventure', 'ancient', 'thriller'], 'temple'),
+    seedAsset('SC006', '暖燈室內', 'indoor', 'room', 'night', 'any', ['warm', 'calm'], ['other', 'suspense', 'romance'], 'room'),
     seedAsset('SC007', '星雲深處', 'fantasy', 'starry_sky', 'night', 'clear', ['tense', 'mysterious'], ['scifi'], 'nebula')
   ];
   const SEED_DEFAULT = { nature: 'SC003', city: 'SC002', indoor: 'SC006', fantasy: 'SC001' };
@@ -60,6 +60,20 @@
   /* ---------- 圖檔：格式、尺寸與比例 ---------- */
   const RATIOS = { '9:16': 9 / 16, '1:1': 1, '16:9': 16 / 9 }, RATIO_ORDER = ['9:16', '1:1', '16:9'];
   const ratioOf = (w, h) => Object.keys(RATIOS).find(k => Math.abs(w / h / RATIOS[k] - 1) <= .02) || '';
+  /* 從檔頭讀出真正的格式與尺寸，不相信副檔名。只收 JPEG、PNG、WebP */
+  function inspect(b) {
+    const u16 = i => b[i] << 8 | b[i + 1], le = (i, n) => { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + b[i + k]; return v; }, str = (i, n) => String.fromCharCode(...b.slice(i, i + n));
+    if (!b || b.length < 32) return null;
+    if (b[0] === 0x89 && str(1, 3) === 'PNG' && str(12, 4) === 'IHDR') return { mime: 'image/png', ext: 'png', width: u16(16) * 65536 + u16(18), height: u16(20) * 65536 + u16(22) };
+    if (str(0, 4) === 'RIFF' && str(8, 4) === 'WEBP') {
+      const k = str(12, 4), m = { mime: 'image/webp', ext: 'webp' };
+      if (k === 'VP8X') return { ...m, width: 1 + le(24, 3), height: 1 + le(27, 3) };
+      if (k === 'VP8 ' && b[23] === 0x9d && b[24] === 1 && b[25] === 0x2a) return { ...m, width: le(26, 2) & 0x3fff, height: le(28, 2) & 0x3fff };
+      if (k === 'VP8L' && b[20] === 0x2f) { const v = le(21, 4); return { ...m, width: 1 + v % 16384, height: 1 + Math.floor(v / 16384) % 16384 }; } return null;
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) for (let i = 2; i + 9 < b.length;) { if (b[i] !== 0xff) return null; const k = b[i + 1]; if (k === 0xff) { i++; continue; } if (k >= 0xc0 && k <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(k)) return { mime: 'image/jpeg', ext: 'jpg', width: u16(i + 7), height: u16(i + 5) }; i += 2 + u16(i + 2); }
+    return null;
+  }
   /* ---------- 場景需求的格式 ---------- */
   const seedVocab = () => ({ categories: SEED_CATEGORIES, tags: Object.fromEntries(Object.entries(SEED_TAGS).map(([k, s]) => [k, pairs(s).map(([key, name]) => ({ key, name }))])) });
   /* 舊的劇本用中文的大分類，對應到新的子分類 */
@@ -68,14 +82,14 @@
   const findKey = (l, v) => { const s = txt(v, 60); return s ? (l.find(x => x.key === s.toLowerCase()) || l.find(x => x.name === s) || {}).key || '' : ''; };
   const LEVEL = ['low', 'normal', 'high'], TONES = ['none', 'warm', 'cool', 'dim'];
   function cleanEffects(v) { const e = v && typeof v === 'object' ? v : {}; return { brightness: LEVEL.includes(e.brightness) ? e.brightness : 'normal', tone: TONES.includes(e.tone) ? e.tone : 'none', fog: e.fog === true, particles: e.particles !== false, blur: e.blur === true }; }
-  /* o：{ vocab, genres } genres 是劇本的類型，AI 沒寫題材時使用。沒寫的欄位是空值，檢索時不計分 */
+  /* o：{ vocab, theme } theme 是劇本的主題，AI 沒寫主題時使用。沒寫的欄位是空值，檢索時不計分 */
   function clean(v, o = {}) {
     const n = v && typeof v === 'object' && !Array.isArray(v) ? v : {}, V = o.vocab || seedVocab(), T = V.tags, subs = V.categories.flatMap(c => c.subs.map(s => ({ ...s, parent: c.key }))), pick = (k, x) => uniq(list(x).map(y => findKey(T[k], y)).filter(Boolean));
     const cat = findKey(V.categories, n.category), old = OLD[txt(n.category, 20)], hit = l => findKey(l, n.subcategory) || findKey(l, n.category) || (old && findKey(l, old)) || '', own = cat ? subs.filter(s => s.parent === cat) : subs, sub = hit(own) || hit(subs), at = subs.find(s => s.key === sub);
     const genre = pick('genre', n.genre_tags), ratio = uniq(list(n.aspect_ratio_preference).filter(r => r in RATIOS));
     return {
       scene_change: n.scene_change !== false, turning_point: n.turning_point === true, scene_description: txt(n.scene_description, 200),
-      category: at ? at.parent : cat, subcategory: sub, time_of_day: findKey(T.time_of_day, n.time_of_day), weather: findKey(T.weather, n.weather), mood: pick('mood', n.mood).slice(0, 4), genre_tags: (genre.length ? genre : pick('genre', o.genres)).slice(0, 4),
+      category: at ? at.parent : cat, subcategory: sub, time_of_day: findKey(T.time_of_day, n.time_of_day), weather: findKey(T.weather, n.weather), mood: pick('mood', n.mood).slice(0, 4), genre_tags: (genre.length ? genre : pick('genre', o.theme)).slice(0, 4),
       visual_style: findKey(T.style, n.visual_style), aspect_ratio_preference: ratio.length ? ratio.concat(RATIO_ORDER.filter(r => !ratio.includes(r))) : RATIO_ORDER.slice(), visual_effects: cleanEffects(n.visual_effects)
     };
   }
@@ -111,7 +125,7 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
     if (n.mood.length) part.mood = share(n.mood, a.mood); if (n.genre_tags.length) part.genre_tags = share(n.genre_tags, a.genre_tags); if (n.visual_style) part.visual_style = +(a.visual_style === n.visual_style); const r = n.aspect_ratio_preference.indexOf(a.aspect_ratio); part.ratio = r < 0 ? 0 : 1 - r * .4;
     const ks = Object.keys(part), all = ks.reduce((s, k) => s + WEIGHT[k], 0); return Math.round(ks.reduce((s, k) => s + WEIGHT[k] * part[k], 0) / all * 100) / 100;
   }
-  /* level：exact 符合、loose 同地點但標籤較寬鬆、near 同分類的相近氛圍或題材、category 分類預設、neutral 中性背景 */
+  /* level：exact 符合、loose 同地點但標籤較寬鬆、near 同分類的相近氛圍或主題、category 分類預設、neutral 中性背景 */
   function search(assets, need, o = {}) {
     const same = assets.filter(a => (!need.category || a.category === need.category) && (!need.subcategory || a.subcategory === need.subcategory)), rank = l => l.map(a => ({ asset: a, score: score(a, need) })).sort((x, y) => y.score - x.score || (x.asset.scene_asset_id < y.asset.scene_asset_id ? -1 : 1));
     const hit = (l, level) => { const r = rank(l); if (!r.length) return null; const cur = o.current && r.find(x => x.asset.scene_asset_id === o.current && r[0].score - x.score <= .02); return { ...(cur || r[0]), level }; };   // 分數差不多時沿用目前這張，不為了一點差距換圖
@@ -122,7 +136,7 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
       const near = hit(assets.filter(a => a.category === need.category && akin(a)), 'near'); if (near) return near;
       const d = assets.find(a => a.scene_asset_id === (o.defaults || {})[need.category]); return d ? { asset: d, score: score(d, need), level: 'category' } : none;
     }
-    return hit(assets.filter(akin), 'near') || none;   // AI 沒說在哪裡，只剩氛圍與題材可以比對
+    return hit(assets.filter(akin), 'near') || none;   // AI 沒說在哪裡，只剩氛圍與主題可以比對
   }
   /* 畫面效果：AI 指定的加上圖和需求的落差。圖是白天、劇情在晚上時壓暗 */
   const MOOD_TONE = { warm: 'warm', romantic: 'warm', joyful: 'warm', mysterious: 'cool', lonely: 'cool', sad: 'cool', eerie: 'cool', tense: 'dim', dangerous: 'dim' };
@@ -140,11 +154,20 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
     const now = () => new Date(clock()).toISOString(), put = (t, row) => ({ put: t, row }), del = (t, id) => ({ del: t, id }), rid = p => p + [...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join('');
     let ready = null, tail = Promise.resolve(); const serial = fn => { const r = tail.then(fn); tail = r.catch(() => {}); return r; };   // 寫入排隊，素材編號才不會重複
     async function seed() {
-      if ((await store.find('scene_categories', {})).length) { const l = (await store.find('scene_assets', { created_by: 'seed', status: 'trial' })).filter(a => a.updated_at === a.created_at); if (l.length) await store.batch(l.map(a => put('scene_assets', { ...a, ...SEEDED, usage_rights: OWN }))); return; }   // 確認授權之前建立的資料
+      if ((await store.find('scene_categories', {})).length) { await retheme(); const l = (await store.find('scene_assets', { created_by: 'seed', status: 'trial' })).filter(a => a.updated_at === a.created_at); if (l.length) await store.batch(l.map(a => put('scene_assets', { ...a, ...SEEDED, usage_rights: OWN }))); return; }   // 確認授權之前建立的資料
       const at = now(), ops = [];
       SEED_CATEGORIES.forEach((c, i) => { ops.push(put('scene_categories', { id: c.key, parent_id: '', name: c.name, pos: i, default_asset_id: SEED_DEFAULT[c.key], created_at: at, updated_at: at })); c.subs.forEach((s, j) => ops.push(put('scene_categories', { id: s.key, parent_id: c.key, name: s.name, pos: j, default_asset_id: '', created_at: at, updated_at: at }))); });
       Object.entries(SEED_TAGS).forEach(([kind, s]) => pairs(s).forEach(([key, name], i) => ops.push(put('scene_tags', { id: kind + ':' + key, kind, key, name, pos: i, created_at: at }))));
       SEED_ASSETS.forEach(({ scene_asset_id: id, mood, genre_tags, ...a }) => { ops.push(put('scene_assets', { id, ...a, thumbnail_uri: '', bytes: 0, mime: 'image/webp', focus_x: 50, focus_y: 60, ...SEEDED, safety_checked: 1, source: 'library', created_by: 'seed', created_at: at, updated_at: at }), ...tagOps(id, { mood, genre: genre_tags })); });
+      await store.batch(ops);
+    }
+    /* 2027-01 題材改成 8 個主題。已經在用的資料庫：舊題材換成主題，圖上的標籤跟著對應；後台自己加的題材留著 */
+    async function retheme() {
+      const tags = await store.find('scene_tags', { kind: 'genre' }), old = tags.filter(t => TH.OLD_KEYS[t.key]); if (!old.length || tags.some(t => t.key === 'other')) return;
+      const at = now(), to = k => TH.OLD[TH.OLD_KEYS[k]].theme, mine = tags.filter(t => !TH.OLD_KEYS[t.key] && !TH.themeOf(t.key)).sort((a, b) => a.pos - b.pos), rows = await store.find('scene_assets', { created_by: 'seed' }), ours = a => { const r = rows.find(x => x.id === a.scene_asset_id); return r && r.updated_at === r.created_at; }, kept = SEED_ASSETS.filter(ours), ops = [];
+      TH.THEMES.forEach((t, i) => ops.push(put('scene_tags', { id: 'genre:' + t.key, kind: 'genre', key: t.key, name: t.name, pos: i, created_at: (tags.find(x => x.key === t.key) || {}).created_at || at }))); mine.forEach((t, i) => ops.push(put('scene_tags', { ...t, pos: TH.THEMES.length + i }))); old.forEach(t => ops.push(del('scene_tags', t.id)));
+      for (const k of old.map(t => t.key)) (await store.find('scene_asset_tags', { tag_id: 'genre:' + k })).forEach(l => ops.push(del('scene_asset_tags', l.id), ...(kept.some(a => a.scene_asset_id === l.asset_id) ? [] : tagOps(l.asset_id, { genre: [to(k)] }))));
+      for (const a of kept) { (await store.find('scene_asset_tags', { asset_id: a.scene_asset_id })).filter(l => l.tag_id.startsWith('genre:')).forEach(l => ops.push(del('scene_asset_tags', l.id))); ops.push(...tagOps(a.scene_asset_id, { genre: a.genre_tags })); }
       await store.batch(ops);
     }
     const init = () => ready || (ready = seed().catch(e => { ready = null; throw e; }));
@@ -215,12 +238,12 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
       vocab: async () => vocab(),
       /* 沒有故事狀態的呼叫端自己帶 prev（上一次回傳的 session），規則和故事裡相同 */
       async resolve(u, d) {
-        const V = await vocab(), need = clean(d, { vocab: V, genres: d && d.genre_tags }), p = d && d.prev, prev = p && typeof p === 'object' && p.need ? { asset_id: txt(p.asset_id, 20), source: 'library', level: txt(p.level, 20), match_score: Number(p.match_score) || 0, need: clean(p.need, { vocab: V }) } : null, r = await step(prev, need), bg = await background(r.session, r.asset), lost = !bg.scene_asset_id;
+        const V = await vocab(), need = clean(d, { vocab: V, theme: d && d.genre_tags }), p = d && d.prev, prev = p && typeof p === 'object' && p.need ? { asset_id: txt(p.asset_id, 20), source: 'library', level: txt(p.level, 20), match_score: Number(p.match_score) || 0, need: clean(p.need, { vocab: V }) } : null, r = await step(prev, need), bg = await background(r.session, r.asset), lost = !bg.scene_asset_id;
         return { scene_asset_id: bg.scene_asset_id, asset_uri: bg.asset_uri, aspect_ratio: bg.aspect_ratio, match_score: lost ? 0 : bg.match_score, asset: lost ? null : await open(r.asset), fallback: { exact: 'none', loose: 'loose', near: 'near', category: 'category' }[bg.level] || 'neutral', source: bg.source, changed: r.search, reason: r.reason, background: bg, session: { asset_id: r.session.asset_id, level: r.session.level, match_score: r.session.match_score, need: r.session.need } };
       }
     };
     const core = { store, files, trial, now, put, del, rid, serial, init, tagOps, vocab, all, one, usable, out, seedName: (kind, key) => ((seedVocab().tags[kind] || []).find(t => t.key === key) || {}).name || '' };   // 給素材後台（admin/engine.js）與音樂（music.js）用
     return { api, system, core, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   }
-  return { TABLES, INDEX, LIBRARY, ROUTES, KINDS, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, nowText, decide, score, search, effectsFor, create, UserError, no };
+  return { TABLES, INDEX, LIBRARY, ROUTES, KINDS, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, inspect, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, nowText, decide, score, search, effectsFor, create, UserError, no };
 });

@@ -3,7 +3,7 @@
  * 只透過 window.Api 取得資料，不直接讀取模擬資料。
  * ===================================================================== */
 {
-const API = window.Api, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library;
+const API = window.Api, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* 正式 logo：英文 Meeror 用圖上的字，中文「鏡伴」用一般字體。原始檔在 assets/logo/source */
@@ -149,7 +149,7 @@ function portrait(c) {
 
 /* ---------- 狀態 ---------- */
 const S = { user: null, persona: null, ideal: null, ischema: null, twin: null, interests: null, scripts: [], chats: [], feed: [], notes: [], cont: [], match: null, likes: [], works: [], memories: [], other: {} };
-let V = { route: 'auth', authMode: 'login', ptab: 'overview', htab: '', mmain: 'rec', mview: null, mopen: '', stab: 'rec', genre: '', iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
+let V = { route: 'auth', authMode: 'login', ptab: 'overview', htab: '', mmain: 'rec', mview: null, mopen: '', stab: 'rec', theme: '', tags: [], iopen: { basic: true }, ifilter: 'all', iq: {}, idraft: null, icount: null, isaving: false, ctab: 'all', q: '', searching: false,
   ob: { step: 0, choice: 'quick', picks: {}, custom: [] }, chat: null, room: null, sum: null, sheet: null, gen: null };
 try { const u = JSON.parse(localStorage.getItem('meeror.ui')); if (u) ['ptab', 'stab', 'ctab'].forEach(k => { if (u[k]) V[k] = u[k]; }); if (!['rec', 'duo', 'solo', 'fav'].includes(V.stab)) V.stab = 'rec'; if (!['all', 'human', 'group'].includes(V.ctab)) V.ctab = 'all'; } catch (e) {}
 const saveUi = () => { try { localStorage.setItem('meeror.ui', JSON.stringify({ ptab: V.ptab, stab: V.stab, ctab: V.ctab })); } catch (e) {} };
@@ -220,7 +220,7 @@ function render() {
   if (showNav) nav.innerHTML = NAV.map(([r, t, i]) => `<button data-a="go" data-v="${r}" class="${V.route === r ? 'on' : ''}" aria-label="${t}" ${V.route === r ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`).join('');
   if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
   CAST.sync(); renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
-  const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; const scaped = PLAY.scape(); if (!scaped) MUSIC.scene(play ? play.genres || [] : null); TOUR.check(); HINTS.sync();
+  const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; const scaped = PLAY.scape(); if (!scaped) MUSIC.scene(play || null); TOUR.check(); HINTS.sync();
   READ.page(V.route);
   if (scaped) return; if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow());
 }
@@ -372,10 +372,11 @@ VIEWS.intro = () => `<div class="intro first"><img class="iscene" src="assets/in
     <footer>${obDots(1)}<button class="ibig" data-a="introDone">開始探索${ic('next')}</button>${S.user ? '' : '<p class="ilogin">已有帳號？<button data-a="introLogin">登入</button></p>'}</footer></div>`;
 
 const OB_Q = [
-  ['故事類型', ['奇幻', '科幻', '懸疑推理', '愛情', '青春校園', '恐怖驚悚', '歷史古風', '日常療癒', '喜劇']],
-  ['平常喜歡的作品', ['戲劇', '電影', '小說', '遊戲', '動畫', '劇本殺']],
+  ['喜歡的主題', TH.LIKE_THEMES],
+  ['喜歡的標籤', TH.HOT],
+  ['平常喜歡的作品', ['戲劇', '電影', '小說', '電玩', '動畫', '劇本殺']],
   ['遊玩方式', ['單人沉浸', '雙人共遊', '競爭對抗', '解謎推理', '角色扮演']],
-  ['故事氛圍', ['溫馨', '神秘', '緊張刺激', '浪漫', '輕鬆搞笑', '深刻感人']],
+  ['故事氛圍', ['溫暖', '神秘', '緊張刺激', '甜蜜', '輕鬆搞笑', '深刻感人']],
   ['希望怎麼和別人一起體驗', ['和朋友', '和新認識的人', '和伴侶', '先一個人就好']]
 ];
 /* 快速建立與匯入的表單頁 */
@@ -403,9 +404,9 @@ VIEWS.onboard = () => {
       </form>`, foot: `<button class="ibig" type="submit" form="ob-quick">建立 Persona${ic('tick')}</button>` });
   }
   const group = ([q, arr], gi) => `<div class="qgroup"><h2>${q}</h2><div class="chips">${arr.map(x => `<button class="chip ${o.picks[x] ? 'on' : ''}" data-a="obTag" data-v="${esc(x)}" aria-pressed="${!!o.picks[x]}">${esc(x)}</button>`).join('')}${gi === 0 ? o.custom.map(x => `<button class="chip on" data-a="obTag" data-v="${esc(x)}" aria-pressed="true">${esc(x)}</button>`).join('') : ''}</div></div>`;
-  return `<div class="ob obstory">${ART_STORY()}<h1 tabindex="-1">展開你的<em>故事</em></h1><p class="obsub">選幾個喜歡的類型，推薦更合你的胃口。</p><p class="use" style="text-align:center">只用來推薦劇本，不會顯示給別人。之後可以在設定變更。</p>
-    ${group(OB_Q[0], 0)}
-    ${o.more ? OB_Q.slice(1).map((q, i) => group(q, i + 1)).join('') + `<div class="qgroup"><h2><label for="ob-custom">自訂</label></h2><form data-s="obCustom" class="row"><input class="inp grow" id="ob-custom" name="t" placeholder="例如：時間旅行、密室逃脫"><button class="btn sm" type="submit">加入</button></form></div>`
+  return `<div class="ob obstory">${ART_STORY()}<h1 tabindex="-1">展開你的<em>故事</em></h1><p class="obsub">選幾個喜歡的主題和標籤，推薦更合你的胃口。</p><p class="use" style="text-align:center">只用來推薦劇本，不會顯示給別人。之後可以在設定變更。</p>
+    ${group(OB_Q[0], 0)}${group(OB_Q[1], 1)}
+    ${o.more ? OB_Q.slice(2).map((q, i) => group(q, i + 2)).join('') + `<div class="qgroup"><h2><label for="ob-custom">自訂</label></h2><form data-s="obCustom" class="row"><input class="inp grow" id="ob-custom" name="t" placeholder="例如：時間旅行、密室逃脫"><button class="btn sm" type="submit">加入</button></form></div>`
       : `<button class="obmore" data-a="obMore">更多偏好（選填）${ic('down')}</button>`}
     <footer class="obfoot">${o.solo ? '' : obDots(3)}<div class="row between"><button class="iprev" data-a="obBack" aria-label="${o.solo ? '回首頁' : '上一步'}">${ic('back')}</button><button class="ibig" data-a="obDone">${o.solo ? '儲存' : '開始使用'}${ic('tick')}</button></div>${o.solo ? '' : '<button class="obskip" data-a="obSkipStory">稍後再選</button>'}</footer></div>`;
 };
@@ -431,8 +432,8 @@ const OPEN = {
   persona: () => { V.ptab = 'overview'; saveUi(); go('persona'); }, detail: () => { V.ptab = 'detail'; saveUi(); go('persona'); }, twin: () => { V.ptab = 'twin'; saveUi(); go('persona'); },
   import: () => A.sheet('import'), profile: () => A.pfOpen(), chatlog: () => A.recChat(), twinlog: () => A.twinLog(),
   match: () => A.go('match'), top: () => { go('match'); A.mmain('top'); }, likes: () => { go('match'); A.mmain('likes'); }, find: () => { go('match'); A.mmain('find'); },
-  twinchat: () => A.twinChat(), memory: () => A.recMem(), played: () => A.recPlay(), mystories: () => A.myStories(), scripts: () => { V.q = ''; V.searching = false; V.stab = 'rec'; V.genre = ''; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); },
-  solo: () => { V.q = ''; V.searching = false; V.stab = 'solo'; V.genre = ''; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'fav'; V.genre = ''; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); }
+  twinchat: () => A.twinChat(), memory: () => A.recMem(), played: () => A.recPlay(), mystories: () => A.myStories(), scripts: () => { V.q = ''; V.searching = false; V.stab = 'rec'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); },
+  solo: () => { V.q = ''; V.searching = false; V.stab = 'solo'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'fav'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); }
 };
 /* 註冊時跳過的步驟，可以在這裡補完或關閉提醒 */
 const todoCard = () => {
@@ -444,7 +445,7 @@ const todoCard = () => {
 /* 今日精選：預設 6 張一起輪播，精選對象在前、精選劇本在後；選了其中一類就只輪播那一類，再點一次取消。劇本沿用劇本庫推薦順序的前 3 本 */
 const dayTag = t => t ? `<span class="dtag">${t}</span>` : '';
 const daySlides = () => (V.htab === 's' ? [] : (S.daily && S.daily.items) || []).map(({ user: c, status }) => `<button class="day man" style="--h:${+c.hue || 220}" data-a="dailyOpen" data-v="${c.id}"><span class="dpic">${portrait(c)}</span><span class="din">${dayTag([V.htab ? '' : '精選對象', { matched: '已配對', liked: '已喜歡' }[status]].filter(Boolean).join('・'))}<b>${esc(c.name)} ${c.age || ''}</b><span class="small">${esc([c.city, c.job].filter(Boolean).join('・'))}</span><span class="dfit">${ic('heart')}相容度 ${c.score}%</span></span></button>`)
-  .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(s.genres.join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
+  .concat(V.htab === 'p' ? [] : S.scripts.slice().sort((a, b) => b.match - a.match).slice(0, 3).map(s => `<button class="day" data-a="openScript" data-v="${s.id}"><span class="dpic">${img(coverUrl(s), '')}</span><span class="din">${dayTag(V.htab ? '' : '精選劇本')}<b>${esc(s.title)}</b><span class="small">${esc(TH.brief(s).join('・'))}・${esc(s.mode)}</span><span class="dfit">${ic('heart')}契合度 ${s.match}%</span></span></button>`));
 const dayEmpty = () => V.htab !== 'p' ? '目前沒有可以推薦的內容。' : '目前沒有符合必要條件的新對象，可以到理想型放寬條件。';
 VIEWS.home = () => {
   const day = daySlides(), n = day.length;
@@ -893,19 +894,19 @@ const STABS = [['rec', '為你推薦'], ['duo', '雙人共遊'], ['solo', '單�
 const nextStab = () => STABS[(STABS.findIndex(x => x[0] === V.stab) + 1) % STABS.length];   // 分頁列最右邊的「>」，到最後一個再按回到第一個
 const STAGES = [['初次認識', '趣味情境、默契猜測，低社交壓力'], ['建立默契', '合作解謎、共同決策、分工挑戰'], ['深度理解', '價值觀情境、人生選擇、多結局'], ['共同創造', '共同創作、長期連載、專屬雙人世界']];
 const rateTag = s => s.rating && s.rating.count ? `<span class="rt">${ic('starf')}${s.rating.average.toFixed(1)}<small>（${s.rating.count} 則）</small></span>` : '';
-/* 篩選取交集：人數、玩過沒、類型。切換分頁會保留後兩項；選「有玩過」就依最近遊玩排序。
+/* 篩選取交集：人數、玩過沒、主題、標籤。主題單選，標籤可以選好幾個，要全部符合。切換分頁會保留人數以外的；選「有玩過」就依最近遊玩排序。
    人數和分頁是同一件事（不限＝為你推薦），在面板裡選就是換分頁，不會互相矛盾；收藏不分人數，所以另外記在 V.fmode。V.played 是 ''、yes、no。
    優先顯示（V.fsort：''、hot、new、rate）只換順序，和其他條件一起用；沒選就照原本的推薦順序，排序規則在 js/engine/library.js */
 const inTab = s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'solo' ? s.mode === '單人' : V.stab === 'fav' ? s.fav && (!V.fmode || s.mode === V.fmode) : true;
 const LMODES = [['', '不限', 'rec'], ['雙人', '雙人', 'duo'], ['單人', '單人', 'solo']], PLAYED = [['', '不限'], ['no', '沒玩過'], ['yes', '有玩過']];
 const modeNow = () => V.stab === 'fav' ? V.fmode || '' : LMODES.find(m => m[2] === V.stab)[0];
 const sortName = () => (LIB.SORTS.find(x => x[0] === V.fsort) || [])[1];
-const libSet = () => [V.fsort && ['fsort', '', sortName() + '優先'], V.stab === 'fav' && V.fmode && ['fmode', '', V.fmode], V.played && ['fplay', '', PLAYED.find(p => p[0] === V.played)[1]], V.genre && ['genre', V.genre, V.genre]].filter(Boolean);   // 已套用的篩選：[動作, 值, 名稱]，分頁看得出來的不列
+const libSet = () => [V.fsort && ['fsort', '', sortName() + '優先'], V.stab === 'fav' && V.fmode && ['fmode', '', V.fmode], V.played && ['fplay', '', PLAYED.find(p => p[0] === V.played)[1]], V.theme && ['ftheme', V.theme, V.theme], ...V.tags.map(t => ['ftag', t, t])].filter(Boolean);   // 已套用的篩選：[動作, 值, 名稱]，分頁看得出來的不列
 async function loadPlayed() { S.played = await API.rooms.played(); await Promise.all(S.played.map(p => ensureScript(p.script_id).catch(() => null))); }
 /* 劇本庫的分區都是一排可左右滑動的封面卡片，新增分區時共用這兩個 */
-/* 劇本的標籤：人數在前、類型在後，用字和篩選面板一樣；單人一個人形、雙人兩個人形。要沉浸，所以只是標題下一行淡淡的字，沒有底色和外框，也不壓在圖上 */
-const MODE_IC = { 單人: 'user', 雙人: 'users' }, sTagList = s => [s.mode, ...(s.genres || [])].filter(Boolean);
-const sTags = s => { const k = MODE_IC[s.mode], m = k ? `<span class="m" role="img" aria-label="${s.mode}" title="${s.mode}">${ic(k)}</span>` : ''; return (k ? [...(s.genres || [])] : sTagList(s)).map((t, i) => `<i>${i ? '' : m}${esc(t)}</i>`).join('<wbr>') || m; };   // 圖示和第一個類型不拆開換行
+/* 劇本的標籤：人數在前，接著是主題和分類標籤，用字和篩選面板一樣；單人一個人形、雙人兩個人形。卡片上放主題和前兩個標籤，介紹頁全部列出。要沉浸，所以只是標題下一行淡淡的字，沒有底色和外框，也不壓在圖上 */
+const MODE_IC = { 單人: 'user', 雙人: 'users' }, sTagList = (s, all) => [s.mode, ...(all ? [...new Set(TH.all(s))] : TH.brief(s))].filter(Boolean);
+const sTags = (s, all) => { const k = MODE_IC[s.mode], m = k ? `<span class="m" role="img" aria-label="${s.mode}" title="${s.mode}">${ic(k)}</span>` : ''; return (k ? sTagList({ ...s, mode: '' }, all) : sTagList(s, all)).map((t, i) => `<i>${i ? '' : m}${esc(t)}</i>`).join('<wbr>') || m; };   // 圖示和主題不拆開換行
 const scriptCard = (s, sub, more) => `<button ${more || 'class="mini-cover" data-a="openScript"'} data-v="${esc(s.id)}"><span class="im">${img(coverUrl(s), '')}</span><span class="tx"><b>${esc(s.title)}</b>${sub ? `<small>${sub}</small>` : `<small class="stags">${sTags(s)}</small>`}</span></button>`;
 const rail = (key, cards) => `<div class="hscroll rail" data-keep="${key}">${cards.join('')}</div>`;
 /* 三張一組的封面：中間最大、兩側稍小，左右滑動前後循環。V.fan[key] 是目前的位置，整數代表那一張在正中間。
@@ -943,16 +944,16 @@ const coverGo = s => { const k = S.cont.find(c => c.script === s.id), b = (a, v,
 VIEWS.scripts = () => {
   const q = V.q.trim();
   const done = {}, base = V.played === 'yes' ? (S.played || []).map(p => { done[p.script_id] = p.done; return scriptById(p.script_id); }).filter(s => s.id) : V.played === 'no' ? S.scripts.filter(s => !(S.played || []).some(p => p.script_id === s.id)) : S.scripts, set = libSet();
-  let l = base.filter(s => inTab(s) && (!V.genre || s.genres.includes(V.genre)));
+  let l = base.filter(s => inTab(s) && (!V.theme || s.theme === V.theme) && V.tags.every(t => s.tags.includes(t)));
   if (V.fsort) l = LIB.order(l, V.fsort); else if (V.stab === 'rec' && V.played !== 'yes') l = l.slice().sort((a, b) => b.match - a.match);
-  if (q) l = l.filter(s => (s.title + s.genres.join('') + s.desc).includes(q));
+  if (q) l = l.filter(s => [s.title, ...TH.all(s), s.desc].some(x => x.includes(q)));
   return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_book}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('edit')}</button></div></div>
-    ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱或類型" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
+    ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱、主題或標籤" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
     <div class="libtabs"><div class="tabs"><div class="tl" data-keep="stabs" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><div class="tend"><button class="tmore ${set.length ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${set.length ? '，已套用' + set.map(x => esc(x[2])).join('、') : ''}">${ic('funnel')}</button><button class="tmore" data-a="stabNext" title="下一個分類" aria-label="下一個分類：${nextStab()[1]}">${ic('chev')}</button></div></div>${set.length ? `<div class="tfilter">${set.map(([a, v, t]) => `<button data-a="${a}" data-v="${esc(v)}" aria-label="取消篩選：${esc(t)}">${esc(t)}${ic('close')}</button>`).join('')}</div>` : ''}</div>
-    ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.genre}${V.played || ''}${V.fmode || ''}${V.fsort || ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
+    ${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.theme}${V.tags.join('')}${V.played || ''}${V.fmode || ''}${V.fsort || ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="stags">${sTags(s)}</span>${V.played === 'yes' || s.parent ? `<span class="small" style="color:#cdd6ee">${[V.played === 'yes' && (done[s.id] ? '玩完過' : '還沒玩完'), s.parent && '衍生劇本'].filter(Boolean).join('・')}</span>` : ''}${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
       <div class="row">${coverGo(s)}</div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}</div>`
-      : `<div class="empty" style="color:var(--dmute)"><p>${q || V.genre || (V.stab === 'fav' && V.fmode) || (V.played === 'yes' && base.length) ? '沒有符合的劇本' : V.played === 'no' ? '沒有還沒玩過的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || set.length ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${set.length ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
+      : `<div class="empty" style="color:var(--dmute)"><p>${q || V.theme || V.tags.length || (V.stab === 'fav' && V.fmode) || (V.played === 'yes' && base.length) ? '沒有符合的劇本' : V.played === 'no' ? '沒有還沒玩過的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || set.length ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${set.length ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
     <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
     ${rail('interest', S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => scriptCard(s)))}
@@ -996,12 +997,14 @@ VIEWS.derive = () => {
 };
 
 VIEWS.edit = () => {
-  const e = V.ed; if (!e) return ''; const w = e.w, t = e.story, back = (t.world.find(x => x.label === '世界背景') || {}).text || '', area = (k, l, v, max, d) => `<div><label class="f" for="wk-${k}">${l}</label><textarea class="inp" id="wk-${k}" name="${k}" maxlength="${max}">${esc(v)}</textarea>${d ? `<p class="note">${d}</p>` : ''}</div>`;
+  const e = V.ed; if (!e) return ''; if (e.w.engine === 'ai') return `<div class="lib">${subTop('封面和音樂', 'data-a="editBack"')}<form class="pad stack" data-s="workDress"><h1>${esc(e.w.title)}</h1><div id="dress">${DRESS.edit()}</div><div class="cfoot row efoot"><button class="btn grow" type="submit">儲存</button></div></form></div>`;
+  const w = e.w, t = e.story, back = (t.world.find(x => x.label === '世界背景') || {}).text || '', area = (k, l, v, max, d) => `<div><label class="f" for="wk-${k}">${l}</label><textarea class="inp" id="wk-${k}" name="${k}" maxlength="${max}">${esc(v)}</textarea>${d ? `<p class="note">${d}</p>` : ''}</div>`;
   return `<div class="lib">${subTop('編輯劇本', 'data-a="editBack"', `<span class="badge dark">${STATUS[w.publication_status]}</span>`)}<form class="pad stack" data-s="work">
     <div class="row between">${workOrigin(w)}</div>
     <div><label class="f" for="wk-t">標題</label><input class="inp" id="wk-t" name="title" maxlength="40" value="${esc(w.title)}"></div>
     <div><label class="f" for="wk-d">簡介</label><textarea class="inp" id="wk-d" name="desc" maxlength="200">${esc(w.desc)}</textarea></div>
-    <div><p class="f">類型與人數</p><p>${esc(w.genres.join('・'))}・${esc(w.mode)}</p></div>
+    <div><p class="f">主題、標籤與人數</p><p>${esc([...new Set(TH.all(w))].join('・'))}・${esc(w.mode)}</p></div>
+    <div id="dress">${DRESS.edit()}</div>
     ${w.mode === '雙人' ? `<div><label class="f" for="wk-s">每輪思考時間</label><select class="inp" id="wk-s" name="think">${[30, 60, 90, 120, 180, 300].map(n => `<option value="${n}" ${n === (w.think_seconds || 60) ? 'selected' : ''}>${PC.secText(n)}${n === 60 ? '（預設）' : ''}</option>`).join('')}</select><p class="note">兩位玩家每次選擇前可以思考的時間。玩家每輪可以各延長一次 60 秒，時間到還沒送出就由 AI 選最保守的行動。</p></div>` : ''}
     ${w.mode === '雙人' ? `<div><label class="f" for="wk-k">每輪由誰選擇</label><select class="inp" id="wk-k" name="decide">${[['both', '雙方都要選擇'], ['A', '只由第一位玩家選擇'], ['B', '只由第二位玩家選擇']].map(([k, l]) => `<option value="${k}" ${k === (t.decision === 'one' ? t.decider : 'both') ? 'selected' : ''}>${l}</option>`).join('')}</select><p class="note">兩人在同一個世界，各自面對自己的處境與選項，兩邊的選擇都會影響故事。</p></div>` : ''}
     <h2 class="etitle">故事設定</h2><p class="note">劇情由 AI 依玩家的選擇逐輪寫出，每輪三個選項加一個自訂行動。修改會從下一個新的故事開始套用。</p>
@@ -1167,7 +1170,7 @@ VIEWS.chatroom = () => {
  * 底部抽屜
  * ===================================================================== */
 function renderSheet() {
-  const el = $('#sheet'), s = V.sheet;
+  const el = $('#sheet'), s = V.sheet; if (MUSIC.probing() && (!s || s.k !== 'drMusic')) MUSIC.preview(null);   // 離開選音樂的畫面就停止試聽
   if (!s) { if (!el.innerHTML || el.classList.contains('out')) return; el.dataset.k = ''; const d = sheetDrag; sheetDrag = 0; M.sheetOut(el, d, () => { if (V.sheet) return; el.className = ''; el.innerHTML = ''; }); return; }
   const dk = (isDark() || s.k === 'script') && s.k !== 'import';
   const body = (SHEETS[s.k] || (() => ''))(s);
@@ -1203,9 +1206,9 @@ const SHEETS = {
     <div class="stack" style="margin-top:14px"><button class="btn block" data-a="iwApply" ${Object.values(s.on).some(Boolean) ? '' : 'disabled'}>套用勾選的 ${Object.values(s.on).filter(Boolean).length} 項</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   idealReset: () => `<h3>全部重設？</h3><p class="small">所有條件都會清空並改為無偏好。按「儲存設定」後才會生效。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="idealReset">全部重設</button><button class="btn line block" data-a="closeSheet">取消</button></div>`,
   genre: () => {
-    const all = [...new Set(S.scripts.flatMap(s => s.genres))], row = (k, t) => `<button class="chip ${V.genre === k ? 'on' : ''}" aria-pressed="${V.genre === k}" data-a="genre" data-v="${esc(k)}">${esc(t)}</button>`;
+    const used = new Set(S.scripts.flatMap(s => s.tags)), chip = (a, t, on) => `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-a="${a}" data-v="${esc(t)}">${esc(t)}</button>`;
     const pick = (t, a, l, now, note = '') => `<h4 class="qh" id="f-${a}">${t}${note && `<small>${note}</small>`}</h4><div class="seg" role="radiogroup" aria-labelledby="f-${a}">${l.map(([k, n]) => `<button role="radio" aria-checked="${now === k}" class="${now === k ? 'on' : ''}" data-a="${a}" data-v="${k}">${MODE_IC[k] ? ic(MODE_IC[k]) : ''}${n}</button>`).join('')}</div>`;
-    return `<h3>篩選劇本</h3><h4 class="qh" id="f-fsort">優先顯示<small>${V.fsort ? '再點一次取消' : '沒選就照推薦順序'}</small></h4><div class="seg" role="group" aria-labelledby="f-fsort">${LIB.SORTS.map(([k, n]) => `<button aria-pressed="${V.fsort === k}" class="${V.fsort === k ? 'on' : ''}" data-a="fsort" data-v="${k}">${n}</button>`).join('')}</div>${pick('人數', 'fmode', LMODES, modeNow())}${pick('玩過沒', 'fplay', PLAYED, V.played || '', '有玩過包含還沒玩完的')}<h4 class="qh">類型</h4><div class="chips">${all.map(g => row(g, g)).join('')}</div>
+    return `<h3>篩選劇本</h3><h4 class="qh" id="f-fsort">優先顯示<small>${V.fsort ? '再點一次取消' : '沒選就照推薦順序'}</small></h4><div class="seg" role="group" aria-labelledby="f-fsort">${LIB.SORTS.map(([k, n]) => `<button aria-pressed="${V.fsort === k}" class="${V.fsort === k ? 'on' : ''}" data-a="fsort" data-v="${k}">${n}</button>`).join('')}</div>${pick('人數', 'fmode', LMODES, modeNow())}${pick('玩過沒', 'fplay', PLAYED, V.played || '', '有玩過包含還沒玩完的')}<h4 class="qh" id="f-theme">主題</h4><div class="chips" role="group" aria-labelledby="f-theme">${TH.NAMES.map(t => chip('ftheme', t, V.theme === t)).join('')}</div><h4 class="qh" id="f-tag">標籤<small>可以選好幾個，要全部符合</small></h4><div class="chips" role="group" aria-labelledby="f-tag">${TH.TAGS.filter(t => used.has(t)).map(t => chip('ftag', t, V.tags.includes(t))).join('')}</div>
       <button class="btn block" style="margin-top:20px" data-a="closeSheet">完成</button>`;
   },
   chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="twinSet">${ic('twin')}Twin 設定</button><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="recChat">${ic('clock')}聊天紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,
@@ -1227,7 +1230,7 @@ const SHEETS = {
     return `<h3>設定與資料</h3>
       ${setGroup('我的資料', setRow('edit', '卡片編輯', 'pfOpen', '', '別人看到的照片、介紹與資料') + setRow('lock', '資料與隱私權限', 'privOpen', '', 'Persona 每項資料的用途') + setRow('twin', 'Twin 設定', 'twinSet', '', '授權、風格與不談的話題') + setRow('import', '匯入 Persona', 'sheet', 'import', `從 ${IMPORT.AIS} 帶入`))}
       ${setGroup('我的紀錄', setRow('chat', '聊天紀錄', 'recChat', '', '依對象和日期查看，保留 90 天') + setRow('clock', 'Twin 互動紀錄', 'twinLog', '', '替你回覆、接管與停止的紀錄') + setRow('chip', 'AI 記憶', 'recMem', '', '你同意 Twin 記住的內容') + setRow('clap', '劇本紀錄', 'recPlay', '', '進度、選擇、結局與回憶'))}
-      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的劇本類型。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div><div class="setrow"><i>${ic('bell')}</i><span class="grow"><b>小提示</b><small>偶爾在首頁和 Persona 出現，提醒你可以和 Twin 聊聊或匯入資料</small></span><button class="sw ${HINTS.on() ? 'on' : ''}" role="switch" aria-checked="${HINTS.on()}" aria-label="小提示" data-a="hintsOn"></button></div>` + feelRows() + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
+      ${setGroup('偏好', `<div class="setrow"><i>${ic('sliders')}</i><span class="grow"><b>依劇本行為個人化推薦</b><small>用收藏、遊玩、評價調整推薦，也用瀏覽、收藏、遊玩推算你喜歡的主題和標籤。瀏覽紀錄別人看不到，關閉時會刪除</small></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="依劇本行為個人化推薦" data-a="scriptPersonal"></button></div><div class="setrow"><i>${ic('bell')}</i><span class="grow"><b>小提示</b><small>偶爾在首頁和 Persona 出現，提醒你可以和 Twin 聊聊或匯入資料</small></span><button class="sw ${HINTS.on() ? 'on' : ''}" role="switch" aria-checked="${HINTS.on()}" aria-label="小提示" data-a="hintsOn"></button></div>` + feelRows() + setRow('star', '修改故事喜好', 'obStart', 'stories'))}
       ${setGroup('說明', setRow('book', '重看導覽頁', 'introReplay', '', '歡迎、Persona 與故事喜好') + setRow('flag', '重看新手引導', 'tourReplay', '', '在實際畫面上認識各項功能'))}
       ${setGroup('隱私與安全', setRow('shield', '封鎖、檢舉與安全', 'sheet', 'safety') + setRow('import', '匯出我的人格資料', 'exportData'))}
       ${setGroup('刪除資料', setRow('chip', '刪除 AI 記憶', 'sheet', 'delMem') + setRow('minus', '刪除我的所有資料', 'sheet', 'delAll', '', 'warn'))}
@@ -1243,7 +1246,7 @@ const SHEETS = {
   script: s => {
     const sc = scriptById(s.id), keep = S.cont.find(c => c.script === s.id);
     return `<div class="poster">${img(coverUrl(sc), '')}</div>
-      <div class="dtop"><h3 class="bigt">${esc(sc.title)}</h3><button class="ibtn fav" data-a="fav" data-v="${sc.id}" aria-label="${sc.fav ? '取消收藏' : '收藏'}" aria-pressed="${!!sc.fav}">${ic('heart')}</button></div><p class="stags">${sTags(sc)}</p><p class="small dmeta">${sc.engine === 'ai' ? 'AI 即時推進' : `AI 即時推進・${esc(sc.stage)}`}</p>
+      <div class="dtop"><h3 class="bigt">${esc(sc.title)}</h3><button class="ibtn fav" data-a="fav" data-v="${sc.id}" aria-label="${sc.fav ? '取消收藏' : '收藏'}" aria-pressed="${!!sc.fav}">${ic('heart')}</button></div><p class="stags">${sTags(sc, true)}</p><p class="small dmeta">${sc.engine === 'ai' ? 'AI 即時推進' : `AI 即時推進・${esc(sc.stage)}`}</p>
       <p class="ddesc">${esc(sc.desc)}</p>
       <p class="small dmeta">${[sc.mode === '雙人' ? `每輪思考 ${PC.secText(sc.think_seconds || 60)}` : '', sc.rounds ? sc.rounds.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${sc.rounds.avg_rounds} 輪` : ''].filter(Boolean).join('・')}</p>
       ${workOrigin(sc)}
@@ -1375,10 +1378,11 @@ A.midealBack = async () => {
   if ($(`#view [data-a=mopen][data-v="${f.id}"]`)) A.mopen(f.id);
 };
 A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab = v; V.idraft = null; V.iundo = null; V.isaved = false; saveUi(); $('#view').scrollTop = 0; render(); if (v === 'card') PROFILE.enter(); if (v === 'overview') checkDigest(); TOUR.did('ptab', v); };
-/* 再點一次同一個類型就取消；面板留著，方便接著選其他條件 */
-A.genre = v => { V.genre = V.genre === v ? '' : v; render(); };
+/* 再點一次就取消；面板留著，方便接著選其他條件 */
+A.ftheme = v => { V.theme = V.theme === v ? '' : v; render(); };
+A.ftag = v => { V.tags = V.tags.includes(v) ? V.tags.filter(t => t !== v) : V.tags.concat(v); render(); };
 A.fsort = v => { V.fsort = V.fsort === v ? '' : v; render(); };
-A.filterClear = () => { V.genre = ''; V.played = ''; V.fmode = ''; V.fsort = ''; render(); };
+A.filterClear = () => { V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; render(); };
 A.qClear = () => { V.q = ''; render(); const i = $('#s-q'); if (i) i.focus(); };
 A.tip = id => { V.sheet = { k: 'tip', id }; renderSheet(); };
 A.fplay = async v => { if (v === (V.played || '')) return; try { if (v) await loadPlayed(); V.played = v; render(); } catch (e) { failToast(e); } };
@@ -1534,7 +1538,7 @@ A.revoke = async () => { S.twin.revoked = !S.twin.revoked; if (S.twin.revoked) S
 A.scriptPersonal = () => { S.twin.scriptPersonal = S.twin.scriptPersonal === false; API.twin.save(S.twin).then(refreshScripts).catch(console.error); renderSheet(); };
 A.exportData = async () => { const d = await API.persona.exportData(); V.sheet = { k: 'exportData', json: JSON.stringify(d, null, 2) }; renderSheet(); };
 A.copyExport = () => copy(V.sheet.json);
-A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth.logout(); S.user = null; V.played = ''; V.fmode = ''; V.genre = ''; V.fsort = ''; V.stab = 'rec'; V.sheet = null; go('auth'); };
+A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth.logout(); S.user = null; V.played = ''; V.fmode = ''; V.theme = ''; V.tags = []; V.fsort = ''; V.stab = 'rec'; V.sheet = null; go('auth'); };
 A.userSafety = async () => {
   if (!V.chat || V.chat.meta.type !== 'human') return;
   const c = V.chat.meta, userId = c.userId || c.id, blocked = (await API.safety.listBlocked()).some(x => x.userId === userId);
@@ -1716,13 +1720,13 @@ A.tray = k => { V.chat.tray = k; render(); const g = $('.stk-grid'); if (g) g.sc
 A.sendSticker = id => sendRich({ kind: 'sticker', sticker: id });
 A.viewPic = url => { V.sheet = { k: 'picView', url }; renderSheet(); };
 /* 重新繪製成 JPEG：縮小尺寸，同時去掉原檔的拍攝資訊 */
-async function shrink(file) {
+async function shrink(file, side = 1280, quality = .82) {
   const url = URL.createObjectURL(file);
   try {
     const im = new Image(); im.src = url; await im.decode();
-    const k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-    const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/jpeg', .82)); return { blob, w: c.width, h: c.height };
+    const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/jpeg', quality)); return { blob, w: c.width, h: c.height, from: [im.naturalWidth, im.naturalHeight] };
   } finally { URL.revokeObjectURL(url); }
 }
 A.picSend = async (v, el) => {
@@ -1966,7 +1970,10 @@ SHEETS.reviewReport = () => `<h3>檢舉這則評論</h3><p class="small mute">�
 const failToast = e => { console.warn(e.message); H.play('no'); toast(/^API /.test(e.message) ? '沒有完成，請再試一次' : e.message); };
 A.deriveOpen = async id => { try { V.dv = await API.scripts.lineage(id); S.other[id] = V.dv.script; [...V.dv.ancestors, ...V.dv.derivatives].forEach(x => { S.other[x.id] = x; }); lastRoute = null; go('derive'); } catch (e) { failToast(e); } };
 A.deriveBack = () => { const id = V.dv.script.id, mine = V.dv.script.mine; if (mine) return go('studio'); go('scripts'); A.openScript(id); };
-A.editWork = async id => { if (scriptById(id).engine === 'ai') return A.stRevise(id); const [w, story] = await Promise.all([API.scripts.get(id), API.scripts.story(id)]); V.ed = { w, story }; V.sheet = null; lastRoute = null; go('edit'); };
+/* AI 生成的劇本內容已經固定，封面與背景音樂隨時可以換 */
+A.dressWork = async id => { V.ed = { w: await API.scripts.get(id), dress: {} }; V.sheet = null; lastRoute = null; go('edit'); };
+F.workDress = async () => { const e = V.ed; try { await API.scripts.update(e.w.id, e.dress); await STUDIO.syncLicense(e.w.id); await refreshScripts(); A.editBack(); toast('已儲存'); } catch (err) { failToast(err); } };
+A.editWork = async id => { if (scriptById(id).engine === 'ai') return A.stRevise(id); const [w, story] = await Promise.all([API.scripts.get(id), API.scripts.story(id)]); V.ed = { w, story, dress: {} }; V.sheet = null; lastRoute = null; go('edit'); };
 A.editBack = () => go('studio');
 A.manage = id => { V.sheet = { k: 'manage', id }; renderSheet(); };
 A.licOpen = id => { const w = scriptById(id); V.sheet = { k: 'license', id, lic: w.license_policy, share: w.share_permission, lim: { hide_candidates: false, hide_profiles: false, ...w.match_limits } }; renderSheet(); };
@@ -1994,9 +2001,9 @@ F.takedown = async form => {
 F.work = async (form, ev) => {
   const e = V.ed, d = { title: form.elements.namedItem('title').value, desc: form.elements.namedItem('desc').value, tale: Object.fromEntries(['bg', 'opening', 'goal'].map(k => [k, form.elements.namedItem(k).value])) }, then = ev && ev.submitter && ev.submitter.value;
   if (form.elements.namedItem('think')) d.think_seconds = +form.elements.namedItem('think').value;
-  const by = form.elements.namedItem('decide'); if (by) Object.assign(d.tale, by.value === 'both' ? { decision: 'both' } : { decision: 'one', decider: by.value });
+  const by = form.elements.namedItem('decide'); if (by) Object.assign(d.tale, by.value === 'both' ? { decision: 'both' } : { decision: 'one', decider: by.value }); Object.assign(d, e.dress);
   try {
-    e.w = await API.scripts.update(e.w.id, d); e.story = await API.scripts.story(e.w.id); await refreshScripts();
+    e.w = await API.scripts.update(e.w.id, d); e.story = await API.scripts.story(e.w.id); e.dress = {}; await refreshScripts();
     if (then === 'play') return A.startRoom(e.w.id + '|player');
     render(); if (then === 'publish') A.licOpen(e.w.id); else toast('已儲存');
   } catch (err) { failToast(err); }
@@ -2004,7 +2011,7 @@ F.work = async (form, ev) => {
 const linkUrl = l => location.href.split('#')[0] + '#share=' + l.token;
 Object.assign(SHEETS, {
   manage: s => { const w = scriptById(s.id), st = w.publication_status, r = w.rights; return `<h3>${esc(w.title)}</h3><p class="small mute">${STATUS[st]}・${LICENSE[r.effective_license][0]}</p><div class="stack" style="margin-top:14px">
-    ${st === 'violation' ? '<p class="note">這部作品因違規下架，不能體驗、衍生或分享。</p>' : `<button class="btn block" data-a="editWork" data-v="${w.id}">${ic('edit')}${w.engine === 'ai' ? '調整並重新生成' : '編輯'}</button>`}
+    ${st === 'violation' ? '<p class="note">這部作品因違規下架，不能體驗、衍生或分享。</p>' : `<button class="btn block" data-a="editWork" data-v="${w.id}">${ic('edit')}${w.engine === 'ai' ? '調整並重新生成' : '編輯'}</button>${w.engine === 'ai' ? `<button class="btn line block" data-a="dressWork" data-v="${w.id}">${ic('photo')}換封面和音樂</button>` : ''}`}
     <div class="tri fill">${[st === 'violation' ? null : [w.engine === 'ai' ? 'openScript' : 'startRoom', w.id + (w.engine === 'ai' ? '' : '|player'), 'play', '試玩'], ['readScript', w.id, 'book', '閱讀'], st === 'violation' ? null : ['licOpen', w.id, 'lock', '授權與發布'], ...(st === 'draft' ? [] : [['reviewsOpen', w.id, 'star', '評價與回饋'], ['deriveOpen', w.id, 'branch', '衍生作品'], ['shareSheet', w.id, 'link', '分享', !r.share]])].filter(Boolean).map(([a, v, i, t, off]) => `<button data-a="${a}" data-v="${v}" ${off ? 'disabled' : ''}>${ic(i)}${t}</button>`).join('')}</div>
     ${st === 'draft' ? `<button class="btn danger block" data-a="draftDel" data-v="${w.id}">刪除草稿</button>` : ''}
     ${st === 'public' ? `<button class="btn line block" data-a="delist" data-v="${w.id}">從公開劇本庫下架</button><p class="note">下架後仍可閱讀、體驗與衍生，也不會影響既有的衍生作品。</p>` : ''}</div>`; },
@@ -2047,16 +2054,17 @@ const musicBtn = () => `<button class="ibtn mus" data-a="music" aria-label="背�
 A.music = async (v, el) => { const p = MUSIC.toggle(); el.setAttribute('aria-pressed', MUSIC.on()); el.innerHTML = ic(MUSIC.on() ? 'music' : 'mute'); toast(MUSIC.on() ? '背景音樂已開啟' : '背景音樂已關閉'); if (!await p) toast('音樂沒有載入成功，不影響遊玩'); };
 /* ---------- 劇本房間與劇本匹配（js/play.js） ---------- */
 window.scanBody = scanBody;   // 個人簡介儲存成功且內容有變時，由簡介頁呼叫
-const PC = { LOGO, CN, duo, duoMe, READ, readBtn, TIPS, qm, H, FEEL, MUSIC, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
+const PC = { TH, shrink, LOGO, CN, duo, duoMe, READ, readBtn, TIPS, qm, H, FEEL, MUSIC, feelRows, copy, brandMark, storyCard, canRich, sendRich, scanBody, idealList, portrait, musicBtn, M, API, S, V, VIEWS, SHEETS, A, F, I, $, esc, ic, av, img, coverUrl, scriptById, ensureScript, refreshScripts, subTop, toast, failToast, render, renderSheet, go, saveUi, openChat, closeChat, startRate, sleep, fx, calm, freshRoute: () => { lastRoute = null; $('#view').scrollTop = 0; } };
 PC.PRO = window.MEEROR_PROLOGUE(PC);   // 等待時先看的劇本背景與前情提要（js/prologue-view.js）
 PC.LED = window.MEEROR_LEDGER(PC);   // 遊玩中的狀態、資訊、筆記與紀錄（js/ledger.js）
 PC.TURN = window.MEEROR_TURN(PC);   // 「行動」鍵，以及同伴離開、回來、角色死亡時的提示（js/turn-view.js）
 const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 /* ---------- 招募廣播：發送與頁面頂端的跑馬燈（js/cast.js） ---------- */
 const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
-/* ---------- 劇本創作與 AI 遊玩（js/studio.js） ---------- */
+/* ---------- 劇本的封面與音樂（js/dress.js）、劇本創作與 AI 遊玩（js/studio.js） ---------- */
 Object.assign(PC, { CH, saveUi });
-const STUDIO = window.MEEROR_STUDIO(PC);
+const DRESS = window.MEEROR_DRESS(PC); PC.DRESS = DRESS;
+const STUDIO = window.MEEROR_STUDIO(PC); PC.STUDIO = STUDIO;
 /* ---------- 我的故事、聊天室的暫存故事與分享（js/stories.js） ---------- */
 PC.BOOK = window.MEEROR_BOOK(PC); const STORIES = window.MEEROR_STORIES(PC); PC.keepBox = STORIES.keepBox; PC.keepStory = STORIES.keep;
 /* ---------- 聊天室標題下面的那一行：雙人頭與模式、故事、接手、說明（js/chat-bar.js） ---------- */
@@ -2088,7 +2096,7 @@ async function loadAll() {
   scSaved = null; V.idraft = null; drafts = {};
   Object.assign(S, { ischema, persona, ideal, twin, interests, scripts, chats, feed, notes, cont, match, likes, shortcuts, onb, works, memories, other: {} });
   S.deck = null; V.mq = null;
-  await Promise.all([API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn), API.hints.get().then(h => { S.hints = h; }, () => { S.hints = null; })]);
+  await Promise.all([API.covers.ready(), DRESS.load().catch(console.warn), API.match.deck().then(d => { S.deck = d; }, console.warn), loadDaily(), PROFILE.refresh(), REC.load().catch(console.warn), PLAY.refreshMates(), CAST.load(), STUDIO.refresh().catch(console.warn), API.hints.get().then(h => { S.hints = h; }, () => { S.hints = null; })]);
 }
 /* 載入畫面在 index.html：淺藍的起霧鏡子。載好就馬上收掉，不為了播完動畫多等；快到還沒出現就載好時直接拿掉。App 還開著時回來沒有東西要載入，所以不播 */
 const boot = $('#boot');

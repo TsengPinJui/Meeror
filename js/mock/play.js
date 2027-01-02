@@ -8,7 +8,7 @@
  * ===================================================================== */
 window.MOCK_PLAY = function (x) {
   const { friends, D, save, clone, wait, rnd, emit, later, every, stop, work, rights, present, need, taleOf, openSession, closeSession, visibleUser, chatInvite, closingWith } = x;
-  const db = () => x.db();
+  const db = () => x.db(), TH = window.MeerorEngine.themes;
   const RULES = {
     MAX_PLAYERS: 2,                       // 已確認
     VOTE_SECONDS: [30, 60, 120, 300],     // 暫定
@@ -422,21 +422,22 @@ window.MOCK_PLAY = function (x) {
   const pub = id => { const f = db().persona.fields.find(f => f.id === id); return f && f.priv === 'public' && f.value ? f.value : null; };   // 只讀公開欄位
   const theirs = (p, k) => (p.persona[k] || [])[1] === 'public' ? p.persona[k][0] : null;
   function taste() {
-    const g = new Set((((db().interests || {}).picks) || []).flatMap(k => window.MeerorEngine.social.STORY_GENRES[k] || [])); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) w.genres.forEach(k => g.add(k)); }); return g;
+    const g = new Set(TH.cleanLikes((db().interests || {}).picks)); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) TH.tasteOf(w).forEach(k => g.add(k)); }); return g;
   }
   const playable = ids => D.scripts.concat(db().works).filter(w => w.mode === '雙人' && w.publication_status !== 'draft' && canPlay('me', w.id) && x.listed(work(w.id)) && (!ids || ids.includes(w.id))).map(w => w.id);
-  /* 共同想玩（已確認）：雙方都有興趣才列。同一個類型兩人都喜歡，或一方收藏（自己主動選的也算）而另一方收藏或喜歡其中的類型。都收藏的排最前 */
+  /* 共同想玩（已確認）：雙方都有興趣才列。同一個主題或標籤兩人都喜歡，或一方收藏（自己主動選的也算）而另一方收藏或喜歡其中一個。都收藏的排最前 */
   function wanted(p, ids, picked) {
     const g = taste(), favs = db().favs, both = id => favs.includes(id) && p.favs.includes(id);
     return ids.filter(id => {
-      const l = work(id).genres, mine = l.some(k => g.has(k)), his = l.some(k => p.genres.includes(k)), sure = picked || favs.includes(id), fav = p.favs.includes(id);
+      const l = TH.tasteOf(work(id)), mine = l.some(k => g.has(k)), his = l.some(k => p.genres.includes(k)), sure = picked || favs.includes(id), fav = p.favs.includes(id);
       return l.some(k => g.has(k) && p.genres.includes(k)) || sure && (fav || his) || fav && mine;
     }).sort((a, b) => both(b) - both(a) || p.favs.includes(b) - p.favs.includes(a));
   }
   /* 四個方向各 0 到 1，沒有資料就不列入；四項同等重要（權重暫定）。shared 是共同想玩的劇本；沒有的話該項為 0，還不知道自己喜好時不列入 */
   function fit(p, shared, picked) {
-    const g = taste(), gs = shared.flatMap(id => work(id).genres), like = new Set(p.genres), d = {};
-    const a = gs.length ? gs.filter(k => like.has(k)).length / gs.length : !shared.length && (picked || g.size) ? 0 : null, b = g.size ? p.genres.filter(k => g.has(k)).length / p.genres.length : null; d.script = a == null ? b : b == null ? a : (a + b) / 2;
+    const g = taste(), gs = shared.map(id => TH.tasteOf(work(id))).filter(l => l.length), like = new Set(p.genres), d = {};
+    /* 標籤分得比較細，一部裡有兩個是對方喜歡的就算滿分 */
+    const a = gs.length ? gs.reduce((n, l) => n + Math.min(1, l.filter(k => like.has(k)).length / Math.min(2, l.length)), 0) / gs.length : !shared.length && (picked || g.size) ? 0 : null, b = g.size ? p.genres.filter(k => g.has(k)).length / p.genres.length : null; d.script = a == null ? b : b == null ? a : (a + b) / 2;
     const keys = ['extraversion', 'emotion', 'maturity', 'humor', 'attitude', 'social'].filter(k => pub(k) && theirs(p, k)); d.persona = keys.length ? keys.filter(k => pub(k) === theirs(p, k)).length / keys.length : null;
     const mine = (((db().interests || {}).picks) || []).filter(k => D.playStyles.includes(k)); d.style = mine.length ? Math.min(1, p.style.filter(k => mine.includes(k)).length / Math.min(mine.length, 2)) : null;
     d.talk = pub('communication') && theirs(p, 'communication') ? (pub('communication') === theirs(p, 'communication') ? 1 : .4) : null;

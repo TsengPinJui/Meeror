@@ -3,9 +3,9 @@
  * 架在 js/engine/music.js 上面，授權規則和圖片共用（admin/engine.js 的 mergeRights）。只有後台頁面與伺服器載入，App 不載入。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('../js/engine/scenes.js'), require('./engine.js'));
-  else { const E = root.MeerorEngine; E.musicAdmin = make(E.scenes, E.scenesAdmin); }
-})(typeof self !== 'undefined' ? self : this, function (SC, AD) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('../js/engine/scenes.js'), require('./engine.js'), require('../js/engine/themes.js'));
+  else { const E = root.MeerorEngine; E.musicAdmin = make(E.scenes, E.scenesAdmin, E.themes); }
+})(typeof self !== 'undefined' ? self : this, function (SC, AD, TH) {
   'use strict';
   const { findKey, txt, list, uniq, no } = SC, { STATUS, mergeRights } = AD;
   const ROUTES = [
@@ -43,13 +43,14 @@
       const r = { ...a }, has = k => d[k] !== undefined;
       if (has('name')) r.name = txt(d.name, 60); if (!r.name) no('請填寫曲名'); if (has('artist')) r.artist = txt(d.artist, 60);
       if (has('themes')) { r.themes = uniq(list(d.themes).map(x => findKey(G, x) || no(`沒有這個主題：${txt(x, 20)}`))); const lost = mine.filter(t => !r.themes.includes(t.key)); if (lost.length) keep(lost); }
+      if (has('tags')) r.tags = uniq(list(d.tags).map(x => TH.TAGS.includes(x) ? x : no(`沒有這個分類標籤：${txt(x, 20)}`)));
       if (has('loop_start')) r.loop_start = sec(d.loop_start, 0); if (has('loop_end')) r.loop_end = sec(d.loop_end, r.duration);
       if (r.loop_start < 0 || r.loop_end > r.duration + .05 || r.loop_end - r.loop_start < FILE.minLoop) no(`循環範圍要在 0 到 ${r.duration} 秒之間，至少 ${FILE.minLoop} 秒`); if (has('heard')) r.heard = !!d.heard;
       mergeRights(r, a, d, u, now());
       /* 授權沒確認不能啟用，和圖片相同。上傳的音樂要聽過整首才能啟用；內建的已經在播，只標示還沒試聽 */
-      const unheard = !r.heard && r.asset_uri.startsWith('file:');
-      if (has('status')) { if (!Object.hasOwn(STATUS, d.status)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這首音樂不可使用'); if (d.status === 'active' || d.status === 'trial') { if (!r.themes.length) no('請至少選一個主題'); if (unheard) no('請先聽過整首，再標為啟用'); } else if (mine.length && a.status !== d.status) keep(mine); }
-      if (r.rights_status === 'rejected' || (r.status === 'active' && (r.rights_status !== 'confirmed' || unheard || !r.themes.length)) || (r.status === 'trial' && (unheard || !r.themes.length))) r.status = 'disabled';
+      const unheard = !r.heard && r.asset_uri.startsWith('file:'), placed = r.themes.length || r.tags.length;
+      if (has('status')) { if (!Object.hasOwn(STATUS, d.status)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這首音樂不可使用'); if (d.status === 'active' || d.status === 'trial') { if (!placed) no('請至少選一個主題或分類標籤'); if (unheard) no('請先聽過整首，再標為啟用'); } else if (mine.length && a.status !== d.status) keep(mine); }
+      if (r.rights_status === 'rejected' || (r.status === 'active' && (r.rights_status !== 'confirmed' || unheard || !placed)) || (r.status === 'trial' && (unheard || !placed))) r.status = 'disabled';
       r.updated_by = u; r.updated_at = now(); return r;
     }
     const save = a => store.batch([put('music_assets', { ...a, heard: a.heard ? 1 : 0 })]), out = async a => ({ ...a, url: await link(a.asset_uri), usable: usable(a) });
@@ -63,7 +64,7 @@
         await must(u); return serial(async () => {
           const f = d && d.file && await store.get('music_files', String(d.file)); if (!f) no('找不到音檔，請重新上傳'); const rows = await store.find('music_assets', {}); if (rows.some(r => r.asset_uri === 'file:' + f.id)) no('這個音檔已經存成素材了', 409);
           const id = 'MU' + String(rows.reduce((m, r) => Math.max(m, +(/^MU(\d+)$/.exec(r.id) || [0, 0])[1]), 0) + 1).padStart(3, '0'), at = now();
-          const a = merge({ id, name: '', artist: '', themes: [], asset_uri: 'file:' + f.id, mime: f.mime, bytes: f.bytes, duration: f.duration, loop_start: 0, loop_end: f.duration, usage_rights: {}, rights_status: 'unconfirmed', heard: false, status: 'draft', created_by: u, created_at: at }, d, await genres(), [], u); await save(a); return out(a);
+          const a = merge({ id, name: '', artist: '', themes: [], tags: [], asset_uri: 'file:' + f.id, mime: f.mime, bytes: f.bytes, duration: f.duration, loop_start: 0, loop_end: f.duration, usage_rights: {}, rights_status: 'unconfirmed', heard: false, status: 'draft', created_by: u, created_at: at }, d, await genres(), [], u); await save(a); return out(a);
         });
       },
       async patch(u, id, d) { await must(u); return serial(async () => { const a = merge(await have(id), d || {}, await genres(), await serves(id), u); await save(a); return out(a); }); },

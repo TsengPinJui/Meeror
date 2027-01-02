@@ -4,33 +4,27 @@
  * 三種資訊分開存放，不會互相混用：
  *   facts   使用者說過的內容。每一項都附上原話 quote，由程式核對原話真的出現過
  *   guesses AI 的推測。使用者按下採用之前，都不算設定
- *   其餘    還沒談到。下一題從這裡挑，由程式依劇本類型排序，並確保一次只問一題、不重複問
+ *   其餘    還沒談到。下一題從這裡挑，由程式依劇本主題排序，並確保一次只問一題、不重複問
  * 路徑寫法：'world.background'；角色為 'characters.名稱.欄位'
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js')); else { const E = root.MeerorEngine; E.interview = make(E.schema, E.llm); }
-})(typeof self !== 'undefined' ? self : this, function (S, L) {
-  const CORE = ['basic.genres', 'world.background', 'interaction.mode', 'story.player_a', 'story.player_b', 'story.bond', 'story.goal', 'story.conflict', 'story.opening', 'basic.style', 'story.endings'];
-  /* 依類型調整：first 提前問，more 加問，less 不主動問 */
-  const BY_GENRE = {
-    '奇幻': { first: ['world.rules'], more: ['world.geography'] }, '科幻': { first: ['world.rules'], more: ['world.era'] },
-    '懸疑': { first: ['story.hidden'], more: ['characters', 'story.betrayal', 'story.death'] }, '推理': { first: ['story.hidden', 'characters'], more: ['story.incident', 'story.death'] },
-    '冒險': { first: ['world.rules'], more: ['story.death', 'story.leave'] }, '療癒': { first: ['story.bond', 'basic.style'], more: ['characters'] },
-    '青春': { first: ['story.bond'], more: ['characters', 'world.geography'] }, '日常': { first: ['basic.style'], more: ['characters', 'world.geography'], less: ['story.conflict'] }
-  };
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./themes.js')); else { const E = root.MeerorEngine; E.interview = make(E.schema, E.llm, E.themes); }
+})(typeof self !== 'undefined' ? self : this, function (S, L, T) {
+  const CORE = ['basic.theme', 'world.background', 'interaction.mode', 'story.player_a', 'story.player_b', 'story.bond', 'story.goal', 'story.conflict', 'story.opening', 'basic.style', 'story.endings'];
+  /* 主題決定先問什麼、加問什麼（themes.js 的 first 與 more）。這幾個標籤再多問一點 */
+  const BY_TAG = { '推理': ['story.hidden'], '戀愛': ['story.bond'], '療癒': ['story.bond'], '青春': ['story.bond'], '群像': ['characters'], '魔幻': ['world.rules'], '玄幻': ['world.rules'], '修仙': ['world.rules'], '時代': ['world.era'] };
   const SURVIVAL = /末日|喪屍|生存|戰爭|災難|逃亡/, CHAR_ASK = '除了玩家，故事裡還有哪些重要的角色？';
   const split = path => { const i = path.indexOf('.'), m = path.slice(0, i), rest = path.slice(i + 1); if (m !== 'characters') return { m, k: rest }; const j = rest.lastIndexOf('.'); return { m, name: rest.slice(0, j), k: rest.slice(j + 1) }; };
-  const defOf = path => { const p = split(path); return p.m === 'pricing' || p.m === 'license' || (p.m === 'characters' && !p.name) ? null : S.field(p.m, p.k) || null; };
+  const defOf = path => { const p = split(path); return p.m === 'pricing' || p.m === 'license' || (p.m === 'basic' && ['cover', 'music'].includes(p.k)) || (p.m === 'characters' && !p.name) ? null : S.field(p.m, p.k) || null; };
   const labelOf = path => { if (path === 'characters') return '角色'; const p = split(path), d = defOf(path); return d ? (p.name ? p.name + '・' : '') + d.label : path; };
   const value = (path, facts) => facts[path] && facts[path].value;
 
   /* 依目前知道的內容，列出還沒談到的項目與先後 */
   function plan(ss) {
-    const facts = ss.facts, wait = ss.guesses || {}, genres = value('basic.genres', facts) || value('basic.genres', wait) || [], solo = value('interaction.mode', facts) === 'solo';
-    const rules = genres.map(g => BY_GENRE[g]).filter(Boolean);
-    let list = CORE.slice(); const less = rules.length ? rules.map(r => r.less || []).reduce((a, b) => a.filter(x => b.includes(x))) : [];
-    rules.forEach(r => (r.more || []).forEach(x => { if (!list.includes(x)) list.push(x); }));
-    const first = [...new Set(rules.flatMap(r => r.first || []))];
+    const facts = ss.facts, wait = ss.guesses || {}, of = p => value(p, facts) || value(p, wait), theme = T.themeOf(of('basic.theme')), tags = of('basic.tags') || [], solo = value('interaction.mode', facts) === 'solo';
+    let list = CORE.slice(); const less = (!theme || theme.name === T.OTHER) && tags.includes('日常') ? ['story.conflict'] : [];   // 平淡的日常故事不主動問衝突
+    (theme ? theme.more : []).forEach(x => { if (!list.includes(x)) list.push(x); });
+    const first = [...new Set((theme ? theme.first : []).concat(tags.flatMap(t => BY_TAG[t] || [])))].slice(0, 4);
     list = list.filter(x => !first.includes(x)); list.splice(4, 0, ...first);
     if (ss.grim) ['story.death', 'story.betrayal', 'story.leave'].forEach(x => { if (!list.includes(x)) list.push(x); });
     const has = p => p === 'characters' ? Object.keys(facts).some(k => k.startsWith('characters.')) : !!facts[p];
@@ -48,7 +42,7 @@
     const v = norm(S.show(d, val)), extra = d && d.type === 'endings' ? 24 : 10; return v.length <= q.length * 1.5 + extra ? from : null;
   }
 
-  const fieldGuide = duo => Object.entries(S.MODULES).filter(([m]) => m !== 'license' && m !== 'pricing').map(([m, M]) => Object.entries(M.fields).filter(([k, d]) => k !== 'cover' && (duo || !d.duo)).map(([k, d]) =>
+  const fieldGuide = duo => Object.entries(S.MODULES).filter(([m]) => m !== 'license' && m !== 'pricing').map(([m, M]) => Object.entries(M.fields).filter(([k, d]) => k !== 'cover' && k !== 'music' && (duo || !d.duo)).map(([k, d]) =>
     `${M.many ? m + '.<角色名稱>.' + k : m + '.' + k}（${d.label}）${d.type === 'pick' ? '：只能填 ' + d.options.map(o => `"${o[0]}"=${o[1]}`).join('、') : d.type === 'picks' ? `：字串陣列，只能用 ${d.options.map(o => o[0]).join('、')}，最多 ${d.limit} 個` : d.type === 'list' ? `：字串陣列，每項 ${d.max} 字內` : d.type === 'endings' ? `：陣列 [{"type":"${S.ENDINGS.map(e => e[0]).join('|')}","name":"","condition":""}]` : `：${d.max} 字內`}`).join('\n')).join('\n');
 
   const SYSTEM = `你是互動劇本平台「鏡伴 Meeror」的劇本編輯，正在用繁體中文（台灣用語）訪談一位創作者，幫對方把想法整理成劇本設定。你像一位好奇、會聽人說話的編輯：先簡短回應對方剛剛說的內容，再問下一個問題。
@@ -119,13 +113,13 @@ ${todo.slice(0, 5).map(p => `${p}（${labelOf(p)}）${p === 'characters' ? '：'
     const out = []; if (s.canon) out.push('【原作核心世界觀，不可改變】' + s.canon);
     Object.entries(S.MODULES).forEach(([m, M]) => { if (m === 'license' || m === 'pricing') return;
       if (M.many) (s[m] || []).forEach(c => out.push(`角色「${c.name || '未命名'}」：` + Object.entries(M.fields).filter(([k]) => k !== 'name' && !S.isEmpty(c[k])).map(([k, d]) => d.label + '＝' + c[k]).join('；')));
-      else Object.entries(M.fields).forEach(([k, d]) => { if (k !== 'cover' && S.applies(d, s) && !S.isEmpty(s[m][k])) out.push(`${d.label}：${S.show(d, s[m][k])}`); }); });
+      else Object.entries(M.fields).forEach(([k, d]) => { if (k !== 'cover' && k !== 'music' && S.applies(d, s) && !S.isEmpty(s[m][k])) out.push(`${d.label}：${S.show(d, s[m][k])}`); }); });
     return out.join('\n');
   }
   /* want：[{ path, ask }]。回傳 { path: { value, reason } } */
   async function suggest(model, s, want, note, signal) {
     const lines = want.map(p => { const d = defOf(p); return `${p}（${labelOf(p)}）` + (d.type === 'pick' ? '：只能填 ' + d.options.map(o => `"${o[0]}"=${o[1]}`).join('、') : d.type === 'picks' ? `：字串陣列，只能用 ${d.options.map(o => o[0]).join('、')}，最多 ${d.limit} 個` : d.type === 'list' ? `：字串陣列，${Math.min(5, d.limit)} 項以內，每項 ${d.max} 字內` : d.type === 'endings' ? `：二到四個 [{"type":"${S.ENDINGS.map(e => e[0]).join('|')}","name":"","condition":"可以在遊玩中判斷的條件"}]` : `：${d.max} 字內`); });
-    const v = await L.ask(model, { system: ASSIST, signal, prompt: `<data>\n目前的設定：\n${outline(s) || '（還沒有內容）'}\n</data>\n${note ? '\n' + note + '\n' : ''}\n請為下列欄位各提出一個建議：\n${lines.join('\n')}\n\n輸出格式：\n{"items":[{"path":"","value":"","reason":"30 字以內，說明為什麼適合"}]}`,
+    const v = await L.ask(model, { system: ASSIST, signal, prompt: `<data>\n目前的設定：\n${outline(s) || '（還沒有內容）'}\n</data>\n${s.basic.theme ? '\n' + T.startGuide(s.basic) + '提議要合乎這個主題。\n' : ''}${note ? '\n' + note + '\n' : ''}\n請為下列欄位各提出一個建議：\n${lines.join('\n')}\n\n輸出格式：\n{"items":[{"path":"","value":"","reason":"30 字以內，說明為什麼適合"}]}`,
       check: v => Array.isArray(v.items) && v.items.some(i => i && want.includes(i.path)) ? [] : ['items 必須是陣列，path 要使用指定的欄位'] });
     const out = {}; v.items.forEach(i => { if (!i || !want.includes(i.path)) return; const val = S.clean(defOf(i.path), i.value); if (!S.isEmpty(val)) out[i.path] = { value: val, reason: S.text(i.reason, 80) }; });
     if (!Object.keys(out).length) throw L.fail('bad_output'); return out;

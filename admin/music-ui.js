@@ -6,6 +6,7 @@
 window.MeerorMusicDesk = function (C) {
   const { X, esc, ic, opt, pill, rights, statusOf, toast, run, reload, openPane, paint, STATUS, RIGHTS } = C, E = window.MeerorEngine, { FILE, inspect, fileWhy } = E.musicAdmin, FALLBACK = E.music.FALLBACK, LEAD = 4;
   const genres = () => C.V.tags.genre, nameOf = k => (genres().find(g => g.key === k) || {}).name || k, names = l => l.map(nameOf).join('、') || '沒有主題', time = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`, find = id => C.data.items.find(a => a.id === id);
+  const fits = a => a.themes.map(nameOf).concat(a.tags).join('、') || '沒有主題';
   const serves = id => C.data.themes.filter(t => t.default_asset_id === id).map(t => t.name);
   let only = '', ctx = null, now = null, seq = 0;
 
@@ -27,41 +28,41 @@ window.MeerorMusicDesk = function (C) {
     const set = find(t.default_asset_id), on = find(t.playing_id), note = !on ? `還沒有可用的音樂，遊戲會改播「${esc(nameOf(FALLBACK))}」的` : set && set !== on ? `「${esc(set.name)}」不能用，暫時改播：${line(on)}` : set ? line(on) : `還沒指定，先播：${line(on)}`;
     return `<div class="satag">${on ? key(on.id, on.name) : '<i class="sagap"></i>'}<span><b>${esc(t.name)}</b><small>${note}</small></span><button class="salink" data-do="mPick" data-v="${esc(t.key)}">${set ? '更換' : '選一首'}</button></div>`;
   }
-  const row = a => `<div class="satag">${key(a.id, a.name)}<button class="saopen" data-do="mOpen" data-v="${a.id}"><b>${esc(a.name)}</b><small>${a.id}・${esc(names(a.themes))}・${time(a.duration)}</small></button>${pill(a)}${a.heard ? '' : '<span class="sapill trial">沒試聽</span>'}</div>`;
+  const row = a => `<div class="satag">${key(a.id, a.name)}<button class="saopen" data-do="mOpen" data-v="${a.id}"><b>${esc(a.name)}</b><small>${a.id}・${esc(fits(a))}・${time(a.duration)}</small></button>${pill(a)}${a.heard ? '' : '<span class="sapill trial">沒試聽</span>'}</div>`;
   function view() {
     const d = C.data, l = d.items.filter(a => !only || a.themes.includes(only)), quiet = d.items.filter(a => !a.heard).length, open = d.items.filter(a => a.rights_status === 'unconfirmed').length;
     return `${quiet ? `<p class="sanote sawarn">有 ${quiet} 首還沒有人試聽過。聽過後打開那一首，按「聽過了，適合」。</p>` : ''}${open ? `<p class="sanote sawarn">有 ${open} 首還沒確認授權，確認後才能啟用。</p>` : ''}
-      <h2>每個主題的通用音樂</h2><p class="sasub">遊戲依劇本的第一個類型播放。主題就是「分類與標籤」裡的題材。</p><div class="satl">${d.themes.map(theme).join('')}</div>
+      <h2>每個主題的通用音樂</h2><p class="sasub">作者沒有替劇本選音樂時，遊戲播這個主題的通用音樂。</p><div class="satl">${d.themes.map(theme).join('')}</div>
       <h2>全部音樂</h2><div class="sasearch"><select class="inp" data-m="only" aria-label="只看一個主題">${opt(genres().map(g => [g.key, g.name]), only, '所有主題')}</select></div><div class="satl">${l.map(row).join('') || '<p class="sanote">這個主題還沒有音樂。</p>'}</div>`;
   }
   /* 總覽上的一行 */
   const brief = d => { const miss = d.themes.filter(t => !t.playing_id); return `<button class="satodo" data-do="tab" data-v="music"><span><b>音樂 ${d.items.length} 首</b>${miss.length ? `${esc(miss.map(t => t.name).join('、'))}還沒有通用音樂` : `${d.themes.length} 個主題都有通用音樂`}</span>${ic('chev')}</button>`; };
 
   /* ---------- 右側面板 ---------- */
-  const themes = d => `<div class="satags" role="group" aria-label="主題"><span>主題</span>${genres().map(t => `<button type="button" class="chip ${d.themes.includes(t.key) ? 'on' : ''}" aria-pressed="${d.themes.includes(t.key)}" data-do="dtag" data-v="themes:${t.key}">${esc(t.name)}</button>`).join('')}</div>`;
+  const themes = d => `<div class="satags" role="group" aria-label="主題"><span>主題</span>${genres().map(t => `<button type="button" class="chip ${d.themes.includes(t.key) ? 'on' : ''}" aria-pressed="${d.themes.includes(t.key)}" data-do="dtag" data-v="themes:${t.key}">${esc(t.name)}</button>`).join('')}</div><details class="safilter" ${d.tags.length ? 'open' : ''}><summary>適合的分類標籤${d.tags.length ? `（${d.tags.length}）` : ''}</summary>${E.themes.TAG_GROUPS.map(g => `<div class="satags" role="group" aria-label="${g.name}"><span>${g.name}</span>${g.tags.map(([t]) => `<button type="button" class="chip ${d.tags.includes(t) ? 'on' : ''}" aria-pressed="${d.tags.includes(t)}" data-do="dtag" data-v="tags:${t}">${t}</button>`).join('')}</div>`).join('')}</details>`;
   const form = (d, sec, id) => `${listen(id)}<div class="safields"><label><span>曲名</span><input class="inp" data-t="name" maxlength="60" required value="${esc(d.name)}"></label><label><span>作者（選填）</span><input class="inp" data-t="artist" maxlength="60" value="${esc(d.artist)}"></label></div>${themes(d)}
       <div class="safields"><label><span>循環開始（秒）</span><input class="inp" type="number" data-t="loop_start" min="0" max="${sec}" step="any" value="${esc(d.loop_start)}"></label><label><span>循環結束（秒，最多 ${sec}）</span><input class="inp" type="number" data-t="loop_end" min="0" max="${sec}" step="any" value="${esc(d.loop_end)}"></label></div><p class="sasub">播到「循環結束」就接回「循環開始」。按「聽接回開頭」確認接得順。</p>
       ${rights(d, { it: '這首音樂', check: `<label class="sacheck"><input type="checkbox" data-c="heard" ${d.heard ? 'checked' : ''}><span>我聽過整首，適合放進故事<small>沒有歌詞、人聲或突然的巨響</small></span></label>` })}${statusOf(d)}<button class="btn block" ${C.busy ? 'disabled' : ''}>${C.busy || '儲存'}</button>`;
   const PANES = {
     mview() {
       const a = C.pane.a, g = a.usage_rights || {}, mine = serves(a.id), dl = (k, v) => `<div class="sadl"><dt>${k}</dt><dd>${v}</dd></div>`;
-      return `${listen(a.id)}<p>${pill(a)}</p><dl>${dl('編號', a.id)}${dl('作者', esc(a.artist || '沒有填寫'))}${dl('主題', esc(names(a.themes)))}${dl('通用音樂', mine.length ? esc(mine.join('、')) : '目前沒有主題用它')}${dl('長度', `${time(a.duration)}，循環 ${a.loop_start} 到 ${a.loop_end} 秒${a.bytes ? `，${Math.round(a.bytes / 1024)} KB` : ''}`)}${dl('來源', esc(g.source || '沒有填寫') + (g.source_url ? `<br><a href="${esc(g.source_url)}" target="_blank" rel="noopener noreferrer">${esc(g.source_url)}</a>` : ''))}${dl('授權', `${esc(g.license || '沒有填寫')}（${RIGHTS[a.rights_status]}）`)}${a.rights_confirmed_by === E.music.CHECKED ? dl('核對', esc(a.rights_confirmed_by)) : ''}${dl('使用範圍', esc(g.scope || '沒有填寫'))}${g.note ? dl('備註', esc(g.note)) : ''}${dl('試聽', a.heard ? '聽過了' : '還沒有人聽過')}</dl>
+      return `${listen(a.id)}<p>${pill(a)}</p><dl>${dl('編號', a.id)}${dl('作者', esc(a.artist || '沒有填寫'))}${dl('主題', esc(names(a.themes)))}${dl('適合的標籤', esc(a.tags.join('、') || '沒有指定'))}${dl('通用音樂', mine.length ? esc(mine.join('、')) : '目前沒有主題用它')}${dl('長度', `${time(a.duration)}，循環 ${a.loop_start} 到 ${a.loop_end} 秒${a.bytes ? `，${Math.round(a.bytes / 1024)} KB` : ''}`)}${dl('來源', esc(g.source || '沒有填寫') + (g.source_url ? `<br><a href="${esc(g.source_url)}" target="_blank" rel="noopener noreferrer">${esc(g.source_url)}</a>` : ''))}${dl('授權', `${esc(g.license || '沒有填寫')}（${RIGHTS[a.rights_status]}）`)}${a.rights_confirmed_by === E.music.CHECKED ? dl('核對', esc(a.rights_confirmed_by)) : ''}${dl('使用範圍', esc(g.scope || '沒有填寫'))}${g.note ? dl('備註', esc(g.note)) : ''}${dl('試聽', a.heard ? '聽過了' : '還沒有人聽過')}</dl>
         <div class="saacts">${a.heard ? '' : '<button class="btn" data-do="mSet" data-v="heard">聽過了，適合</button>'}<button class="btn ${a.heard ? '' : 'line'}" data-do="mEdit">編輯</button>${a.status === 'active' || a.status === 'trial' ? '<button class="btn line" data-do="mSet" data-v="off">停用</button>' : ''}${a.status === 'disabled' && a.rights_status === 'confirmed' ? '<button class="btn line" data-do="mSet" data-v="on">重新啟用</button>' : ''}<button class="btn line" data-do="mSet" data-v="${a.rights_status === 'rejected' ? 'open' : 'reject'}">${a.rights_status === 'rejected' ? '改回未確認' : '標為不可使用'}</button><button class="btn danger" data-do="mRemove">刪除</button></div><p class="sasub">正在當通用音樂的，要先換一首才能停用或刪除。標為不可使用後就不再提供，遊戲改播同主題的其他音樂。</p>`;
     },
     medit: () => `<form class="saform" data-f="medit" data-form="pane">${form(C.pane.d, C.pane.a.duration, C.pane.a.id)}</form>`,
     madd: () => `<form class="saform" data-f="madd" data-form="pane"><label class="sadrop"><input type="file" accept="audio/mpeg,.mp3" data-audio><b>${C.pane.bytes ? '換一個音檔' : '選擇音檔'}</b><small>MP3，${FILE.minSec} 秒到 ${FILE.maxSec / 60} 分鐘，${FILE.maxBytes / 1048576} MB 以內。</small></label>${C.pane.bytes ? form(C.pane.d, C.pane.duration, 'new') : ''}</form>`,
     mpick() {
       const k = C.pane.theme, l = C.data.items.filter(a => a.usable).sort((a, b) => b.themes.includes(k) - a.themes.includes(k)), at = C.data.themes.find(t => t.key === k).default_asset_id;
-      return `<p class="sasub">選一首當「${esc(nameOf(k))}」的通用音樂。標了這個主題的排在前面。</p>${l.map(a => `<div class="satag">${key(a.id, a.name)}<span><b>${esc(a.name)}</b><small>${esc(names(a.themes))}・${esc(a.artist)}</small></span>${a.id === at ? '<span class="sapill active">使用中</span>' : `<button class="salink" data-do="mTheme" data-v="${a.id}">用這首</button>`}</div>`).join('')}`;
+      return `<p class="sasub">選一首當「${esc(nameOf(k))}」的通用音樂。標了這個主題的排在前面。</p>${l.map(a => `<div class="satag">${key(a.id, a.name)}<span><b>${esc(a.name)}</b><small>${esc(fits(a))}・${esc(a.artist)}</small></span>${a.id === at ? '<span class="sapill active">使用中</span>' : `<button class="salink" data-do="mTheme" data-v="${a.id}">用這首</button>`}</div>`).join('')}`;
     }
   };
 
   /* ---------- 操作 ---------- */
-  const META = ['name', 'artist', 'themes', 'loop_start', 'loop_end', 'usage_rights', 'rights_status', 'heard', 'status'], pickMeta = d => Object.fromEntries(META.map(k => [k, d[k]]));
+  const META = ['name', 'artist', 'themes', 'tags', 'loop_start', 'loop_end', 'usage_rights', 'rights_status', 'heard', 'status'], pickMeta = d => Object.fromEntries(META.map(k => [k, d[k]]));
   const saved = async a => { C.pane = { k: 'mview', title: a.name, a }; await reload(); };
   const DO = {
     mPlay: v => hear(v), mTail: v => hear(v, true), mOpen: v => { const a = find(v); openPane({ k: 'mview', title: a.name, a }); },
-    mAdd: () => openPane({ k: 'madd', title: '新增音樂', bytes: null, d: { name: '', artist: '', themes: only ? [only] : [], loop_start: 0, loop_end: '', usage_rights: {}, rights_status: 'unconfirmed', heard: false, status: 'draft' } }),
+    mAdd: () => openPane({ k: 'madd', title: '新增音樂', bytes: null, d: { name: '', artist: '', themes: only ? [only] : [], tags: [], loop_start: 0, loop_end: '', usage_rights: {}, rights_status: 'unconfirmed', heard: false, status: 'draft' } }),
     mEdit: () => { const a = C.pane.a; openPane({ k: 'medit', title: '編輯音樂', a, d: JSON.parse(JSON.stringify({ ...pickMeta(a), usage_rights: a.usage_rights || {} })) }); },
     async mSet(v) { const a = await X.music.patch(C.pane.a.id, { heard: { heard: true }, off: { status: 'disabled' }, on: { status: 'active' }, reject: { rights_status: 'rejected' }, open: { rights_status: 'unconfirmed' } }[v]); await saved(a); toast({ heard: '已標為試聽過', off: '已停用', on: '已啟用', reject: '已標為不可使用', open: '已改回未確認' }[v]); },
     mRemove: () => { const a = C.pane.a, mine = serves(a.id); if (mine.length) return toast(`這首是「${mine.join('」「')}」的通用音樂，請先換一首`); openPane({ k: 'ask', title: '刪除音樂', text: `刪除「${a.name}」？${a.asset_uri.startsWith('file:') ? '音檔會一起刪除，無法復原。' : ''}`, yes: '確定刪除', go: async () => { stop(); await X.music.remove(a.id); C.pane = null; await reload(); toast('已刪除'); } }); },

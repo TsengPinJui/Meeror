@@ -12,11 +12,11 @@
  * apply：只寫入本人勾選的項目，並回報寫到哪裡、哪些放不下。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./social.js')); else (root.MeerorEngine = root.MeerorEngine || {}).importer = make(root.MeerorEngine.social);
-})(typeof self !== 'undefined' ? self : this, function (R) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./social.js'), require('./themes.js')); else (root.MeerorEngine = root.MeerorEngine || {}).importer = make(root.MeerorEngine.social, root.MeerorEngine.themes);
+})(typeof self !== 'undefined' ? self : this, function (R, TH) {
   const AIS = 'GPT、Gemini、Claude、Muse 等 AI';
-  /* 故事類型和「選故事喜好」那一頁相同，測試會核對 */
-  const STORY = ['奇幻', '科幻', '懸疑推理', '愛情', '青春校園', '恐怖驚悚', '歷史古風', '日常療癒', '喜劇'];
+  /* 和「選故事喜好」那一頁的主題與標籤相同，測試會核對。OTHERWISE 是 AI 常用的別種說法 */
+  const STORY = TH.LIKE_THEMES.concat(TH.HOT), OTHERWISE = { 浪漫: /愛情/, 古風: /歷史|古裝/, 驚悚: /恐怖/, 魔幻: /奇幻|魔法/, 青春: /校園/, 災難: /末日/, 推理: /偵探/ };
   const STYLE = R.PERSONA_FIELDS.filter(f => f.group === '相處風格').map(f => f.id);
   const LIMIT = { text: 20000, items: 40, line: 120, interests: 20, extra: 500 };
   const fieldOf = id => R.PERSONA_FIELDS.find(f => f.id === id), optsOf = id => (fieldOf(id).options || []).filter(o => o && o !== '不透露');
@@ -107,7 +107,7 @@ ${ASK.map(x => '- ' + x).join('\n')}
     zodiac: v => { const s = norm(v), z = ZODIAC.find(x => s.includes(x)) || ZALIAS[Object.keys(ZALIAS).find(x => s.includes(x))]; return z || ''; },
     mbti: v => (/(?:^|[^A-Za-z])([EI][NS][TF][JP])(?![A-Za-z])/i.exec(v) || ['', ''])[1].toUpperCase(),
     interests: v => { const l = [...new Set(words(v))]; return l.length > 1 || l[0] && len(l[0]) <= 12 ? l.join('、') : null; },
-    story: v => { const s = norm(v), l = STORY.filter(g => s.includes(norm(g)) || ({ 懸疑推理: /懸疑|推理/, 青春校園: /校園|青春/, 恐怖驚悚: /恐怖|驚悚/, 歷史古風: /歷史|古風/, 日常療癒: /日常|療癒/, 愛情: /愛情|戀愛/, 喜劇: /喜劇|搞笑/ }[g] || /$^/).test(s)); return l.length === STORY.length ? '' : l.join('、') || null; },
+    story: v => { const s = norm(v), l = STORY.filter(g => s.includes(norm(g)) || (OTHERWISE[g] || /$^/).test(s)); return l.length === STORY.length ? '' : l.join('、') || null; },
     edu: v => v, build: v => v
   };
   /* 沒有寫項目名稱的句子，看得出明確欄位的拆出來，例如「住在台北，26 歲」 */

@@ -39,7 +39,7 @@ window.MOCK_TALES = (function () {
       chars: [['白鹿', '老樹的信使', '安靜、有耐心', '找到願意留下故事的人', '牠曾經是上一位記錄者']], opening: '黃昏時分，兩人回到約定的森林入口，發現有一條小路不見了。', incident: '白鹿從霧裡走出來，嘴裡銜著一片寫著字的葉子。', goal: '為森林增加一個新的故事，讓消失的小路重新出現', stages: ['跟著白鹿找到原因', '找回一段被忘記的約定', '在老樹前說出新的故事'], obstacle: '被忘記的約定只剩片段', events: ['老樹的門打開'], hidden: '消失的小路通往兩人第一次見面的地方。',
       endings: [['success', '新的小路', '兩人一起說出新的故事，小路重新出現'], ['normal', '下次再說', '約好下次見面再補完故事']], ai: { pace: 'slow', freedom: 'high' }, tone: '溫暖、像睡前故事', seeds: ['螢火蟲排成一行字'], questions: ['如果要在森林留下一個約定，你會說什麼？', '你們下次想從哪裡接著說？'] },
     s8: {
-      death: 'yes', betrayal: 'yes', leave: 'yes', roles: ['水位記錄員', '代班播音員'], mate: '阿哲', rounds: 0, duration: 'long', themes: ['循環', '口供', '生死對質', '智鬥', '反轉', '信任', '共同的錯'], style: '潮濕、壓抑、步步進逼，線索都講得通，到最後才溫柔',
+      death: 'yes', betrayal: 'yes', leave: 'yes', roles: ['水位記錄員', '代班播音員'], mate: '阿哲', rounds: 0, duration: 'long', keywords: ['循環', '口供', '生死對質', '智鬥', '反轉', '信任', '共同的錯'], style: '潮濕、壓抑、步步進逼，線索都講得通，到最後才溫柔',
       players: ['霽川水庫管理處的夜班水位記錄員。抄過的數字都記得，習慣先確認再開口。口袋裡的口供本來有七行，現在只剩六行', '低街廣播站的代班播音員。聽過一次的聲音就認得，擅長讓慌張的人安靜下來。口袋裡的口供本來有七行，現在只剩六行'], bond: '以為是第一次見面，卻都覺得對方的聲音很熟。全鎮只有少數人手背有折痕，他們正好是其中兩個。',
       era: '民國九十一年十月九日的晚上。這裡的日期從來沒有變過。', geo: '霽川鎮沿著山坡往上蓋。最低的低街尾只有五戶人家，門漆成五種顏色，旁邊是渡口。往上是低街，有廣播站和阿滿麵店。再往上是中街，有診所、報社和學校。最高處是高臺，有水庫管理處和閘門塔。小鎮四周是一片白，走近了什麼也看不見。',
       bg: '雨一直下。傍晚六點響起第一聲警報，水就從低街尾開始往上漲。漲到閘門塔底的紅線，也就是滿水位時，所有人都會沉下去，然後在第一聲警報裡醒來，回到各自原本站的地方。\n鎮上的人記得自己叫什麼、做什麼工作，也記得同一個晚上：水庫放水，低街尾被淹，有六個人沒能離開。再後面的事沒有人想得起來。大家最後的印象都一樣：一張鐵桌、一盞燈、一個一直發問的人，然後大拇指按上印泥。從那天起，每個人的右手大拇指都有一塊洗不掉的紅印。\n鎮上還有一群穿灰雨衣的人，名牌上只有一個「問」字。他們貼出告示，把說法兜不攏的人叫去「對質」。告示寫著：八份口供，說法一致，即可結案；結案以後，不必再回到六點。\n到現在，八個人的說法一次也沒有一致過。',
@@ -169,7 +169,7 @@ window.MOCK_TALES = (function () {
     w4: { tracks: [meter('回程燃料', 'resource', 45, { icon: 'bolt', low_mark: 20, pinned: true }), bag('共同的回憶', ['一起看見的藍色行星', '為一顆星命名的那天'], { category: 'relation', rule: '還給星海的回憶才移除' }), { name: '變暗的星星', category: 'world', type: 'number', unit: '顆', min: 0, initial: 1, step: 3 }], known: [['world', '回程的代價', '必須把一段回憶還給星海，兩個人都會忘記它。']], locked: ['world', '被忘記之後', '列車長被問起時說出，或玩家重新提起已經忘記的事'] }
   };
   const bookOf = (w, t) => { const x = TRACKS[w.id] || {}, TR = E().tracks; return { tracks: (x.tracks || []).map((d, i) => ({ id: w.id + '-t' + i, ...TR.clean(d) })), infos: (x.infos || (x.known || []).map(([cat, title, body]) => ({ cat, title, body })).concat(x.locked && t.hidden ? [{ cat: x.locked[0], title: x.locked[1], body: t.hidden, unlock_when: x.locked[2] }] : [])).map((d, i) => ({ id: w.id + '-i' + i, ...TR.cleanInfo(d) })) }; };
-  const E = () => window.MeerorEngine, scene = (sc, w) => ({ category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: w.genres });
+  const E = () => window.MeerorEngine, scene = (sc, w) => ({ category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: [w.theme] });
   /* 使用者以前用訪談或編輯器做的作品：用留下來的簡介、答案與開場組成設定，並沿用上游的世界 */
   function fromWork(w, base) {
     const a = w.answers || {}, duo = w.mode !== '單人', old = w.story && w.story.nodes && w.story.nodes[w.story.start], was = old ? old.lines.filter(l => l.who === 'host').map(l => l.t).join('') : '', b = base || {};
@@ -180,7 +180,7 @@ window.MOCK_TALES = (function () {
   /* 組成引擎用的劇本。w.tale 是作者在編輯頁改過的內容，蓋過原本的設定 */
   function make(w, base, sc) {
     const t = Object.assign({}, TALES[w.id] || fromWork(w, base), w.tale), S = E().schema, duo = w.mode !== '單人', set = (m, d) => Object.assign(S.blank(m), S.cleanModule(m, d));
-    const script = { id: w.id, canon: '', basic: set('basic', { title: w.title, summary: w.desc, genres: w.genres, cover: w.cover, themes: t.themes, style: t.style, duration: t.duration }), world: set('world', { era: t.era, geography: t.geo, background: t.bg || w.desc, rules: t.rules, conflict: t.conflict, limits: t.limits }),
+    const script = { id: w.id, canon: '', basic: set('basic', { title: w.title, summary: w.desc, theme: w.theme, tags: w.tags, music: w.music, cover: w.cover, keywords: t.keywords || w.keywords, style: t.style, duration: t.duration }), world: set('world', { era: t.era, geography: t.geo, background: t.bg || w.desc, rules: t.rules, conflict: t.conflict, limits: t.limits }),
       characters: (t.chars || []).map((c, i) => ({ id: w.id + '-c' + i, ...set('characters', Array.isArray(c) ? Object.fromEntries(PERSON.map((k, j) => [k, c[j]])) : c) })),
       story: set('story', { opening: t.opening, incident: t.incident, player_a: t.players[0], player_b: duo ? t.players[1] : '', bond: duo ? t.bond : '', goal: t.goal, stages: t.stages, conflict: t.obstacle, events: t.events, hidden: t.hidden, death: t.death, revival: t.revival, betrayal: t.betrayal, leave: t.leave, endings: (t.endings || []).map(([type, name, condition], i) => ({ id: 'e' + (i + 1), type, name, condition })) }),
       interaction: set('interaction', { mode: duo ? 'duo' : 'solo', decision: t.decision || 'both', decider: t.decider || 'A', think_seconds: String(w.think_seconds || 60) }), ai: set('ai', t.ai || {}), ...bookOf(w, t) };
@@ -188,7 +188,7 @@ window.MOCK_TALES = (function () {
   }
   /* 示範：和思妤玩到第 2 輪的《星海彼端》。前兩輪先寫好，接著玩時由 AI 從玩家的選擇往下寫 */
   const PICKS = ['第一次看見流星的那個夜晚', '和家人一起吃的那頓晚餐', '什麼都不帶，重新開始'], R1 = ['彼端號緩緩離站，車廂裡只有我們兩個人。車票背面寫著一行小字：「只能帶走一段回憶。」', '窗外的城市縮成一個光點。觀測員把車票翻過來，又翻回去，輕聲問：「如果是你，會帶走哪一段？」'], R2 = ['我們把流星的那一夜寫在車票背面，字跡微微發亮。列車駛入星雲，警報聲劃破安靜：前方航道被隕石帶阻斷。', '控制台亮起兩盞燈，能源只夠做一件事。我們看著彼此，誰都沒有先伸手。'];
-  const host = t => ({ cls: 'host', who: '主持人', t }), beat = text => ({ who: 'narrator', text }), scn = mood => ({ category: '太空', time_of_day: '夜晚', mood, genre_tags: ['科幻', '療癒'] });
+  const host = t => ({ cls: 'host', who: '主持人', t }), beat = text => ({ who: 'narrator', text }), scn = mood => ({ category: '太空', time_of_day: '夜晚', mood, genre_tags: ['科幻'] });
   const sample = () => ({ 'ps-s1': { script: 's1', with: '思妤', node: 'r2', at: '2026-12-29T12:00:00Z',
     log: [...R1.map(host), { cls: 'me', who: '你・領航員', t: PICKS[0] }, { cls: '', k: 'mate', who: '思妤・觀測員', t: PICKS[0] }, { cls: 'sys', k: 'rule', t: '你們意見一致：' + PICKS[0] }, ...R2.map(host)],
     picks: [{ me: 0, mine: PICKS[0], others: [{ name: '思妤', role: '觀測員', idx: 0, t: PICKS[0] }], decided: 0, rule: '你們意見一致', texts: PICKS }],

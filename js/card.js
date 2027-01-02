@@ -2,10 +2,10 @@
  * 個人卡片：配對頁和「我的」的卡片編輯共用，兩邊看到的順序與樣式才會一致。
  *   view(p, o)：p 是後端過濾後的 publicProfile。
  *     p.photos 每項和 avatar 同格式，第 0 項是主照片；p.ideal 只有本人設為公開的條件。
- *   p.recs 是推薦的劇本編號，接在喜歡的劇本類型下面（PROFILE.recs）。
- *   o：mark 主照片右下角的條件標示、cond 展開後的條件明細（接在照片 1 下方）、over 疊在主照片上、foot 放最後、common 共同興趣、genres 我公開的劇本類型、fit 我符合對方哪些公開條件、
+ *   p.recs 是推薦的劇本編號，接在喜歡的主題和標籤下面（PROFILE.recs）。
+ *   o：mark 主照片右下角的條件標示、cond 展開後的條件明細（接在照片 1 下方）、over 疊在主照片上、foot 放最後、common 共同興趣、genres 我公開的主題和標籤、fit 我符合對方哪些公開條件、
  *     badge 主照片左上角、wrap(key, html) 包住每一段（沒內容時 html 是空字串）、id／cls／label。
- * 順序：照片 1（右下角是條件）、最近、基本資訊、興趣、喜歡的劇本類型、個人簡介、破冰話題、標籤與其他、照片 2 以後、理想型
+ * 順序：照片 1（右下角是條件）、最近、基本資訊、興趣、喜歡的主題和標籤、個人簡介、破冰話題、標籤與其他、照片 2 以後、理想型
  * ===================================================================== */
 window.MEEROR_CARD = function (C) {
   const { esc, ic, cicon, portrait, traitIcon, PROFILE } = C;
@@ -19,7 +19,7 @@ window.MEEROR_CARD = function (C) {
   const { shownBasics } = window.MeerorEngine.social;
   const basics = p => p.basics.length ? `<h3>基本資訊</h3><dl class="pfields">${shownBasics(p.basics).map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
   const interests = (p, common) => p.interests.length ? `<h3>興趣</h3><div class="chips">${p.interests.slice().sort((a, b) => common.includes(b) - common.includes(a)).map(x => `<span class="chip ${common.includes(x) ? 'same' : ''}">${ic(traitIcon(x))}${esc(x)}${common.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : '';
-  const genres = (p, mine, own) => ((p.genres || []).length ? `<h3>喜歡的劇本類型</h3><div class="chips">${p.genres.slice().sort((a, b) => mine.includes(b) - mine.includes(a)).map(x => `<span class="chip ${mine.includes(x) ? 'same' : ''}">${esc(x)}${mine.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : '') + PROFILE.recs(p, own);
+  const genres = (p, mine, own) => ((p.genres || []).length ? `<h3>喜歡的主題和標籤</h3><div class="chips">${p.genres.slice().sort((a, b) => mine.includes(b) - mine.includes(a)).map(x => `<span class="chip ${mine.includes(x) ? 'same' : ''}">${esc(x)}${mine.includes(x) ? '<small>共同</small>' : ''}</span>`).join('')}</div>` : '') + PROFILE.recs(p, own);
   /* 對方公開的理想型。fit 有值時標出我符不符合；不寫總數，也不提有沒有未公開的條件 */
   const ideal = (p, fit) => {
     const l = p.ideal || []; if (!l.length) return '';
