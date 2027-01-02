@@ -9,6 +9,7 @@
  *   matches              → { type:'matched', user_id, name, room_id }（對方回應送花，或我回應對方的花）
  *   chat:<chatId>        → { type:'message', msg } / { type:'typing' }
  *                          { type:'invite', invite_id, status, room_id }
+ *   series               → { type:'answer', series_id, series, script, who, status: accepted｜declined }｜{ type:'invite' }   （作者回覆了我的邀請，或有人邀請我的劇本加入劇集）
  *   friends              → { type:'accepted'|'received', user_id, name }               （被略過時不推播）
  *   lobby:<roomId>       → { type:'joined'|'confirmed'|'start', room }          （等待畫面）
  *                          { type:'declined'|'left', room, name }               （受邀的人婉拒，或同伴在開始前離開；邀請收回，房間留著）
@@ -308,4 +309,20 @@
     const signup = window.Api.auth.signup; window.Api.auth.signup = async d => { const r = await signup(d); for (const x of await lib.api.list('me')) await lib.api.remove('me', x.id); return r; };
     if (!studioStore) onWipe(() => vault && vault.clear());
   }
+
+  /* 劇集（js/engine/series.js）。正式後端時呼叫伺服器；操作版存在這台裝置，示範的劇集與其他作者的回覆在 js/mock/series.js。
+   * 示範資料裡的作品只在這台裝置，所以劇集也跟著放這裡；製作中的草稿從 studio 讀 */
+  const Q = E.series; if (!window.Api.isMock) window.Api.series = Object.fromEntries(Q.ROUTES.map(([m, p, name]) => [name, (...a) => req(m, p.replace(/:\w+/g, () => encodeURIComponent(a.shift())), m === 'GET' || m === 'DELETE' ? undefined : a[0] || {})]));
+  else {
+    const store = studioStore || N.fence(vault || (vault = E.storeBrowser(localStorage))), host = window.Api.seriesHost, sc = E.schema;
+    const draft = async id => { const d = await window.Api.studio.get(id).catch(() => null); return d && { id: d.id, owner_id: 'me', title: d.basic.title || '還沒命名的劇本', status: d.status === 'editing' ? 'editing' : 'draft', listed: false, share: false, play: false, card: { id: d.id, title: d.basic.title, cover: d.basic.cover, theme: d.basic.theme, tags: d.basic.tags, mode: sc.isDuo(d) ? '雙人' : '單人' } }; };
+    const lib = Q.create({ store, hooks: { script: async (u, id) => await host.script(u, id) || (u === 'me' ? draft(id) : null), name: host.name, blocked: host.blocked, ownsCover: (u, c) => coverLib().system.owns(u, c) } });
+    window.Api.series = window.MOCK_SERIES({ lib, store, host, emit: host.emit }).wrap(lib.forUser('me'));
+    /* 刪掉的草稿從劇集移出；對方註銷時，他的劇集也消失；註冊新帳號時，前一位使用者的劇集一起清掉 */
+    [[window.Api.studio, 'remove'], [window.Api.scripts, 'removeDraft']].forEach(([o, k]) => { const f = o[k]; o[k] = async id => { const r = await f(id); await lib.system.scriptGone(id); return r; }; });
+    window.Api.realtime.subscribe('authors', e => { if (e.type === 'gone') lib.system.wipeUser(e.user_id).catch(console.error); });
+    const signup = window.Api.auth.signup; window.Api.auth.signup = async d => { const r = await signup(d); for (const s of await store.find('series', {})) await lib.system.wipeUser(s.owner_id); return r; };
+  }
+  /* 劇集的邀請與結果放進通知，所有讀通知的地方都一起看得到。排在朋友邀請與快關閉的聊天室後面，其他通知前面 */
+  const notes = window.Api.home.notifications; window.Api.home.notifications = async () => { const [l, x] = await Promise.all([notes(), window.Api.series.inbox().catch(e => { console.warn(e.message); return { invites: [], answers: [] }; })]); const first = n => n.friend || n.chat; return l.filter(first).concat(x.invites.map(i => ({ series: { invite: i } })), x.answers.map(a => ({ series: { answer: a } })), l.filter(n => !first(n))); };
 })();

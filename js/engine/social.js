@@ -193,13 +193,13 @@
   const stopped = auth => !!(auth && (auth.paused || auth.revoked));
 
   /* ---------- 聊天 ---------- */
-  const MODES = ['watch', 'assist', 'takeover', 'paused'], TYPES = ['text', 'image', 'sticker', 'invite', 'story'], AI_LABEL = 'AI Twin';
+  const MODES = ['watch', 'assist', 'takeover', 'paused'], TYPES = ['text', 'image', 'sticker', 'invite', 'story', 'series'], AI_LABEL = 'AI Twin';
   /* 授權停止時，代聊的模式一律當成暫停 */
   const effectiveMode = (mode, auth) => !MODES.includes(mode) ? 'takeover' : stopped(auth) && (mode === 'watch' || mode === 'assist') ? 'paused' : mode;
   /* 本人在各種情況下可以送出的類型。協作補充的文字只給自己的 Twin，不會送給對方 */
   function canSend(kind, mode, type) {
     if (!TYPES.includes(type)) return false; if (kind === 'twin-self') return type === 'text' || type === 'image'; if (kind === 'group') return true;
-    return mode === 'takeover' ? true : type === 'invite' ? true : mode === 'assist' && type === 'text';
+    return mode === 'takeover' ? true : type === 'invite' || type === 'series' ? true : mode === 'assist' && type === 'text';
   }
   const whySend = (kind, mode) => kind === 'twin-self' ? '和自己的 Twin 只能傳文字與圖片' : mode === 'assist' ? '協作補充時只能輸入文字給自己的 Twin，或分享劇本' : '切換到「真人接管」後才能傳送';
   /* 送花後先開的聊天室，對方還沒回應。flower 是 { by, at, sent }：誰送的、什麼時候、送花的人傳了幾則，配對成功後是空的。
@@ -219,6 +219,7 @@
     if (type === 'image') return { image: need(line(c.image, 80), '圖片沒有上傳成功'), w: Math.min(9999, Math.abs(+c.w) || 0), h: Math.min(9999, Math.abs(+c.h) || 0) };
     if (type === 'sticker') return { sticker: need(/^(yao|liri)(0[1-9]|1[0-6])$/.test(c.sticker) && c.sticker, '沒有這張貼圖') };
     if (type === 'story') return { script: need(line(c.script, 80), '找不到這段故事'), story: { title: line((c.story || {}).title, 40), summary: line((c.story || {}).summary, 200), end: line((c.story || {}).end, 60), picks: ((c.story || {}).picks || []).map(x => line(x, 200)).slice(0, 200), read: /^[a-z0-9]{18}$/.test((c.story || {}).read) ? c.story.read : '' } };   // read：閱讀全文的代碼，沒有開放就是空的
+    if (type === 'series') return { series: need(line(c.series, 80), '找不到這個劇集'), title: line(c.title, 40) };
     return { script: need(line(c.script, 80), '找不到這部劇本') };
   }
   /* 畫面用的格式。伺服器與模擬後端都回傳 chat_messages 的資料列，由這裡轉換，畫面不需要知道資料從哪裡來。
@@ -233,7 +234,7 @@
   }
   /* 畫面送出的 { t } 或 { kind, … } 轉成 { type, content } */
   const wire = ({ t, kind, ...rest }) => kind ? { type: kind, content: rest } : { type: 'text', content: { text: t } };
-  const preview = (m, title) => !m ? '' : m.type === 'sticker' ? '傳送了貼圖' : m.type === 'image' ? '傳送了圖片' : m.type === 'story' ? `分享了《${(m.content.story || {}).title || '劇本'}》的故事` : m.type === 'invite' ? `分享了劇本《${title || ''}》` : m.content.text || '';
+  const preview = (m, title) => !m ? '' : m.type === 'sticker' ? '傳送了貼圖' : m.type === 'image' ? '傳送了圖片' : m.type === 'story' ? `分享了《${(m.content.story || {}).title || '劇本'}》的故事` : m.type === 'invite' ? `分享了劇本《${title || ''}》` : m.type === 'series' ? `分享了劇集《${m.content.title || ''}》` : m.content.text || '';
   const visibleTo = (m, user) => !m.visible_to || m.visible_to === user;
 
   /* Twin 送出前的檢查：不承諾、不談設定的話題、不說出未公開的資料、不冒充真人 */

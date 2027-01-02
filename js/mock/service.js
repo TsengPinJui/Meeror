@@ -492,7 +492,7 @@ window.MockApi = (function () {
   /* 對方註銷帳號：名字換掉、不再出現在任何名單，聊天室等同對方退出，72 小時後關閉 */
   function mateGone(id) {
     const c = db.chats.find(x => x.id === id); if (!c || c.type !== 'human' || c.gone) return; const was = c.name, uid = c.userId || personId(was), swap = w => w === was ? GONE : String(w || '').startsWith(was + '・') ? GONE + w.slice(was.length) : w;
-    if (uid) { db.gone = (db.gone || []).concat(uid); friends.drop(uid); ['matches', 'likesIn', 'passesIn', 'swipes'].forEach(k => { db[k] = db[k].filter(x => (x.userId || x.from || x.to) !== uid); }); db.works.forEach(w => { if (w.creator_user_id === uid && w.publication_status === 'public') w.publication_status = 'delisted'; }); }
+    if (uid) { db.gone = (db.gone || []).concat(uid); friends.drop(uid); ['matches', 'likesIn', 'passesIn', 'swipes'].forEach(k => { db[k] = db[k].filter(x => (x.userId || x.from || x.to) !== uid); }); db.works.forEach(w => { if (w.creator_user_id === uid && w.publication_status === 'public') w.publication_status = 'delisted'; }); emit('authors', { type: 'gone', user_id: uid }); }
     [db.progress, db.ended].forEach(o => Object.values(o).forEach(p => { if (p.with !== was) return; p.mate_id = p.mate_id || uid; p.with = GONE; (p.log || []).forEach(l => { l.who = swap(l.who); }); (p.picks || []).forEach(k => (k.others || []).forEach(m => { m.name = swap(m.name); })); }));
     db.sessions.forEach(s => { if (s.mate && s.mate.id === uid) s.mate.name = GONE; }); db.memories.forEach(m => { m.with = swap(m.with); });
     c.userId = uid; c.name = GONE; c.gone = true; c.mode = 'takeover'; c.partnerTwin = false; db.messages.forEach(m => { if (m.room_id === id && m.type === 'invite' && m.content.status === 'pending') m.content.status = 'expired'; }); delete c.flower; emit('chats', { type: 'gone', room_id: id, was, name: GONE }); const r = leaveChat(id, 'mate'); save(); return r;
@@ -826,6 +826,12 @@ window.MockApi = (function () {
       party: async id => play.party(id),
       async canShare(script) { const w = work(script); return !!w && rights(w).share; },
       async member(id) { closeDue(); return db.chats.some(c => c.id === id); }
+    },
+    /* 給 js/engine/series.js 用：劇本目前的狀態與可以公開的資料，u 是看的人（示範作者回覆邀請時是他們自己） */
+    seriesHost: {
+      async script(u, id) { const w = work(id); if (!w) return null; const r = rights(w); return { id: w.id, owner_id: w.creator_user_id, title: w.title, status: w.publication_status, listed: listed(w), share: r.share, play: r.play, card: present(w) }; },
+      name: creatorName, blocked: (a, b) => (db.blocked || []).includes(a === 'me' ? b : a),
+      seeded(on) { if (on) { db.seriesSeed = true; save(); } return !!db.seriesSeed; }, emit
     },
     friends: friends.api,
     safety: {

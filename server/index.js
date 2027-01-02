@@ -10,7 +10,7 @@
  * 身分目前是匿名代碼，正式上線要改接會員系統，只需要換掉 identify()。
  * ===================================================================== */
 const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } = require('node:crypto'), { readFile } = require('node:fs/promises'), { join } = require('node:path');
-const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), Music = require('../js/engine/music.js'), MusicAdmin = require('../admin/music.js'), Covers = require('../js/engine/covers.js'), openFiles = require('./files.js'), Library = require('./library.js'), Notes = require('../js/engine/notes.js');
+const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), Music = require('../js/engine/music.js'), MusicAdmin = require('../admin/music.js'), Covers = require('../js/engine/covers.js'), openFiles = require('./files.js'), Library = require('./library.js'), Notes = require('../js/engine/notes.js'), Series = require('../js/engine/series.js');
 /* 後台頁面用到的檔案，其他檔案一律不從這裡提供 */
 const PAGE = /^(admin\/(index\.html|ui\.css|ui\.js|music-ui\.js|client\.js|engine\.js|music\.js)|css\/app\.css|js\/config\.js|js\/engine\/(themes|schema|backdrops|scenes|music|store-browser)\.js|assets\/scenes\/[a-z_]+\.webp|assets\/music\/[a-z]+\.mp3)$/, MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', mp3: 'audio/mpeg' };
 
@@ -35,6 +35,15 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
     removed: async (u, id) => { if (!await store.get('stories', id)) await notes.system.wipeMine(id, u); },
     canShare: async (u, id) => { const [s, l] = await Promise.all([store.get('scripts', id), store.get('script_licenses', id)]); return !!s && s.status === 'generated' && !!l && l.publication === 'public' && l.share !== 'no'; }
   } });
+  /* 劇集。能不能看到一部劇本，由劇本自己的狀態與授權決定，不因為放進劇集而改變 */
+  const series = Series.create({ store, clock, hooks: {
+    script: async (u, id) => {
+      const s = await store.get('scripts', String(id)); if (!s) return null; const [l, i] = await Promise.all([store.get('script_licenses', s.id), store.get('script_interaction_configs', s.id)]), made = s.status === 'generated', open = made && !!l && l.publication === 'public';
+      return { id: s.id, owner_id: s.owner_id, title: s.title || '還沒命名的劇本', status: !made ? 'editing' : open ? 'public' : 'draft', listed: open, share: open && l.share !== 'no', play: open, card: { id: s.id, title: s.title, desc: s.summary || '', cover: s.cover || '', theme: s.theme || '', tags: s.tags || [], mode: i && i.mode === 'solo' ? '單人' : '雙人', creator_user_id: s.owner_id } };
+    },
+    name: async id => ((await store.get('user_profiles', id)) || {}).nickname || '作者', blocked: async () => false /* 這台伺服器還沒有封鎖名單，做好後接在這裡 */, ownsCover: (u, c) => covers.system.owns(u, c)
+  } });
+  const studio = { ...svc.api, remove: async (u, id) => { const r = await svc.api.remove(u, id); await series.system.scriptGone(id); return r; } };   // 刪掉的劇本從所有劇集移出
   const allow = String(env.ALLOW_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean), sha = s => createHash('sha256').update(s).digest('hex'), perMin = +env.AI_PER_MINUTE || 12;
   const AI = new Set(['assist', 'startInterview', 'answer', 'editAnswer', 'finishInterview', 'generate', 'advance', 'social.compose']), hits = new Map();
   const over = (key, max) => { const t = Date.now(), l = (hits.get(key) || []).filter(x => t - x < 60000); if (l.length >= max) return true; l.push(t); hits.set(key, l); return false; };
@@ -45,8 +54,8 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
   const closeDue = () => social.system.closeDue().then(n => { if (n) console.log('[聊天室] 已關閉 ' + n + ' 間'); }).catch(e => console.error('[聊天室]', e.message)); closeDue(); const closer = setInterval(closeDue, 600000); closer.unref();
   /* Persona 每日整理：00:00 換日時整理前一天有聊天的人，之後每 30 分鐘檢查一次，補做還沒成功的。同時間只跑一輪 */
   let busy = false; const organize = () => { if (busy) return; busy = true; social.system.organizeAll().then(n => { if (n) console.log('[每日整理] 已整理 ' + n + ' 人的 Persona'); }).catch(e => console.error('[每日整理]', e.message)).then(() => { busy = false; }); }; const tidy = () => Promise.all([scenes.system.sweep(), music.system.sweep(), covers.system.sweep()]).catch(e => console.error('[素材庫]', e.message)), tidier = setInterval(tidy, 3600000); tidier.unref(); const turn = DAY.watch(organize), daily = setInterval(organize, 1800000); daily.unref(); keep.unref();
-  const apis = { ...svc.api, ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])), ...Object.fromEntries(Stories.ROUTES.map(r => ['library.' + r[2], stories.api[r[2]]])), ...Object.fromEntries(Notes.ROUTES.map(r => ['notes.' + r[2], notes.api[r[2]]])), ...Object.fromEntries(Scenes.ROUTES.map(r => ['scenes.' + r[2], scenes.api[r[2]]])), ...Object.fromEntries(ScenesAdmin.ROUTES.map(r => ['scenes.' + r[2], desk.api[r[2]]])), ...Object.fromEntries(Music.ROUTES.map(r => ['music.' + r[2], music.api[r[2]]])), ...Object.fromEntries(MusicAdmin.ROUTES.map(r => ['music.' + r[2], deck.api[r[2]]])) };
-  const routes = Service.ROUTES.concat(Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name]), Stories.ROUTES.map(([m, p, name]) => [m, p, 'library.' + name]), Notes.ROUTES.map(([m, p, name]) => [m, p, 'notes.' + name]), Scenes.ROUTES.concat(ScenesAdmin.ROUTES).map(([m, p, name]) => [m, p, 'scenes.' + name]), Music.ROUTES.concat(MusicAdmin.ROUTES).map(([m, p, name]) => [m, p, 'music.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
+  const apis = { ...studio, ...Object.fromEntries(Series.ROUTES.map(r => ['series.' + r[2], series.api[r[2]]])), ...Object.fromEntries(Social.ROUTES.map(r => ['social.' + r[2], social.api[r[2]]])), ...Object.fromEntries(Stories.ROUTES.map(r => ['library.' + r[2], stories.api[r[2]]])), ...Object.fromEntries(Notes.ROUTES.map(r => ['notes.' + r[2], notes.api[r[2]]])), ...Object.fromEntries(Scenes.ROUTES.map(r => ['scenes.' + r[2], scenes.api[r[2]]])), ...Object.fromEntries(ScenesAdmin.ROUTES.map(r => ['scenes.' + r[2], desk.api[r[2]]])), ...Object.fromEntries(Music.ROUTES.map(r => ['music.' + r[2], music.api[r[2]]])), ...Object.fromEntries(MusicAdmin.ROUTES.map(r => ['music.' + r[2], deck.api[r[2]]])) };
+  const routes = Service.ROUTES.concat(Series.ROUTES.map(([m, p, name]) => [m, p, 'series.' + name]), Social.ROUTES.map(([m, p, name]) => [m, p, 'social.' + name]), Stories.ROUTES.map(([m, p, name]) => [m, p, 'library.' + name]), Notes.ROUTES.map(([m, p, name]) => [m, p, 'notes.' + name]), Scenes.ROUTES.concat(ScenesAdmin.ROUTES).map(([m, p, name]) => [m, p, 'scenes.' + name]), Music.ROUTES.concat(MusicAdmin.ROUTES).map(([m, p, name]) => [m, p, 'music.' + name])).map(([m, p, name]) => ({ m, name, keys: (p.match(/:\w+/g) || []), re: new RegExp('^/v1' + p.replace(/:\w+/g, '([^/]+)') + '$') }));
   const identify = req => { const t = /^Bearer (.+)$/.exec(req.headers.authorization || ''); const u = t && store.users.byHash(sha(t[1])); return u && u.id; };
   const codeOk = c => { if (!env.ACCESS_CODE) return true; const a = Buffer.from(sha(String(c || ''))), b = Buffer.from(sha(env.ACCESS_CODE)); return timingSafeEqual(a, b); };
   const body = (req, max = 262144) => new Promise((ok, no) => { let s = '', n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Service.UserError('內容太長', 413)); req.destroy(); } else s += c; }); req.on('end', () => { if (!s) return ok({}); try { const v = JSON.parse(s); ok(v && typeof v === 'object' ? v : {}); } catch (e) { no(new Service.UserError('格式不正確')); } }); req.on('error', no); });
@@ -85,6 +94,7 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
       }
       let r, m; for (r of routes) { if (r.m === req.method && (m = r.re.exec(path))) break; } if (!m) return send(404, { error: '沒有這個介面' });
       const user = identify(req); if (!user) return send(401, { error: '請重新登入' }); if (AI.has(r.name) && over('ai:' + user, perMin)) return send(429, { error: 'AI 使用太頻繁，請稍候一分鐘' });
+      if (r.name === 'series.invite' && over('invite:' + user, 20)) return send(429, { error: '邀請太頻繁，請稍候一分鐘' });
       if (r.name === 'scenes.login' && over('admin:' + req.socket.remoteAddress, 5)) return send(429, { error: '試太多次了，請一分鐘後再試' });
       const args = m.slice(1).map(decodeURIComponent); if (req.method !== 'GET' && req.method !== 'DELETE') args.push(await body(req, r.name === 'social.saveDraft' ? 900000 : undefined)); else if (r.name === 'scenes.assets') args.push(Object.fromEntries(url.searchParams)); send(200, await apis[r.name](user, ...args));
     } catch (e) {
@@ -92,7 +102,7 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
       console.error(e); send(500, { error: '伺服器發生錯誤' });
     }
   });
-  server.social = social; server.notes = notes; server.scenes = scenes; server.covers = covers; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); clearInterval(tidier); turn.stop(); store.close(); }); return server;
+  server.social = social; server.notes = notes; server.scenes = scenes; server.covers = covers; server.series = series; server.requestTimeout = 30000; server.on('close', () => { clearInterval(sweep); clearInterval(keep); clearInterval(closer); clearInterval(daily); clearInterval(tidier); turn.stop(); store.close(); }); return server;
 }
 module.exports = { createServer };
 if (require.main === module) { const port = +process.env.PORT || 8787; createServer().listen(port, () => console.log('鏡伴劇本伺服器：http://localhost:' + port)); }

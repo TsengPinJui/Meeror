@@ -7,7 +7,7 @@
   const E = root.MeerorEngine = root.MeerorEngine || {}, KEY = 'meeror.studio.v1';
   E.storeBrowser = function (ls) {
     const read = () => { try { return JSON.parse(ls.getItem(KEY)) || {}; } catch (e) { return {}; } }, copy = x => x == null ? null : JSON.parse(JSON.stringify(x)); let mem = null;
-    const db = () => { const d = mem || read(); Object.keys(E.schema.TABLES).concat(Object.keys((E.stories || {}).TABLES || {}), Object.keys((E.scenes || {}).TABLES || {}), Object.keys((E.music || {}).TABLES || {}), Object.keys((E.tracks || {}).TABLES || {}), Object.keys((E.notes || {}).TABLES || {}), Object.keys((E.covers || {}).TABLES || {})).forEach(t => { d[t] = d[t] || {}; }); return d; };
+    const db = () => { const d = mem || read(); Object.keys(E.schema.TABLES).concat(Object.keys((E.stories || {}).TABLES || {}), Object.keys((E.scenes || {}).TABLES || {}), Object.keys((E.music || {}).TABLES || {}), Object.keys((E.tracks || {}).TABLES || {}), Object.keys((E.notes || {}).TABLES || {}), Object.keys((E.covers || {}).TABLES || {}), Object.keys((E.series || {}).TABLES || {})).forEach(t => { d[t] = d[t] || {}; }); return d; };
     return {
       async get(t, id) { return copy((db()[t] || {})[id]); },
       async find(t, where) { return Object.values(db()[t] || {}).filter(r => Object.entries(where).every(([k, v]) => r[k] === v)).map(copy); },

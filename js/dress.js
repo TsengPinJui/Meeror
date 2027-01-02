@@ -14,10 +14,10 @@ window.MEEROR_DRESS = function (C) {
   /* 音樂清單讀好後重畫一次 */
   function library(paint) { if (!lib && !asked) { asked = true; MUSIC.library().then(l => { lib = l; paint(); }).catch(e => { asked = false; console.warn(e.message); }); } return lib; }
   /* 目前的劇本 { cover, music, theme, tags } 在哪裡、改了之後存到哪裡 */
-  const host = () => V.route === 'edit' ? { get: () => ({ ...V.ed.w, ...V.ed.dress }), set: (k, v) => { V.ed.dress[k] = v; paintEdit(); }, paint: () => paintEdit(), server: V.ed.w.engine === 'ai' } : C.STUDIO.dress;
+  const host = () => V.sheet && V.sheet.k === 'serEdit' ? C.SERIES.dress() : V.route === 'edit' ? { get: () => ({ ...V.ed.w, ...V.ed.dress }), set: (k, v) => { V.ed.dress[k] = v; paintEdit(); }, paint: () => paintEdit(), server: V.ed.w.engine === 'ai' } : C.STUDIO.dress;
   function paintEdit() { const e = $('#dress'); if (e && V.route === 'edit') e.innerHTML = edit(); }
 
-  const cover = s => { const up = !!CV.keyOf(s.cover), old = !up && /^SC/.test(s.cover || ''); return `<div class="drcov"><span class="drpic">${img(src(s), '')}</span><div class="grow"><p class="small">${up ? '你上傳的封面' : old ? '目前用素材庫的圖' : '還沒有上傳，先用這個主題的預設圖'}</p>
+  const cover = s => { const up = !!CV.keyOf(s.cover), old = !up && /^SC/.test(s.cover || ''); return `<div class="drcov"><span class="drpic">${img(src(up ? s : { ...s, cover: s.cover || s.plain }), '')}</span><div class="grow"><p class="small">${up ? '你上傳的封面' : old ? '目前用素材庫的圖' : s.none || '還沒有上傳，先用這個主題的預設圖'}</p>
       <div class="row"><label class="btn sm line drup">${ic('photo')}${busy ? '處理中' : up ? '換一張' : '上傳封面'}<input type="file" accept="image/*" data-c="drCover" ${busy ? 'disabled' : ''}></label>${up && !busy ? '<button type="button" class="btn sm line" data-a="drCoverOff">移除</button>' : ''}</div><p class="note">放一張直式的圖最合適。請用自己的作品，或確定可以使用的圖片。</p></div></div>`; };
   /* 這部劇本會播哪一首，以及是不是作者選的 */
   function playing(s) { if (!lib) return null; const t = MU.pick(lib, s); return t && { ...t, own: t.music_asset_id === s.music }; }

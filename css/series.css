@@ -1,0 +1,18 @@
+/* 劇集（js/series.js）。沿用劇本區的紙白、明體與細線；疊在後面的兩條邊表示裡面不只一部 */
+.mini-cover.ser{position:relative;padding-top:9px}.mini-cover.ser::before,.mini-cover.ser::after{content:"";position:absolute;height:3px;border-radius:3px 3px 0 0}.mini-cover.ser::before{top:0;left:14%;right:14%;background:rgba(255,255,255,.2)}.mini-cover.ser::after{top:4px;left:7%;right:7%;background:rgba(255,255,255,.38)}
+.serfound{margin-bottom:18px}
+.serth{overflow:visible!important;position:relative;background:none!important}.serth img{border-radius:4px}.serth::before{content:"";position:absolute;top:-5px;left:10%;right:10%;height:3px;border-radius:3px 3px 0 0;background:rgba(255,255,255,.32)}
+.newwork.sernew{margin-top:10px}.serask .btn{flex:none}.tale .sec .qm{margin-left:2px}
+/* 劇集頁 */
+.serpage .stcover h1{overflow-wrap:anywhere}.serst{display:flex;align-items:flex-start;gap:10px;margin:14px 0 2px;color:#dfe0e4}.serst svg{flex:none;width:20px;height:20px;margin-top:2px}.serst b{font-weight:500}.serst small{display:block;font-size:14px;color:var(--dmute)}
+.tale .tri.serone{grid-template-columns:1fr}
+.serlist{margin:0;padding:0;list-style:none}.serno{flex:none;min-width:18px;text-align:center;font-family:var(--serif);font-size:18px;color:var(--dmute);font-variant-numeric:tabular-nums}.serlist .th{display:grid;place-items:center}.serlist .th svg{width:20px;height:20px;color:var(--dmute)}.serlist .off .th img{opacity:.45}.serlist .off b{color:#c9ccd4}
+.serwhy{display:flex!important;align-items:center;gap:5px;margin-top:3px;color:#e6c98a}.serwhy svg{flex:none;width:14px;height:14px}
+.serplus{margin-top:16px}.serpage .tlink{margin-top:22px!important}
+/* 面板 */
+.serform .f{margin-bottom:6px}.serfind{position:relative;margin:12px 0 0}
+#ser-picks .wrow>.grow{min-width:0}#ser-picks .wrow>.small{flex:none}#ser-picks .qh{margin-top:18px}
+.serinv{display:flex;align-items:center;gap:14px;margin:16px 0 12px}.serinv .th{width:60px;height:60px;border-radius:4px;overflow:hidden;flex:none;background:#141a30}.serinv .th img{width:100%;height:100%;object-fit:cover;display:block}.serinv b,.serinv small{display:block;overflow-wrap:anywhere}.serinv small{font-size:14px;color:var(--dmute)}
+.serrel{margin-top:14px}.serrel .qh{margin-bottom:0}.serrel .wrow:last-child{border-bottom:0}.serrel .wrow{padding:12px 0}
+.serfield .serlab{font-size:16px;color:#fff}.serfield .drmus b{font-weight:500}
+.read .serrel{margin-top:28px}
