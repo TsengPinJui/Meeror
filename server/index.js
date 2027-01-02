@@ -3,20 +3,21 @@
  * 啟動：cd server && npm install && ANTHROPIC_API_KEY=… npm start
  * 環境變數：PORT（8787）、DB_FILE（meeror.db）、ALLOW_ORIGIN（允許的網站，逗號分隔）、
  *          SCENE_ADMIN_CODE（素材後台的管理代碼。設定後才有 /admin/ 這個頁面）、SCENE_DIR（場景圖、音樂與劇本封面的檔案資料夾）、SCENE_CDN_URL（選填）、
+ *          LIBRARY_DB、LIBRARY_FILES（素材庫的資料與檔案放哪裡，預設 local 是這台伺服器，firebase 是雲端。搬家步驟見 server/firebase/README.md）、
  *          SCENE_TRIAL（設 1 時，授權還沒確認的試用素材也能用在故事裡，只給測試環境）、
  *          ACCESS_CODE（設定後，建立身分需要這組代碼）、AI_PER_MINUTE（每人每分鐘 AI 次數，預設 12）
  * 換日的時區不在這裡設定，和畫面共用 js/engine/day.js。
  * 身分目前是匿名代碼，正式上線要改接會員系統，只需要換掉 identify()。
  * ===================================================================== */
 const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } = require('node:crypto'), { readFile } = require('node:fs/promises'), { join } = require('node:path');
-const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), Music = require('../js/engine/music.js'), MusicAdmin = require('../admin/music.js'), Covers = require('../js/engine/covers.js'), openFiles = require('./files.js'), Notes = require('../js/engine/notes.js');
+const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), Music = require('../js/engine/music.js'), MusicAdmin = require('../admin/music.js'), Covers = require('../js/engine/covers.js'), openFiles = require('./files.js'), Library = require('./library.js'), Notes = require('../js/engine/notes.js');
 /* 後台頁面用到的檔案，其他檔案一律不從這裡提供 */
 const PAGE = /^(admin\/(index\.html|ui\.css|ui\.js|music-ui\.js|client\.js|engine\.js|music\.js)|css\/app\.css|js\/config\.js|js\/engine\/(themes|schema|scenes|music|store-browser)\.js|assets\/scenes\/[a-z]+\.webp|assets\/music\/[a-z]+\.mp3)$/, MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', mp3: 'audio/mpeg' };
 
 function createServer({ env = process.env, model, file, random, clock } = {}) {
   model = model || provider(env);
   /* 玩家筆記只有 notes 拿得到完整的儲存。會用到 AI 的模組一律拿 store：讀寫筆記的資料表會直接失敗 */
-  const vault = openStore(file || env.DB_FILE || 'meeror.db'), store = Notes.fence(vault), files = openFiles(env), digest = s => createHash('sha256').update(s).digest('hex'), adminHash = env.SCENE_ADMIN_CODE ? digest(env.SCENE_ADMIN_CODE) : '';
+  const vault = Library.open(openStore(file || env.DB_FILE || 'meeror.db'), env), store = Notes.fence(vault), files = openFiles(env, store), digest = s => createHash('sha256').update(s).digest('hex'), adminHash = env.SCENE_ADMIN_CODE ? digest(env.SCENE_ADMIN_CODE) : '';
   /* 素材庫：場景圖與音樂。管理者用代碼登入，換掉 SCENE_ADMIN_CODE 後，用舊代碼登入的人立刻失效 */
   const scenes = Scenes.create({ store, files, trial: env.SCENE_TRIAL === '1' }), admin = {
     async is(u) { const a = adminHash && await store.get('scene_admins', u); return !!a && a.code_hash === adminHash; },
@@ -53,12 +54,19 @@ function createServer({ env = process.env, model, file, random, clock } = {}) {
   /* 圖檔與音檔的內容直接送，不包成 JSON */
   const raw = (req, max) => new Promise((ok, no) => { const l = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Service.UserError('檔案太大', 413)); req.destroy(); } else l.push(c); }); req.on('end', () => ok(new Uint8Array(Buffer.concat(l)))); req.on('error', no); });
 
+  /* 送出一個檔案。影片播放器會一次只要一段（iPhone 一定要能這樣才會播），所以支援 Range */
+  function serve(req, res, f) {
+    const head = { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes' }, size = f.bytes.length, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (!m || (!m[1] && !m[2])) { res.writeHead(200, { ...head, 'Content-Length': size }); return res.end(f.bytes); } const from = m[1] ? +m[1] : Math.max(0, size - m[2]), to = Math.min(size - 1, m[1] && m[2] ? +m[2] : size - 1);
+    if (from > to) { res.writeHead(416, { ...head, 'Content-Range': 'bytes */' + size }); return res.end(); } res.writeHead(206, { ...head, 'Content-Length': to - from + 1, 'Content-Range': `bytes ${from}-${to}/${size}` }); return res.end(f.bytes.subarray(from, to + 1));
+  }
+
   const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin, send = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(origin && allow.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}) }); res.end(JSON.stringify(v)); };
     try {
       if (req.method === 'OPTIONS') { res.writeHead(204, origin && allow.includes(origin) ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', Vary: 'Origin' } : {}); return res.end(); }
-      const url = new URL(req.url, 'http://x'), path = url.pathname, asset = /^\/v1\/scene-files\/([\w.]+)$/.exec(path);
-      if (asset && req.method === 'GET') { const f = await ({ mf: music, cv: covers }[asset[1].slice(0, 2)] || scenes).system.canServe(asset[1]) && await files.get(asset[1]); if (!f) return send(404, { error: '沒有這個檔案' }); res.writeHead(200, { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' }); return res.end(f.bytes); }
+      const url = new URL(req.url, 'http://x'), path = url.pathname, asset = /^\/v1\/scene-files\/([\w.-]+)$/.exec(path);
+      if (asset && req.method === 'GET') { const k = asset[1], f = await (k.startsWith('bi_') ? Library.canServe(store, k) : ({ mf: music, cv: covers }[k.slice(0, 2)] || scenes).system.canServe(k)) && await files.get(k); if (!f) return send(404, { error: '沒有這個檔案' }); return serve(req, res, f); }
       /* 素材後台的頁面。設定了 SCENE_ADMIN_CODE 才提供，而且只送清單上的檔案 */
       if (req.method === 'GET' && adminHash) {
         if (path === '/admin') { res.writeHead(302, { Location: '/admin/' }); return res.end(); } const f = path === '/admin/' ? 'admin/index.html' : path.slice(1);

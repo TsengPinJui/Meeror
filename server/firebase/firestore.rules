@@ -1,0 +1,26 @@
+rules_version = '2';
+// 鏡伴 Meeror 素材庫的安全規則。這一份是整個 Firebase 專案共用的，發布後會取代那個專案原本的規則。
+//
+// 新增、修改、刪除：從外面一律不行。只有素材管理者在鏡伴的素材後台操作，由伺服器檢查管理代碼後寫入。
+//                   伺服器用服務帳戶連線，不受這份規則限制，所以金鑰只能放在伺服器。
+// 讀取：現在 App 都向鏡伴的伺服器要素材，不直接連 Firestore。以後要讓 App 直接讀的話，
+//       下面只開放登入的人讀「已啟用而且授權確認過」的場景與音樂，草稿、停用、授權收回的都讀不到。
+//       同一筆資料裡也有後台帳號的代碼（created_by 等），要直接開放前請先想清楚。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function enabled() {
+      return request.auth != null && resource.data.status == 'active' && resource.data.rights_status == 'confirmed';
+    }
+    match /scene_assets/{id} {
+      allow get: if enabled();
+      allow list: if enabled() && request.query.limit <= 100;   // 一次最多 100 筆，避免有人大量讀取衝高費用
+    }
+    match /music_assets/{id} {
+      allow get: if enabled();
+      allow list: if enabled() && request.query.limit <= 100;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

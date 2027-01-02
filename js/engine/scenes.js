@@ -148,7 +148,7 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
   class UserError extends Error { constructor(m, s) { super(m); this.status = s || 400; this.user = true; } }
   const no = (m, s) => { throw new UserError(m, s); };
 
-  /* store：和劇本引擎同一個。files：{ put(key, bytes, mime), remove(key), url(key) }。
+  /* store：和劇本引擎同一個。files：{ put(key, bytes, mime), remove(key), url(key), builtin(uri)（選填） }。
      trial：試用中的素材能不能用在故事裡，正式環境要關掉 */
   function create({ store, files, trial = false, sources, clock = () => Date.now() }) {
     const now = () => new Date(clock()).toISOString(), put = (t, row) => ({ put: t, row }), del = (t, id) => ({ del: t, id }), rid = p => p + [...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join('');
@@ -185,7 +185,7 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
     const usable = a => a.rights_status !== 'rejected' && ((a.status === 'active' && a.rights_status === 'confirmed') || (trial && a.status === 'trial'));
     /* 已經用在故事裡的圖：停用或刪除後故事照樣看得到；授權被判定不可使用時才收回 */
     const shown = a => !!a && a.rights_status !== 'rejected';
-    const link = async uri => String(uri || '').startsWith('file:') ? files.url(uri.slice(5)) : uri || '';
+    const link = async uri => String(uri || '').startsWith('file:') ? files.url(uri.slice(5)) : uri && files.builtin ? files.builtin(uri) : uri || '';   // builtin：跟著 App 的素材搬上雲端後改從素材庫讀，只有伺服器會給
     const out = async a => a && { ...a, asset_uri: await link(a.asset_uri), thumbnail_uri: await link(a.thumbnail_uri || a.asset_uri), resolution: a.resolution };
 
     /* ---------- 找圖：圖片來源抽象化。library 是共用圖庫；之後的 generated 放在它後面或前面 ---------- */

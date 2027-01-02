@@ -3,3 +3,8 @@ node_modules/
 server/*.db*
 .env
 server/scene-files/
+library-pack*/
+library-back*/
+*service-account*.json
+*firebase-adminsdk*.json
+*-debug.log
