@@ -62,3 +62,28 @@ test('房間的狀態與筆記：只看得到自己這邊；重新整理後還�
   const again = await duo(back, 's1'); assert.equal(again.book.tracks.find(k => k.name === '列車能源').value, 70); assert.equal((await back.notes.of(again.story_id).list()).mine.length, 0);
   await back.rooms.finish(y.id, 'ending', { log: [{ cls: 'host', t: 'x' }], rounds: [], picks: [], end: '完' }); await back.rooms.leave(y.id); assert.equal((await back.notes.of(sid).list()).mine.length, 1); await back.stories.discard(sid); await until(async () => !Object.keys(JSON.parse(ls['meeror.studio.v1']).private_notes).length); await assert.rejects(back.notes.of(sid).list());
 });
+
+/* ---------- 《滿水位之前》：設定寫滿的內建劇本 ---------- */
+const OF = api => { const D = api.win.MOCK_DATA, w = D.scripts.find(x => x.id === 's8'); return { D, w, t: api.win.MOCK_TALES.make(w, null, D.sceneLibrary[0]) }; };
+test('設定寫滿的內建劇本：角色的每一欄、追蹤項目與資訊都用得到，沒有被截斷', () => {
+  const api = boot(fake()), { w, t } = OF(api), E = api.win.MeerorEngine, S = E.schema, s = t.script; assert.equal(s.world.limits.length, 2); assert.equal(s.story.betrayal, 'yes'); assert.equal(s.story.leave, 'yes'); assert.equal(s.basic.duration, 'long'); assert.equal(s.interaction.think_seconds, '120');
+  assert.equal(s.characters.length, 9); s.characters.forEach(c => Object.keys(S.MODULES.characters.fields).forEach(k => assert.ok(c[k], c.name + ' ' + k))); assert.equal(s.tracks.length, 17); assert.equal(s.infos.length, 20); assert.equal(s.story.endings.length, 8);
+  const full = (v, max, at) => assert.ok(!max || v.length < max, `${at} 可能被截斷`), mod = (m, o, at) => Object.entries(S.MODULES[m].fields).forEach(([k, d]) => [].concat(o[k] || []).forEach(v => typeof v === 'string' && full(v, d.max, at + k)));
+  ['basic', 'world', 'story'].forEach(m => mod(m, s[m], m + '.')); s.characters.forEach(c => mod('characters', c, c.name + '.')); s.tracks.forEach(d => { full(d.rule, 160, d.name); assert.equal(E.tracks.problem(plain(d), []), '', d.name); }); s.infos.forEach(i => full(i.body, 200, i.title));
+  assert.equal(w.cover, 'SC002'); s.world.rules.concat(s.world.limits).forEach(r => assert.ok(!r.includes('；'), '規則會用「；」接起來顯示'));
+});
+test('設定寫滿的內建劇本：卡片、介紹與開局都不劇透，主持方式只交給 AI', async () => {
+  const model = fake(), api = boot(model), { t } = OF(api), pub = JSON.stringify([await api.scripts.get('s8'), await api.scripts.story('s8')]);
+  ['卷宗', '周思', '檔案', '假話', '剪斷', '麻繩', '低街十二號', '母子', '119.', '22:08', '22:31', '第 38 次', '第 45 次', '主持方式', '紙背'].concat(t.script.story.endings.map(e => e.name).filter(x => x.length > 3)).forEach(x => assert.ok(!pub.includes(x), '介紹露出「' + x + '」')); t.script.characters.forEach(c => ['background', 'abilities', 'goal', 'relations'].forEach(k => assert.ok(!pub.includes(c[k]), c.name + k)));
+  const x = await duo(api, 's8'), me = JSON.stringify(x); assert.equal(x.book.locked, 14, '還沒解鎖的只算數量'); assert.ok(me.includes('你瞞著的事：水位')); ['你瞞著的事：廣播', '卷宗', '周思', '剪斷', '柯守正的戒心', '跟著柯守正的人', '讀的人', '主持方式'].forEach(k => assert.ok(!me.includes(k), '開局露出「' + k + '」'));
+  await api.rooms.advance(x.id); const p = model.calls.at(-1); assert.match(p, /主持方式/); assert.match(p, /押注：/); assert.match(p, /推測：水位過了 80 格/); assert.match(p, /各押一句話/);
+});
+test('設定寫滿的內建劇本：押注與推測只有自己看得到；水滿以後歸零、進入下一次循環，離場的角色會回來', async () => {
+  const no = (p, n, of) => +(new RegExp(`\\[(\\d+)\\] ${n}${of ? `（${of}）` : ''}＝`).exec(p) || [])[1], A = '第一位玩家', B = '第二位玩家'; let n = 0;
+  const model = fake({ round: (v, p) => { n++; const set = (name, to, of) => ({ n: no(p, name, of), to, why: '剛才發生的事', e: 1 });
+    if (n === 2) v.tracks = [set('水位', 95), set('我押的那句話', { '六支喇叭': '東這邊押的話' }, A), set('我押的那句話', { '六支喇叭': '西這邊押的話' }, B), set('追問', 1, A), set('口供背面的推測', { '第 41 次': '東這邊的推測' }, A)], v.state.characters = [{ name: '江渡', status: 'left' }];
+    if (n === 3) v.tracks = [set('水位', 0), set('第幾次循環', 42)], v.state.characters = [{ name: '江渡', status: 'active' }]; return v; } }), api = boot(model), x = await duo(api, 's8'), go = async r => { if (r > 1) await api.rooms.choose(x.id, 'r' + (r - 1), { index: 0 }); return api.rooms.advance(x.id); }, val = (b, k) => b.tracks.filter(t => t.name === k).map(t => t.value);
+  await go(1); let y = await go(2); assert.deepEqual(plain(val(y.book, '水位')), [95]); assert.deepEqual(plain(val(y.book, '我押的那句話')), [{ '六支喇叭': '東這邊押的話' }]); assert.ok(JSON.stringify(y.book).includes('東這邊的推測')); assert.ok(!JSON.stringify(y.book).includes('西這邊押的話'), '同伴押什麼不會先看到'); assert.ok(val(y.book, '追問').includes(1));
+  y = await go(3); assert.match(model.calls.at(-1), /江渡：已離場/); assert.deepEqual(plain([val(y.book, '水位'), val(y.book, '第幾次循環')]), [[0], [42]], '水滿以後一次歸零'); assert.ok(JSON.stringify(y.book).includes('東這邊的推測'), '推測留到下一次循環');
+  await go(4); assert.match(model.calls.at(-1), /江渡：活動中/);
+});

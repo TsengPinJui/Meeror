@@ -29,7 +29,7 @@ test('後端存檔與公開資料都守住 5 部的上限，沒填就是空的',
 
 test('劇本庫每部都有公開時間、人數與評價，三種排序真的不一樣', async () => {
   const api = boot(), l = await api.scripts.list(); assert.ok(l.length >= 10); l.forEach(x => { assert.ok(Date.parse(x.published_at), x.id); assert.ok(x.popular.plays >= 0 && x.popular.favs >= 0); });
-  const o = ['hot', 'new', 'rate'].map(k => ids(L.order(l, k)).join()); assert.equal(new Set(o).size, 3); assert.equal(ids(L.order(l, 'new'))[0], 'w4');
+  const o = ['hot', 'new', 'rate'].map(k => ids(L.order(l, k)).join()); assert.equal(new Set(o).size, 3); assert.equal(ids(L.order(l, 'new'))[0], 's8');
   const rate = L.order(l, 'rate').filter(x => x.rating.count); rate.forEach((x, i) => i && assert.ok(rate[i - 1].rating.average >= x.rating.average));
 });
 test('自己的收藏與開始玩各算一位，取消收藏就扣回來', async () => {

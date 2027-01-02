@@ -256,7 +256,9 @@ window.MOCK_DATA = {
     { id: 's6', published_at: '2026-12-18', popular: { plays: 92, favs: 54 }, title: '星雲迴廊', genres: ['科幻'], mode: '單人', stage: '深度理解', mins: 10, cover: 'SC007',
       desc: '一個人的太空漫遊，聽見自己內心的聲音。', match: 74 },
     { id: 's7', published_at: '2026-12-27', popular: { plays: 64, favs: 71 }, match_limits: { hide_profiles: true }, title: '森林的約定', genres: ['奇幻', '療癒'], mode: '雙人', stage: '共同創造', mins: 30, cover: 'SC003',
-      desc: '長期連載的雙人世界：每次見面，一起為森林增加一個故事。', match: 77 }
+      desc: '長期連載的雙人世界：每次見面，一起為森林增加一個故事。', match: 77 },
+    { id: 's8', published_at: '2027-01-02', popular: { plays: 0, favs: 0 }, license_policy: 'derive_private', title: '滿水位之前', genres: ['懸疑', '推理', '奇幻'], mode: '雙人', stage: '深度理解', mins: 90, cover: 'SC002', think_seconds: 120,
+      desc: '雨下不停的水庫小鎮，每當水漲到滿水位，一切就回到第一聲警報。要結束這一切，八個人對那一夜的說法必須一致。可是每個人都說了謊，包括你，也包括你唯一的同伴。', match: 75 }
   ],
 
   /* 劇本評價（規格書 28）示範資料：[劇本, 使用者, 整體, [世界觀, 角色, 劇情, 互動], 評論, 覺得實用人數, 日期] */
