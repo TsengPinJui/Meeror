@@ -222,7 +222,7 @@ function render() {
   CAST.sync(); renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
   const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; const scaped = PLAY.scape(); if (!scaped) MUSIC.scene(play || null); TOUR.check(); HINTS.sync();
   READ.page(V.route);
-  if (scaped) return; if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow());
+  if (scaped) return; if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else { FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow()); if (V.route === 'aistory') STUDIO.move(); }
 }
 /* 劇本房間的背景放在捲動區外，捲動時背景固定不動；只有場景改變時才換圖 */
 function paintStage() {
@@ -232,16 +232,17 @@ function paintStage() {
   const k = useImg ? window.MEEROR_SCENE.key(sc.bg, src) : 'neutral';
   if (st.dataset.k === k) return;
   st.dataset.k = k; st.className = 'on';
-  const lay = document.createElement('div'); lay.className = 'lay'; lay.innerHTML = useImg ? `<img data-bg src="${esc(src)}" alt="" style="${esc(window.MEEROR_SCENE.css(sc.bg))}">${window.MEEROR_SCENE.fog(sc.bg)}` : '<div class="neutral"></div>';
+  const own = useImg && !!sc.bg && src === API.scenes.url(sc.bg);   // 換成備用圖時，動態對不上，不放
+  const lay = document.createElement('div'); lay.className = 'lay'; lay.innerHTML = useImg ? `<img data-bg src="${esc(src)}" alt="" style="${esc(window.MEEROR_SCENE.css(sc.bg))}">${own ? window.MEEROR_SCENE.lights(sc.bg) : ''}${window.MEEROR_SCENE.fog(sc.bg)}` : '<div class="neutral"></div>';
   /* 換場：新的場景載好後才淡入，同時慢慢退遠一點點，播完就停住 */
-  const old = [...st.children], im = lay.querySelector('img'), show = () => { if (st.dataset.k !== k) return; st.append(lay); const f = old.length ? M.an(lay, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'linear' }) : null; M.an(im, [{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 2400, easing: M.E.std }); M.over(f).then(() => old.forEach(x => x.remove())); };
+  const old = [...st.children], im = lay.querySelector('img'), show = () => { if (st.dataset.k !== k) return; st.append(lay); const f = old.length ? M.an(lay, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'linear' }) : null; M.an(im, [{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 2400, easing: M.E.std }); M.over(f).then(() => old.forEach(x => x.remove())); if (own && sc.bg.video_uri) window.MEEROR_SCENE.play(lay, sc.bg, API.scenes.url(sc.bg.video_uri)); };
   if (old.length && im && im.decode) Promise.race([im.decode(), sleep(600)]).then(show, show); else show();
 }
 function afterRender() {
   /* 字體放大或螢幕窄時，劇本庫的分頁列放不下，把選到的分頁捲到看得見 */
   const tl = $('.libtabs .tl'), to = tl && tl.querySelector('.on');
   if (to && tl.scrollWidth > tl.clientWidth) { const a = tl.getBoundingClientRect(), b = to.getBoundingClientRect(), d = b.left - a.left < 18 ? b.left - a.left - 18 : Math.max(0, b.right - a.right + 18); if (d) tl.scrollBy({ left: d, behavior: M.calm() ? 'auto' : 'smooth' }); }
-  document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { const s = V.room && V.room.scene; if (!s) return; if (s.backup) { s.url = s.backup; s.backup = ''; } else s.failed = true; render(); }, { once: true }); });
+  document.querySelectorAll('img[data-bg]:not([data-l])').forEach(im => { im.dataset.l = 1; im.addEventListener('error', () => { const s = V.room && V.room.scene; if (!s || (im.getAttribute('src') !== s.url && !V.room.simFail)) return; if (s.backup) { s.url = s.backup; s.backup = ''; } else s.failed = true; render(); }, { once: true }); });
   if (V.route === 'pgen' && V.pg.el && $('.mstage') !== V.pg.el) $('.mstage').replaceWith(V.pg.el);   // 重畫時留著正在演出的鏡子
   const m = $('.msgs'); if (m) { m.scrollTop = m.scrollHeight; popMsg(); }
   if (V.route === 'persona' && V.ptab === 'ideal') { document.querySelectorAll('.dual').forEach(paintDual); previewIdeal(); }

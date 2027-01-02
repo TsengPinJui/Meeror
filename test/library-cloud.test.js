@@ -53,6 +53,13 @@ test('核對抓得到問題：少資料、資料被改、少檔案、檔案壞�
   fs.appendFileSync(path.join(out, 'files', 'bi_scenes_sea.webp'), 'x'); await assert.rejects(P.load(out), /檔案壞了：bi_scenes_sea/); fs.rmSync(path.join(out, 'manifest.json')); await assert.rejects(P.load(out), /匯出沒有完成/);
 });
 
+test('擴充的背景（BG 編號）跟著搬、跟著核對；先搬上雲端、後來 App 才多了背景時，伺服器會自己補上', async t => {
+  const fb = await cloud(t), dir = tmp(t), env = { ...fb.env, DB_FILE: path.join(dir, 'a.db'), SCENE_DIR: path.join(dir, 'f') }, out = path.join(dir, 'pack'), a = P.place(env, 'local'); await a.ready(); const log = id => a.store.batch([{ put: 'scene_usage_logs', row: { id: 'su' + id, asset_id: id, story_id: 'x', script_id: 's', round: 1, created_at: new Date().toISOString() } }]); await log('BG001'); await P.pack(a, out); assert.deepEqual(await P.check(a, out), []);
+  await log('BG999'); assert.match((await P.check(a, out)).join(), /素材庫沒有 1 個：BG999（玩過的故事）/); const want = (await rowsOf(a)).scene_assets; a.store.close();
+  const b = P.place(env, 'firebase'); await P.unpack(b, out); const old = (await b.store.find('scene_assets', {})).filter(r => r.id.startsWith('BG') && r.id > 'BG003'); assert.ok(old.length > 50); await b.store.batch(old.map(r => ({ del: 'scene_assets', id: r.id }))); b.store.close();
+  const c = P.place(env, 'firebase'); await c.ready(); const have = (await rowsOf(c)).scene_assets, by = l => l.map(r => [r.id, r.asset_uri, r.video_uri, r.subcategory]).sort(); assert.deepEqual(by(have), by(want)); c.store.close();
+});
+
 test('忘了搬就切換：明白說雲端還沒有素材庫，不會默默換成全新的；拿掉設定就恢復', async t => {
   const fb = await cloud(t), dir = tmp(t), { env, bridge } = await used(t, dir), on = await serve(t, { ...env, ...fb.env, LIBRARY_DB: 'firebase', LIBRARY_FILES: 'firebase' }, env.DB_FILE), r = await on.call('GET', '/scenes'); assert.deepEqual([r.code, /還沒準備好/.test(r.v.error)], [503, true]); await on.close(); const p = P.place({ ...env, ...fb.env }, 'firebase'); assert.equal(await p.store.library.head(), null, '雲端沒有被寫入任何東西'); p.store.close(); const off = await serve(t, env, env.DB_FILE); assert.ok((await off.call('GET', '/scenes')).v.some(a => a.scene_asset_id === bridge));
 });

@@ -12,7 +12,7 @@
 const http = require('node:http'), { createHash, randomBytes, timingSafeEqual } = require('node:crypto'), { readFile } = require('node:fs/promises'), { join } = require('node:path');
 const Service = require('../js/engine/service.js'), openStore = require('./store.js'), provider = require('./providers.js'), Social = require('./social.js'), Stories = require('../js/engine/stories.js'), DAY = require('../js/engine/day.js'), Scenes = require('../js/engine/scenes.js'), ScenesAdmin = require('../admin/engine.js'), Music = require('../js/engine/music.js'), MusicAdmin = require('../admin/music.js'), Covers = require('../js/engine/covers.js'), openFiles = require('./files.js'), Library = require('./library.js'), Notes = require('../js/engine/notes.js');
 /* 後台頁面用到的檔案，其他檔案一律不從這裡提供 */
-const PAGE = /^(admin\/(index\.html|ui\.css|ui\.js|music-ui\.js|client\.js|engine\.js|music\.js)|css\/app\.css|js\/config\.js|js\/engine\/(themes|schema|scenes|music|store-browser)\.js|assets\/scenes\/[a-z]+\.webp|assets\/music\/[a-z]+\.mp3)$/, MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', mp3: 'audio/mpeg' };
+const PAGE = /^(admin\/(index\.html|ui\.css|ui\.js|music-ui\.js|client\.js|engine\.js|music\.js)|css\/app\.css|js\/config\.js|js\/engine\/(themes|schema|backdrops|scenes|music|store-browser)\.js|assets\/scenes\/[a-z_]+\.webp|assets\/music\/[a-z]+\.mp3)$/, MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', mp3: 'audio/mpeg' };
 
 function createServer({ env = process.env, model, file, random, clock } = {}) {
   model = model || provider(env);

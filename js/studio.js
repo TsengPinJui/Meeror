@@ -280,10 +280,10 @@ window.MEEROR_STUDIO = function (C) {
   const live = me => V.route === 'aistory' && AS === me, sig = st => JSON.stringify({ ...st, now: '' });   // now 每次讀取都不同，不算有變化
   async function paintScene() { const me = AS, n = me.st.round, bg = await bgOf(me.st); if (!bg) return; const url = await pic(bg); if (me.st.round !== n) return; me.bg = bg; me.scene = url; if (live(me)) { const el = $('#as-bg'); if (el && el.dataset.s !== SCN.key(bg, url)) await swap(el, me); if (live(me) && $('#as-bg')) FEEL.scene($('#as-bg'), sceneNow()); } }
   /* 換場：新的場景載好後才淡入，和真人房間相同 */
-  const lay = (u, b) => `<div class="aslay">${u ? `<img src="${esc(u)}" alt="" style="${esc(SCN.css(b))}">` : ''}${SCN.fog(b)}</div>`;
+  const own = (u, b) => !!u && !!b && u === API.scenes.url(b), lay = (u, b) => `<div class="aslay">${u ? `<img src="${esc(u)}" alt="" style="${esc(SCN.css(b))}">` : ''}${own(u, b) ? SCN.lights(b) : ''}${SCN.fog(b)}</div>`;
   async function swap(el, me) {
     const url = me.scene, old = [...el.querySelectorAll('.aslay')], t = document.createElement('template'); k = SCN.key(me.bg, url); t.innerHTML = lay(url, me.bg); const n = t.content.firstChild, im = n.querySelector('img'), same = im && old.some(o => o.querySelector('img') && o.querySelector('img').src === im.src); el.dataset.s = k; if (im) { im.loading = 'eager'; await Promise.race([im.decode().catch(() => {}), sleep(600)]); }
-    if (el.dataset.s !== k || !el.isConnected) return; el.prepend(n); old.forEach(o => { n.before(o); }); const f = old.some(o => o.firstChild) ? M.an(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'linear' }) : null; if (im && !same) M.an(im, [{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 2400, easing: M.E.std }); M.over(f).then(() => old.forEach(o => o.remove()));
+    if (el.dataset.s !== k || !el.isConnected) return; el.prepend(n); old.forEach(o => { n.before(o); }); const f = old.some(o => o.firstChild) ? M.an(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'linear' }) : null; if (im && !same) M.an(im, [{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 2400, easing: M.E.std }); M.over(f).then(() => old.forEach(o => o.remove())); if (own(url, me.bg) && me.bg.video_uri) SCN.play(n, me.bg, API.scenes.url(me.bg.video_uri));
   }
   /* 只有連線的故事需要等對方：定時讀取，離開畫面就停 */
   function watch() {
@@ -308,7 +308,9 @@ window.MEEROR_STUDIO = function (C) {
     const v = $('#view'), r = st.rounds[st.rounds.length - 1]; if (st.status !== 'playing') return FEEL.ending(() => $('.asend h1'));
     if (st.round === was.round || !r) return; M.beat(v, r.round === 1, { lines: '.asbeats>*', acts: '.asact>*' }); FEEL.turn(r.scene, $('#as-bg'), false); C.LED.turn(ledger());
   }
-  const sceneNow = () => { const r = AS && AS.st.rounds[AS.st.rounds.length - 1], b = AS && AS.bg; return r ? b ? { category: b.category, subcategory: b.subcategory, weather: b.weather, mood: b.mood, visual_effects: b.effects } : r.scene : null; };
+  /* 畫面重畫後把短片放回背景 */
+  const move = () => { const l = [...document.querySelectorAll('#as-bg .aslay')].pop(); if (l && AS && own(AS.scene, AS.bg) && AS.bg.video_uri) SCN.play(l, AS.bg, API.scenes.url(AS.bg.video_uri)); };
+  const sceneNow = () => { const r = AS && AS.st.rounds[AS.st.rounds.length - 1], b = AS && AS.bg; return r ? b ? SCN.air({ category: b.category, subcategory: b.subcategory, weather: b.weather, mood: b.mood, visual_effects: b.effects }, b) : r.scene : null; };
   async function advance() {
     const me = AS; if (me.busy) return; me.busy = true; me.err = ''; if (live(me)) { render(); const v = $('#view'); if (!me.lead) v.scrollTop = v.scrollHeight; }
     let st = null; try { st = await X.advance(me.st.id); } catch (e) { if (e.status === 409) me.since = Date.now(); else me.err = e.message; }
@@ -388,5 +390,5 @@ window.MEEROR_STUDIO = function (C) {
   /* 刪除還沒公開的作品時，引擎裡的設定和試玩紀錄一起刪除 */
   const removeWork = id => X.remove(id);
   const playing = () => AS && AS.st.status === 'playing' ? scriptById(AS.st.script_id) : null;   // 背景音樂用
-  return { dress, ready: () => !known || ai.ai.ready, refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, title: () => AS ? AS.st.title : '', sceneNow };
+  return { dress, ready: () => !known || ai.ai.ready, refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, title: () => AS ? AS.st.title : '', sceneNow, move };
 };
