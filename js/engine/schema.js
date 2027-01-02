@@ -9,9 +9,10 @@
  * need：正式生成前必填　ask：訪談時的提問依據
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js')); else { const E = root.MeerorEngine = root.MeerorEngine || {}; E.schema = make(E.themes); }
-})(typeof self !== 'undefined' ? self : this, function (T) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js'), require('./looks.js')); else { const E = root.MeerorEngine = root.MeerorEngine || {}; E.schema = make(E.themes, E.looks); }
+})(typeof self !== 'undefined' ? self : this, function (T, LK) {
   const YESNO = [['yes', '允許'], ['no', '不允許']], LEVEL = [['low', '低'], ['mid', '中'], ['high', '高']];
+  const SCOPE = [['all', '全局相同'], ['open', '只當開場']];
   const f = (label, type, more) => Object.assign({ label, type }, more);
 
   const MODULES = {
@@ -19,13 +20,17 @@
       title: f('劇本名稱', 'text', { max: 40, need: true, ask: '這部劇本想叫什麼名字？' }),
       cover: f('封面', 'text', { max: 60 }),   // 作者上傳的是 file:檔名（covers.js），以前從素材庫選的是場景圖編號，沒有就是空的
       summary: f('劇本簡介', 'long', { max: 200, ask: '如果只用兩三句話介紹這個故事，你會怎麼說？' }),
-      theme: f('主題', 'pick', { options: T.NAMES.map(x => [x, x]), need: true, hint: '只能選 1 種。AI 會照主題決定劇情怎麼推進，音樂也跟著主題。', ask: '這個故事比較接近哪一種主題？' }),
+      theme: f('主題', 'pick', { options: T.NAMES.map(x => [x, x]), need: true, hint: '只能選 1 種。AI 會照主題決定劇情怎麼推進，挑背景和音樂時也會參考。', ask: '這個故事比較接近哪一種主題？' }),
       tags: f('分類標籤', 'picks', { options: T.TAGS.map(x => [x, x]), limit: T.MAX_TAGS, need: true, hint: `選 1 到 ${T.MAX_TAGS} 種，AI 會把這些元素寫進故事。`, ask: '故事裡還有哪些元素？' }),
+      look: f('介面風格', 'pick', { options: LK.OPTIONS, need: true, hint: '遊玩時整個畫面的樣子：字體、選項、手冊和進場。按鍵的位置和玩法都一樣，兩位玩家看到的也一樣。' }),   // looks.js。由作者自己選，AI 不提議
       keywords: f('關鍵字', 'list', { max: 12, limit: 8, ph: '例如：信任、告別', hint: '想讓故事碰觸的事，只給 AI 參考，不用來分類。' }),
       style: f('故事風格', 'text', { max: 60, ph: '例如：壓抑中帶一點溫柔', ask: '希望故事讀起來是什麼感覺？' }),
       players: f('適合遊玩人數', 'pick', { options: [['solo', '單人'], ['duo', '雙人'], ['any', '單人或雙人']] }),
       duration: f('預估體驗長度', 'pick', { options: [['short', '短篇'], ['medium', '中篇'], ['long', '長篇']], hint: '只用來讓 AI 掌握鋪陳的長度，不會限制輪數。' }),
-      music: f('背景音樂', 'text', { max: 20 })   // 素材庫的音樂編號。空的就播這個主題的通用音樂
+      backdrop: f('遊玩背景', 'text', { max: 20, hint: '可以不選。' }),          // 素材庫的場景圖編號。空的就由 AI 依劇情挑
+      backdrop_scope: f('背景用在哪裡', 'pick', { options: SCOPE }),
+      music: f('背景音樂', 'text', { max: 20, hint: '可以不選。' }),   // 素材庫的音樂編號。空的就由 AI 依劇情挑
+      music_scope: f('音樂用在哪裡', 'pick', { options: SCOPE })   // 空的等於全局相同：以前選了音樂的劇本，原本就是整場播那一首
     } },
     world: { table: 'script_worlds', entity: 'ScriptWorld', label: '世界觀設定', hint: 'AI 每一輪都會讀取，不能寫出違反規則的內容。', fields: {
       era: f('時代背景', 'text', { max: 80, ph: '例如：近未來，大停電後第三年', ask: '故事發生在什麼時代？' }),
@@ -90,6 +95,8 @@
     /* 收費規則還沒定案：只保留模組的位置，不接受任何寫入，也沒有數值欄位 */
     pricing: { table: 'script_pricings', entity: 'ScriptPricing', label: '收費設定', hint: '', locked: true, fields: { status: f('狀態', 'text', { max: 20, fallback: 'undecided' }) } }
   };
+  /* 基本資料裡只影響外觀的欄位：AI 不填、訪談不問，生成後還能換。畫面在 js/dress.js */
+  const DRESS = ['cover', 'backdrop', 'backdrop_scope', 'music', 'music_scope', 'look'], isDress = (m, k) => m === 'basic' && DRESS.includes(k);
   const ENDINGS = [['success', '成功'], ['fail', '失敗'], ['normal', '普通'], ['hidden', '隱藏'], ['special', '特殊條件']];
 
   /* 其他資料表。json：以 JSON 儲存的欄位 */
@@ -160,5 +167,5 @@
       else Object.entries(M.fields).forEach(([k, d]) => { if (d.need && applies(d, s) && isEmpty(s[m][k]) && !(m === 'world' && k === 'background' && s.canon)) out.push({ module: m, field: k, label: d.label }); }); });
     return out;
   }
-  return { NAME_MAX, NAME_RAW, NAME_HINT, nameWidth, nameErr, fitName, shortName, MODULES, TABLES, ENDINGS, module, STEPS: ['basic', 'world', 'characters', 'story', 'interaction', 'ai', 'license'], field, clean, cleanModule, blank, show, isEmpty, isDuo, applies, missing, text };
+  return { DRESS, isDress, SCOPE, NAME_MAX, NAME_RAW, NAME_HINT, nameWidth, nameErr, fitName, shortName, MODULES, TABLES, ENDINGS, module, STEPS: ['basic', 'world', 'characters', 'story', 'interaction', 'ai', 'license'], field, clean, cleanModule, blank, show, isEmpty, isDuo, applies, missing, text };
 });

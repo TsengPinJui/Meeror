@@ -15,7 +15,7 @@
   const BY_TAG = { '推理': ['story.hidden'], '戀愛': ['story.bond'], '療癒': ['story.bond'], '青春': ['story.bond'], '群像': ['characters'], '魔幻': ['world.rules'], '玄幻': ['world.rules'], '修仙': ['world.rules'], '時代': ['world.era'] };
   const SURVIVAL = /末日|喪屍|生存|戰爭|災難|逃亡/, CHAR_ASK = '除了玩家，故事裡還有哪些重要的角色？';
   const split = path => { const i = path.indexOf('.'), m = path.slice(0, i), rest = path.slice(i + 1); if (m !== 'characters') return { m, k: rest }; const j = rest.lastIndexOf('.'); return { m, name: rest.slice(0, j), k: rest.slice(j + 1) }; };
-  const defOf = path => { const p = split(path); return p.m === 'pricing' || p.m === 'license' || (p.m === 'basic' && ['cover', 'music'].includes(p.k)) || (p.m === 'characters' && !p.name) ? null : S.field(p.m, p.k) || null; };
+  const defOf = path => { const p = split(path); return p.m === 'pricing' || p.m === 'license' || S.isDress(p.m, p.k) || (p.m === 'characters' && !p.name) ? null : S.field(p.m, p.k) || null; };
   const labelOf = path => { if (path === 'characters') return '角色'; const p = split(path), d = defOf(path); return d ? (p.name ? p.name + '・' : '') + d.label : path; };
   const value = (path, facts) => facts[path] && facts[path].value;
 
@@ -42,7 +42,7 @@
     const v = norm(S.show(d, val)), extra = d && d.type === 'endings' ? 24 : 10; return v.length <= q.length * 1.5 + extra ? from : null;
   }
 
-  const fieldGuide = duo => Object.entries(S.MODULES).filter(([m]) => m !== 'license' && m !== 'pricing').map(([m, M]) => Object.entries(M.fields).filter(([k, d]) => k !== 'cover' && k !== 'music' && (duo || !d.duo)).map(([k, d]) =>
+  const fieldGuide = duo => Object.entries(S.MODULES).filter(([m]) => m !== 'license' && m !== 'pricing').map(([m, M]) => Object.entries(M.fields).filter(([k, d]) => !S.isDress(m, k) && (duo || !d.duo)).map(([k, d]) =>
     `${M.many ? m + '.<角色名稱>.' + k : m + '.' + k}（${d.label}）${d.type === 'pick' ? '：只能填 ' + d.options.map(o => `"${o[0]}"=${o[1]}`).join('、') : d.type === 'picks' ? `：字串陣列，只能用 ${d.options.map(o => o[0]).join('、')}，最多 ${d.limit} 個` : d.type === 'list' ? `：字串陣列，每項 ${d.max} 字內` : d.type === 'endings' ? `：陣列 [{"type":"${S.ENDINGS.map(e => e[0]).join('|')}","name":"","condition":""}]` : `：${d.max} 字內`}`).join('\n')).join('\n');
 
   const SYSTEM = `你是互動劇本平台「鏡伴 Meeror」的劇本編輯，正在用繁體中文（台灣用語）訪談一位創作者，幫對方把想法整理成劇本設定。你像一位好奇、會聽人說話的編輯：先簡短回應對方剛剛說的內容，再問下一個問題。
@@ -113,7 +113,7 @@ ${todo.slice(0, 5).map(p => `${p}（${labelOf(p)}）${p === 'characters' ? '：'
     const out = []; if (s.canon) out.push('【原作核心世界觀，不可改變】' + s.canon);
     Object.entries(S.MODULES).forEach(([m, M]) => { if (m === 'license' || m === 'pricing') return;
       if (M.many) (s[m] || []).forEach(c => out.push(`角色「${c.name || '未命名'}」：` + Object.entries(M.fields).filter(([k]) => k !== 'name' && !S.isEmpty(c[k])).map(([k, d]) => d.label + '＝' + c[k]).join('；')));
-      else Object.entries(M.fields).forEach(([k, d]) => { if (k !== 'cover' && k !== 'music' && S.applies(d, s) && !S.isEmpty(s[m][k])) out.push(`${d.label}：${S.show(d, s[m][k])}`); }); });
+      else Object.entries(M.fields).forEach(([k, d]) => { if (!S.isDress(m, k) && S.applies(d, s) && !S.isEmpty(s[m][k])) out.push(`${d.label}：${S.show(d, s[m][k])}`); }); });
     return out.join('\n');
   }
   /* want：[{ path, ask }]。回傳 { path: { value, reason } } */

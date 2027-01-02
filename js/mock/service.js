@@ -6,7 +6,7 @@
  * 接上真實後端後可整個刪除。
  * ===================================================================== */
 window.MockApi = (function () {
-  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes, TS = window.MeerorEngine.taste, CV = window.MeerorEngine.covers, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints;
+  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes, TS = window.MeerorEngine.taste, CV = window.MeerorEngine.covers, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints, LK = window.MeerorEngine.looks;
   const KEY = 'meeror.mockdb.v1';
   const clone = o => JSON.parse(JSON.stringify(o));
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -318,7 +318,7 @@ window.MockApi = (function () {
   /* ---------- 作品、授權與譜系（規格書 24） ---------- */
   const LIC = ['no_derive', 'derive_private', 'derive_public'];
   /* 封面只收上傳的圖，或以前從素材庫選的；音樂只收素材庫的編號 */
-  const coverIn = v => CV.keyOf(v) || D.sceneLibrary.some(x => x.scene_asset_id === v) ? v : '', musicIn = v => /^MU\d+$/.test(v || '') ? v : '';
+  const coverIn = v => CV.keyOf(v) || D.sceneLibrary.some(x => x.scene_asset_id === v) ? v : '', musicIn = v => /^MU\d+$/.test(v || '') ? v : '', backdropIn = v => /^(SC|BG)\d+$/.test(v || '') ? v : '', lookIn = v => LK.get(v) ? v : '', scopeIn = v => v === 'open' ? 'open' : v === 'all' ? 'all' : '';
   const official = s => Object.assign({ creator_user_id: 'meeror', parent_script_id: null, origin_script_id: s.id, derivation_depth: 0, license_policy: 'derive_public', publication_status: 'public', share_permission: true }, s);
   const work = id => db.works.find(x => x.id === id) || (D.scripts.find(x => x.id === id) ? official(D.scripts.find(x => x.id === id)) : null);
   const allWorks = () => D.scripts.map(official).concat(db.works);
@@ -666,7 +666,7 @@ window.MockApi = (function () {
       /* AI 劇本正式生成後放進我的創作。設定與故事由 studio 保存，這裡只留劇本庫需要的資料 */
       async adopt(d) {
         const p = d.parent_id ? need(d.parent_id, 'derive') : null, cap = p ? rights(p) : { effective_license: 'derive_public', share: true }, cover = coverIn(d.cover);
-        const w = { id: d.id, engine: 'ai', title: d.title, theme: TH.themeOf(d.theme) ? d.theme : TH.OTHER, tags: TH.cleanTags(d.tags), music: musicIn(d.music), mode: d.mode, stage: '共同創造', mins: 0, cover, match: 75, desc: d.desc, keywords: clone(d.keywords || []), think_seconds: d.think_seconds, creator_user_id: 'me', parent_script_id: p ? p.id : null, origin_script_id: p ? p.origin_script_id : d.id, derivation_depth: p ? p.derivation_depth + 1 : 0,
+        const w = { id: d.id, engine: 'ai', title: d.title, theme: TH.themeOf(d.theme) ? d.theme : TH.OTHER, tags: TH.cleanTags(d.tags), music: musicIn(d.music), music_scope: scopeIn(d.music_scope), backdrop: backdropIn(d.backdrop), backdrop_scope: scopeIn(d.backdrop_scope), look: lookIn(d.look), mode: d.mode, stage: '共同創造', mins: 0, cover, match: 75, desc: d.desc, keywords: clone(d.keywords || []), think_seconds: d.think_seconds, creator_user_id: 'me', parent_script_id: p ? p.id : null, origin_script_id: p ? p.origin_script_id : d.id, derivation_depth: p ? p.derivation_depth + 1 : 0,
           license_policy: LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(cap.effective_license))], publication_status: 'draft', share_permission: !!d.share && cap.share, created_at: new Date().toISOString() };
         db.works = db.works.filter(x => x.id !== w.id); db.works.unshift(w); save(); return present(w);
       },
@@ -674,8 +674,8 @@ window.MockApi = (function () {
       async recordPlay(d) { const w = need(d.script_id, 'play'); db.sessions.push({ id: 'ps' + Date.now().toString(36) + rnd(1000), script_id: w.id, script_version_id: w.id + '@1', status: 'completed', ended_by: d.ended_by, end: d.end || '', picks: clone(d.picks || []), started_at: d.started_at, completed_at: new Date().toISOString() }); save(); return { ok: true }; },
       /* 修改作品內容或授權；授權與分享會被限制在上游允許的範圍內 */
       async update(id, d) {
-        const w = own(id), lim = limits(w); if (w.engine === 'ai') d = { license_policy: d.license_policy, share_permission: d.share_permission, match_limits: d.match_limits, cover: d.cover, music: d.music };   // 生成後內容不能直接修改，封面與音樂不影響劇情，可以換
-        ['title', 'desc'].forEach(k => { if (d[k] != null) w[k] = String(d[k]).trim().slice(0, k === 'desc' ? 200 : 40) || w[k]; }); if (d.cover != null) w.cover = coverIn(d.cover); if (d.music != null) w.music = musicIn(d.music);
+        const w = own(id), lim = limits(w); if (w.engine === 'ai') d = { license_policy: d.license_policy, share_permission: d.share_permission, match_limits: d.match_limits, cover: d.cover, music: d.music, music_scope: d.music_scope, backdrop: d.backdrop, backdrop_scope: d.backdrop_scope, look: d.look };   // 生成後內容不能直接修改，封面、背景、音樂與介面風格不影響劇情，可以換
+        ['title', 'desc'].forEach(k => { if (d[k] != null) w[k] = String(d[k]).trim().slice(0, k === 'desc' ? 200 : 40) || w[k]; }); if (d.cover != null) w.cover = coverIn(d.cover); if (d.music != null) w.music = musicIn(d.music); if (d.backdrop != null) w.backdrop = backdropIn(d.backdrop); ['music_scope', 'backdrop_scope'].forEach(k => { if (d[k] != null) w[k] = scopeIn(d[k]); }); if (lookIn(d.look)) w.look = d.look;
         if (d.license_policy) w.license_policy = LIC[Math.min(LIC.indexOf(d.license_policy), LIC.indexOf(lim.license))] || w.license_policy;
         if (d.share_permission != null) w.share_permission = !!d.share_permission && lim.share;
         if (d.match_limits) w.match_limits = { hide_candidates: !!d.match_limits.hide_candidates, hide_profiles: !!d.match_limits.hide_profiles };   // 作者對劇本匹配的限制

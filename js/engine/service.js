@@ -6,8 +6,8 @@
  * ROUTES 同時產生伺服器的路由與前端的 HTTP 呼叫，介面只定義一次。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js'), require('./themes.js'), require('./covers.js'), require('./upgrade.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates, E.themes, E.covers, E.upgrade); }
-})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT, TH, CV, UP) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js'), require('./themes.js'), require('./covers.js'), require('./upgrade.js'), require('./looks.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates, E.themes, E.covers, E.upgrade, E.looks); }
+})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT, TH, CV, UP, LK) {
   const ROUTES = [
     ['GET', '/status', 'status'],
     ['GET', '/scripts', 'list'], ['POST', '/scripts', 'create'], ['GET', '/scripts/:id', 'get'], ['DELETE', '/scripts/:id', 'remove'],
@@ -31,12 +31,13 @@
   }
 
   return { ROUTES, UserError, describe, create: function ({ store, model, random, options }) {
-    const opt = Object.assign({ online: false, mode: 'local', scenes: null, covers: null, wiped: null }, options), rnd = random || Math.random;
+    const opt = Object.assign({ online: false, mode: 'local', scenes: null, music: null, covers: null, wiped: null }, options), rnd = random || Math.random;
     const bytes = n => { const c = typeof crypto !== 'undefined' && crypto.getRandomValues; if (!c) throw new Error('需要 crypto'); return crypto.getRandomValues(new Uint8Array(n)); };
     const id = (p, n = 14) => p + [...bytes(n)].map(b => CHARS[b % CHARS.length]).join(''), now = () => new Date().toISOString();
     const put = (t, row) => ({ put: t, row }), del = (t, i) => ({ del: t, id: i }), busy = new Set();
     /* 同一個故事或訪談同時只能有一個 AI 請求。用記憶體鎖，多台伺服器時要改用資料庫鎖 */
     async function lock(key, fn) { if (busy.has(key)) no('AI 還在處理上一個動作，請稍候', 409); busy.add(key); try { return await fn(); } finally { busy.delete(key); } }
+    const ownBg = (s, round) => opt.scenes && opt.scenes.own ? opt.scenes.own(s.basic, round) : null;   // 作者替這部劇本選的背景
     const mustAI = async () => { const r = await model.ready(); if (!r.ready) throw L.fail('ai_unavailable'); };
 
     /* ---------- 讀取整部劇本：把各模組組起來 ---------- */
@@ -96,8 +97,9 @@
       /* 各自的部分：自己的隨時看得到，對方的等這一輪都選完才看得到。角色死亡、留下來觀戰的人兩邊都看得到 */
       const open = (r, x) => watching || mine.includes(x) || r.round < st.round || st.status !== 'playing' || st.phase === 'settling', sides = r => r.sides ? Object.fromEntries(['A', 'B'].filter(x => open(r, x)).map(x => { const { beats, choices, facing, place } = r.sides[x]; return [x, { beats, choices, facing, place }]; })) : null;
       const last = rounds[rounds.length - 1], solo = mine.length === 1 ? mine[0] : '', apart = solo === 'B' && T.sideOf(last, 'B').scene;
-      const background = opt.scenes ? (apart && await opt.scenes.view(stid + ':B')) || await opt.scenes.view(stid) : null;   // 背景跟著故事走，兩人在一起時讀到同一張，分開時第二位玩家讀自己那邊的
-      return { background, id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
+      const background = opt.scenes ? (apart && await opt.scenes.view(stid + ':B')) || await opt.scenes.view(stid, ownBg(s, 0)) : null;   // 背景跟著故事走，兩人在一起時讀到同一張，分開時第二位玩家讀自己那邊的
+      const music = opt.music && st.status === 'playing' ? await opt.music.view(stid, s.basic) : '';   // 音樂也跟著故事走，兩位玩家聽到的永遠是同一首
+      return { background, music, id: st.id, script_id: st.script_id, title: st.title, look: LK.of(s.basic), mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
         players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen, fallen,
         /* 雙人的輪次：倒數、要不要問同伴、誰自己繼續。now 給畫面校正時鐘用。missed 是上次親自選擇之後，AI 替自己選了什麼 */
         now: now(), turn: st.mode === 'duo' ? { clock: turn.clock, ask: st.status === 'playing' && st.phase === 'choosing' ? TN.ask(turn, need, chosen) : null, answer: turn.answer, solo: turn.solo, back: turn.back, paused: timed(st) && st.phase === 'choosing' && TN.paused(turn, need) } : null,
@@ -113,13 +115,14 @@
         const sid = st.id, cur = await store.get('stories', sid); if (cur.status !== 'playing' || cur.phase !== 'settling') return;
         await mustAI(); const script = await load(cur.script_id), bp = await store.get('script_blueprints', cur.script_id), state = await store.get('story_states', sid), rounds = (await store.find('story_rounds', { story_id: sid })).sort((a, b) => a.round - b.round);
         const events = (await store.find('event_log', { story_id: sid })).sort((a, b) => a.round - b.round || a.seq - b.seq), decisions = (await store.find('decision_log', { story_id: sid })).sort((a, b) => a.round - b.round || (a.seat < b.seat ? -1 : 1)), ledger = await ledgerOf(sid, script), turn = TN.next(cur.turn, script, state);
-        const r = await T.run(model, { script, blueprint: bp, story: cur, turn, state, ledger, rounds, events, decisions, scenes: opt.scenes ? { ...await opt.scenes.brief(sid), now_b: cur.mode === 'duo' ? ((await opt.scenes.brief(sid + ':B')) || {}).now : null } : null }, undefined, rnd), done = r.state.ending_state.reached, at = now();
+        const r = await T.run(model, { script, blueprint: bp, story: cur, turn, state, ledger, rounds, events, decisions, scenes: opt.scenes ? { ...await opt.scenes.brief(sid, ownBg(script, 0)), now_b: cur.mode === 'duo' ? ((await opt.scenes.brief(sid + ':B')) || {}).now : null } : null }, undefined, rnd), done = r.state.ending_state.reached, at = now();
         await inTurn(sid, async () => {
         const still = await store.get('stories', sid); if (!still || still.status !== 'playing') return;   // 等待 AI 時故事已經結束，或聊天室已經關閉
-        const bg = opt.scenes ? await opt.scenes.plan({ story_id: sid, script_id: cur.script_id, round: r.round.round, need: r.round.scene }) : { ops: [], scene: r.round.scene }, b = (r.round.sides || {}).B, bgB = opt.scenes && b && b.scene ? await opt.scenes.plan({ story_id: sid + ':B', script_id: cur.script_id, round: r.round.round, need: b.scene, from: sid, log_id: sid }) : { ops: opt.scenes ? [del('scene_sessions', sid + ':B')] : [] };   // 會合後刪掉第二位玩家的那一份，下次分開從共同的重新接續
+        const mine = ownBg(script, r.round.round), bg = opt.scenes ? await opt.scenes.plan({ story_id: sid, script_id: cur.script_id, round: r.round.round, need: r.round.scene, own: mine }) : { ops: [], scene: r.round.scene }, b = (r.round.sides || {}).B, bgB = opt.scenes && b && b.scene ? await opt.scenes.plan({ story_id: sid + ':B', script_id: cur.script_id, round: r.round.round, need: b.scene, from: sid, log_id: sid, own: mine }) : { ops: opt.scenes ? [del('scene_sessions', sid + ':B')] : [] };   // 會合後刪掉第二位玩家的那一份，下次分開從共同的重新接續
+        const tune = opt.music ? await opt.music.plan({ story_id: sid, script: script.basic, round: r.round.round, need: r.round.scene, apart: b && b.scene }) : { ops: [] };
         /* 等 AI 的時候按了「回到故事」，或角色死亡後選了要不要留下，寫回去時不能蓋掉 */
         const late = TN.clean(still.turn), opened = TN.open(turn, { need: TN.needOf(script, r.state, turn), script, state: r.state, sec: secOf(cur, script), now: at }), next = { ...opened, stay: late.stay, back: opened.solo && late.back !== TN.clean(cur.turn).back ? late.back : '' };
-        await store.batch([...bg.ops, ...bgB.ops, ...(done ? await paired(still, 'ending', turn) : []), ...(r.auto && cur.round ? [put('decision_log', { id: `${sid}:${cur.round}:${r.auto.seat}`, story_id: sid, round: cur.round, seat: r.auto.seat, kind: 'auto', choice: -1, text: r.auto.text, at })] : []), ...TR.toOps(sid, r.ledger, ledger, at, script.tracks, r.history), put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, sides: null, ...r.round, scene: bg.scene, result: '', created_at: at }),
+        await store.batch([...bg.ops, ...bgB.ops, ...tune.ops, ...(done ? await paired(still, 'ending', turn) : []), ...(r.auto && cur.round ? [put('decision_log', { id: `${sid}:${cur.round}:${r.auto.seat}`, story_id: sid, round: cur.round, seat: r.auto.seat, kind: 'auto', choice: -1, text: r.auto.text, at })] : []), ...TR.toOps(sid, r.ledger, ledger, at, script.tracks, r.history), put('story_states', { ...state, ...r.state, updated_at: at }), put('story_rounds', { id: `${sid}:${r.round.round}`, story_id: sid, sides: null, ...r.round, scene: bg.scene, result: '', created_at: at }),
           ...r.events.map((e, i) => put('event_log', { id: `${sid}:${r.round.round}:${i}`, story_id: sid, round: r.round.round, seq: i, ...e })), put('stories', { ...still, turn: next, round: r.round.round, phase: done ? 'ended' : 'choosing', status: done ? 'completed' : 'playing', ended_by: done ? 'ending' : '', updated_at: at })]); });
       });
     }
@@ -131,13 +134,13 @@
         for (const r of rows) { const iv = await store.get('interview_sessions', r.id); out.push({ id: r.id, title: r.title || '', parent_title: r.parent_title || '', cover: r.cover || '', theme: r.theme || '', interview: iv && iv.status !== 'applied' ? iv.status : '', facts: iv ? Object.keys(iv.facts).length : 0, updated_at: r.updated_at }); }
         return out;
       },
-      /* parent：衍生的來源，{ id, title, canon, theme, tags, mode, cover }。引擎裡有原作時，核心世界觀與授權以原作為準 */
+      /* parent：衍生的來源，{ id, title, canon, theme, tags, look, mode, cover }。引擎裡有原作時，核心世界觀與授權以原作為準 */
       async create(u, d) {
         const p = d && d.parent, sid = id('sc'), at = now(), row = { id: sid, owner_id: u, status: 'editing', parent_id: null, parent_title: '', canon: '', source_id: null, created_at: at, updated_at: at, ...S.blank('basic') }, inter = S.blank('interaction');
         if (p) {
           const o = await store.get('scripts', String(p.id || '')); row.parent_id = S.text(p.id, 60); row.parent_title = S.text(p.title, 40); row.canon = S.text(p.canon, 1200); row.title = S.text(row.parent_title + '：', 40);
           if (o) { const os = await load(o.id); if (os.owner_id !== u && (os.license.publication !== 'public' || os.license.license_policy === 'no_derive')) no('原作的授權不允許衍生', 403); row.parent_title = os.basic.title; row.canon = canonOf(os); }
-          row.theme = S.clean(S.field('basic', 'theme'), p.theme); row.tags = S.clean(S.field('basic', 'tags'), p.tags); row.cover = CV.keyOf(p.cover) ? '' : S.text(p.cover, 40);   // 原作者上傳的封面不帶過來，由衍生的作者自己上傳
+          row.theme = S.clean(S.field('basic', 'theme'), p.theme); row.tags = S.clean(S.field('basic', 'tags'), p.tags); row.look = S.clean(S.field('basic', 'look'), p.look) || (row.theme ? LK.forTheme(row.theme) : ''); row.cover = CV.keyOf(p.cover) ? '' : S.text(p.cover, 40);   // 原作者上傳的封面不帶過來，由衍生的作者自己上傳
           if (S.clean(S.field('interaction', 'mode'), p.mode)) inter.mode = S.clean(S.field('interaction', 'mode'), p.mode);
         }
         await store.batch([put('scripts', row), ...MULTI.filter(m => m !== 'basic').map(m => put(S.MODULES[m].table, { id: sid, script_id: sid, ...(m === 'interaction' ? inter : S.blank(m)) }))]); return full(sid);
@@ -151,9 +154,9 @@
       },
       /* 只更新一個模組裡有送來的欄位。授權在生成後仍然可以修改 */
       async patch(u, sid, module, data) {
-        const M = S.module(module); if (!M || M.many) no('沒有這個設定模組', 404); if (M.locked) no('收費設定還沒有開放'); const s = module === 'license' || (module === 'basic' && Object.keys(data || {}).every(k => ['cover', 'music'].includes(k))) ? await own(u, sid) : await editing(u, sid);   // 封面與音樂不影響劇情，生成後還能換
+        const M = S.module(module); if (!M || M.many) no('沒有這個設定模組', 404); if (M.locked) no('收費設定還沒有開放'); const s = module === 'license' || (module === 'basic' && Object.keys(data || {}).every(k => S.isDress(module, k))) ? await own(u, sid) : await editing(u, sid);   // 封面、背景、音樂與介面風格不影響劇情，生成後還能換
         const d = S.cleanModule(module, data), row = module === 'basic' ? await store.get('scripts', sid) : (await store.get(M.table, sid)) || { id: sid, script_id: sid, ...S.blank(module) }, ops = [], keys = Object.keys(d).filter(k => JSON.stringify(d[k]) !== JSON.stringify(s[module][k]) || !S.isEmpty(d[k])); if (!keys.length) return full(sid);
-        if (module === 'basic' && d.cover && d.cover !== s.basic.cover && !(opt.covers && await opt.covers.owns(u, d.cover))) no('找不到這張封面，請重新上傳'); if (d.music && !/^MU\d+$/.test(d.music)) no('找不到這首音樂');
+        if (module === 'basic' && d.cover && d.cover !== s.basic.cover && !(opt.covers && await opt.covers.owns(u, d.cover))) no('找不到這張封面，請重新上傳'); if (d.music && !/^MU\d+$/.test(d.music)) no('找不到這首音樂'); if (d.backdrop && !/^(SC|BG)\d+$/.test(d.backdrop)) no('找不到這張背景');
         Object.entries(d).forEach(([k, v]) => { row[k] = S.isEmpty(v) && M.fields[k].fallback ? M.fields[k].fallback : v; ops.push(S.isEmpty(v) ? del('script_confirmations', `${sid}:${module}:${k}`) : mark(sid, module, k, 'user')); });
         if (module === 'basic') ops.push(put('scripts', { ...row, updated_at: now() })); else ops.push(put(M.table, row), await touch(sid)); await store.batch(ops); return full(sid);
       },
@@ -189,7 +192,7 @@
           if (M.many && !d.character_id) { const c = await I.newCharacter(model, s); got = { '+': c }; }
           else {
             const c = M.many ? s.characters.find(c => c.id === d.character_id) : null; if (M.many && !c) no('找不到這位角色', 404); if (M.many && !c.name) no('先填角色名稱，AI 才知道是誰'); base = M.many ? 'characters.' + c.id : module; const cur = c || s[module], pre = c ? `characters.${c.name}.` : module + '.';
-            const conf = await store.find('script_confirmations', { script_id: sid, module }), asked = d.field && S.field(module, d.field) && !['cover', 'music'].includes(d.field) ? [d.field] : Object.keys(M.fields).filter(k => !['cover', 'music'].includes(k) && S.applies(M.fields[k], s) && (M.fields[k].fallback ? !conf.some(x => x.field === k) : S.isEmpty(cur[k]))); if (!asked.length) no('這一步都填好了');
+            const conf = await store.find('script_confirmations', { script_id: sid, module }), asked = d.field && S.field(module, d.field) && !S.isDress(module, d.field) ? [d.field] : Object.keys(M.fields).filter(k => !S.isDress(module, k) && S.applies(M.fields[k], s) && (M.fields[k].fallback ? !conf.some(x => x.field === k) : S.isEmpty(cur[k]))); if (!asked.length) no('這一步都填好了');
             const r = await I.suggest(model, s, asked.map(k => pre + k), d.field && !S.isEmpty(cur[d.field]) ? '這個欄位已經有內容，請提出另一個不同但一致的版本。' : ''); Object.entries(r).forEach(([p, v]) => { got[p.slice(pre.length)] = v; });
           }
           const old = await store.find('script_suggestions', { script_id: sid, module: base, status: 'pending' });
@@ -354,7 +357,7 @@
     const wiped = ids => opt.wiped && ids.length ? opt.wiped(ids) : null;
     const defRow = (sid, tid, d, source) => put('state_definitions', { id: tid, script_id: sid, pos: Date.now() + Math.random(), ...d, source, created_at: now() });
     /* 刪除一個故事的所有資料 */
-    async function wipe(stid) { const ops = [del('stories', stid), del('story_states', stid), ...(opt.scenes ? [...await opt.scenes.wipe(stid), ...await opt.scenes.wipe(stid + ':B')] : [])]; for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log', 'story_track_values', 'state_history', 'story_information', 'story_information_permissions']) (await store.find(t, { story_id: stid })).forEach(r => ops.push(del(t, r.id))); return ops; }
+    async function wipe(stid) { const ops = [del('stories', stid), del('story_states', stid), ...(opt.scenes ? [...await opt.scenes.wipe(stid), ...await opt.scenes.wipe(stid + ':B')] : []), ...(opt.music ? opt.music.wipe(stid) : [])]; for (const t of ['story_players', 'story_rounds', 'event_log', 'decision_log', 'story_track_values', 'state_history', 'story_information', 'story_information_permissions']) (await store.find(t, { story_id: stid })).forEach(r => ops.push(del(t, r.id))); return ops; }
     /* 給聊天室的模組呼叫，沒有網址 */
     const system = {
       /* 兩個人一起玩完幾場 */
@@ -370,7 +373,7 @@
     /* 訪談中的設定暫時組成劇本，給 AI 整理時參考；不寫入資料庫 */
     function build(s, facts) { const o = JSON.parse(JSON.stringify(s)); Object.entries(facts).forEach(([p, f]) => { const { m, name, k } = I.split(p); if (m !== 'characters') o[m][k] = f.value; else { let c = o.characters.find(c => c.name === name); if (!c) { c = { ...S.blank('characters'), name }; o.characters.push(c); } c[k] = f.value; } }); return o; }
     /* 舊的劇本類型只在第一次使用時轉換，轉完才開始服務 */
-    let ready = null; const init = () => ready || (ready = UP.scripts(store).catch(e => { ready = null; throw e; })), after = o => Object.keys(o).forEach(k => { const f = o[k]; o[k] = async (...a) => { await init(); return f(...a); }; }); after(api); after(system);
+    let ready = null; const init = () => ready || (ready = UP.scripts(store).then(() => UP.looks(store)).catch(e => { ready = null; throw e; })), after = o => Object.keys(o).forEach(k => { const f = o[k]; o[k] = async (...a) => { await init(); return f(...a); }; }); after(api); after(system);
     return { api, system, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   } };
 });

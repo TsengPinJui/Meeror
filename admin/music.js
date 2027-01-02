@@ -3,9 +3,9 @@
  * 架在 js/engine/music.js 上面，授權規則和圖片共用（admin/engine.js 的 mergeRights）。只有後台頁面與伺服器載入，App 不載入。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('../js/engine/scenes.js'), require('./engine.js'), require('../js/engine/themes.js'));
-  else { const E = root.MeerorEngine; E.musicAdmin = make(E.scenes, E.scenesAdmin, E.themes); }
-})(typeof self !== 'undefined' ? self : this, function (SC, AD, TH) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('../js/engine/scenes.js'), require('./engine.js'), require('../js/engine/themes.js'), require('../js/engine/music.js'));
+  else { const E = root.MeerorEngine; E.musicAdmin = make(E.scenes, E.scenesAdmin, E.themes, E.music); }
+})(typeof self !== 'undefined' ? self : this, function (SC, AD, TH, MU) {
   'use strict';
   const { findKey, txt, list, uniq, no } = SC, { STATUS, mergeRights } = AD;
   const ROUTES = [
@@ -35,21 +35,25 @@
   /* lib：music.create() 的結果。admin：和圖片後台同一個 */
   function create({ lib, admin }) {
     const { store, files, trial, now, put, del, rid, serial, init, vocab, all, themes, usable, link } = lib.core;
-    const must = async u => { if (!(await admin.is(u))) no('只有素材管理者可以使用', 403); await init(); }, genres = async () => (await vocab()).tags.genre;
+    const must = async u => { if (!(await admin.is(u))) no('只有素材管理者可以使用', 403); await init(); }, genres = async () => (await vocab()).tags.genre, pair = l => l.map(([key, name]) => ({ key, name })), FEEL = TH.MOMENTS.map(m => ({ key: m.key, name: m.name })), LOUD = pair(MU.ENERGY), PACE = pair(MU.TEMPO), TOOL = pair(MU.INSTRUMENTS), FIRST = 1000;   // 上傳的從 MU1001 開始編，前面留給內建的
     const have = async id => (await all()).find(a => a.id === id) || no('找不到這首音樂', 404), sec = (v, d) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? d : Math.round(n * 1e4) / 1e4; };
     /* 這首目前是哪些主題的通用音樂 */
     const serves = async id => { const G = await genres(); return (await store.find('music_themes', { default_asset_id: id })).map(t => G.find(g => g.key === t.id)).filter(Boolean); }, keep = l => no(`這首是${l.map(t => `「${t.name}」`).join('')}的通用音樂，請先換一首`, 409);
-    function merge(a, d, G, mine, u) {
+    /* V 是素材庫的分類與標籤。情境、氛圍這些標示是遊玩時選曲的依據，啟用前要填齊；情境留空的只會在作者選它時播 */
+    function merge(a, d, V, mine, u) {
+      const G = V.tags.genre, P = V.categories.flatMap(c => [c, ...c.subs]);
       const r = { ...a }, has = k => d[k] !== undefined;
       if (has('name')) r.name = txt(d.name, 60); if (!r.name) no('請填寫曲名'); if (has('artist')) r.artist = txt(d.artist, 60);
       if (has('themes')) { r.themes = uniq(list(d.themes).map(x => findKey(G, x) || no(`沒有這個主題：${txt(x, 20)}`))); const lost = mine.filter(t => !r.themes.includes(t.key)); if (lost.length) keep(lost); }
       if (has('tags')) r.tags = uniq(list(d.tags).map(x => TH.TAGS.includes(x) ? x : no(`沒有這個分類標籤：${txt(x, 20)}`)));
+      [['moments', FEEL, '情境'], ['moods', V.tags.mood, '氛圍'], ['places', P, '地點'], ['instruments', TOOL, '樂器']].forEach(([k, l, n]) => { if (has(k)) r[k] = uniq(list(d[k]).map(x => findKey(l, x) || no(`沒有這個${n}：${txt(x, 20)}`))); });
+      [['tempo', PACE, '節奏'], ['energy', LOUD, '強度']].forEach(([k, l, n]) => { if (has(k)) r[k] = d[k] ? findKey(l, d[k]) || no(`沒有這種${n}：${txt(d[k], 20)}`) : ''; }); if (has('style')) r.style = txt(d.style, 60);
       if (has('loop_start')) r.loop_start = sec(d.loop_start, 0); if (has('loop_end')) r.loop_end = sec(d.loop_end, r.duration);
       if (r.loop_start < 0 || r.loop_end > r.duration + .05 || r.loop_end - r.loop_start < FILE.minLoop) no(`循環範圍要在 0 到 ${r.duration} 秒之間，至少 ${FILE.minLoop} 秒`); if (has('heard')) r.heard = !!d.heard;
       mergeRights(r, a, d, u, now());
       /* 授權沒確認不能啟用，和圖片相同。上傳的音樂要聽過整首才能啟用；內建的已經在播，只標示還沒試聽 */
       const unheard = !r.heard && r.asset_uri.startsWith('file:'), placed = r.themes.length || r.tags.length;
-      if (has('status')) { if (!Object.hasOwn(STATUS, d.status)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這首音樂不可使用'); if (d.status === 'active' || d.status === 'trial') { if (!placed) no('請至少選一個主題或分類標籤'); if (unheard) no('請先聽過整首，再標為啟用'); } else if (mine.length && a.status !== d.status) keep(mine); }
+      if (has('status')) { if (!Object.hasOwn(STATUS, d.status)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這首音樂不可使用'); if (d.status === 'active' || d.status === 'trial') { if (!placed) no('請至少選一個主題或分類標籤'); const miss = a.status === d.status ? [] : MU.check(r, V); if (miss.length) no(`標示還沒填齊：${miss.join('、')}`); if (unheard) no('請先聽過整首，再標為啟用'); } else if (mine.length && a.status !== d.status) keep(mine); }
       if (r.rights_status === 'rejected' || (r.status === 'active' && (r.rights_status !== 'confirmed' || unheard || !placed)) || (r.status === 'trial' && (unheard || !placed))) r.status = 'disabled';
       r.updated_by = u; r.updated_at = now(); return r;
     }
@@ -63,11 +67,11 @@
       async add(u, d) {
         await must(u); return serial(async () => {
           const f = d && d.file && await store.get('music_files', String(d.file)); if (!f) no('找不到音檔，請重新上傳'); const rows = await store.find('music_assets', {}); if (rows.some(r => r.asset_uri === 'file:' + f.id)) no('這個音檔已經存成素材了', 409);
-          const id = 'MU' + String(rows.reduce((m, r) => Math.max(m, +(/^MU(\d+)$/.exec(r.id) || [0, 0])[1]), 0) + 1).padStart(3, '0'), at = now();
-          const a = merge({ id, name: '', artist: '', themes: [], tags: [], asset_uri: 'file:' + f.id, mime: f.mime, bytes: f.bytes, duration: f.duration, loop_start: 0, loop_end: f.duration, usage_rights: {}, rights_status: 'unconfirmed', heard: false, status: 'draft', created_by: u, created_at: at }, d, await genres(), [], u); await save(a); return out(a);
+          const id = 'MU' + String(rows.reduce((m, r) => Math.max(m, +(/^MU(\d+)$/.exec(r.id) || [0, 0])[1]), FIRST) + 1), at = now();
+          const a = merge({ id, name: '', artist: '', themes: [], tags: [], moments: [], moods: [], places: [], instruments: [], tempo: '', energy: '', style: '', asset_uri: 'file:' + f.id, mime: f.mime, bytes: f.bytes, duration: f.duration, loop_start: 0, loop_end: f.duration, usage_rights: {}, rights_status: 'unconfirmed', heard: false, status: 'draft', created_by: u, created_at: at }, d, await vocab(), [], u); await save(a); return out(a);
         });
       },
-      async patch(u, id, d) { await must(u); return serial(async () => { const a = merge(await have(id), d || {}, await genres(), await serves(id), u); await save(a); return out(a); }); },
+      async patch(u, id, d) { await must(u); return serial(async () => { const a = merge(await have(id), d || {}, await vocab(), await serves(id), u); await save(a); return out(a); }); },
       /* 刪除後連音檔一起移除；正在當通用音樂的要先換掉 */
       async remove(u, id) { await must(u); return serial(async () => { const a = await have(id), mine = await serves(id); if (mine.length) keep(mine); const k = a.asset_uri.startsWith('file:') ? a.asset_uri.slice(5) : ''; await store.batch([put('music_assets', { ...a, heard: a.heard ? 1 : 0, status: 'deleted', updated_by: u, updated_at: now() }), ...(k ? [del('music_files', k)] : [])]); if (k) await files.remove(k); return { ok: true }; }); },
       /* 換掉一個主題的通用音樂。沒有標過這個主題的音樂會自動加上 */
