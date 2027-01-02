@@ -110,12 +110,18 @@
     ['BG075', '老街夜色', 'city/shopping_street', 'night', 'clear', 'calm lonely mysterious', 'other suspense romance', 'old_town', { by: 'Talha Resitoglu', at: 'https://www.pexels.com/photo/serene-traditional-japanese-street-at-night-34385387/' }],
     ['BG076', '青草坡', 'nature/grassland', 'day', 'cloudy', 'calm lonely', 'other adventure romance', 'grassland', { by: 'Travelling Tourist', at: 'https://www.pexels.com/video/serene-rolling-hills-under-cloudy-skies-35445675/' }]
   ];
+  /* 後來才加的主題：上面的圖也適合的列在這裡，不用一張一張改 */
+  const ALSO = {
+    heartwarming: 'BG008 BG009 BG010 BG012 BG017 BG019 BG020 BG022 BG028 BG058 BG073 BG074 BG076',
+    period: 'BG016 BG021 BG022 BG025 BG028 BG031 BG041 BG060 BG073 BG074 BG075'
+  };
+  const also = Object.entries(ALSO).map(([key, ids]) => [key, ids.split(' ')]);
   const SELF = { source: '專案自製：由 Claude 撰寫的 Blender 建模程式算圖產生，沒有使用外部圖片、模型、圖庫或生圖工具', source_url: '', license: '專案自製，無第三方素材', scope: 'App 內的遊玩背景', holder: '鏡伴 Meeror 專案', note: '' };
   const PEXELS = (by, at) => ({ source: 'Pexels，作者 ' + by, source_url: at, license: 'Pexels License：可商用、可修改、不必標示作者；不能原樣轉賣，也不能拿去做圖庫', scope: 'App 內的遊玩背景，不開放使用者下載', holder: by, note: '已剪裁成直式、調色並剪短' });
   const ASSETS = LIST.map(([id, name, place, time_of_day, weather, mood, genre, file, o = {}]) => {
     const [category, subcategory] = place.split('/'), base = 'assets/scenes/' + file;
     return {
-      scene_asset_id: id, name, category, subcategory, time_of_day, weather, mood: mood.split(' '), genre_tags: genre.split(' '), visual_style: o.by ? 'photo' : 'realistic_illustration', aspect_ratio: '9:16', resolution: '900x1600',
+      scene_asset_id: id, name, category, subcategory, time_of_day, weather, mood: mood.split(' '), genre_tags: [...new Set(genre.split(' ').concat(also.filter(([, ids]) => ids.includes(id)).map(([key]) => key)))], visual_style: o.by ? 'photo' : 'realistic_illustration', aspect_ratio: '9:16', resolution: '900x1600',
       asset_uri: base + '.webp', video_uri: o.video ? base + '.mp4' : '', motion: { fx: o.fx || '', lights: o.lights || [] }, focus_x: 50, focus_y: 50, usage_rights: o.by ? PEXELS(o.by, o.at) : SELF
     };
   });

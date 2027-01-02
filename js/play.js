@@ -163,7 +163,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
     return `<div class="vote gap">${head}<p class="small">${R.owner ? '你是房主，選一位觀戰者接替後就能繼續。' : '等待房主確認接替的人。'}</p>${R.owner ? R.applicants.map(a => `<div class="appl">${av(a.name, a.hue, 40)}<span class="grow"><b>${esc(a.name)}</b><span class="small">${esc(a.bio || '沒有開放個人簡介')}</span></span><button class="btn sm" data-a="seatYes" data-v="${esc(a.id)}">同意</button><button class="btn sm glass" data-a="seatNo" data-v="${esc(a.id)}">婉拒</button></div>`).join('') || '<p class="note">等待觀戰者申請…</p>' : ''}</div>`;
   };
   /* 每部作品與每個場景有自己的色調，只用在小面積的標示 */
-  const TINT = { SC001: '#b9c3ea', SC002: '#b7c4c2', SC003: '#e2b48f', SC004: '#e9bdb0', SC005: '#b9acd6', SC006: '#dfba8c', SC007: '#a9b9e6' };
+  const TINT = { SC001: '#b9c3ea', SC002: '#b7c4c2', SC003: '#e2b48f', SC004: '#e9bdb0', SC005: '#b9acd6', SC006: '#dfba8c', SC007: '#a9b9e6', BG016: '#e0b196' };
   C.tint = a => `--ac:${TINT[a && (a.base_id || a.scene_asset_id)] || '#c9ced8'}`;
   /* 思考時間：平時是一條慢慢縮短的細線，最後 10 秒才加重 */
   const clockLeft = c => Math.max(0, Math.ceil((c.ends_at - Date.now()) / 1000)), mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;

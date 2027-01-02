@@ -33,11 +33,11 @@
   const seedAsset = (id, name, category, subcategory, time_of_day, weather, mood, genre_tags, file) => ({ scene_asset_id: id, name, category, subcategory, time_of_day, weather, mood, genre_tags, visual_style: 'realistic_illustration', aspect_ratio: '2:3', resolution: '960x1440', asset_uri: `assets/scenes/${file}.webp`, usage_rights: OWN });
   const SEED_ASSETS = [
     seedAsset('SC001', '星港夜空', 'fantasy', 'starry_sky', 'night', 'clear', ['romantic', 'calm', 'epic'], ['scifi', 'romance'], 'space'),
-    seedAsset('SC002', '霧中老街', 'city', 'street', 'night', 'foggy', ['mysterious', 'lonely'], ['suspense', 'thriller'], 'fogcity'),
-    seedAsset('SC003', '黃昏森林', 'nature', 'forest', 'dusk', 'clear', ['warm', 'calm'], ['adventure', 'ancient', 'other'], 'forest'),
+    seedAsset('SC002', '霧中老街', 'city', 'street', 'night', 'foggy', ['mysterious', 'lonely'], ['suspense', 'thriller', 'period'], 'fogcity'),
+    seedAsset('SC003', '黃昏森林', 'nature', 'forest', 'dusk', 'clear', ['warm', 'calm'], ['adventure', 'ancient', 'heartwarming', 'other'], 'forest'),
     seedAsset('SC004', '黎明海邊', 'nature', 'beach', 'dawn', 'clear', ['romantic', 'calm'], ['romance', 'other'], 'sea'),
     seedAsset('SC005', '古老神殿', 'indoor', 'temple', 'night', 'any', ['dangerous', 'mysterious'], ['adventure', 'ancient', 'thriller'], 'temple'),
-    seedAsset('SC006', '暖燈室內', 'indoor', 'room', 'night', 'any', ['warm', 'calm'], ['other', 'suspense', 'romance'], 'room'),
+    seedAsset('SC006', '暖燈室內', 'indoor', 'room', 'night', 'any', ['warm', 'calm'], ['heartwarming', 'other', 'suspense', 'romance'], 'room'),
     seedAsset('SC007', '星雲深處', 'fantasy', 'starry_sky', 'night', 'clear', ['tense', 'mysterious'], ['scifi'], 'nebula'),
     ...BD.ASSETS
   ], FRESH = new Map(BD.ASSETS.map(a => [a.scene_asset_id, a]));
@@ -155,10 +155,11 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
     const now = () => new Date(clock()).toISOString(), put = (t, row) => ({ put: t, row }), del = (t, id) => ({ del: t, id }), rid = p => p + [...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join('');
     let ready = null, tail = Promise.resolve(); const serial = fn => { const r = tail.then(fn); tail = r.catch(() => {}); return r; };   // 寫入排隊，素材編號才不會重複
     async function seed() {
-      if ((await store.find('scene_categories', {})).length) { await retheme(); const l = (await store.find('scene_assets', { created_by: 'seed', status: 'trial' })).filter(a => a.updated_at === a.created_at && !FRESH.has(a.id)); if (l.length) await store.batch(l.map(a => put('scene_assets', { ...a, ...SEEDED, usage_rights: OWN }))); return grow(); }   // 確認授權之前建立的資料
+      if ((await store.find('scene_categories', {})).length) { await retheme(); const l = (await store.find('scene_assets', { created_by: 'seed', status: 'trial' })).filter(a => a.updated_at === a.created_at && !FRESH.has(a.id)); if (l.length) await store.batch(l.map(a => put('scene_assets', { ...a, ...SEEDED, usage_rights: OWN }))); await grow(); return join(); }   // 確認授權之前建立的資料
       const at = now(), ops = [];
       SEED_CATEGORIES.forEach((c, i) => { ops.push(put('scene_categories', { id: c.key, parent_id: '', name: c.name, pos: i, default_asset_id: SEED_DEFAULT[c.key], created_at: at, updated_at: at })); c.subs.forEach((s, j) => ops.push(put('scene_categories', { id: s.key, parent_id: c.key, name: s.name, pos: j, default_asset_id: '', created_at: at, updated_at: at }))); });
       Object.entries(SEED_TAGS).forEach(([kind, s]) => pairs(s).forEach(([key, name], i) => ops.push(put('scene_tags', { id: kind + ':' + key, kind, key, name, pos: i, created_at: at }))));
+      LATER.forEach(t => ops.push(seenRow(t, at)));
       SEED_ASSETS.filter(a => !FRESH.has(a.scene_asset_id)).concat(backdrops).forEach(a => ops.push(...rowOps(a, at)));
       await store.batch(ops);
     }
@@ -170,7 +171,18 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
       for (const c of SEED_CATEGORIES) { let pos = cats.filter(x => x.parent_id === c.key).reduce((m, x) => Math.max(m, x.pos + 1), 0); for (const s of c.subs) if (!cats.some(x => x.id === s.key) && add.some(a => a.category === c.key && a.subcategory === s.key)) { if (!cats.some(x => x.id === c.key)) { cats.push({ id: c.key }); ops.push(put('scene_categories', { id: c.key, parent_id: '', name: c.name, pos: 99, default_asset_id: '', created_at: at, updated_at: at })); } ops.push(put('scene_categories', { id: s.key, parent_id: c.key, name: s.name, pos: pos++, default_asset_id: '', created_at: at, updated_at: at })); } }
       add.forEach(a => ops.push(...rowOps(a, at))); await store.batch(ops);
     }
-    /* 2027-01 題材改成 8 個主題。已經在用的資料庫：舊題材換成主題，圖上的標籤跟著對應；後台自己加的題材留著 */
+    /* 素材庫已經在用之後才加的主題（themes.js 標 later 的）：補上主題並照順序排好，沒改過的內建圖也標上。
+       只補一次，記在 kind 是 seen 的那一列；管理者之後刪掉的不會再加回來 */
+    const LATER = TH.THEMES.filter(t => t.later), seenRow = (t, at) => put('scene_tags', { id: 'seen:' + t.key, kind: 'seen', key: t.key, name: t.name, pos: 0, created_at: at });
+    async function join() {
+      const seen = await store.find('scene_tags', { kind: 'seen' }), add = LATER.filter(t => !seen.some(s => s.key === t.key)); if (!add.length) return;
+      const at = now(), tags = (await store.find('scene_tags', { kind: 'genre' })).sort(byPos), rows = await store.find('scene_assets', { created_by: 'seed' }), ops = add.map(t => seenRow(t, at));
+      const own = TH.THEMES.filter(t => add.includes(t) || tags.some(x => x.key === t.key)).map(t => tags.find(x => x.key === t.key) || { id: 'genre:' + t.key, kind: 'genre', key: t.key, name: t.name, created_at: at });
+      own.concat(tags.filter(t => !TH.themeOf(t.key))).forEach((t, pos) => ops.push(put('scene_tags', { ...t, pos })));
+      SEED_ASSETS.filter(a => { const r = rows.find(x => x.id === a.scene_asset_id); return r && r.status !== 'deleted' && r.updated_at === r.created_at; }).forEach(a => ops.push(...tagOps(a.scene_asset_id, { genre: a.genre_tags.filter(g => add.some(t => t.key === g)) })));
+      await store.batch(ops);
+    }
+    /* 2027-01 題材改成主題（當時 8 個）。已經在用的資料庫：舊題材換成主題，圖上的標籤跟著對應；後台自己加的題材留著 */
     async function retheme() {
       const tags = await store.find('scene_tags', { kind: 'genre' }), old = tags.filter(t => TH.OLD_KEYS[t.key]); if (!old.length || tags.some(t => t.key === 'other')) return;
       const at = now(), to = k => TH.OLD[TH.OLD_KEYS[k]].theme, mine = tags.filter(t => !TH.OLD_KEYS[t.key] && !TH.themeOf(t.key)).sort((a, b) => a.pos - b.pos), rows = await store.find('scene_assets', { created_by: 'seed' }), ours = a => { const r = rows.find(x => x.id === a.scene_asset_id); return r && r.updated_at === r.created_at; }, kept = SEED_ASSETS.filter(ours), ops = [];

@@ -14,7 +14,7 @@ test('每一張都填得完整：分類與標籤都存在，編號不重複，�
     assert.ok(a.mood.length && a.mood.every(m => has('mood', m)), a.name); assert.ok(a.genre_tags.length && a.genre_tags.every(g => TH.themeOf(g)), a.name); assert.ok(has('style', a.visual_style));
   }
 });
-test('八個主題都夠用：每個主題至少 10 張，而且是不同的地點', () => {
+test('每個主題都夠用：每個主題至少 10 張，而且是不同的地點', () => {
   for (const t of TH.THEMES) { const l = BD.ASSETS.filter(a => a.genre_tags.includes(t.key)); assert.ok(l.length >= 10, t.name + ' ' + l.length); assert.ok(new Set(l.map(a => a.subcategory)).size >= 10, t.name); }
 });
 test('圖檔與短片都在：900×1600 的 WebP、大小適合手機；短片沒有聲音', () => {
