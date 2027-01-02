@@ -21,7 +21,7 @@ window.MEEROR_STUDIO = function (C) {
   const drafts = () => { const l = S.drafts || []; return (ai.online ? '<button class="stskip" data-a="stJoinAsk">有朋友的邀請碼？加入故事</button>' : '') + (l.length ? `<div class="sec" style="margin:24px 0 6px"><h2>製作中</h2></div>${l.map(d => `<div class="wrow"><button class="grow" data-a="stOpen" data-v="${d.id}"><span class="th">${img(coverSrc(d), '')}</span><span class="grow"><b>${esc(d.title || '還沒命名的劇本')}</b><span class="small mute">${d.interview ? `AI 訪談中，已確認 ${d.facts} 項` : '自行設定'}${d.parent_title ? `・衍生自《${esc(d.parent_title)}》` : ''}</span></span></button><button class="ibtn" data-a="stDelAsk" data-v="${d.id}" aria-label="刪除「${esc(d.title || '還沒命名的劇本')}」">${ic('close')}</button></div>`).join('')}` : ''); };
   SHEETS.stDel = s => `<h3>刪除這份草稿？</h3><p class="small">設定和訪談內容都會刪除，無法復原。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="stDel" data-v="${s.id}">確定刪除</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
   A.stDelAsk = id => sheet({ k: 'stDel', id });
-  A.stDel = async id => { try { await X.remove(id); await refresh(); V.sheet = null; render(); toast('已刪除草稿'); } catch (e) { failToast(e); } };
+  A.stDel = async id => { try { await X.remove(id); await Promise.all([refresh(), C.SERIES.load()]); V.sheet = null; render(); toast('已刪除草稿'); } catch (e) { failToast(e); } };
 
   /* =====================================================================
    * 進入創建
@@ -128,7 +128,7 @@ window.MEEROR_STUDIO = function (C) {
       <div class="pad grow stform"><p class="small mute">第 ${ST.step + 1} 步，共 ${STEPS.length} 步</p><h1>${M.label}</h1><p class="note">${M.hint}</p>${ST.step ? '' : noAI()}
       ${ai.ai.ready ? `<div class="row stways">${ST.step === 0 ? `<button type="button" class="btn sm line" data-a="stTalk">${s.interview ? '回到 AI 訪談' : '改用 AI 訪談'}</button>` : ''}${['characters', 'interaction', 'tracks'].includes(m) ? '' : `<button type="button" class="btn sm line" data-a="stAssist" data-v="${m}||" ${ST.busy ? 'disabled' : ''}>${ST.busy === m ? 'AI 思考中' : '請 AI 補上空白欄位'}</button>`}</div>` : ''}
       ${m === 'world' && s.canon ? `<div class="stcanon"><b>原作的核心世界觀</b>${para(s.canon)}<p class="note">會一起交給 AI，不能修改。</p></div>` : ''}
-      ${m === 'characters' ? chars() : m === 'tracks' ? TF.step() : shownFields(m).map(k => fieldUI(m, k)).join('')}
+      ${m === 'characters' ? chars() : m === 'tracks' ? TF.step() : shownFields(m).map(k => fieldUI(m, k)).join('')}${m === 'basic' ? C.SERIES.field(s.id) : ''}
       ${m === 'interaction' ? `<p class="note">自訂行動會比 AI 選項多花點數，費率還沒公布，目前不會扣點。劇本頁會顯示玩家的平均體驗輪數。</p>` : ''}</div>
       <div class="cfoot row">${ST.step ? `<button class="btn line" data-a="stGo" data-v="${ST.step - 1}">上一步</button>` : ''}<button class="btn grow" data-a="stGo" data-v="${ST.step + 1}">${ST.step === STEPS.length - 1 ? '預覽劇本' : '下一步'}</button></div></div>`;
   }
@@ -214,7 +214,7 @@ window.MEEROR_STUDIO = function (C) {
       ${sec('AI 敘事', 'ai', dl('ai', Object.keys(MOD.ai.fields)))}
       ${sec('狀態與資訊', 'tracks', TF.preview())}
       ${sec('結局條件', 'story', `${s.story.endings.length ? s.story.endings.map(e => `<div class="stfact"><p><b>${esc(e.name || '未命名')}</b>・${(D.ENDINGS.find(o => o[0] === e.type) || [0, ''])[1]}</p><p class="small mute">${esc(e.condition)}</p></div>`).join('') : '<p class="note">沒有設定，AI 會依劇情自然收尾。</p>'}${dl('story', ['death', 'betrayal', 'leave', 'hidden'], 1)}`)}
-      <section class="strev"><h2>發布與授權</h2><p class="note">${MOD.license.hint}</p>${Object.keys(lic).map(k => fieldUI('license', k)).join('')}</section></div>
+      <section class="strev"><h2>發布與授權</h2><p class="note">${MOD.license.hint}</p>${Object.keys(lic).map(k => fieldUI('license', k)).join('')}${C.SERIES.field(s.id)}</section></div>
       <div class="cfoot"><button class="btn block" data-a="stGenAsk" ${s.missing.length || !ai.ai.ready ? 'disabled' : ''}>確認並正式生成</button>${ai.ai.ready ? '' : '<p class="note">接上 AI 後才能生成，設定已經存成草稿。</p>'}</div></div>`;
   }
   A.stGenAsk = async () => { if (await flush()) sheet({ k: 'stGen' }); };
@@ -249,12 +249,12 @@ window.MEEROR_STUDIO = function (C) {
     return `<p class="small dmeta">${!x ? '正在讀取遊玩紀錄' : x.stats.avg_rounds == null ? '平均體驗輪數：還沒有人玩完' : `平均體驗 ${x.stats.avg_rounds} 輪・${x.stats.finished} 次完成`}</p>${ai.ai.ready ? '' : '<p class="note">這裡還沒有接上 AI，暫時不能開始新的一輪。</p>'}
       ${going.slice(0, 3).map(i => `<button class="btn block" data-a="stResume" data-v="${i.id}">${ic('play')}接著玩（第 ${i.round} 輪）</button>`).join('')}<button class="btn block ${going.length ? 'glass' : ''}" data-a="stPlayAsk" data-v="${w.id}">${going.length ? '開始新的故事' : `${ic('play')}${duo ? '開始雙人體驗' : '開始單人體驗'}`}</button>${duo && ai.online ? `<button class="btn block glass" data-a="stJoinAsk">輸入邀請碼加入</button>` : ''}`;
   }
-  async function readAI(w, only) { V.rd = { ai: await (w.engine === 'ai' ? X.publicView(w.id) : API.scripts.story(w.id)), w, only: !!only, from: V.route === 'studio' ? 'studio' : 'scripts' }; open('reader'); }
+  async function readAI(w, only) { V.rd = { ai: await (w.engine === 'ai' ? X.publicView(w.id) : API.scripts.story(w.id)), w, only: !!only, from: ['studio', 'series'].includes(V.route) ? V.route : 'scripts' }; open('reader'); }
   VIEWS.reader = () => {
     if (!V.rd) return ''; const r = V.rd.ai, w = V.rd.w, dl = l => l.length ? `<dl class="dinfo">${l.map(x => `<div><dt>${esc(x.label)}</dt><dd>${nl(x.text)}</dd></div>`).join('')}</dl>` : '<p>作者沒有補充</p>';
     return `<div class="lib longread">${subTop('劇本介紹', 'data-a="readBack"', C.readBtn)}<article class="pad read"><h1>${esc(w.title)}</h1><p class="note">這部劇本由 AI 依玩家的選擇即時推進，沒有固定的分支。角色秘密、隱藏內容和結局條件不會顯示。</p>${para(r.intro)}
       ${r.canon ? `<section><h2>原作的核心世界觀</h2>${para(r.canon)}</section>` : ''}<section><h2>世界觀</h2>${dl(r.world)}</section>${r.characters.length ? `<section><h2>角色</h2>${r.characters.map(c => `<p><b>${esc(c.name)}</b>${c.identity ? '・' + esc(c.identity) : ''}<br>${esc([c.appearance, c.personality].filter(Boolean).join('　'))}</p>`).join('')}</section>` : ''}
-      <section><h2>開場</h2>${para(r.opening)}<p><b>你要做的事：</b>${esc(r.goal)}</p>${r.players.map((p, i) => `<p><b>${r.players.length > 1 ? `第${'一二'[i]}位玩家` : '你的身分'}：</b>${esc(p)}</p>`).join('')}</section><section><h2>互動與 AI 敘事</h2>${dl(r.interaction.concat(r.ai))}</section>${V.rd.only ? C.brandMark() : ''}</article></div>`;
+      <section><h2>開場</h2>${para(r.opening)}<p><b>你要做的事：</b>${esc(r.goal)}</p>${r.players.map((p, i) => `<p><b>${r.players.length > 1 ? `第${'一二'[i]}位玩家` : '你的身分'}：</b>${esc(p)}</p>`).join('')}</section><section><h2>互動與 AI 敘事</h2>${dl(r.interaction.concat(r.ai))}</section>${V.rd.only ? C.brandMark() : C.SERIES.related(w)}</article></div>`;
   };
 
   /* =====================================================================

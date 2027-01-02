@@ -36,6 +36,7 @@ js/hint-view.js       小提示的畫面，以及空白頁、故事結束後「�
 js/ledger.js          遊玩中的「手冊」：狀態、資訊、筆記、紀錄，房間和 AI 故事共用；樣式在 css/ledger.css
 js/tracks-form.js     創作最後一步「狀態與資訊」
 js/dress.js           劇本的封面（作者上傳）與背景音樂（從素材庫選、可以試聽），創作與編輯頁共用
+js/series.js          劇集的畫面：劇集頁、新增與編輯、加入劇本、邀請與回覆、分享，以及劇本介紹裡的「相關劇集」；樣式在 css/series.css
 js/studio.js          劇本創建（自行設定、AI 訪談、預覽生成）與 AI 故事的畫面；樣式在 css/studio.css
 js/profile.js          卡片編輯與查看別人的公開簡介
 js/card.js             個人卡片的順序與樣式，配對頁和卡片編輯共用；樣式在 css/card.css
@@ -69,6 +70,7 @@ js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器
   backdrops.js        ★ 擴充的遊玩背景清單：名稱、標籤、來源與授權、短片、燈火。要加圖只改這裡和 CREDITS.md
   music.js            素材庫的音樂：每個主題一首通用音樂，其餘依分類標籤增加。加新主題或新音樂的步驟寫在檔頭
   covers.js           作者上傳的劇本封面：檢查、歸屬、沒在用的清掉，以及還沒有封面時的預設圖
+  series.js           ★ 劇集的規則與權限：誰能新增與移出、邀請與同意、公開與分享連結、沒公開的劇本不外露。資料表與 ROUTES 也在這裡
   upgrade.js          舊的劇本類型轉成主題與分類標籤，每部只轉一次
 server/               可以獨立執行的伺服器（Node 內建 SQLite、模型供應商）
   library.js          素材庫放在哪裡：這台伺服器（預設）或雲端，以及記憶體裡的那一份
@@ -88,13 +90,14 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
   tales.js            內建示範劇本的設定（世界、角色、目標、結局條件），劇情由 js/engine/story.js 逐輪寫出
   play.js             劇本房間與劇本匹配的模擬後端，暫定規則集中在最上方的 RULES。其他玩家是模擬的，劇情由接上的 AI 寫
   service.js          MockApi：用 localStorage 假裝資料庫、用計時器假裝即時推播
+  series.js           示範的劇集，以及假裝其他作者回覆邀請
 ```
 
 ## 移除模擬資料、接上你的後端
 
 1. `js/config.js`：`USE_MOCK: false`，填入 `API_BASE_URL`、`WS_URL`、`ASSET_BASE_URL`。
 2. 刪除 `js/mock/` 資料夾。
-3. 刪除 `index.html` 裡標註「模擬資料」的五行 `<script>`。
+3. 刪除 `index.html` 裡標註「模擬資料」的六行 `<script>`。
 4. 刪除 `js/app.js` 裡的 `mockLine()` 提示列（找 `mockLine` 即可，USE_MOCK 為 false 時本來就不會顯示）。
 
 畫面程式不需要改，只要後端回傳格式與 `js/mock/service.js` 相同。
@@ -127,7 +130,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | scripts.list / mine / get / lineage | GET /scripts、/me/scripts、/scripts/:id、/scripts/:id/lineage | 每部作品帶 `creator`、`parent`、`origin`、`publication_status`，以及依上游授權算好的 `rights: { read, play, derive, share, effective_license, limits }`。「優先顯示」另外需要 `published_at`（第一次公開的時間，下架後重新公開不變）與 `popular: { plays, favs }`（近 30 天開始玩的人數、目前收藏的人數） |
 | scripts 的 `rounds` | 同上 | `{ finished, avg_rounds }`，平均體驗輪數，只計算玩到結束的紀錄；沒有紀錄時為 null。劇本沒有總輪數，任何介面都不要回傳總數 |
 | scripts 的 `theme`、`tags`、`keywords`、`cover`、`music` | 同上 | 主題 1 個、分類標籤 1–5 個，名稱以 `themes.js` 為準；`keywords` 是作者自己寫的關鍵字，只給 AI。`cover` 是 `file:cv…`（作者上傳）、`SC…`（以前從素材庫選的）或空的；`coverAsset` 是算好要顯示的圖（`covers.js` 的 `asset`）。`music` 是素材庫的音樂編號，空的就播主題的通用音樂 |
-| covers.upload | POST /covers | 上傳劇本封面，直接送圖檔（JPEG、PNG、WebP，3 MB 以內，短邊至少 480），回傳 `{ cover, width, height }`。圖從 `/scene-files/` 讀。只能用在自己的劇本；上傳一天後沒有劇本在用就清掉 |
+| covers.upload | POST /covers | 上傳劇本封面，直接送圖檔（JPEG、PNG、WebP，3 MB 以內，短邊至少 480），回傳 `{ cover, width, height }`。圖從 `/scene-files/` 讀。只能用在自己的劇本與劇集；上傳一天後沒有劇本、劇集或保存的故事在用就清掉 |
 | scripts.update / publish / delist / removeDraft | PATCH /scripts/:id、/publish、/delist、DELETE | 編輯、授權與發布。**授權繼承必須由後端檢查** |
 | scripts.adopt | POST /scripts/adopt | AI 劇本正式生成後放進「我的創作」。只存劇本庫需要的資料（`engine: 'ai'`），設定與故事由 studio 保存。授權不能比上游寬 |
 | scripts.recordPlay | POST /me/stories | AI 故事結束時記錄一次完成，取得評價資格 |
@@ -137,6 +140,11 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | studio.* | 見下方「劇本創作與 AI 遊玩」 | 路徑由 `js/engine/service.js` 的 ROUTES 產生 |
 | scripts.shareLink / revokeLink / openLink | POST /scripts/:id/links、DELETE、GET /share-links/:token | `type: read｜play`，兩種權限分開；授權關閉或違規下架時連結失效 |
 | scripts.requestTakedown | POST /scripts/:id/takedown-requests | `scope: single｜branch｜all`，只建立待審核申請 |
+| series.list / mine / get / of | GET /series、/me/series、/series/:id、/scripts/:id/series | 公開的劇集、我的劇集、單一劇集、某部劇本的相關劇集。路徑由 `js/engine/series.js` 的 ROUTES 產生。回傳 `{ id, title, summary, cover, creator, mine, publication_status, rights: { read, share }, count, scripts[] }`，`get` 另帶 `items[]`；只有創建者拿得到 `invites[]` 和沒公開的劇本。**沒公開的劇本連名稱和數量都不能給別人** |
+| series.create / update / publish / delist / remove | POST /series、PATCH /series/:id、/publish、/delist、DELETE | `{ title, summary, cover, share_permission }`，建立時可以帶 `script_id` 一起放進第一部。一律從私人開始。刪除只拆開劇集 |
+| series.add / drop / order | POST /series/:id/scripts、DELETE /series/:id/scripts/:script、PUT /series/:id/order | 只有創建者可以，而且只能直接加入自己的劇本 |
+| series.invite / cancel / respond / inbox | POST /series/:id/invites、DELETE 與 POST /series-invites/:id、GET /me/series-invites | 別人的劇本要先邀請。只有那部劇本的作者可以回覆 `{ accept }`，同意後才加入。`inbox` 是 `{ invites, answers }`，也會放進通知 |
+| series.shareLink / revokeLink / openLink | POST /series/:id/links、DELETE 與 GET /series-links/:token | `type: read｜play`。關掉分享就失效，打開時只有公開、而且作者允許分享的劇本 |
 | rooms.memories / removeMemory | GET /memories、DELETE /memories/:id | 共同回憶，只有本人看得到。每筆帶劇本的 `title` 與 `coverAsset`，畫面用來顯示封面 |
 | chat.twinWelcome | POST /chats/twin/welcome | 新手引導結束後由自己的 Twin 開場，重複呼叫不會再送一次；訊息的 `quick[]` 是快速回覆 |
 | rooms.history | GET /me/stories | 完成過的故事 `[{ id, script_id, end, picks, completed_at }]` |
@@ -164,7 +172,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 | rooms.requestTakeover / decideTakeover | /rooms/:id/takeover | 觀戰者申請、房主審核。交接內容只有角色、故事狀態與進度，不得包含前玩家的 Persona、測驗、偏好、記憶或聊天 |
 | playmatch.* | /playmatch/... | 劇本匹配：隱私設定、推薦玩家名單（candidates）、即時配對（auto）、公開簡介、邀請（propose）。`auto` 只配對雙方都正在找人的玩家，找到就建立 `playing` 的私人房間並回傳 `{ status: 'found', player, room }`；已取消的搜尋不能建立房間。`propose` 建立私人房間並送出邀請，不代為準備；對方婉拒時推播 `lobby:<id>` 的 `declined`，邀請收回、房間留著。`scriptsWith`（GET /playmatch/players/:id/scripts）列出兩個人都有授權的雙人劇本 `[{ id, title, done }]`。玩家簡介在一起玩完的場數不夠時 `card` 是 null，只給紀錄、風格和想玩的劇本。分數與交友配對分開計算。每位玩家帶 `record: { completion, rating }`，沒有紀錄為 null |
 | playmatch.ratePlayer | PUT /play-sessions/:id/partner-rating | `{ stars: 1–5 }`，伺服器要確認兩人一起玩到結束，每場一次，可以修改 |
-| chat.list / messages / send / read / twinMode / twinAll / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
+| chat.list / messages / send / read / twinMode / twinAll / openWith | /chats/... | twinMode: watch｜assist｜takeover｜paused。訊息 `kind`：沒有為文字、`invite`（劇本）、`series`（劇集，只帶 `series` 編號與 `title`）、`sticker`（`sticker` 為貼圖代號）、`image`（`image`、`w`、`h`，讀取時帶 `url`）、`story`（`script`、`story: { title, end, picks }`） |
 | chat.uploadImage | POST /chats/:id/images | 上傳圖片內容，回傳 `{ id }`。前端已縮到最長邊 1280 並重新編碼；**後端仍須檢查格式、大小與內容安全** |
 | chat.leave | POST /chats/:id/leave | 退出聊天室，回傳 `{ closing_at }`。任一方退出就開始 72 小時倒數，不能重新計時 |
 | stories.inRoom / unsaved / peek | GET /chats/:id/stories、GET /me/unsaved-stories、POST /me/unsaved-stories/read | 聊天室裡的暫存故事、還沒保存的故事、保存前先讀 |
@@ -177,7 +185,7 @@ js/mock/              ★ 模擬資料與模擬後端，接上真實後端後整
 
 配對結果的每個人都帶 `conditions`，兩個方向分開：`theyFitMe`（對方符合我的條件）與 `iFitThem`（我符合對方的條件），各有 `must[]`、`nice[]`。每一項是 `{ id, label, status: yes｜no｜unknown, detail, why?: missing｜unclear, relaxed? }`。**未提供、設為私人或僅 Twin 可用的資料，後端一律回傳 `unknown`，不可回傳原值，也不可當成不符合。** `relaxed` 表示不符合但因條件彈性放寬而仍顯示。
 
-即時推播頻道（WebSocket，格式 `{ channel, data }`）：`matches`（matched，送花後對方回應）、`chat:<id>`（message、typing）、`lobby:<id>`（joined、confirmed、start、declined、left）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
+即時推播頻道（WebSocket，格式 `{ channel, data }`）：`matches`（matched，送花後對方回應）、`chat:<id>`（message、typing）、`series`（answer：作者回覆了我的邀請；invite：有人邀請我的劇本）、`lobby:<id>`（joined、confirmed、start、declined、left）、`room:<id>`（vote、comment、clock、timeout、player-left、takeover-request、takeover、seat-filled、decided），`chat:<id>` 另有 invite。
 
 ## 劇本創作與 AI 遊玩
 
@@ -281,7 +289,7 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - 故事機制：選擇與分支只記在當次故事，不寫回劇本。聊天室是暫存空間，可以有多個故事、隨時切換。任一方退出後 72 小時關閉，刪除聊天內容與沒保存的故事；存進「我的故事」的不受影響。單人故事不套用這個期限。
 - 退出的細節（暫定）：退出後不能取消，雙方都不能再傳訊息或繼續一起玩，仍可讀、保存與下載。單人未保存的故事沒有期限。
 - 註銷帳號（暫定）：設定最下面，分兩步確認，不限制註銷的條件。訪客也能用，文字改成「結束訪客並刪除資料」。註銷後不再出現在任何名單，發布的劇本下架，別人已經衍生的作品保留並顯示「已註銷的作者」；聊天室等同退出，對方看到「已註銷的使用者」，72 小時後刪除。對方已保存的故事留著，名字換掉。
-- 註銷帳號還沒做的：原型只刪除這台裝置上的資料。`server/` 沒有 `DELETE /me` 與 `DELETE /me/data`，上線前要補：刪除帳號與每一張表的個人資料、圖片、備份與第三方的副本，讓所有登入失效，寄出完成通知；用 Apple 登入的要撤銷權杖；有自動續訂時先提醒去取消；因安全或法規保留的紀錄（例如檢舉）要列出項目與期限。
+- 註銷帳號還沒做的：原型只刪除這台裝置上的資料。`server/` 沒有 `DELETE /me` 與 `DELETE /me/data`（劇集的部分已備好 `series.system.wipeUser`），上線前要補：刪除帳號與每一張表的個人資料、圖片、備份與第三方的副本，讓所有登入失效，寄出完成通知；用 Apple 登入的要撤銷權杖；有自動續訂時先提醒去取消；因安全或法規保留的紀錄（例如檢舉）要列出項目與期限。
 - 上架要求（2026-12 查證）：Google Play 要求 App 內和網頁都能申請刪除帳號，網址要填在 Play Console；App Store 要求 App 內能開始刪除，只提供停用不夠，自動建立的訪客帳號也要能刪除。申請刪除的網頁還沒有。
 - 故事分享：故事卡片（封面、名稱、摘要、結局）與劇本體驗邀請是兩種訊息。閱讀連結預設關閉，只能讀，可以停止。可以附上自己的選擇，絕不附同伴的名字與選擇；和結果不同的選擇不顯示，避免反推。AI 雙人故事的內文會寫到同伴的行動，所以閱讀分享只放開場（暫定）。劇本授權不允許分享內容時不能開閱讀分享，故事卡片仍可傳（暫定）。公開與限制分享的完整權限待確認。
 - 首頁自訂入口：設定清單點左側的圖示或名稱直接進入功能，右側維持排序與增減。返回時回到清單原本的位置：頁面有返回鍵就用它，沒有的在最上方顯示「返回自訂入口」（`js/app.js` 的 `scEnter`、`scBack`）。
@@ -292,6 +300,13 @@ AI 在原本每輪那一次呼叫裡一起回報變化，不多呼叫。沒有�
 - AI 依主題寫（`themes.js` 的 `guide`）：每個主題各有推進方式、選項、文字與要避免的寫法，每一輪都交給 AI；正式生成與訪談用 `startGuide` 定基調和先問什麼。標籤以一句說明交給 AI，當成故事裡要有的元素。作者自己寫的設定優先。
 - 舊類型的轉換（`themes.js` 的 `fromGenres`、`upgrade.js`）：科幻、懸疑、冒險直接成為主題；推理變成懸疑加「推理」；奇幻變成「魔幻」標籤，只有奇幻時主題是冒險；只有療癒、青春或日常時主題是其它，並留下同名標籤。原本自由填寫的「主題標籤」改名為關鍵字。原本的類型留在資料裡不刪。衍生作品先帶入原作的主題和標籤，可以改。
 - 劇本封面：作者自己上傳一張，在裝置上縮到長邊 1440 並重新存成 JPEG，會去掉拍攝資訊。還沒上傳時用主題的預設圖（`covers.js` 的 `PLAIN`）；以前從素材庫選的封面照舊。AI 生成的劇本內容固定之後，封面和背景音樂仍可以在「我的創作」更換。衍生作品不帶入原作者上傳的封面。操作版沒有伺服器，封面存在這台裝置的 IndexedDB，換裝置看不到，會改用預設圖。遊玩時的背景和封面無關，由 AI 依當下的劇情從素材庫挑，一場可以換很多張。
+- 劇集（使用者 2027-01-03：「由作者將同個作者的劇本合併成同個劇集，也可以創建劇本時就設定加入或新增至某劇集」「若你的劇集欲加入的劇本作者不是你，你可以邀請並由該劇本作者同意後加入」「劇集創建者可以放封面、取名、公開/私人、分享（模式和劇本一樣）」）：
+  - 「劇集只有劇集創建者可以新增、刪減」：受邀的作者同意之後不能自己移出，邀請畫面會先說清楚。作者原本就有的權利不變：下架、改私人或刪除自己的劇本後，別人在劇集裡就看不到。
+  - 劇集不改變任何一部劇本的權限。還沒公開或已下架的劇本放在公開的劇集裡，別人看不到，也不會知道它存在；創建者看得到自己的，並標明別人看不到，別人收起來的只剩名稱與作者。裡面沒有公開的劇本時，劇本庫不列出這個劇集。
+  - 「劇集要加入劇本時優先顯示衍生劇本、我的劇本」：衍生劇本是從這個劇集裡的劇本或我的劇本延伸的，不分作者。排列在 `series.js` 的 `sortPicks`。
+  - 「劇本介紹頁除了衍生劇本也會寫該劇本相關劇集」：劇本面板與劇本介紹最下面。公開的劇集人人看得到；私人的只有創建者，以及劇本在裡面的作者看得到。用閱讀連結打開的介紹不列。
+  - 創建劇本的第一步與預覽頁都能選劇集或新增劇集，草稿就可以先放。同一部劇本可以在好幾個劇集。順序由創建者排。
+  - 暫定：每人 50 個劇集、每個 50 部；同時最多 20 則等待中的邀請；婉拒後 30 天內不能再邀同一部；邀請結果在通知裡留 14 天。都在 `series.js` 最上面。
 - 背景檢索（`js/engine/scenes.js`）：劇本 AI 每輪只輸出場景需求，不能指定素材編號。地點、時段、天氣沒變就沿用同一張，氣氛改變只調整亮度、色調與霧氣。要換圖時依序找：標籤符合、同地點放寬標籤、同分類的相近氛圍或主題、分類預設、中性背景。圖片讀不到時改用分類預設，再不行用中性背景，劇情不中斷。提示詞會告訴 AI 走到新的地方就換，一個故事可以換很多次（使用者 2027-01-02）。
 - 遊玩背景的擴充（使用者 2027-01-02：「不用讓我挑 自己找適合的」「如果能動態效果更好」「一場遊戲可能會變換很多背景」）：`js/engine/backdrops.js` 有 76 張，53 張是 Pexels 的實景，23 張是專案自己建模算的，8 個主題各至少 10 個不同地點，也多了 29 個子分類（宮殿樓閣、淹水的城市、太空船等）。全新的素材庫直接寫入；已經在用的下次開啟時補上，只補一次，管理者改過或刪掉的不動。編號用 BG 開頭，和後台上傳的 SC 分開。
   - 動態分三種，都在圖出現之後才加上：實景短片（5 到 6 秒循環、沒有聲音、每段 600 KB 以內）、燈火（跟著圖裡的燈明暗，只改透明度）、微粒（`js/feel.js`，多了灰燼、風沙、氣泡、光點）。關閉動態效果或手機設定減少動態時三種都不出現；省流量、3G 以下、畫面需要模糊、手機不准自動播放（例如低耗電模式）時不載入短片，只看圖。切到別的 App 就暫停。

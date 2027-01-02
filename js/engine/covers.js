@@ -39,10 +39,10 @@
       /* 只能用自己上傳的圖 */
       async owns(u, cover) { const r = keyOf(cover) && await store.get('cover_files', keyOf(cover)); return !!r && r.owner_id === u; },
       async canServe(key) { return !!await store.get('cover_files', key); },
-      /* 上傳後超過一天，沒有任何劇本或保存的故事在用的圖 */
+      /* 上傳後超過一天，沒有任何劇本、劇集或保存的故事在用的圖 */
       async sweep() {
         const old = (await store.find('cover_files', {})).filter(f => clock() - Date.parse(f.created_at) > DAY); if (!old.length) return 0; const more = new Set(await used()); let n = 0;
-        for (const f of old) { const uri = 'file:' + f.id; if (more.has(uri) || (await store.find('scripts', { cover: uri })).length || (await store.find('story_records', { cover: uri })).length) continue; await files.remove(f.id); await store.batch([{ del: 'cover_files', id: f.id }]); n++; } return n;
+        for (const f of old) { const uri = 'file:' + f.id; if (more.has(uri) || (await store.find('scripts', { cover: uri })).length || (await store.find('story_records', { cover: uri })).length || (await store.find('series', { cover: uri })).length) continue; await files.remove(f.id); await store.batch([{ del: 'cover_files', id: f.id }]); n++; } return n;
       }
     };
     return { upload, system };
