@@ -4,6 +4,7 @@
  * 瀏覽器、伺服器與素材後台共用。主題和標籤只寫在這裡，創作、篩選、搜尋、喜好、配對與 AI 都從這裡讀。
  *   主題      一部劇本選 1 種，決定 AI 怎麼寫、預設播哪一首音樂
  *   分類標籤  選 1 到 5 種，決定故事裡有哪些元素
+ *   情境      故事正在發生的時刻，例如追逐、告白。每一輪由 AI 判斷，用來換背景音樂；作者選音樂時也照它找
  *
  * 加一個標籤：在 TAG_GROUPS 適合的那一組加一行 [名稱, 給 AI 的一句話]，就完成了。排在前面的先顯示。
  * 加一個主題：在 THEMES 加一筆並標上 later（已經在用的素材庫才知道要補），再到 music.js 的 SEED 指定通用音樂、covers.js 的 PLAIN 指定預設封面、backdrops.js 的 ALSO 列出適合的背景。
@@ -121,6 +122,21 @@
     const t = themeOf(b && b.theme), tags = cleanTags(b && b.tags); if (!t && !tags.length) return '';
     return (t ? `這部劇本的主題是「${t.name}」，照這個主題的寫法推進。和創作者寫的設定不同時，以創作者的設定為準：\n- 推進：${t.push}\n- 選項：${t.choose}\n- 文字：${t.prose}\n- 避免：${t.avoid}\n` : '') + (tags.length ? `分類標籤是故事裡要有的元素，自然地寫進去，不用每一輪都全部出現：${tags.map(x => `${x}（${HINT.get(x)}）`).join('；')}。\n` : '');
   }
+  /* ---------- 情境 ----------
+   * 一輪故事正在發生什麼。作者不用填，AI 每一輪從這裡選一個（scenes.js 的 moment），素材庫的音樂標著適合哪些情境。
+   * 每一行：[代號, 名稱, 氣氛, 說明]。同一種氣氛之間不急著換音樂；HOT_FEEL 是緊張的，進入和離開都立刻換 */
+  const MOMENT_GROUPS = [
+    { name: '日常陪伴', moments: [['daily', '平常', 'plain', '沒有特別的事，普通的對話和移動'], ['comfort', '陪伴安慰', 'warm', '有人陪著，被理解或被照顧'], ['memory', '回憶往事', 'warm', '想起或說起從前'], ['playful', '輕鬆打鬧', 'bright', '好笑、可愛或鬥嘴'], ['celebrate', '慶祝熱鬧', 'bright', '宴席、市集、節慶或聚會']] },
+    { name: '感情起伏', moments: [['confess', '心動告白', 'heart', '靠近、心動或說出心意'], ['farewell', '離別', 'sad', '送行、分開或道別'], ['grief', '失去悲傷', 'sad', '死亡、失敗或無法挽回的事'], ['solitude', '獨處沉思', 'quiet', '一個人靜下來想事情']] },
+    { name: '出發前進', moments: [['journey', '旅途趕路', 'road', '在路上，往目的地前進'], ['explore', '探索未知', 'road', '走進沒去過的地方'], ['wonder', '眼前奇景', 'road', '第一次看見壯觀或神奇的景象'], ['prepare', '準備與修煉', 'road', '練習、打造或下定決心'], ['rite', '祈禱儀式', 'solemn', '宗教、祭典或莊嚴的場合']] },
+    { name: '真相與算計', moments: [['investigate', '調查線索', 'mystery', '找東西、問人、拼湊真相'], ['scheme', '密謀算計', 'mystery', '交易、布局或爾虞我詐'], ['reveal', '真相揭開', 'mystery', '秘密說破或身分曝光']] },
+    { name: '緊張危險', moments: [['standoff', '對峙談判', 'tense', '互不相讓，話裡帶刀'], ['stalk', '危險逼近', 'tense', '躲藏、被盯上或哪裡不對勁'], ['chase', '追逐逃跑', 'action', '追人或被追'], ['battle', '戰鬥', 'action', '動手、開戰或比試'], ['crisis', '危機爆發', 'action', '災難、崩塌或倒數計時']] },
+    { name: '事情的結果', moments: [['triumph', '勝利逆轉', 'win', '贏了、翻身或做到了'], ['aftermath', '劫後餘生', 'quiet', '事情剛結束，終於安靜下來']] }
+  ];
+  const MOMENTS = MOMENT_GROUPS.flatMap(g => g.moments.map(([key, name, feel, line]) => ({ key, name, feel, line }))), HOT_FEEL = ['tense', 'action'], momentOf = v => MOMENTS.find(m => m.key === v || m.name === v) || null;
+  /* 沒有寫情境，或寫「平常」時，從氛圍（scenes.js 的 mood）看是哪一種氣氛 */
+  const MOOD_FEEL = { calm: 'plain', warm: 'plain', romantic: 'heart', joyful: 'bright', sad: 'sad', lonely: 'quiet', epic: 'road', mysterious: 'mystery', tense: 'tense', dangerous: 'tense', eerie: 'tense' };
+  const feelOf = n => { const m = n && momentOf(n.moment); return m && m.feel !== 'plain' ? m.feel : n && MOOD_FEEL[(n.mood || [])[0]] || 'plain'; };
   const startGuide = b => { const t = themeOf(b && b.theme); return t ? `主題是「${t.name}」：${t.start}。` : ''; };
-  return { THEMES, NAMES, OTHER, TAG_GROUPS, TAGS, MAX_TAGS, LIKE_THEMES, LIKE_GROUPS, LIKES, MAX_LIKES, HOT, RENAMED, OLD, OLD_KEYS, ANGLE, themeOf, hintOf: t => HINT.get(t) || '', cleanTags, cleanLikes, upPicks, fromGenres, tasteOf, all, brief, guide, startGuide };
+  return { THEMES, NAMES, OTHER, TAG_GROUPS, TAGS, MAX_TAGS, LIKE_THEMES, LIKE_GROUPS, LIKES, MAX_LIKES, HOT, RENAMED, OLD, OLD_KEYS, ANGLE, themeOf, hintOf: t => HINT.get(t) || '', cleanTags, cleanLikes, upPicks, fromGenres, tasteOf, all, brief, guide, startGuide, MOMENT_GROUPS, MOMENTS, HOT_FEEL, momentOf, feelOf };
 });

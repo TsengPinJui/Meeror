@@ -270,9 +270,9 @@
   if (window.Api.isMock) onWipe(() => coverFiles.clear().catch(e => console.warn(e && e.message)));
   if (!remote) {
     /* 會用到 AI 的模組拿 store，碰不到筆記的資料表；只有筆記本用 vault */
-    vault = vault || E.storeBrowser(localStorage); const store = studioStore = N.fence(vault), lib = E.scenes.create({ store, files: localFiles, trial: true }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system, covers: coverLib().system, wiped: async ids => { for (const x of ids) await gone(x); } } });
+    vault = vault || E.storeBrowser(localStorage); const store = studioStore = N.fence(vault), lib = E.scenes.create({ store, files: localFiles, trial: true }), songs = E.music.create({ scenes: lib }), svc = E.service.create({ store, model: E.llm.local(window), options: { online: false, mode: 'local', scenes: lib.system, music: songs.system, covers: coverLib().system, wiped: async ids => { for (const x of ids) await gone(x); } } });
     /* 還沒有封面時的預設圖只用跟著 App 的圖：後台上傳的圖只在這台裝置 */
-    const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note }); tune(E.music.create({ scenes: lib }).forUser('me').list);
+    const mine = lib.forUser('me'); share({ ...mine, list: async () => (await mine.list()).filter(a => a.asset_uri.startsWith('assets/')) }, { note: lib.system.note }); tune(songs.forUser('me').list);
     window.Api.studio = svc.forUser('me'); onWipe(() => vault.clear());
   } else {
     let own = null; try { own = localStorage.getItem('meeror.studio.token'); } catch (e) {}
