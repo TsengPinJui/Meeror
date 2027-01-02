@@ -4,7 +4,7 @@
  * 瀏覽器與伺服器共用，規則只寫在這裡。
  *   優先顯示（使用者 2027-01-01 確認）：熱門、最新、評分。只改變順序，不會把劇本藏起來。
  *   類型（使用者 2027-01-03：「在篩選裡加入全部/劇本/劇集/故事」）：選了其中一種就只看那一種。
- *   推薦的劇本（使用者 2027-01-01 確認）：最多 5 部，卡片上先寫出最多 2 個名稱，其餘點書本按鍵展開。
+ *   推薦的劇本（使用者 2027-01-01 確認，2027-01-03 上限從 5 部改成 10 部）：最多 10 部，卡片上先寫出最多 2 個名稱，其餘點書本按鍵展開。
  * 每部劇本帶三種資料：popular { plays, favs } 近期開始玩與收藏的人數、published_at 第一次公開的時間、rating { average, count }。
  * ===================================================================== */
 (function (root, make) {
@@ -38,7 +38,7 @@
   const stories = (list, find, f) => f.played === 'no' ? [] : list.filter(x => fits({ ...find(x.script_id), mode: x.mode === 'duo' ? '雙人' : '單人' }, { ...f, played: '' }));
 
   /* 卡片上推薦的劇本：只存劇本編號，名稱與封面在顯示時才讀目前的作品，所以改名、換封面或下架都會跟著變 */
-  const RECS = { max: 5, names: 2 };
+  const RECS = { max: 10, names: 2 };
   const cleanRecs = l => [...new Set((Array.isArray(l) ? l : []).filter(x => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)))].slice(0, RECS.max);
   /* 點一部：已經選的拿掉，沒選的加在最後。滿了就不加，full 為 true */
   const toggleRec = (l, id) => { const now = cleanRecs(l); if (now.includes(id)) return { list: now.filter(x => x !== id), full: false }; return now.length >= RECS.max ? { list: now, full: true } : { list: cleanRecs(now.concat(id)), full: false }; };

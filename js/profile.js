@@ -10,13 +10,13 @@ window.MEEROR_PROFILE = function (C) {
   const face = (a, name, size) => a && a.kind === 'photo' ? `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(a.photo)}" alt="${esc(name || '')}的頭像"></div>` : av(name || '', (a || {}).hue, size);
   const chips = l => `<div class="ptags">${l.map(t => `<span>#${esc(t)}</span>`).join('')}</div>`;
   const basicsOf = p => p.basics.length ? `<dl class="pfields">${R.shownBasics(p.basics).map(b => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}${b.unit ? ' ' + esc(b.unit) : ''}</dd></div>`).join('')}</dl>` : '';
-  /* 推薦的劇本：先寫出最多兩個名稱（第二個放不下就不顯示），按右邊的書本往下展開，看到全部的封面與名稱。
+  /* 推薦的劇本：先寫出最多兩個名稱（第二個放不下就不顯示），按右邊的書本往下展開，看到全部的封面與名稱。超過 3 部就排成一排左右滑，10 部也不會把卡片撐得很長。
      名稱與封面讀目前公開的劇本庫，已經下架的不列出來。own 是自己的卡片編輯，封面不能點 */
   const open = id => S.scripts.find(s => s.id === id), recsOf = p => LIB.cleanRecs(p.recs).map(open).filter(Boolean);
   function recs(p, own) {
     const l = recsOf(p), id = String(p.id || ''), on = V.recOpen === id; if (!l.length) return '';
     return `<div class="precs${on ? ' on' : ''}"><h4>推薦的劇本</h4><div class="prow"><p class="prn">${l.slice(0, LIB.RECS.names).map(s => `<span>《${esc(s.title)}》</span>`).join('')}</p><button type="button" class="prb" data-a="recOpen" data-v="${esc(id)}" aria-expanded="${on}" aria-label="推薦的劇本，共 ${l.length} 部，看封面與名稱">${ic('book')}<span>${l.length}</span></button></div>
-      <div class="prg" ${on ? '' : 'hidden'}>${l.map(s => { const t = `<span class="im">${img(coverUrl(s), '')}</span><b>${esc(s.title)}</b>`; return own ? `<div class="prc">${t}</div>` : `<button type="button" class="prc" data-a="openScript" data-v="${esc(s.id)}">${t}</button>`; }).join('')}</div></div>`;
+      <div class="prg${l.length > 3 ? ' strip hscroll' : ''}" ${l.length > 3 ? `data-keep="precs-${esc(id)}"` : ''} ${on ? '' : 'hidden'}>${l.map(s => { const t = `<span class="im">${img(coverUrl(s), '')}</span><b>${esc(s.title)}</b>`; return own ? `<div class="prc">${t}</div>` : `<button type="button" class="prc" data-a="openScript" data-v="${esc(s.id)}">${t}</button>`; }).join('')}</div></div>`;
   }
   /* 只改這一段，不重畫整張卡片，所以滑動到一半的位置不會跳掉 */
   A.recOpen = (id, el) => { const b = el.closest('.precs'), on = !b.classList.contains('on'); V.recOpen = on ? id : ''; b.classList.toggle('on', on); b.querySelector('.prg').hidden = !on; el.setAttribute('aria-expanded', on); if (on) b.querySelector('.prg').scrollIntoView({ block: 'nearest', behavior: C.calm() ? 'auto' : 'smooth' }); };
@@ -82,7 +82,7 @@ window.MEEROR_PROFILE = function (C) {
         ${l.map(x => { const on = d.ideal.some(y => y.id === x.id); return `<div class="pfb row between"><span class="grow"><b>${esc(x.label)}</b><small class="cid">${x.level === 'must' ? '必要' : '加分'}　${esc(x.value)}</small>${use(on ? USE : '不公開，只用來配對')}</span>${swBtn(on, '公開' + x.label, 'ceIdeal', x.id)}</div>`; }).join('') || empty('你還沒有設定理想型')}
         <button type="button" class="btn line sm block" data-a="toIdeal">前往理想型設定</button>`; }]
   };
-  /* 推薦的劇本：自己挑，最多 5 部。選過但現在沒有公開的留在清單裡，只有本人看得到，可以移除 */
+  /* 推薦的劇本：自己挑，上限在 js/engine/library.js 的 RECS。選過但現在沒有公開的留在清單裡，只有本人看得到，可以移除 */
   const recEdit = d => `<b class="recl">推薦的劇本（${d.recs.length}/${LIB.RECS.max}）</b>${d.recs.map(id => { const s = open(id), t = s ? s.title : (C.scriptById(id).title || '這部劇本'); return `<div class="recw"><span class="th">${img(coverUrl(s || C.scriptById(id)), '')}</span><span class="grow"><b>${esc(t)}</b>${s ? '' : '<small>目前沒有公開，別人看不到</small>'}</span><button type="button" class="ibtn" data-a="ceRecDel" data-v="${esc(id)}" aria-label="不再推薦《${esc(t)}》">${ic('close')}</button></div>`; }).join('')}${use(USE + '。卡片上先顯示 2 個名稱，其他的點書本展開')}<button type="button" class="btn line sm block" data-a="ceRecs">${ic('book')}${d.recs.length ? '調整推薦的劇本' : '選擇推薦的劇本'}</button>`;
   /* 類型是怎麼推算的，只在自己的編輯頁顯示 */
   const fromNote = d => d.genresFrom ? use((d.genresFrom === 'act' ? '依你在劇本庫的瀏覽、收藏與遊玩紀錄推算' : '劇本庫的紀錄還不夠，依你公開的 Persona 資料推算') + '。這行只有你看得到') : '';
