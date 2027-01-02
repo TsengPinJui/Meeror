@@ -12,7 +12,7 @@ test('每個主題都有一種基本的風格；推薦的排在最前面；沒�
 });
 test('每一種都有自己的樣子：顏色、選項、手冊和進場；圖樣都畫在檔案裡，沒有用到外面的圖', () => {
   for (const { key } of LK.LOOKS.filter(l => l.key !== LK.PLAIN)) {
-    const own = CSS.split('\n').filter(l => l.includes(`[data-look=${key}]`)).join('\n'); for (const k of ['--deep:', '--paper:', '--fg:', '--sheet:', '--ac0:', '.choices>.choice', '.asopts button', '.key', '.clock .cl', '.lkbook.tale', '#app[data-in]']) assert.ok(own.includes(k), key + ' 少了 ' + k);
+    const own = CSS.split('\n').filter(l => l.includes(`[data-look=${key}]`)).join('\n'); for (const k of ['--deep:', '--paper:', '--fg:', '--sheet:', '--ac0:', '--head:', '--ground:', '--orn:', '.choices>.choice', '.asopts button', '.key', '.clock .cl', '.lkbook.tale', '#app[data-in]', '#app[data-tap]', '.lkp .pt', ':is(.lay,.aslay)', '.asbeats p.say', '.room .facing']) assert.ok(own.includes(k), key + ' 少了 ' + k);
     [...own.matchAll(/var\((--g-[\w-]+)\)/g)].forEach(m => assert.ok(own.includes(m[1] + ':url("data:image/svg+xml'), `${key} 用到 ${m[1]} 但沒有畫`));
   }
   assert.ok(!CSS.includes(`[data-look=${LK.PLAIN}]`), '素頁就是原本的樣子'); assert.deepEqual([...CSS.matchAll(/\[data-look=(\w+)\]/g)].map(m => m[1]).filter(k => !LK.get(k)), [], '沒有用不到的風格'); assert.deepEqual(CSS.match(/url\((?!"data:image\/svg\+xml,|%23)[^)]*/g), null); assert.ok(!/@import|https?:\/\/(?!www\.w3\.org)/.test(decodeURIComponent(CSS.replace(/%(?![0-9A-F]{2})/g, '%25'))));
@@ -26,11 +26,18 @@ test('字的顏色和紙張的對比：內文、次要、說明、重點色與�
     for (const bg of ['--deep', '--dsurf']) for (const [fg, need] of [['--fg', 7], ['--fg2', 7], ['--fg3', 4.5], ['--dmute', 4.5], ['--ac', 4.5], ['--warn', 4.5]]) assert.ok(cr(v[fg], v[bg]) >= need, `${key} ${fg} 在 ${bg} 上是 ${cr(v[fg], v[bg]).toFixed(2)}`); assert.ok(cr(v['--pink'], v['--paper']) >= 4.5, key + ' 按鍵');
   }
 });
-test('字型：用到的檔案都在，中文分份不重複，來源與授權有寫', () => {
-  const src = read('js/looks.js'), dir = path.join(root, 'assets/fonts'), cut = eval(/CUT = (\[[^\]]+\])/.exec(src)[1]), use = eval(`(${/USE = (\{[^}]+\})/.exec(src)[1]})`), font = eval(`(${/FONT = (\{[\s\S]*?\] \})/.exec(src)[1]})`), parts = read('assets/fonts/looks.txt').trim().split('\n'), all = parts.join(''), cr = read('assets/fonts/CREDITS.md');
+test('版面真的不一樣：圖的大小位置、標題的字型和選項的形狀沒有兩種相同', () => {
+  const own = k => [...CSS.matchAll(new RegExp(`(?:^|\\n|\\})\\[data-look=${k}\\]\\{([^}]*)\\}`, 'g'))].map(m => m[1]).join(';'), val = (k, n) => (new RegExp(`${n}:([^;]+)`).exec(own(k)) || [])[1] || '', keys = LK.LOOKS.map(l => l.key).filter(k => k !== LK.PLAIN);
+  const head = k => new RegExp(`\\[data-look=${k}\\],\\[data-look=${k}\\] \\.tale\\{--head:"([^"]+)"`).exec(CSS)[1], frame = k => ['--H', '--pt', '--pl', '--pw', '--ph'].map(n => val(k, n)).join('|'); for (const f of [head, frame, k => val(k, '--orn'), k => val(k, '--ground')]) assert.equal(new Set(keys.map(f)).size, keys.length);
+  for (const k of ['.lkp', '#plate']) assert.ok(CSS.includes(k)); assert.match(CSS, /\[data-look\] :is\(#plate,\.lkp\)\{display:block\}/); assert.match(CSS, /#plate\{[^}]*display:none/); assert.ok(read('index.html').includes('<div id="plate" aria-hidden="true">'));
+});
+test('字型：用到的檔案都在，中文分份不重複，來源與授權有寫；標題的字型缺哪些字有記下來', () => {
+  const src = read('js/looks.js'), dir = path.join(root, 'assets/fonts'), get = (n, r) => eval(`(${new RegExp(n + ' = (' + r + ')').exec(src)[1]})`), body = get('BODY', '\\[[^\\]]+\\]'), latin = get('LATIN', '\\[[^\\]]+\\]'), use = get('USE', '\\{[^}]+\\}'), head = get('HEAD', '\\{[^}]+\\}'), font = get('FONT', '\\{[^}]+\\}'), parts = read('assets/fonts/looks.txt').trim().split('\n'), all = parts.join(''), cr = read('assets/fonts/CREDITS.md');
   assert.equal(new Set(all).size, [...all].length); assert.ok(all.includes('鏡') && all.includes('選')); for (const t of '你我的是有在不了這個選故事時間') assert.ok(parts[0].includes(t), t + ' 要在第一份');
-  for (const [look, l] of Object.entries(use)) { assert.ok(LK.get(look), look); for (const k of l) { assert.ok(font[k], k); assert.ok(CSS.includes(`"${font[k][0]}"`), k); assert.match(cr, new RegExp(`\\| ${k}`)); (cut.includes(k) ? parts.map((_, i) => `${k}-${i}`) : [k]).forEach(f => assert.ok(fs.existsSync(path.join(dir, f + '.woff2')), f)); } }
-  assert.ok(fs.existsSync(path.join(dir, 'OFL.txt')) && fs.existsSync(path.join(dir, 'APACHE-2.0.txt')));
+  const titles = Object.fromEntries(read('assets/fonts/titles.txt').trim().split('\n').map(l => { const [k, n, miss] = l.split(' '); return [k, { n: +n, miss: miss || '' }]; })), files = k => latin.includes(k) ? [k] : parts.slice(0, body.includes(k) ? parts.length : titles[k].n).map((_, i) => `${k}-${i}`);
+  for (const [look, l] of Object.entries(use)) { assert.ok(LK.get(look), look); assert.ok(l.includes(head[look]), look + ' 的標題字型'); for (const k of l) { assert.ok(font[k], k); assert.ok(CSS.includes(`"Meeror ${font[k]}"`), k); assert.match(cr, new RegExp(`\\| ${k}[- ]`)); files(k).forEach(f => assert.ok(fs.existsSync(path.join(dir, f + '.woff2')), f)); } }
+  assert.deepEqual(Object.keys(use).sort(), LK.LOOKS.map(l => l.key).filter(k => k !== LK.PLAIN).sort()); const known = new Set(Object.values(use).flat().flatMap(files)); assert.deepEqual(fs.readdirSync(dir).filter(f => /^[a-z]+(-\d)?\.woff2$/.test(f) && !known.has(f.slice(0, -6))), [], '沒有用不到的檔案');
+  for (const [k, v] of Object.entries(titles)) assert.ok([...v.miss].every(c => parts.slice(0, v.n).some(p => p.includes(c))), k); assert.ok(fs.existsSync(path.join(dir, 'OFL.txt')) && fs.existsSync(path.join(dir, 'APACHE-2.0.txt')));
 });
 
 /* ---------- 必選與預設 ---------- */
@@ -71,21 +78,35 @@ test('操作版：作品放進我的創作時帶著風格，之後可以換；�
 
 /* ---------- 畫面 ---------- */
 function screen(o = {}) {
-  const attrs = {}, app = { dataset: attrs, addEventListener: (k, f) => { app.on = f; } }, A = {}, SHEETS = {}, V = {}, log = [], timers = [], fonts = [], win = { MeerorEngine: { themes: TH, looks: LK } }; win.window = win;
-  const ctx = vm.createContext(Object.assign(win, { console, fetch: async f => { log.push(f); return { ok: true, text: async () => '一二\n三四' }; }, FontFace: function (n, s, d) { Object.assign(this, { n, s, d }); }, document: { querySelector: q => q === '.gate' && o.gate ? {} : null, fonts: { add: f => fonts.push(f), load: async () => [] } }, navigator: {}, setTimeout: (f, ms) => timers.push([f, ms]), clearTimeout() {} })); vm.runInContext(read('js/looks.js'), ctx);
+  const attrs = {}, plate = { dataset: {}, innerHTML: '' }, run = [], app = { dataset: attrs, addEventListener: (k, f) => { app.on = f; }, getAnimations: () => run.map(animationName => ({ animationName, playState: 'running' })) }, A = {}, SHEETS = {}, V = {}, log = [], timers = [], fonts = [], win = { MeerorEngine: { themes: TH, looks: LK } }; win.window = win;
+  const ctx = vm.createContext(Object.assign(win, { console, fetch: async f => { log.push(f); return { ok: true, text: async () => /titles/.test(f) ? 'brush 1 二\nmega 2 \n' : '一二\n三四' }; }, FontFace: function (n, s, d) { Object.assign(this, { n, s, d }); }, document: { addEventListener: (k, f) => { app.tap = f; }, querySelectorAll: () => o.titles || [], querySelector: q => q === '.gate' && o.gate ? {} : null, fonts: { add: f => fonts.push(f), load: async () => [] } }, navigator: {}, setTimeout: (f, ms) => timers.push([f, ms]), clearTimeout() {} })); vm.runInContext(read('js/looks.js'), ctx);
   const host = { v: { theme: '古風', look: '', title: '<b>霧</b>', ...o.script }, get: () => host.v, set: async (k, v) => { host.v[k] = v; log.push(k + '=' + v); } }, esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const L = win.MEEROR_LOOKS({ V, A, SHEETS, H: {}, $: q => q === '#app' ? app : null, esc, ic: k => `<svg ${k}/>`, img: s => `<img src="${esc(s)}">`, calm: () => !!o.calm, renderSheet: () => { log.push('sheet'); }, DRESS: { src: () => 'assets/scenes/sea.webp', host: () => host } }); return { L, A, V, SHEETS, app, attrs, log, fonts, timers, host };
+  const L = win.MEEROR_LOOKS({ V, A, SHEETS, H: {}, $: q => q === '#app' ? app : q === '#plate' ? plate : null, esc, ic: k => `<svg ${k}/>`, img: s => `<img src="${esc(s)}">`, calm: () => !!o.calm, renderSheet: () => { log.push('sheet'); }, DRESS: { src: () => 'assets/scenes/sea.webp', host: () => host } }); return { L, A, V, SHEETS, app, attrs, plate, run, log, fonts, timers, host };
 }
 test('只有在故事裡才套用；離開就拿掉；素頁不掛任何東西；進場只播一次，減少動態時不播', async () => {
-  const x = screen(); x.L.sync(null); assert.deepEqual({ ...x.attrs }, {}); x.L.sync({ look: 'scroll' }); assert.deepEqual({ ...x.attrs }, { look: 'scroll', in: '' }); x.app.on({ animationName: 'inkIn' }); assert.ok('in' in x.attrs); x.app.on({ animationName: 'lkUnroll' }); assert.ok(!('in' in x.attrs)); x.L.sync({ look: 'scroll' }); assert.ok(!('in' in x.attrs), '同一個故事裡重畫不再播');
+  const x = screen(); x.L.sync(null); assert.deepEqual({ ...x.attrs }, {}); x.L.sync({ look: 'scroll' }); assert.deepEqual({ ...x.attrs }, { look: 'scroll', in: '' }); x.run.push('lpStamp'); x.app.on({ animationName: 'lkUnroll' }); assert.ok('in' in x.attrs, '標題牌還在動'); x.run.length = 0; x.app.on({ animationName: 'other' }); assert.ok('in' in x.attrs); x.app.on({ animationName: 'lpStamp' }); assert.ok(!('in' in x.attrs)); x.L.sync({ look: 'scroll' }); assert.ok(!('in' in x.attrs), '同一個故事裡重畫不再播');
   x.L.sync({ theme: '科幻' }); assert.equal(x.attrs.look, 'hud', '沒選過的用主題的'); x.L.sync(null); assert.deepEqual({ ...x.attrs }, {}); x.L.sync({ look: 'plain' }); assert.deepEqual({ ...x.attrs }, {});
-  const c = screen({ calm: true }); c.L.sync({ look: 'alert' }); assert.deepEqual({ ...c.attrs }, { look: 'alert' }); await new Promise(r => setImmediate(r)); assert.ok(c.fonts.length && c.fonts.every(f => f.n === 'Meeror Heavy' && /^U\+/.test(f.d.unicodeRange))); const n = c.fonts.length; c.L.sync({ look: 'alert' }); await new Promise(r => setImmediate(r)); assert.equal(c.fonts.length, n, '同一種字型只登記一次');
+  const c = screen({ calm: true }); c.L.sync({ look: 'alert' }); assert.deepEqual({ ...c.attrs }, { look: 'alert' }); await new Promise(r => setImmediate(r)); assert.ok(c.fonts.length && c.fonts.every(f => ['Meeror Heavy', 'Meeror Mega'].includes(f.n) && /^U\+/.test(f.d.unicodeRange))); const n = c.fonts.length; c.L.sync({ look: 'alert' }); await new Promise(r => setImmediate(r)); assert.equal(c.fonts.length, n, '同一種字型只登記一次');
 });
 test('選擇：全部列出、推薦在最前面、沒選時說清楚；作者寫的字不會變成標籤；選了就存', async () => {
   const x = screen(), h = x.L.field(x.host.get()), keys = [...h.matchAll(/data-a="lkPick" data-v="(\w+)"/g)].map(m => m[1]); assert.deepEqual(keys.slice().sort(), LK.LOOKS.map(l => l.key).sort()); assert.equal(keys[0], 'scroll'); assert.equal((h.match(/role="radio"/g) || []).length, LK.LOOKS.length); assert.ok(!h.includes('aria-checked="true"')); assert.match(h, /還沒有選。這個主題推薦「墨卷」/); assert.ok(!h.includes('<b>霧</b>') && h.includes('&lt;b&gt;霧'));
-  await x.A.lkPick('hud'); assert.ok(x.log.includes('look=hud')); const g = x.L.field(x.host.get()); assert.equal((g.match(/aria-checked="true"/g) || []).length, 1); assert.match(g, /光屏<\/b>切角面板/); assert.match(screen({ script: { theme: '' } }).L.field({ theme: '', look: '' }), /還沒有選。點一張就選好了/);
+  await x.A.lkPick('hud'); assert.ok(x.log.includes('look=hud')); const g = x.L.field(x.host.get()); assert.equal((g.match(/aria-checked="true"/g) || []).length, 1); assert.match(g, /光屏<\/b>取景框/); assert.match(screen({ script: { theme: '' } }).L.field({ theme: '', look: '' }), /還沒有選。點一張就選好了/);
 });
 test('看實際大小：可以左右比較、切到手冊，按了「用」才換', async () => {
   const x = screen(); x.A.lkSee(); assert.equal(x.V.sheet.at, 'scroll'); let h = x.SHEETS.lkSee(x.V.sheet); assert.match(h, /data-look="scroll"/); assert.match(h, /用「墨卷」/); assert.equal((h.match(/data-a="lkTry"/g) || []).length, 3); x.A.lkTurn('-1'); const last = LK.suit('古風').at(-1).key; assert.equal(x.V.sheet.at, last); x.A.lkTurn('1'); x.A.lkTurn('1'); assert.equal(x.V.sheet.at, LK.suit('古風')[1].key); assert.equal(x.host.v.look, '');
   x.A.lkTab('book'); h = x.SHEETS.lkSee(x.V.sheet); assert.match(h, /lkbook/); assert.ok(!h.includes('lkTry')); const at = x.V.sheet.at; await x.A.lkUse(); assert.equal(x.host.v.look, at); assert.equal(x.V.sheet, null);
+});
+test('標題牌：書名、輪數、地點和時間都在，一個字一個標籤，作者寫的字不會變成標籤，朗讀不會念兩次', () => {
+  const x = screen(), p = (title, o = {}) => x.L.plate({ title, note: ['第 1 輪'], ...o }); let h = p('<b>霧', { place: '<i>港口', time: '清晨' }); assert.match(h, /^<div class="lkp" aria-hidden="true">/); assert.ok(h.includes('<s>&lt;</s>') && h.includes('<s>霧</s>') && !h.includes('<b>霧')); assert.match(h, /class="pn">第 1 輪</); assert.match(h, /class="pl">&lt;i&gt;港口</); assert.match(h, /class="pd">清晨</);
+  assert.ok(!p('霧').includes('class="pl"') && !p('霧').includes('class="pd"')); assert.match(p('A Letter to 你'), /<s>A<\/s> <s>Letter<\/s> <s>to<\/s> <s>你<\/s>/); for (const [n, z] of [[1, 1], [5, 1], [6, 2], [8, 2], [14, 3], [15, 4], [40, 4]]) assert.match(p('字'.repeat(n)), new RegExp(`data-z="${z}"`), n + ' 個字');
+});
+test('房間的標題牌跟著這一輪更新，結局、觀戰都看得懂；離開或素頁就清掉', () => {
+  const x = screen({ calm: true }), s = { title: '長安燈影', look: 'scroll' }; x.V.route = 'room'; x.V.room = { round: 2, role: '掌燈人', as: 'player', phase: 'choose', state: { place: '西市', time: '戌時' } }; x.L.sync(s); for (const t of ['第 2 輪', '掌燈人', '西市', '戌時']) assert.ok(x.plate.innerHTML.includes(t), t); x.plate.innerHTML = '同一份'; x.L.sync(s); assert.equal(x.plate.innerHTML, '同一份', '沒有變就不重畫');
+  x.V.room = { ...x.V.room, phase: 'end', as: 'spectator', state: null }; x.L.sync(s); assert.ok(x.plate.innerHTML.includes('結局') && x.plate.innerHTML.includes('觀戰中') && !x.plate.innerHTML.includes('第 2 輪')); x.L.sync({ ...s, look: 'plain' }); assert.equal(x.plate.innerHTML, ''); x.L.sync(s); x.V.route = 'home'; x.L.sync(null); assert.equal(x.plate.innerHTML, '');
+});
+test('書名有標題字型沒有的字時，整個書名改用內文的字型，不會混兩種字', async () => {
+  const el = t => { const c = {}; return { dataset: { t }, c, closest: () => ({ dataset: { look: 'scroll' } }), classList: { toggle: (k, v) => { c[k] = v; } } }; }, titles = ['一', '一二', '三', 'A 一'].map(el), x = screen({ calm: true, titles }); x.L.sync({ look: 'scroll' }); await new Promise(r => setImmediate(r)); assert.deepEqual(titles.map(e => e.c.off), [false, true, true, false]);
+});
+test('點選項的小動作：只在風格裡、只在剛點的那一刻；減少動態時不播', () => {
+  const hit = { target: { closest: q => q === '[data-a=goPick]' ? {} : null } }, x = screen(); x.app.tap(hit); assert.ok(!('tap' in x.attrs)); x.L.sync({ look: 'ticket' }); x.app.tap({ target: { closest: () => null } }); assert.ok(!('tap' in x.attrs)); x.app.tap(hit); assert.equal(x.attrs.tap, ''); x.timers.at(-1)[0](); assert.ok(!('tap' in x.attrs)); const c = screen({ calm: true }); c.L.sync({ look: 'ticket' }); c.app.tap(hit); assert.ok(!('tap' in c.attrs));
 });
