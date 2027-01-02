@@ -221,7 +221,7 @@ function render() {
   if (showNav) nav.innerHTML = NAV.map(([r, t, i]) => `<button data-a="go" data-v="${r}" class="${V.route === r ? 'on' : ''}" aria-label="${t}" ${V.route === r ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span></button>`).join('');
   if (showNav) { if (moved) fx('#nav .on svg', 'fx-nav', 500); lastTab = V.route; }
   CAST.sync(); renderSheet(); afterRender(); if (prev !== V.route) M.page(view, prev, V.route);
-  const play = V.route === 'room' ? V.room && V.room.script : V.route === 'aistory' ? STUDIO.playing() : null; const scaped = PLAY.scape(); if (!scaped) MUSIC.scene(play || null); TOUR.check(); HINTS.sync();
+  const play = V.route === 'room' ? PLAY.playing() : V.route === 'aistory' ? STUDIO.playing() : null; const scaped = PLAY.scape(); if (!scaped) MUSIC.scene(play || null); TOUR.check(); HINTS.sync();
   READ.page(V.route);
   if (scaped) return; if (V.route === 'room') FEEL.scene($('#atmos'), PLAY.sceneNow()); else { FEEL.scene(V.route === 'aistory' ? $('#as-bg') : null, STUDIO.sceneNow()); if (V.route === 'aistory') STUDIO.move(); }
 }
@@ -1001,7 +1001,7 @@ VIEWS.derive = () => {
 };
 
 VIEWS.edit = () => {
-  const e = V.ed; if (!e) return ''; if (e.w.engine === 'ai') return `<div class="lib">${subTop('封面、音樂和介面', 'data-a="editBack"')}<form class="pad stack" data-s="workDress"><h1>${esc(e.w.title)}</h1><div id="dress">${DRESS.edit()}</div><div class="cfoot row efoot"><button class="btn grow" type="submit">儲存</button></div></form></div>`;
+  const e = V.ed; if (!e) return ''; if (e.w.engine === 'ai') return `<div class="lib">${subTop('封面、背景、音樂和介面', 'data-a="editBack"')}<form class="pad stack" data-s="workDress"><h1>${esc(e.w.title)}</h1><div id="dress">${DRESS.edit()}</div><div class="cfoot row efoot"><button class="btn grow" type="submit">儲存</button></div></form></div>`;
   const w = e.w, t = e.story, back = (t.world.find(x => x.label === '世界背景') || {}).text || '', area = (k, l, v, max, d) => `<div><label class="f" for="wk-${k}">${l}</label><textarea class="inp" id="wk-${k}" name="${k}" maxlength="${max}">${esc(v)}</textarea>${d ? `<p class="note">${d}</p>` : ''}</div>`;
   return `<div class="lib">${subTop('編輯劇本', 'data-a="editBack"', `<span class="badge dark">${STATUS[w.publication_status]}</span>`)}<form class="pad stack" data-s="work">
     <div class="row between">${workOrigin(w)}</div>
@@ -2015,7 +2015,7 @@ F.work = async (form, ev) => {
 const linkUrl = l => location.href.split('#')[0] + '#share=' + l.token;
 Object.assign(SHEETS, {
   manage: s => { const w = scriptById(s.id), st = w.publication_status, r = w.rights; return `<h3>${esc(w.title)}</h3><p class="small mute">${STATUS[st]}・${LICENSE[r.effective_license][0]}</p><div class="stack" style="margin-top:14px">
-    ${st === 'violation' ? '<p class="note">這部作品因違規下架，不能體驗、衍生或分享。</p>' : `<button class="btn block" data-a="editWork" data-v="${w.id}">${ic('edit')}${w.engine === 'ai' ? '調整並重新生成' : '編輯'}</button>${w.engine === 'ai' ? `<button class="btn line block" data-a="dressWork" data-v="${w.id}">${ic('photo')}換封面、音樂和介面</button>` : ''}`}
+    ${st === 'violation' ? '<p class="note">這部作品因違規下架，不能體驗、衍生或分享。</p>' : `<button class="btn block" data-a="editWork" data-v="${w.id}">${ic('edit')}${w.engine === 'ai' ? '調整並重新生成' : '編輯'}</button>${w.engine === 'ai' ? `<button class="btn line block" data-a="dressWork" data-v="${w.id}">${ic('photo')}換封面、背景、音樂和介面</button>` : ''}`}
     <div class="tri fill">${[st === 'violation' ? null : [w.engine === 'ai' ? 'openScript' : 'startRoom', w.id + (w.engine === 'ai' ? '' : '|player'), 'play', '試玩'], ['readScript', w.id, 'book', '閱讀'], st === 'violation' ? null : ['licOpen', w.id, 'lock', '授權與發布'], ...(st === 'draft' ? [] : [['reviewsOpen', w.id, 'star', '評價與回饋'], ['deriveOpen', w.id, 'branch', '衍生作品'], ['shareSheet', w.id, 'link', '分享', !r.share]]), st === 'violation' ? null : ['serFor', w.id, 'layers', '加入劇集']].filter(Boolean).map(([a, v, i, t, off]) => `<button data-a="${a}" data-v="${v}" ${off ? 'disabled' : ''}>${ic(i)}${t}</button>`).join('')}</div>
     ${st === 'draft' ? `<button class="btn danger block" data-a="draftDel" data-v="${w.id}">刪除草稿</button>` : ''}
     ${st === 'public' ? `<button class="btn line block" data-a="delist" data-v="${w.id}">從公開劇本庫下架</button><p class="note">下架後仍可閱讀、體驗與衍生，也不會影響既有的衍生作品。</p>` : ''}</div>`; },

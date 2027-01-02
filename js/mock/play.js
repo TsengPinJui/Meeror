@@ -98,24 +98,30 @@ window.MOCK_PLAY = function (x) {
   const bookOf = l => { const seat = seatOf(l), name = s => s === seat ? '你' : (l.room.seats[s] || {}).name || roleOf(l.room.script_id, s); return TR().view({ script: taleOf(l.room.script_id).script, state: stateOf(l), ledger: ledgerOf(l) }, { seats: seat ? [seat] : [], history: (l.tale.history || []).slice().reverse(), names: { A: name('A'), B: name('B') } }); };
   /* 這次故事目前的背景：tale.scene 是背景庫上一次的結果，帶回去就會得到同一張圖 */
   /* scene 是共同的背景；兩人分開時，第二位玩家那邊另外存在 scene_b，會合就拿掉 */
-  const SCN = () => window.Api.scenes, sceneNow = l => seatOf(l) === 'B' && l.tale.scene_b || l.tale.scene, sceneOf = l => sceneNow(l) ? { ...sceneNow(l).need, prev: sceneNow(l) } : (nowOf(l) || taleOf(l.room.script_id)).scene || taleOf(l.room.script_id).scene;
+  const SCN = () => window.Api.scenes, sceneNow = l => seatOf(l) === 'B' && l.tale.scene_b || l.tale.scene, ownBg = (l, round) => window.MeerorEngine.scenes.ownOf(scriptOf(l).basic, round);   // 作者選的背景
+  const sceneOf = l => ({ ...(sceneNow(l) ? { ...sceneNow(l).need, prev: sceneNow(l) } : (nowOf(l) || taleOf(l.room.script_id)).scene || taleOf(l.room.script_id).scene), own: ownBg(l, l.tale.round) });
+  /* 這次故事現在播的音樂：tale.music 是 js/engine/music.js 的 step 上一次的結果。兩個人分開時也是同一首。讀不到素材庫就維持原本那首 */
+  const tuneOf = async (l, need, round) => { try { return window.MeerorEngine.music.step(await window.Api.music.list(), scriptOf(l).basic, l.tale.music || null, need, round, l.session || l.room.id); } catch (e) { console.warn('[音樂]', e.message); return l.tale.music || null; } }, musicOf = l => l.tale.music ? l.tale.music.asset_id : '';
+  /* 進房間時先決定開場的音樂。這個功能之前的進度沒有紀錄，從目前這一輪接著挑 */
+  const openTune = async l => { if (!l.tale.music) l.tale.music = await tuneOf(l, (nowOf(l) || {}).scene || taleOf(l.room.script_id).scene, l.tale.round); };
   const linesOf = l => l.map(b => ({ who: b.who === 'narrator' ? 'host' : 'n:' + b.who, t: b.text }));
   /* 玩家拿到共同的劇情加自己那邊的；同伴的處境與選項要等選完才給。觀戰者兩邊都看得到 */
   function nodeOf(l) {
     const r = nowOf(l), e = stateOf(l).ending_state, seat = seatOf(l), own = x => sideNow(l, x), name = x => (l.room.seats[x] || {}).name || roleOf(l.room.script_id, x), watch = !!seat && isOut(l, seat), both = (!seat || watch) && r.sides;   // 角色死亡後留下來觀戰，兩邊都看得到
     const lines = linesOf(r.beats).concat(both ? SEATS.filter(x => own(x).beats.length).flatMap(x => [{ who: 'side', t: (x === seat ? '你' : name(x)) + '那邊' }].concat(linesOf(own(x).beats))) : seat ? linesOf(own(seat).beats) : [], e.reached && e.reason ? { who: 'host', t: e.reason } : []);
-    return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), lines, need: needs(l), turn: turnView(l), fallen: fallenOf(l), missed: missedOf(l), auto: l.tale.auto && l.tale.auto.round === r.round ? { name: l.tale.auto.seat === seat ? '你' : name(l.tale.auto.seat), me: l.tale.auto.seat === seat, t: l.tale.auto.text } : null, facing: seat ? own(seat).facing : '', choices: (seat ? needs(l).includes(seat) ? own(seat).choices : [] : r.choices).map(t => ({ t })), groups: both ? needs(l).filter(x => own(x).choices.length).map(x => ({ name: name(x), facing: own(x).facing, choices: own(x).choices })) : null, asking: asking(l), end: e.reached ? e.name : '', state: AI().view(stateOf(l), seat), book: bookOf(l) };
+    return { id: 'r' + r.round, round: r.round, scene: sceneOf(l), music: musicOf(l), lines, need: needs(l), turn: turnView(l), fallen: fallenOf(l), missed: missedOf(l), auto: l.tale.auto && l.tale.auto.round === r.round ? { name: l.tale.auto.seat === seat ? '你' : name(l.tale.auto.seat), me: l.tale.auto.seat === seat, t: l.tale.auto.text } : null, facing: seat ? own(seat).facing : '', choices: (seat ? needs(l).includes(seat) ? own(seat).choices : [] : r.choices).map(t => ({ t })), groups: both ? needs(l).filter(x => own(x).choices.length).map(x => ({ name: name(x), facing: own(x).facing, choices: own(x).choices })) : null, asking: asking(l), end: e.reached ? e.name : '', state: AI().view(stateOf(l), seat), book: bookOf(l) };
   }
   /* 寫下一輪。同時呼叫只會寫一次；失敗時 due 不變，選擇還在，可以再試 */
   function writeNext(l) {
     if (l.telling) return l.telling; if (!l.tale.due) return Promise.resolve(nodeOf(l));
     l.telling = (async () => {
       await mustAI(); const t = l.tale, x = taleOf(l.room.script_id), state = stateOf(l), was = turnOf(l), turn = TN().next(was, x.script, state); l.abort = new AbortController();
-      const r = await AI().run(model(), { script: x.script, turn, blueprint: x.blueprint, story: { mode: x.script.interaction.mode, round: t.round }, state, ledger: ledgerOf(l), rounds: t.rounds, events: t.events, decisions: t.decisions, scenes: await SCN().vocab().then(vocab => ({ vocab, now: t.scene && t.scene.need, now_b: t.scene_b && t.scene_b.need }), e => { console.warn(e.message); return null; }) }, l.abort.signal), n = r.round.round;
+      const r = await AI().run(model(), { script: x.script, turn, blueprint: x.blueprint, story: { mode: x.script.interaction.mode, round: t.round }, state, ledger: ledgerOf(l), rounds: t.rounds, events: t.events, decisions: t.decisions, scenes: await SCN().vocab().then(async vocab => ({ vocab, now: t.scene ? t.scene.need : ownBg(l, 0) ? (await SCN().resolve({ own: ownBg(l, 0) })).session.need : null, now_b: t.scene_b && t.scene_b.need }), e => { console.warn(e.message); return null; }) }, l.abort.signal), n = r.round.round;
       if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled');   // 等 AI 的時候已經離開，選擇留著，回來再寫
-      const { beats, choices, sides, scene } = r.round, before = t.scene, pic = async (need, prev) => { const b = await SCN().resolve({ ...need, prev }); if (SCN().note) await SCN().note({ story_id: l.session || l.room.id, script_id: l.room.script_id, round: n, result: b }); return b.session; }, apart = sides && sides.B.scene; let sa = t.scene, sb = null;
+      const { beats, choices, sides, scene } = r.round, before = t.scene, pic = async (need, prev) => { const b = await SCN().resolve({ ...need, prev, own: ownBg(l, n) }); if (SCN().note) await SCN().note({ story_id: l.session || l.room.id, script_id: l.room.script_id, round: n, result: b }); return b.session; }, apart = sides && sides.B.scene; let sa = t.scene, sb = null;
       try { sa = await pic(scene, before); if (apart) sb = await pic(apart, t.scene_b || before); } catch (e) { console.warn('[背景庫]', e.message); }   // 挑不到背景也不影響劇情
-      if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled'); t.scene = sa; t.scene_b = sb;
+      const song = await tuneOf(l, apart ? { ...scene, mood: [...new Set(scene.mood.concat(apart.mood))] } : scene, n);
+      if (live[l.room.id] !== l) throw window.MeerorEngine.llm.fail('cancelled'); t.scene = sa; t.scene_b = sb; t.music = song;
       const late = turnOf(l); t.turn = { ...TN().settle(turn, x.script, r.state), stay: late.stay, back: late.back !== was.back ? late.back : '' };   // 等 AI 的時候按了「回到故事」，下一輪照樣接上
       if (r.auto && t.round) { t.decisions = cut(t.decisions.concat({ round: t.round, seat: r.auto.seat, kind: 'auto', text: r.auto.text }), 24); t.auto = { round: n, ...r.auto }; }
       Object.assign(t, { round: n, due: false, state: r.state, ledger: r.ledger, history: cut((t.history || []).concat(r.history), 80), rounds: cut(t.rounds.concat({ round: n, beats, choices, sides, scene }), AI().LIMIT.recent), events: cut(t.events.concat(r.events.map((e, i) => ({ round: n, seq: i, ...e }))), 60) });
@@ -148,7 +154,7 @@ window.MOCK_PLAY = function (x) {
       partner: mate ? { name: mate.name, hue: mate.hue, role: mate.role } : null, seats: SEATS.map(s => r.seats[s] && { seat: s, name: r.seats[s].name, role: r.seats[s].role, owner: r.seats[s].user_id === r.owner_id }),
       spectators: r.spectators || 0, round: l.tale.round || 1, state: AI().view(stateOf(l), seat), book: bookOf(l), need: needs(l), turn: turnView(l), fallen: fallenOf(l), missed: missedOf(l),
       /* now：目前這一輪；還在等 AI 寫的時候是 null，畫面先顯示開場，再呼叫 advance */
-      story: { roles: x.roles, partner: x.partner, questions: x.questions, now: l.tale.due ? null : nodeOf(l), intro: { id: 'r0', round: 0, scene: sceneOf(l), lines: [{ who: 'host', t: x.blueprint.intro }], me: seat ? x.script.story[seat === 'A' ? 'player_a' : 'player_b'] : '' } } };
+      story: { roles: x.roles, partner: x.partner, questions: x.questions, now: l.tale.due ? null : nodeOf(l), intro: { id: 'r0', round: 0, scene: sceneOf(l), music: musicOf(l), lines: [{ who: 'host', t: x.blueprint.intro }], me: seat ? x.script.story[seat === 'A' ? 'player_a' : 'player_b'] : '' } } };
   }
   /* ---------- 每輪思考時間：兩位玩家共用同一個期限，由伺服器計時 ---------- */
   const clockView = l => { const c = turnOf(l).clock; return c && l.clockAt === l.node ? { node: l.node, ends_at: Date.parse(c.ends_at), total: c.total, used: clone(c.used) } : null; };
@@ -299,7 +305,7 @@ window.MOCK_PLAY = function (x) {
       else { if (!mySeat(r)) throw new Error(count(r) >= RULES.MAX_PLAYERS ? '房間已滿，只能觀戰' : '你還沒有加入這個房間'); if (r.status !== 'playing') throw new Error('雙方確認後才能開始'); mustPlay('me', w.id); const mate = r.seats[other(mySeat(r))]; if (mate) { mustPlay(mate.user_id, w.id); mustOpen(mate); } }
       const cont = as === 'player' && !!p, l = start(r, as, cont ? p : null);
       if (as === 'player') openSession(l, cont && o.id); crowd(r);
-      const out = session(l); if (cont) out.progress = { log: clone(p.log), picks: clone(p.picks) }; return out;
+      await openTune(l); const out = session(l); if (cont) out.progress = { log: clone(p.log), picks: clone(p.picks) }; return out;
     },
     /* 不經過大廳的情況：單人劇本、作者試玩、接續以前的私人進度。resume 是故事編號；沒有指定就是全新的故事，從頭開始 */
     async solo(scriptId, resume) {
@@ -310,7 +316,7 @@ window.MOCK_PLAY = function (x) {
       const r = newRoom(scriptId, 'private', 'me'); r.status = 'playing'; r.round = 1; r.seats.A = seatFor('me', scriptId, 'A', true);
       if (!one) { const mate = byName((p || {}).with || st.partner); r.seats.B = seatFor(mate.id, scriptId, 'B', true); }
       const l = Object.assign(start(r, 'player', p), { solo: one, tryout: !one && !p }); openSession(l, p && resume);
-      const out = session(l); if (p) out.progress = { log: clone(p.log), picks: clone(p.picks) }; return out;
+      await openTune(l); const out = session(l); if (p) out.progress = { log: clone(p.log), picks: clone(p.picks) }; return out;
     },
     async saveProgress(id, p) {
       const l = live[id]; if (!l || l.room.visibility !== 'private' || l.as !== 'player') return false; const r = l.room, mate = r.seats[other(mySeat(r))]; r.round = l.tale.round;
