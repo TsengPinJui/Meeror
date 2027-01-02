@@ -27,7 +27,7 @@ window.MEEROR_ACCOUNT = function (C) {
   /* 執行中停用按鍵，避免連按。失敗時留在原本的畫面，不當作已刪除 */
   let busy = false; const once = f => async (v, el) => { if (busy) return; busy = true; if (el) el.disabled = true; try { await f(); } catch (e) { failToast(e); if (el) el.disabled = false; } finally { busy = false; } };
   /* 畫面上還留著的內容也要清掉 */
-  const forget = () => { Object.assign(V, { idraft: null, chat: null, rec: null, mine: null, sr: null, sum: null, played: false, theme: '', tags: [], fsort: '', stab: 'rec', ptab: 'overview', q: '', sheet: null }); S.mems = []; try { ['meeror.ui', 'meeror.digest'].forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+  const forget = () => { Object.assign(V, { idraft: null, chat: null, rec: null, mine: null, sr: null, sum: null, played: false, theme: '', tags: [], fsort: '', fkind: '', stab: 'rec', ptab: 'overview', q: '', sheet: null }); S.mems = []; try { ['meeror.ui', 'meeror.digest'].forEach(k => localStorage.removeItem(k)); } catch (e) {} };
   A.delMem = once(async () => { await API.persona.deleteMemory(); await REC.load(); S.persona = await API.persona.get(); V.sheet = null; render(); toast('AI 記憶已刪除'); });
   A.delAll = once(async () => { await API.persona.deleteAll(); forget(); S.user = await API.auth.me(); await C.loadAll(); go('home'); toast('資料已刪除，帳號還在'); });
   A.delAcct = once(async () => {

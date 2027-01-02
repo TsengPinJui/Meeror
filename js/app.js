@@ -303,6 +303,7 @@ function go(r) {
   if (V.route === 'chatroom' && r !== 'chatroom') closeChat();
   V.route = r; V.fromChat = false; V.fromCard = null; V.sheet = null; V.mview = null; V.iundo = null; render(); if (r === 'home') freshDaily(); if (r === 'persona' && V.ptab === 'card') PROFILE.enter(); if (r === 'persona' && V.ptab === 'overview') checkDigest();
   if (['rchat', 'rtwin', 'rmem', 'rplay', 'user'].includes(r)) $('#view').scrollTop = 0;
+  if (r === 'scripts') STORIES.sync();
   if (r === 'scripts' && V.played) loadPlayed().then(() => { if (V.route === 'scripts') render(); }).catch(e => console.warn(e.message));
   if (location.hash.slice(1) !== r && NAV.some(n => n[0] === r)) { try { history.replaceState(null, '', '#' + r); } catch (e) {} }
 }
@@ -434,8 +435,8 @@ const OPEN = {
   persona: () => { V.ptab = 'overview'; saveUi(); go('persona'); }, detail: () => { V.ptab = 'detail'; saveUi(); go('persona'); }, twin: () => { V.ptab = 'twin'; saveUi(); go('persona'); },
   import: () => A.sheet('import'), profile: () => A.pfOpen(), chatlog: () => A.recChat(), twinlog: () => A.twinLog(),
   match: () => A.go('match'), top: () => { go('match'); A.mmain('top'); }, likes: () => { go('match'); A.mmain('likes'); }, find: () => { go('match'); A.mmain('find'); },
-  twinchat: () => A.twinChat(), memory: () => A.recMem(), played: () => A.recPlay(), mystories: () => A.myStories(), scripts: () => { V.q = ''; V.searching = false; V.stab = 'rec'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); },
-  solo: () => { V.q = ''; V.searching = false; V.stab = 'solo'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'fav'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; saveUi(); go('scripts'); }
+  twinchat: () => A.twinChat(), memory: () => A.recMem(), played: () => A.recPlay(), mystories: () => A.myStories(), scripts: () => { V.q = ''; V.searching = false; V.stab = 'rec'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; V.fkind = ''; saveUi(); go('scripts'); },
+  solo: () => { V.q = ''; V.searching = false; V.stab = 'solo'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; V.fkind = ''; saveUi(); go('scripts'); }, fav: () => { V.q = ''; V.searching = false; V.stab = 'fav'; V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; V.fkind = ''; saveUi(); go('scripts'); }
 };
 /* 註冊時跳過的步驟，可以在這裡補完或關閉提醒 */
 const todoCard = () => {
@@ -893,6 +894,7 @@ VIEWS.match = () => {
 
 /* ---------- 劇本庫 ---------- */
 const STABS = [['rec', '為你推薦'], ['duo', '雙人共遊'], ['solo', '單人']];   // 收藏（V.stab 是 fav）不在分頁列，由標題右邊的愛心打開
+const stabName = ([k, t]) => k === 'rec' && { series: '全部劇集', story: '全部故事' }[V.fkind] || t;   // 只看劇集或故事時沒有推薦順序，第一個分頁就是全部
 const nextStab = () => STABS[(STABS.findIndex(x => x[0] === V.stab) + 1) % STABS.length];   // 分頁列最右邊的「>」，到最後一個再按回到第一個
 const STAGES = [['初次認識', '趣味情境、默契猜測，低社交壓力'], ['建立默契', '合作解謎、共同決策、分工挑戰'], ['深度理解', '價值觀情境、人生選擇、多結局'], ['共同創造', '共同創作、長期連載、專屬雙人世界']];
 const rateTag = s => s.rating && s.rating.count ? `<span class="rt">${ic('starf')}${s.rating.average.toFixed(1)}<small>（${s.rating.count} 則）</small></span>` : '';
@@ -903,7 +905,14 @@ const inTab = s => V.stab === 'duo' ? s.mode === '雙人' : V.stab === 'solo' ? 
 const LMODES = [['', '不限', 'rec'], ['雙人', '雙人', 'duo'], ['單人', '單人', 'solo']], PLAYED = [['', '不限'], ['no', '沒玩過'], ['yes', '有玩過']];
 const modeNow = () => V.stab === 'fav' ? V.fmode || '' : LMODES.find(m => m[2] === V.stab)[0];
 const sortName = () => (LIB.SORTS.find(x => x[0] === V.fsort) || [])[1];
-const libSet = () => [V.fsort && ['fsort', '', sortName() + '優先'], V.stab === 'fav' && V.fmode && ['fmode', '', V.fmode], V.played && ['fplay', '', PLAYED.find(p => p[0] === V.played)[1]], V.theme && ['ftheme', V.theme, V.theme], ...V.tags.map(t => ['ftag', t, t])].filter(Boolean);   // 已套用的篩選：[動作, 值, 名稱]，分頁看得出來的不列
+/* 類型（V.fkind：''、script、series、story，使用者 2027-01-03 要求）：全部時劇本、劇集和自己的故事都在，選了其中一種就只看那一種。
+   三種共用同一套條件，規則在 js/engine/library.js；只看故事時沒有優先顯示和玩過沒（flat），這兩項先收起來，換回其他類型時還在。
+   shelf 給 js/series.js 和 js/stories.js 用：on 這種類型現在要不要出現、series 和 stories 挑出符合的、why 在沒有結果時說明條件怎麼算 */
+V.fkind = '';
+const flat = () => V.fkind === 'story', libCond = () => ({ fav: V.stab === 'fav', mode: modeNow(), played: flat() ? '' : V.played || '', theme: V.theme, tags: V.tags });
+const shelf = { on: k => !V.fkind || V.fkind === k, why: t => V.stab === 'fav' ? '<p class="note">現在只看和收藏的劇本有關的，再點一次上面的愛心就會取消。</p>' : LIB.isOpen(libCond()) ? '' : `<p class="note">${t}</p>`,
+  series: l => LIB.series(l, scriptById, libCond(), new Set((S.played || []).map(p => p.script_id)), V.fsort), stories: l => LIB.stories(l, scriptById, libCond()) };
+const libSet = () => [V.fkind && ['fkind', '', LIB.KINDS.find(k => k[0] === V.fkind)[1]], V.fsort && !flat() && ['fsort', '', sortName() + '優先'], V.stab === 'fav' && V.fmode && ['fmode', '', V.fmode], V.played && !flat() && ['fplay', '', PLAYED.find(p => p[0] === V.played)[1]], V.theme && ['ftheme', V.theme, V.theme], ...V.tags.map(t => ['ftag', t, t])].filter(Boolean);   // 已套用的篩選：[動作, 值, 名稱]，分頁看得出來的不列
 async function loadPlayed() { S.played = await API.rooms.played(); await Promise.all(S.played.map(p => ensureScript(p.script_id).catch(() => null))); }
 /* 劇本庫的分區都是一排可左右滑動的封面卡片，新增分區時共用這兩個 */
 /* 劇本的標籤：人數在前，接著是主題和分類標籤，用字和篩選面板一樣；單人一個人形、雙人兩個人形。卡片上放主題和前兩個標籤，介紹頁全部列出。要沉浸，所以只是標題下一行淡淡的字，沒有底色和外框，也不壓在圖上 */
@@ -943,26 +952,33 @@ function fanTo(key, to) {
 /* 大封面的按鍵直接開始：單人走進故事，有進度就接著玩，雙人馬上找玩伴。想看介紹點封面 */
 const coverGo = s => { const k = S.cont.find(c => c.script === s.id), b = (a, v, i, t) => `<button class="btn white sm" data-a="${a}" data-v="${esc(v)}">${ic(i)}${t}</button>`;
   return !s.rights.play ? b('openScript', s.id, 'book', '看介紹') : s.engine === 'ai' ? s.mode === '單人' ? b('stPlayAsk', s.id, 'play', '開始') : b('openScript', s.id, 'play', '開始') : k ? b('startRoom', `${s.id}|player|${k.id}`, 'play', '接著玩') : s.mode === '單人' ? b('startRoom', s.id + '|player', 'play', '開始') : b('pmNow', s.id, 'bolt', '找人一起玩'); };
+const FIND = { '': '搜尋劇本、劇集或故事', script: '搜尋劇本名稱、主題或標籤', series: '搜尋劇集名稱或簡介', story: '搜尋故事名稱、結局或同伴' };
+/* 標題、搜尋與分頁，每一種類型都一樣 */
+const libHead = set => `<div class="top"><img class="tlogo" src="${LOGO.icon_book}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('edit')}</button></div></div>
+    ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="${FIND[V.fkind]}" aria-label="${FIND[V.fkind]}" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
+    <div class="libtabs"><div class="tabs"><div class="tl" data-keep="stabs" role="tablist" aria-label="劇本庫分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${stabName([k, t])}</button>`).join('')}</div><div class="tend"><button class="tmore ${set.length ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${set.length ? '，已套用' + set.map(x => esc(x[2])).join('、') : ''}">${ic('funnel')}</button><button class="tmore" data-a="stabNext" title="下一個分類" aria-label="下一個分類：${stabName(nextStab())}">${ic('chev')}</button></div></div>${set.length ? `<div class="tfilter">${set.map(([a, v, t]) => `<button data-a="${a}" data-v="${esc(v)}" aria-label="取消篩選：${esc(t)}">${esc(t)}${ic('close')}</button>`).join('')}</div>` : ''}</div>`;
+/* 沒有結果時的清除按鍵 */
+const libClear = (q, set) => q || set.length ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${set.length ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : '';
 VIEWS.scripts = () => {
   const q = V.q.trim();
+  if (V.fkind === 'series' || V.fkind === 'story') { const set = libSet(); return `<div class="lib">${libHead(set)}${(V.fkind === 'series' ? SERIES : STORIES).only(q, libClear(q, set))}${mockLine()}</div>`; }
   const done = {}, base = V.played === 'yes' ? (S.played || []).map(p => { done[p.script_id] = p.done; return scriptById(p.script_id); }).filter(s => s.id) : V.played === 'no' ? S.scripts.filter(s => !(S.played || []).some(p => p.script_id === s.id)) : S.scripts, set = libSet();
   let l = base.filter(s => inTab(s) && (!V.theme || s.theme === V.theme) && V.tags.every(t => s.tags.includes(t)));
   if (V.fsort) l = LIB.order(l, V.fsort); else if (V.stab === 'rec' && V.played !== 'yes') l = l.slice().sort((a, b) => b.match - a.match);
   if (q) l = l.filter(s => [s.title, ...TH.all(s), s.desc].some(x => x.includes(q)));
-  return `<div class="lib"><div class="top"><img class="tlogo" src="${LOGO.icon_book}" alt=""><h1>劇本庫</h1><div class="tacts"><button class="ibtn" data-a="searchToggle" title="搜尋" aria-label="${V.searching ? '關閉搜尋' : '搜尋劇本'}" aria-expanded="${!!V.searching}">${ic(V.searching ? 'close' : 'search')}</button><button class="ibtn favs${V.stab === 'fav' ? ' on' : ''}" data-a="favs" title="收藏" aria-label="我的收藏" aria-pressed="${V.stab === 'fav'}">${ic('heart')}</button>${storyBtn('ibtn')}<button class="ibtn" data-a="go" data-v="studio" title="創作" aria-label="創作劇本">${ic('edit')}</button></div></div>
-    ${V.searching ? `<div class="rsearch lsearch">${ic('search')}<input class="inp" id="s-q" data-i="q" value="${esc(V.q)}" placeholder="搜尋劇本名稱、主題或標籤" aria-label="搜尋劇本" autocomplete="off">${V.q ? `<button class="ibtn" data-a="qClear" aria-label="清除搜尋文字">${ic('close')}</button>` : ''}</div>` : ''}
-    <div class="libtabs"><div class="tabs"><div class="tl" data-keep="stabs" role="tablist" aria-label="劇本分頁">${STABS.map(([k, t]) => `<button role="tab" aria-selected="${V.stab === k}" class="${V.stab === k ? 'on' : ''}" data-a="stab" data-v="${k}">${t}</button>`).join('')}</div><div class="tend"><button class="tmore ${set.length ? 'set' : ''}" data-a="sheet" data-v="genre" aria-haspopup="dialog" title="篩選" aria-label="篩選${set.length ? '，已套用' + set.map(x => esc(x[2])).join('、') : ''}">${ic('funnel')}</button><button class="tmore" data-a="stabNext" title="下一個分類" aria-label="下一個分類：${nextStab()[1]}">${ic('chev')}</button></div></div>${set.length ? `<div class="tfilter">${set.map(([a, v, t]) => `<button data-a="${a}" data-v="${esc(v)}" aria-label="取消篩選：${esc(t)}">${esc(t)}${ic('close')}</button>`).join('')}</div>` : ''}</div>
-    ${q ? SERIES.found(q) : ''}${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.theme}${V.tags.join('')}${V.played || ''}${V.fmode || ''}${V.fsort || ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
+  return `<div class="lib">${libHead(set)}
+    ${q && shelf.on('series') ? SERIES.found(q) : ''}${l.length && q ? `<p class="note lcount" role="status">找到 ${l.length} 部</p><div class="lgrid">${l.map(s => scriptCard(s)).join('')}</div>` : l.length ? `<div class="cwrap"><div class="hscroll covers" data-keep="covers-${V.stab}${V.theme}${V.tags.join('')}${V.played || ''}${V.fmode || ''}${V.fsort || ''}">${l.map(s => `<div class="cover" style="${PC.tint(s.coverAsset)}">${img(coverUrl(s), '')}<button class="cgo" data-a="openScript" data-v="${s.id}" tabindex="-1" aria-hidden="true"></button><button class="fav" data-a="fav" data-v="${s.id}" aria-label="${s.fav ? '取消收藏' : '收藏'}" aria-pressed="${s.fav}" style="color:${s.fav ? '#ff6b8a' : '#fff'}">${ic('heart')}</button>
       <div class="in"><h2>${esc(s.title)}</h2><span class="stags">${sTags(s)}</span>${V.played === 'yes' || s.parent ? `<span class="small" style="color:#cdd6ee">${[V.played === 'yes' && (done[s.id] ? '玩完過' : '還沒玩完'), s.parent && '衍生劇本'].filter(Boolean).join('・')}</span>` : ''}${rateTag(s)}<p class="small" style="margin:4px 0 14px;color:#dfe5f5">${esc(s.desc)}</p>
       <div class="row">${coverGo(s)}</div></div></div>`).join('')}</div>${l.length > 1 ? `<div class="dots" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>` : ''}</div>`
-      : `<div class="empty" style="color:var(--dmute)"><p>${q || V.theme || V.tags.length || (V.stab === 'fav' && V.fmode) || (V.played === 'yes' && base.length) ? '沒有符合的劇本' : V.played === 'no' ? '沒有還沒玩過的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${q || set.length ? `<div class="row" style="justify-content:center;margin-top:14px">${q ? '<button class="btn sm glass" data-a="qClear">清除搜尋</button>' : ''}${set.length ? '<button class="btn sm glass" data-a="filterClear">清除篩選</button>' : ''}</div>` : ''}</div>`}
+      : `<div class="empty" style="color:var(--dmute)"><p>${q || V.theme || V.tags.length || (V.stab === 'fav' && V.fmode) || (V.played === 'yes' && base.length) ? '沒有符合的劇本' : V.played === 'no' ? '沒有還沒玩過的劇本' : V.played ? '還沒有玩過的劇本，選一部開始吧' : V.stab === 'fav' ? '還沒有收藏的劇本，點封面上的愛心就能收藏' : '找不到符合的劇本'}</p>${libClear(q, set)}</div>`}${q && shelf.on('story') ? STORIES.found(q) : ''}
     <div class="pgate"><button class="pg-m" data-a="pmOpen">${ic('bolt')}<b>劇本匹配</b></button><button class="pg-r" data-a="roomsOpen">${ic('users')}<b>劇本房間</b></button></div>
     <div class="sec"><h2>依你的興趣推薦</h2></div>
     ${rail('interest', S.scripts.slice().sort((a, b) => b.match - a.match).filter(s => l[0] !== s).map(s => scriptCard(s)))}
     ${SERIES.rail()}
+    ${STORIES.rail()}
     <div class="sec"><h2>依關係階段</h2></div>
     ${STAGES.map(([t, d], i) => { const a = S.scripts.filter(s => s.stage === t); return `<section class="stage" aria-label="${t}"><h3>${t}</h3><p class="small mute">${d}</p>${a.length ? fan('stage' + i, t, a) : '<p class="small mute stage-no">即將推出</p>'}</section>`; }).join('')}
-    ${S.memories.length ? `<div class="sec"><h2>共同回憶</h2></div>${rail('memories', S.memories.map(m => `<div class="mini-cover mem">${scriptCard({ id: m.script, title: m.title, coverAsset: m.coverAsset }, `結局：${esc(m.end)}${m.with ? '・和' + esc(m.with) : ''}`)}<button class="mx" data-a="memDel" data-v="${esc(m.id)}" aria-label="移除這段回憶：${esc(m.title)}">${ic('close')}</button></div>`))}<p class="note" style="padding:0 18px">只有你看得到，不會公開遊玩紀錄。</p>` : ''}
+    ${S.memories.length && shelf.on('story') ? `<div class="sec"><h2>共同回憶</h2></div>${rail('memories', S.memories.map(m => `<div class="mini-cover mem">${scriptCard({ id: m.script, title: m.title, coverAsset: m.coverAsset }, `結局：${esc(m.end)}${m.with ? '・和' + esc(m.with) : ''}`)}<button class="mx" data-a="memDel" data-v="${esc(m.id)}" aria-label="移除這段回憶：${esc(m.title)}">${ic('close')}</button></div>`))}<p class="note" style="padding:0 18px">只有你看得到，不會公開遊玩紀錄。</p>` : ''}
     ${PC.recs()}
     ${mockLine()}</div>`;
 };
@@ -1033,7 +1049,7 @@ VIEWS.summary = () => {
       ${p.others.slice(0, 1).map(o => `<div class="${agree(p) ? 'same' : ''}"><span class="small" style="color:var(--ac)">${esc(o.name)}${o.auto ? '（AI 代選）' : ''}</span><br>${esc(o.t || p.texts[o.idx] || '這一輪沒有選擇')}</div>`).join('') || `<div><span class="small mute">${p.before ? '接替前，由原玩家決定' : '單人遊玩'}</span></div>`}</div>
       ${p.rule ? `<p class="note" style="margin-top:4px">${esc(p.rule)}</p>` : ''}</div>`).join('')}</details>` : ''}
    ${(R.story.questions || []).length ? `<details class="enode"><summary>可以聊聊的問題${ic('down')}</summary><ul class="talkq">${R.story.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>` : ''}</div>
-   <div class="row pair" style="margin-top:22px"><button class="btn glass grow" data-a="go" data-v="scripts">再玩一本</button>${HINTS.storyBtn(R.script.title, R.self ? '' : R.end, 'glass grow')}</div></div></div>`;
+   <div class="row pair" style="margin-top:22px"><button class="btn glass grow" data-a="toLib">再玩一本</button>${HINTS.storyBtn(R.script.title, R.self ? '' : R.end, 'glass grow')}</div></div></div>`;
 };
 
 /* ---------- 評價（規格書 28） ---------- */
@@ -1212,7 +1228,8 @@ const SHEETS = {
   genre: () => {
     const used = new Set(S.scripts.flatMap(s => s.tags)), chip = (a, t, on) => `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-a="${a}" data-v="${esc(t)}">${esc(t)}</button>`;
     const pick = (t, a, l, now, note = '') => `<h4 class="qh" id="f-${a}">${t}${note && `<small>${note}</small>`}</h4><div class="seg" role="radiogroup" aria-labelledby="f-${a}">${l.map(([k, n]) => `<button role="radio" aria-checked="${now === k}" class="${now === k ? 'on' : ''}" data-a="${a}" data-v="${k}">${MODE_IC[k] ? ic(MODE_IC[k]) : ''}${n}</button>`).join('')}</div>`;
-    return `<h3>篩選劇本</h3><h4 class="qh" id="f-fsort">優先顯示<small>${V.fsort ? '再點一次取消' : '沒選就照推薦順序'}</small></h4><div class="seg" role="group" aria-labelledby="f-fsort">${LIB.SORTS.map(([k, n]) => `<button aria-pressed="${V.fsort === k}" class="${V.fsort === k ? 'on' : ''}" data-a="fsort" data-v="${k}">${n}</button>`).join('')}</div>${pick('人數', 'fmode', LMODES, modeNow())}${pick('玩過沒', 'fplay', PLAYED, V.played || '', '有玩過包含還沒玩完的')}<h4 class="qh" id="f-theme">主題</h4><div class="chips" role="group" aria-labelledby="f-theme">${TH.NAMES.map(t => chip('ftheme', t, V.theme === t)).join('')}</div><h4 class="qh" id="f-tag">標籤<small>可以選好幾個，要全部符合</small></h4><div class="chips" role="group" aria-labelledby="f-tag">${TH.TAGS.filter(t => used.has(t)).map(t => chip('ftag', t, V.tags.includes(t))).join('')}</div>
+    const one = V.fkind, sort = `<h4 class="qh" id="f-fsort">優先顯示<small>${V.fsort ? '再點一次取消' : one === 'series' ? '沒選就先放新公開的' : '沒選就照推薦順序'}</small></h4><div class="seg" role="group" aria-labelledby="f-fsort">${LIB.SORTS.map(([k, n]) => `<button aria-pressed="${V.fsort === k}" class="${V.fsort === k ? 'on' : ''}" data-a="fsort" data-v="${k}">${n}</button>`).join('')}</div>`;
+    return `<h3>篩選</h3>${pick('類型', 'fkind', LIB.KINDS, one, { series: '裡面有一部劇本符合就會列出', story: '你玩過的故事，只有你看得到' }[one])}${flat() ? '' : sort}${pick('人數', 'fmode', LMODES, modeNow())}${flat() ? '' : pick('玩過沒', 'fplay', PLAYED, V.played || '', '有玩過包含還沒玩完的')}<h4 class="qh" id="f-theme">主題</h4><div class="chips" role="group" aria-labelledby="f-theme">${TH.NAMES.map(t => chip('ftheme', t, V.theme === t)).join('')}</div><h4 class="qh" id="f-tag">標籤<small>可以選好幾個，要全部符合</small></h4><div class="chips" role="group" aria-labelledby="f-tag">${TH.TAGS.filter(t => used.has(t)).map(t => chip('ftag', t, V.tags.includes(t))).join('')}</div>
       <button class="btn block" style="margin-top:20px" data-a="closeSheet">完成</button>`;
   },
   chatMenu: () => `<h3>聊天</h3><div class="stack"><button class="btn ghost block" data-a="twinSet">${ic('twin')}Twin 設定</button><button class="btn ghost block" data-a="sheet" data-v="newChat">${ic('clap')}分享劇本邀請</button><button class="btn ghost block" data-a="twinLog">${ic('clock')}Twin 互動紀錄</button><button class="btn ghost block" data-a="recChat">${ic('clock')}聊天紀錄</button><button class="btn ghost block" data-a="sheet" data-v="safety">${ic('lock')}封鎖、檢舉與安全</button></div>`,
@@ -1386,7 +1403,10 @@ A.ptab = v => { if (v === V.ptab || holdIdeal(() => A.ptab(v))) return; V.ptab =
 A.ftheme = v => { V.theme = V.theme === v ? '' : v; render(); };
 A.ftag = v => { V.tags = V.tags.includes(v) ? V.tags.filter(t => t !== v) : V.tags.concat(v); render(); };
 A.fsort = v => { V.fsort = V.fsort === v ? '' : v; render(); };
-A.filterClear = () => { V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; render(); };
+/* 換類型是整頁換掉，從頂端開始看 */
+A.fkind = v => { if (v === V.fkind) return; V.fkind = v; $('#view').scrollTop = 0; render(); };
+A.toLib = () => { if (!shelf.on('script')) V.fkind = ''; go('scripts'); };   // 要找劇本來玩時，不停在只看劇集或故事
+A.filterClear = () => { V.theme = ''; V.tags = []; V.played = ''; V.fmode = ''; V.fsort = ''; V.fkind = ''; render(); };
 A.qClear = () => { V.q = ''; render(); const i = $('#s-q'); if (i) i.focus(); };
 A.tip = id => { V.sheet = { k: 'tip', id }; renderSheet(); };
 A.fplay = async v => { if (v === (V.played || '')) return; try { if (v) await loadPlayed(); V.played = v; render(); } catch (e) { failToast(e); } };
@@ -1542,7 +1562,7 @@ A.revoke = async () => { S.twin.revoked = !S.twin.revoked; if (S.twin.revoked) S
 A.scriptPersonal = () => { S.twin.scriptPersonal = S.twin.scriptPersonal === false; API.twin.save(S.twin).then(refreshScripts).catch(console.error); renderSheet(); };
 A.exportData = async () => { const d = await API.persona.exportData(); V.sheet = { k: 'exportData', json: JSON.stringify(d, null, 2) }; renderSheet(); };
 A.copyExport = () => copy(V.sheet.json);
-A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth.logout(); S.user = null; V.played = ''; V.fmode = ''; V.theme = ''; V.tags = []; V.fsort = ''; V.stab = 'rec'; V.sheet = null; go('auth'); };
+A.logout = async () => { if (holdIdeal(() => A.logout())) return; await API.auth.logout(); S.user = null; V.played = ''; V.fmode = ''; V.theme = ''; V.tags = []; V.fsort = ''; V.fkind = ''; V.mine = null; V.stab = 'rec'; V.sheet = null; go('auth'); };
 A.userSafety = async () => {
   if (!V.chat || V.chat.meta.type !== 'human') return;
   const c = V.chat.meta, userId = c.userId || c.id, blocked = (await API.safety.listBlocked()).some(x => x.userId === userId);
@@ -2067,7 +2087,7 @@ const PLAY = window.MEEROR_PLAY(PC); PC.PLAY = PLAY;
 /* ---------- 招募廣播：發送與頁面頂端的跑馬燈（js/cast.js） ---------- */
 const CAST = window.MEEROR_CAST(PC); PC.CAST = CAST;
 /* ---------- 劇本的封面與音樂（js/dress.js）、劇本創作與 AI 遊玩（js/studio.js） ---------- */
-Object.assign(PC, { CH, saveUi });
+Object.assign(PC, { CH, saveUi, shelf });
 const DRESS = window.MEEROR_DRESS(PC); PC.DRESS = DRESS;
 const SERIES = window.MEEROR_SERIES(PC); PC.SERIES = SERIES;   // 劇集（js/series.js）
 const STUDIO = window.MEEROR_STUDIO(PC); PC.STUDIO = STUDIO;
@@ -2131,7 +2151,7 @@ async function start() {
       V.route = NAV.some(n => n[0] === h) ? h : 'home';
     } else V.route = introSeen() ? 'auth' : 'intro';
   } catch (e) { console.error(e); V.route = 'auth'; }
-  render(); if (V.route === 'intro') introOpen(); if (V.route === 'persona' && V.ptab === 'overview') checkDigest(); openShare();
+  render(); if (V.route === 'intro') introOpen(); if (V.route === 'scripts') STORIES.sync(); if (V.route === 'persona' && V.ptab === 'overview') checkDigest(); openShare();
 }
 start().finally(bootDone);
 }

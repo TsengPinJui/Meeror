@@ -6,7 +6,7 @@
  *   故事分享（story）和劇本邀請（invite）是兩種訊息：前者只能閱讀，後者接受後是全新的故事。
  * ===================================================================== */
 window.MEEROR_STORIES = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, TIPS, qm, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich, M, BOOK } = C, T = window.MeerorEngine.stories, X = API.stories;
+  const { API, S, V, VIEWS, SHEETS, A, $, esc, ic, img, av, TIPS, qm, coverUrl, scriptById, ensureScript, subTop, toast, failToast, render, renderSheet, go, openChat, copy, brandMark, storyCard, canRich, M, BOOK, TH, shelf } = C, T = window.MeerorEngine.stories, X = API.stories;
   const kept = {}, load = l => Promise.all([...new Set(l.map(x => x.script_id))].map(id => ensureScript(id))), th = id => `<span class="th">${img(coverUrl(scriptById(id)), '')}</span>`;
   const day = T.dateText, left = at => `<b data-close="${esc(at)}">${T.leftText(at)}</b>`;
   const state = x => x.status === 'waiting' ? '等待加入' : x.status === 'playing' ? `第 ${x.kind === 'tree' ? x.round + 1 : x.round} 輪` : x.end ? '結局：' + x.end : '已經結束';
@@ -36,7 +36,7 @@ window.MEEROR_STORIES = function (C) {
 
   /* ---------- 聊天室：暫存的故事與關閉倒數 ---------- */
   async function loadChat(c) { if (!c || c.meta.type !== 'human') return; try { const l = await X.inRoom(c.meta.id); await load(l); c.stories = l; } catch (e) { console.warn(e.message); } }
-  async function reload() { if (V.route === 'chatroom') await loadChat(V.chat); if (V.route === 'mystories') await fill(); }
+  async function reload() { if (V.route === 'chatroom') await loadChat(V.chat); if (['mystories', 'scripts'].includes(V.route)) await fill(); }
   /* 有人退出：關閉倒數與還沒保存的故事 */
   const closing = c => {
     const l = c.stories || [], at = c.meta.closing_at, un = l.filter(x => x.status !== 'waiting' && (!x.record_id || x.stale));
@@ -88,19 +88,40 @@ window.MEEROR_STORIES = function (C) {
   /* ---------- 我的故事 ---------- */
   TIPS.mystories = ['我的故事', '聊天室裡的故事是暫存的，不會自動永久保存。', `有人退出聊天室 ${T.CLOSE_HOURS} 小時後，沒保存的故事會刪除。`, '保存後不受聊天室關閉影響，可以重讀、下載和分享。'];
   const MINE = ['mystories', 'sread'];
-  async function fill() { const [list, temp] = await Promise.all([X.list(), X.unsaved()]); await load(list.concat(temp)); V.mine = Object.assign(V.mine || {}, { list, temp }); list.forEach(r => { kept[r.source_id] = r.id; }); }
+  async function fill() { const [list, temp] = await Promise.all([X.list(), X.unsaved()]); await load(list.concat(temp)); if (!S.user) return; V.mine = Object.assign(V.mine || {}, { list, temp }); list.forEach(r => { kept[r.source_id] = r.id; }); }
   A.myStories = attempt(async () => { const from = MINE.includes(V.route) ? (V.mine || {}).from : V.route === 'chatroom' ? 'chat' : ['room', 'aistory', 'summary'].includes(V.route) ? 'scripts' : V.route; await fill(); V.mine.from = from; V.sheet = null; go('mystories'); $('#view').scrollTop = 0; });
   A.myBack = () => go((V.mine || {}).from || 'home');
+  const tempRow = x => `<button class="recr" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><small>${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${x.stale ? '・有新進度' : ''}</small>${x.closing_at ? `<span class="skleft">還有 ${left(x.closing_at)}關閉</span>` : ''}</span>${ic('chev')}</button>`;
+  const savedRow = r => `<button class="recr" data-a="srOpen" data-v="${esc(r.id)}">${th(r.script_id)}<span class="grow"><b>${esc(r.title)}</b><small>${r.mates.length ? '和' + esc(r.mates.map(window.MeerorEngine.schema.shortName).join('、')) + '・' : ''}${esc(T.endText(r))}</small><small>${day(r.played_at)}・${r.rounds} 輪</small></span>${ic('chev')}</button>`;
   VIEWS.mystories = () => {
     const M = V.mine; if (!M) return `<div class="lib">${subTop('我的故事', 'data-a="go" data-v="home"')}</div>`;
     return `<div class="lib">${subTop('我的故事', 'data-a="myBack"', qm('mystories'))}<div class="pad skmine">
-      ${M.temp.length ? `<h2>還沒保存</h2>${M.temp.map(x => `<button class="recr" data-a="skItem" data-v="${esc(x.id)}">${th(x.script_id)}<span class="grow"><b>${esc(x.title)}</b><small>${x.mate ? '和' + esc(x.mate) + '・' : ''}${esc(state(x))}${x.stale ? '・有新進度' : ''}</small>${x.closing_at ? `<span class="skleft">還有 ${left(x.closing_at)}關閉</span>` : ''}</span>${ic('chev')}</button>`).join('')}` : ''}
-      <h2>已保存</h2>${M.list.map(r => `<button class="recr" data-a="srOpen" data-v="${esc(r.id)}">${th(r.script_id)}<span class="grow"><b>${esc(r.title)}</b><small>${r.mates.length ? '和' + esc(r.mates.map(window.MeerorEngine.schema.shortName).join('、')) + '・' : ''}${esc(T.endText(r))}</small><small>${day(r.played_at)}・${r.rounds} 輪</small></span>${ic('chev')}</button>`).join('') || '<div class="empty"><p>玩完一部劇本後，按「保存故事」就會放在這裡。</p><button class="btn sm glass" data-a="go" data-v="scripts">去劇本庫看看</button></div>'}</div></div>`;
+      ${M.temp.length ? `<h2>還沒保存</h2>${M.temp.map(tempRow).join('')}` : ''}
+      <h2>已保存</h2>${M.list.map(savedRow).join('') || '<div class="empty"><p>玩完一部劇本後，按「保存故事」就會放在這裡。</p><button class="btn sm glass" data-a="toLib">去劇本庫看看</button></div>'}</div></div>`;
   };
+
+  /* ---------- 劇本庫裡的故事：只有自己的，別人看不到 ----------
+     跟著劇本庫的篩選走（shelf，在 js/app.js）。rail 是一排，found 是搜尋結果，only 是只看故事時的整頁清單，和「我的故事」一樣分還沒保存與已保存 */
+  const RAIL = 10, when = x => x.played_at || x.updated_at || '';
+  /* 進劇本庫時重新讀一次，內容有變才重畫。讀不到時只有「故事」這一種會說明，其他照常 */
+  const sync = async () => { const sig = () => JSON.stringify([V.mine && [V.mine.temp, V.mine.list], !!V.mineBad]), was = sig(); try { await fill(); V.mineBad = false; } catch (e) { console.warn(e.message); V.mineBad = true; } if (V.route === 'scripts' && sig() !== was) render(); };
+  const hits = (l, q) => shelf.stories(l || []).filter(x => !q || [x.title, x.end, x.ending, x.mate, ...(x.mates || []), ...TH.all(scriptById(x.script_id))].some(t => t && t.includes(q)));
+  /* 保存過又有新進度的同一個故事只算一個，用比較新的那一份 */
+  const both = q => { const M = V.mine || {}, temp = hits(M.temp, q), ids = new Set(temp.map(x => x.id)); return temp.concat(hits(M.list, q).filter(r => !ids.has(r.source_id))).sort((a, b) => when(a) < when(b) ? 1 : -1); };
+  const card = x => { const sub = x.source_id ? T.endText(x) : `${state(x)}・${x.stale ? '有新進度' : '還沒保存'}`; return `<button class="mini-cover" data-a="${x.source_id ? 'srOpen' : 'skItem'}" data-v="${esc(x.id)}" aria-label="我的故事：${esc(x.title)}，${esc(sub)}"><span class="im">${img(coverUrl(scriptById(x.script_id)), '')}</span><span class="tx"><b>${esc(x.title)}</b><small>${esc(sub)}</small></span></button>`; };
+  const rail = () => { const l = shelf.on('story') ? both('') : []; return l.length ? `<div class="sec"><h2>我的故事</h2></div><div class="hscroll rail" data-keep="libstories">${l.slice(0, RAIL).map(card).join('')}</div>` : ''; };
+  const found = q => { const l = both(q); return l.length ? `<p class="note lcount skfound" role="status">找到 ${l.length} 個你的故事</p><div class="lgrid">${l.map(card).join('')}</div>` : ''; };
+  const only = (q, clear) => {
+    const M = V.mine, say = (t, more) => `<div class="empty" style="color:var(--dmute)"><p>${t}</p>${more || ''}</div>`; if (!M) return V.mineBad ? say('現在讀不到你的故事', '<button class="btn sm glass" data-a="skReload">再試一次</button>') : say('正在讀取你的故事');
+    if (!M.temp.length && !M.list.length) return say('還沒有故事。玩完一部劇本後，按「保存故事」就會放在這裡。', '<button class="btn sm glass" data-a="toLib">去找劇本玩</button>');
+    const temp = hits(M.temp, q), list = hits(M.list, q); if (!temp.length && !list.length) return say('沒有符合的故事', shelf.why('主題和標籤看的是故事來自哪一部劇本，人數看那一次是幾個人玩。') + clear);
+    return `<p class="note lcount" role="status">${q ? '找到 ' : ''}${both(q).length} 個故事${V.stab === 'fav' ? '，來自你收藏的劇本' : ''}，只有你看得到</p><div class="pad skmine sklib">${temp.length ? `<h2>還沒保存</h2>${temp.map(tempRow).join('')}` : ''}${list.length ? `<h2>已保存</h2>${list.map(savedRow).join('')}` : ''}</div>`;
+  };
+  A.skReload = () => { V.mineBad = false; render(); return sync(); };
 
   /* ---------- 閱讀 ---------- */
   async function read(d, el) {
-    const s = await ensureScript(d.r.script_id), box = el && el.closest('.recr,.scard,.inv'), at = M.pick(box && box.querySelector('.th,.im')), url = at ? at.url : coverUrl(s);
+    const s = await ensureScript(d.r.script_id), box = el && el.closest('.recr,.scard,.inv,.mini-cover'), at = M.pick(box && box.querySelector('.th,.im')), url = at ? at.url : coverUrl(s);
     return BOOK.open(url && { url, rect: at && at.rect }, { title: d.r.title, text: d.r.summary }, () => shown(d));
   }
   /* 封面翻開後換成閱讀頁 */
@@ -128,7 +149,7 @@ window.MEEROR_STORIES = function (C) {
   A.srMore = () => sheet({ k: 'srMore' });
   SHEETS.srMore = () => `<h3>${esc(V.sr.r.title)}</h3><div class="stack" style="margin-top:12px"><button class="btn danger block" data-a="sheet" data-v="srDel">從我的故事刪除</button></div>`;
   SHEETS.srDel = () => `<h3>刪除這個保存的故事？</h3><p class="small">刪除後不能復原，已經分享出去的閱讀連結也會失效。</p><div class="stack" style="margin-top:14px"><button class="btn danger block" data-a="srDel">刪除</button><button class="btn line block" data-a="closeSheet">取消</button></div>`;
-  A.srDel = attempt(async () => { const r = V.sr.r; await X.remove(r.id); delete kept[r.source_id]; await A.myStories(); toast('已刪除'); });
+  A.srDel = attempt(async () => { const r = V.sr.r; await X.remove(r.id); delete kept[r.source_id]; if (V.sr.from === 'scripts') { await fill(); go('scripts'); } else await A.myStories(); toast('已刪除'); });
 
   /* ---------- 分享：故事卡片、閱讀連結、體驗邀請 ---------- */
   const url = l => location.href.split('#')[0] + '#story=' + l.id, sw = (t, d, on, a, off) => `<div class="row between skrow"><span><b>${t}</b><br><span class="small mute">${d}</span></span><button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${t}" data-a="${a}" ${off ? 'disabled' : ''}></button></div>`;
@@ -179,5 +200,5 @@ window.MEEROR_STORIES = function (C) {
 
   /* 閱讀連結：網址 #story=代碼。還沒登入時先記著，進首頁後再打開 */
   async function openLink() { const m = /^#story=([\w-]+)$/.exec(location.hash); if (m) { V.storyLink = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } if (!V.storyLink || !S.user) return; const t = V.storyLink; V.storyLink = ''; return A.srShared(t); }
-  return { keep, keepBox, loadChat, closing, chip, leaveBtns, onRoom, rowNote, openLink };
+  return { keep, keepBox, loadChat, closing, chip, leaveBtns, onRoom, rowNote, openLink, sync, rail, found, only };
 };
