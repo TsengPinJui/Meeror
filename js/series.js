@@ -6,7 +6,7 @@
  *   S.series 公開的劇集　S.mySeries 我的劇集　S.serAsk 等我回覆的邀請
  * ===================================================================== */
 window.MEEROR_SERIES = function (C) {
-  const { API, S, V, VIEWS, SHEETS, A, F, I, DRESS, TIPS, qm, $, esc, ic, av, img, scriptById, subTop, toast, failToast, render, renderSheet, go, freshRoute, copy, brandMark, openChat } = C;
+  const { API, S, V, VIEWS, SHEETS, A, F, I, DRESS, TIPS, qm, $, esc, ic, av, img, scriptById, subTop, toast, failToast, render, renderSheet, go, freshRoute, copy, brandMark, openChat, shelf } = C;
   const Q = window.MeerorEngine.series, X = API.series, nl = t => esc(t).replace(/\n/g, '<br>'), sheet = s => { V.sheet = s; renderSheet(); };
   const pic = h => DRESS.src({ cover: h.cover || (h.pic || {}).cover, theme: (h.pic || h).theme }), who = h => h.mine ? '你' : h.creator, nOf = h => `${h.count} 部`;
   const STATE = { draft: ['lock', '私人', '只有你，以及劇本在裡面的作者打得開'], public: ['eye', '已公開', '出現在劇本庫，所有人都看得到'], delisted: ['eyeoff', '已下架', '劇本庫看不到，有連結的人仍然打得開'] };
@@ -20,8 +20,15 @@ window.MEEROR_SERIES = function (C) {
 
   /* ---------- 劇本庫的一排、搜尋與我的創作 ---------- */
   const card = h => `<button class="mini-cover ser" data-a="serOpen" data-v="${esc(h.id)}" aria-label="劇集：${esc(h.title)}，${nOf(h)}"><span class="im">${img(pic(h), '')}</span><span class="tx"><b>${esc(h.title)}</b><small>${nOf(h)}・${esc(who(h))}</small></span></button>`;
-  const rail = () => (S.series || []).length ? `<div class="sec"><h2>劇集</h2></div><div class="hscroll rail" data-keep="series">${S.series.map(card).join('')}</div>` : '';
-  const found = q => { const l = (S.series || []).filter(h => [h.title, h.summary].some(x => x.includes(q))); return l.length ? `<p class="note lcount" role="status">找到 ${l.length} 個劇集</p><div class="lgrid serfound">${l.map(card).join('')}</div>` : ''; };
+  /* 跟著劇本庫的篩選走（shelf，在 js/app.js）。only 是只看劇集時的整頁清單，clear 是清除搜尋與篩選的按鍵 */
+  const hits = q => shelf.series(S.series || []).filter(h => !q || [h.title, h.summary].some(x => x.includes(q)));
+  const rail = () => { const l = shelf.on('series') ? hits('') : []; return l.length ? `<div class="sec"><h2>劇集</h2></div><div class="hscroll rail" data-keep="series">${l.map(card).join('')}</div>` : ''; };
+  const found = q => { const l = hits(q); return l.length ? `<p class="note lcount" role="status">找到 ${l.length} 個劇集</p><div class="lgrid serfound">${l.map(card).join('')}</div>` : ''; };
+  const only = (q, clear) => {
+    const l = hits(q); if (l.length) return `<p class="note lcount" role="status">${q ? '找到 ' : ''}${l.length} 個劇集${V.stab === 'fav' ? '，裡面有你收藏的劇本' : ''}</p><div class="lgrid">${l.map(card).join('')}</div>`;
+    return `<div class="empty" style="color:var(--dmute)"><p>${!S.series ? '現在讀不到劇集' : S.series.length ? '沒有符合的劇集' : '目前還沒有公開的劇集'}</p>${!S.series ? '<button class="btn sm glass" data-a="serReload">再試一次</button>' : `${S.series.length ? shelf.why('裡面至少要有一部劇本同時符合所有條件，才會列出來。') : ''}${clear}`}</div>`;
+  };
+  A.serReload = act(async () => { await load(); render(); });
   const row = (h, sub, attrs) => `<div class="wrow"><button class="grow" ${attrs || `data-a="serOpen" data-v="${esc(h.id)}"`}><span class="th serth">${img(pic(h), '')}</span><span class="grow"><b>${esc(h.title)}</b><span class="small mute">${sub}</span></span></button></div>`;
   const askRow = i => `<div class="wrow serask"><button class="grow" data-a="serAsk" data-v="${esc(i.id)}"><span class="th serth">${img(pic(i.series), '')}</span><span class="grow"><b>${esc(i.from.name)}想收錄《${esc(i.script.title)}》</b><span class="small mute">加入劇集《${esc(i.series.title)}》</span></span></button><button class="btn sm" data-a="serAsk" data-v="${esc(i.id)}" aria-label="查看${esc(i.from.name)}的劇集邀請">查看</button></div>`;
   /* 我的創作裡的劇集：先是別人的邀請，再是自己的 */
@@ -158,5 +165,5 @@ window.MEEROR_SERIES = function (C) {
     if (!S.user) return; try { S.notes = await API.home.notifications(); await load(); if (V.ser && V.ser.d.mine && !V.ser.link && V.ser.d.id === e.series_id) V.ser.d = await X.get(e.series_id); } catch (x) { console.warn(x.message); } V.notesSeen = false;
     if (['series', 'studio', 'home', 'scripts', 'persona', 'chat'].includes(V.route)) render(); toast(e.type === 'answer' ? e.status === 'accepted' ? `${e.who}同意了，《${e.script}》已加入劇集` : `${e.who}婉拒了《${e.script}》的邀請` : '有人邀請你的劇本加入劇集');
   });
-  return { load, rail, found, studio, related, field, note, chatCard, openLink, dress };
+  return { load, rail, found, only, studio, related, field, note, chatCard, openLink, dress };
 };
