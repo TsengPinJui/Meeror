@@ -8,7 +8,7 @@ const flat = (r, b) => Object.fromEntries(r[b].map(x => [x.label || x.id, x.valu
 /* ---------- 提示詞 ---------- */
 test('提示詞：選項和 Persona 欄位、故事類型一致，保留不要寫敏感資料的要求，不限定哪一家 AI', () => {
   R.PERSONA_FIELDS.filter(f => f.group === '相處風格').forEach(f => assert.ok(I.PROMPT.includes(`${f.label}（${f.options.filter(Boolean).join('／')}）`), f.label));
-  assert.match(read('js/app.js'), /\['喜歡的主題', TH\.LIKE_THEMES\],\s+\['喜歡的標籤', TH\.HOT\]/); assert.deepEqual(I.STORY, TH.LIKE_THEMES.concat(TH.HOT));
+  assert.deepEqual(I.STORY, TH.LIKE_THEMES.concat(TH.HOT)); assert.ok(I.STORY.every(x => TH.LIKES.includes(x)), '故事喜好調查（js/survey.js）都選得到');
   ['密碼', '證件號碼', '地址', '電話', '帳號', '公司名稱', '收入', '健康', '政治與宗教', '感情經歷', '家人'].forEach(w => assert.match(I.PROMPT.split('只寫我本人的事')[1], new RegExp(w))); I.HEADS.forEach(h => assert.ok(I.PROMPT.includes(h)));
   assert.doesNotMatch(I.PROMPT, /GPT|Gemini|Claude|Muse|鏡伴|Meeror/i); assert.doesNotMatch(I.PROMPT, /身高|體重|身材/); assert.ok(I.PROMPT.length < 900);
 });

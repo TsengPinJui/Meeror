@@ -422,13 +422,13 @@ window.MOCK_PLAY = function (x) {
   const pub = id => { const f = db().persona.fields.find(f => f.id === id); return f && f.priv === 'public' && f.value ? f.value : null; };   // 只讀公開欄位
   const theirs = (p, k) => (p.persona[k] || [])[1] === 'public' ? p.persona[k][0] : null;
   function taste() {
-    const g = new Set(TH.cleanLikes((db().interests || {}).picks)); db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) TH.tasteOf(w).forEach(k => g.add(k)); }); return g;
+    const g = new Set(TH.cleanLikes((db().interests || {}).picks)), no = (db().interests || {}).avoid || []; db().favs.concat(db().sessions.filter(s => s.status === 'completed').map(s => s.script_id)).forEach(id => { const w = work(id); if (w) TH.tasteOf(w).forEach(k => g.add(k)); }); no.forEach(k => g.delete(k)); return g;
   }
   const playable = ids => D.scripts.concat(db().works).filter(w => w.mode === '雙人' && w.publication_status !== 'draft' && canPlay('me', w.id) && x.listed(work(w.id)) && (!ids || ids.includes(w.id))).map(w => w.id);
   /* 共同想玩（已確認）：雙方都有興趣才列。同一個主題或標籤兩人都喜歡，或一方收藏（自己主動選的也算）而另一方收藏或喜歡其中一個。都收藏的排最前 */
   function wanted(p, ids, picked) {
     const g = taste(), favs = db().favs, both = id => favs.includes(id) && p.favs.includes(id);
-    return ids.filter(id => {
+    return (picked ? ids : mild(ids)).filter(id => {
       const l = TH.tasteOf(work(id)), mine = l.some(k => g.has(k)), his = l.some(k => p.genres.includes(k)), sure = picked || favs.includes(id), fav = p.favs.includes(id);
       return l.some(k => g.has(k) && p.genres.includes(k)) || sure && (fav || his) || fav && mine;
     }).sort((a, b) => both(b) - both(a) || p.favs.includes(b) - p.favs.includes(a));
@@ -464,7 +464,8 @@ window.MOCK_PLAY = function (x) {
   const good = r => (!r.rating || r.rating.avg >= RULES.GOOD_STARS) && (!r.completion || r.completion.done / r.completion.total * 100 >= RULES.GOOD_RATE);
   const order = l => l.sort((a, b) => b.eligible - a.eligible || good(b.record) - good(a.record) || (b.score || 0) - (a.score || 0) || b.shared.length - a.shared.length);
   const people = c => D.players.filter(p => visibleUser(p.id) && p.listed !== false && (c.scope !== 'any' || p.online));
-  const idsOf = c => c.scope === 'any' ? playable() : playable(c.ids || []);
+  const mild = l => { const no = (db().interests || {}).avoid || [], k = l.filter(id => db().favs.includes(id) || !TH.tasteOf(work(id)).some(x => no.includes(x))); return k.length ? k : l; };   // 不限劇本時，先不挑有不想看到的內容的；全部都有才照原本的
+  const idsOf = c => c.scope === 'any' ? mild(playable()) : playable(c.ids || []);
   let search = 0;
   const playmatch = {
     async settings() { return setting(); },

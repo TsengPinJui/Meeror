@@ -6,7 +6,7 @@
  * 接上真實後端後可整個刪除。
  * ===================================================================== */
 window.MockApi = (function () {
-  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes, CV = window.MeerorEngine.covers, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints;
+  const D = window.MOCK_DATA, R = window.MeerorEngine.social, PA = window.MeerorEngine.personaAi, DAY = window.MeerorEngine.day, LIB = window.MeerorEngine.library, TH = window.MeerorEngine.themes, TS = window.MeerorEngine.taste, CV = window.MeerorEngine.covers, IMP = window.MeerorEngine.importer, HINT = window.MeerorEngine.hints;
   const KEY = 'meeror.mockdb.v1';
   const clone = o => JSON.parse(JSON.stringify(o));
   const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -373,10 +373,13 @@ window.MockApi = (function () {
     return { average: r1(mean(l.map(r => r.overall_rating))), count: l.length, aspects: Object.fromEntries(ASPECTS.map(k => { const v = l.map(r => r.ratings[k]).filter(Boolean); return [k, { average: r1(mean(v)), count: v.length }]; })) };
   }
   /* 推薦＝原本依 Persona 與興趣算的契合度，加上作品品質訊號（評價少時往平均靠攏）與個人偏好訊號（自己的評價、遊玩、收藏）。權重為暫定。
-   * 自己的低分只影響自己的推薦；關閉「依劇本行為個人化推薦」時不使用個人偏好訊號 */
+   * 自己的低分只影響自己的推薦；關閉「依劇本行為個人化推薦」時不使用個人偏好訊號，滑過的劇本卡片也不算
+   * 再加上故事喜好（js/engine/taste.js）：自己選的主題、標籤、人數、不想看到的，以及滑過的劇本。同一部只算一次：玩過或評過的看真的紀錄，不看滑卡；滑過的不再另外算收藏 */
+  const heard = id => db.sessions.some(x => x.script_id === id && x.status === 'completed') || db.reviews.some(r => r.script_id === id);
+  function taste() { const t = TS.clean(db.interests); if (db.twin.scriptPersonal === false) t.cards = []; return t; }
   function recommend(w) {
     const s = summary(w.id), quality = (((s.average || 4) * s.count + 4 * 5) / (s.count + 5) - 4) * 8, reasons = [];
-    let personal = 0;
+    let personal = 0; const mind = taste(), L = TS.lean(mind, { find: work, heard });
     if (db.twin.scriptPersonal !== false) {
       const share = id => { const o = work(id); return o && o.id !== w.id && TH.tasteOf(o).some(g => TH.tasteOf(w).includes(g)); };
       const mine = db.reviews.filter(r => share(r.script_id)), own1 = db.reviews.find(r => r.script_id === w.id), liked = mean(mine.map(r => r.overall_rating - 3));
@@ -384,10 +387,11 @@ window.MockApi = (function () {
       if (own1) personal += (own1.overall_rating - 3) * 3;
       if (liked > 0) reasons.push('你喜歡過同類型的劇本');
       else if (db.sessions.some(x => x.status === 'completed' && share(x.script_id))) { personal += 2; reasons.push('你玩過同類型的劇本'); }
-      else if (db.favs.some(share)) { personal += 1; reasons.push('和你收藏的劇本相近'); }
+      else if (db.favs.some(id => !L.cards.has(id) && share(id))) { personal += 1; reasons.push('和你收藏的劇本相近'); }
     }
     if (!reasons.length && s.count >= 3 && s.average >= 4.5) reasons.push('玩家評價很高');
-    return { match: Math.max(30, Math.min(99, Math.round(w.match + quality + personal))), match_reasons: reasons, rating: { average: s.average, count: s.count } };
+    const base = Math.max(30, Math.min(99, w.match + quality + personal)), r = TS.apply(w, base, L);
+    return { match: r.match, fit: r.fit, base_match: base, hits: r.hits, avoid: r.avoid, card: r.card, match_reasons: r.reasons.concat(reasons), rating: { average: s.average, count: s.count } };
   }
   const need = (id, right) => { const w = work(id); if (!w) throw new Error('找不到作品'); if (right && !rights(w)[right]) throw new Error('目前的作品狀態或授權不允許這個操作'); return w; };
   const own = id => { const w = need(id); if (w.creator_user_id !== 'me') throw new Error('只有作者可以修改'); return w; };
@@ -594,7 +598,7 @@ window.MockApi = (function () {
     twin: { async get() { return clone(db.twin); }, async save(d) { db.twin = R.cleanTwin(clone(d), db.twin); if (db.twin.scriptPersonal === false) db.views = {}; save(); return true; },
       /* 回覆內容從聊天訊息讀，訊息到期後只剩時間與結果 */
       async log() { return db.activity.slice().sort((a, b) => a.at < b.at ? 1 : -1).filter(x => !(db.blocked || []).includes(x.partner_id)).map(x => { const m = x.message_id && db.messages.find(m => m.id === x.message_id), c = db.chats.find(c => c.id === x.room_id); return { ...x, partner: c ? c.name : nameOf(x.partner_id || ''), hue: c && c.hue, content: m ? m.content.text || '' : null, expired: !!x.message_id && !m }; }); } },
-    interests: { async get() { return clone(db.interests); }, async save(d) { db.interests = { ...clone(d), v: 2 }; if (db.user) db.user.isNew = false; save(); return true; } },
+    interests: { async get() { return db.interests ? TS.clean(clone(db.interests)) : null; }, async save(d) { db.interests = { ...TS.clean(clone(d)), v: 2 }; if (db.user) db.user.isNew = false; save(); return TS.clean(clone(db.interests)); } },
     onboarding: {
       /* 舊版本機資料沒有這筆紀錄：曾跳過故事喜好的人補上提醒，其餘不提醒 */
       async get() { return clone(db.onboarding || (db.interests && db.interests.skipped ? { persona: 'done', stories: 'skipped' } : null)); },
@@ -767,7 +771,7 @@ window.MockApi = (function () {
       async twinWelcome() {
         let c = db.chats.find(x => x.type === 'twin-self'); if (!c) { c = clone(D.chats.find(x => x.type === 'twin-self')); db.chats.unshift(c); split(c); }
         if (!c.welcomed) {
-          const pick = ((db.interests || {}).picks || [])[0], done = (db.onboarding || {}).persona === 'done';
+          const pick = TS.likesOf(db.interests)[0], done = (db.onboarding || {}).persona === 'done';
           db.messages = db.messages.filter(m => m.room_id !== c.id); [{ text: `嗨，${R.shortName(db.user.name)}！我是你的 AI Twin。${done ? '我讀過你剛建立的 Persona 了，' : '我還不太認識你，'}想聽你多說一點。你告訴我的事，沒有你的授權，我不會說給別人聽。` },
             { text: pick ? `你選了「${pick}」的故事。最近有哪一部讓你印象很深嗎？` : '你平常喜歡怎麼放鬆？', quick: pick ? ['有，我來說說', '幫我推薦一本', '我想先聊別的'] : ['看劇或看書', '出去走走', '和朋友聊天'] }].forEach(content => addRow(c, { sender_id: 'me', content, by_twin: true }));
           c.read_at = new Date().toISOString(); c.welcomed = true; save();
