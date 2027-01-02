@@ -9,8 +9,8 @@
  * need：正式生成前必填　ask：訪談時的提問依據
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js')); else { const E = root.MeerorEngine = root.MeerorEngine || {}; E.schema = make(E.themes); }
-})(typeof self !== 'undefined' ? self : this, function (T) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js'), require('./looks.js')); else { const E = root.MeerorEngine = root.MeerorEngine || {}; E.schema = make(E.themes, E.looks); }
+})(typeof self !== 'undefined' ? self : this, function (T, LK) {
   const YESNO = [['yes', '允許'], ['no', '不允許']], LEVEL = [['low', '低'], ['mid', '中'], ['high', '高']];
   const f = (label, type, more) => Object.assign({ label, type }, more);
 
@@ -21,6 +21,7 @@
       summary: f('劇本簡介', 'long', { max: 200, ask: '如果只用兩三句話介紹這個故事，你會怎麼說？' }),
       theme: f('主題', 'pick', { options: T.NAMES.map(x => [x, x]), need: true, hint: '只能選 1 種。AI 會照主題決定劇情怎麼推進，音樂也跟著主題。', ask: '這個故事比較接近哪一種主題？' }),
       tags: f('分類標籤', 'picks', { options: T.TAGS.map(x => [x, x]), limit: T.MAX_TAGS, need: true, hint: `選 1 到 ${T.MAX_TAGS} 種，AI 會把這些元素寫進故事。`, ask: '故事裡還有哪些元素？' }),
+      look: f('介面風格', 'pick', { options: LK.OPTIONS, need: true, hint: '遊玩時整個畫面的樣子：字體、選項、手冊和進場。按鍵的位置和玩法都一樣，兩位玩家看到的也一樣。' }),   // looks.js。由作者自己選，AI 不提議
       keywords: f('關鍵字', 'list', { max: 12, limit: 8, ph: '例如：信任、告別', hint: '想讓故事碰觸的事，只給 AI 參考，不用來分類。' }),
       style: f('故事風格', 'text', { max: 60, ph: '例如：壓抑中帶一點溫柔', ask: '希望故事讀起來是什麼感覺？' }),
       players: f('適合遊玩人數', 'pick', { options: [['solo', '單人'], ['duo', '雙人'], ['any', '單人或雙人']] }),

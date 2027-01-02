@@ -24,7 +24,7 @@ window.MEEROR_DRESS = function (C) {
   const themeName = s => (TH.themeOf(s.theme) || { name: '' }).name, source = (t, s) => t.own ? '你選的' : themeName(s) ? `「${themeName(s)}」的通用音樂` : '選好主題後，會換成那個主題的通用音樂';
   const music = s => { library(() => host().paint()); const t = playing(s); return `<div class="drmus">${ic('music')}<span class="grow"><b>${t ? esc(t.name) : lib ? '還沒有可以播的音樂' : '讀取中'}</b><small>${t ? source(t, s) : ''}</small></span><button type="button" class="btn sm line" data-a="drMusic">從素材庫選</button></div>`; };
   const musicText = s => { library(() => host().paint()); const t = playing(s); return t ? `${esc(t.name)}<small class="mute">（${source(t, s)}）</small>` : ''; };
-  const edit = () => { const s = host().get(); return `<div class="stack"><div><p class="f">封面</p>${cover(s)}</div><div><p class="f">背景音樂</p>${music(s)}</div></div>`; };
+  const edit = () => { const s = host().get(); return `<div class="stack"><div><p class="f">封面</p>${cover(s)}</div><div><p class="f">背景音樂</p>${music(s)}</div><div><p class="f" id="lk-l">介面風格</p>${C.LOOKS.field({ ...s, look: C.LOOKS.of(s) })}</div></div>`; };
 
   /* ---------- 封面 ---------- */
   CH.drCover = async el => {
@@ -48,5 +48,5 @@ window.MEEROR_DRESS = function (C) {
   };
   A.drHear = async id => { const t = lib && lib.tracks.concat(lib.themes.map(x => x.music).filter(Boolean)).find(x => x.music_asset_id === id); if (!t) return; const p = MUSIC.preview(t); renderSheet(); if (!await p) { MUSIC.preview(null); renderSheet(); toast('這首音樂播不出來，請再試一次'); } };
   A.drUse = async id => { await host().set('music', id); if (V.sheet && V.sheet.k === 'drMusic') renderSheet(); };
-  return { load, src, cover, music, musicText, edit };
+  return { load, src, cover, music, musicText, edit, host: () => host() };
 };

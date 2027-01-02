@@ -6,7 +6,7 @@ const ls = () => { const m = {}; return { getItem: k => m[k] || null, setItem: (
 const stores = { browser: () => E.storeBrowser(ls()), sqlite: () => openStore(':memory:') };
 const mk = (over, o = {}) => { const model = fake(over), store = stores[o.store || 'browser'](), svc = Service.create({ store, model, random: o.random || (() => .5), options: { online: true } }); return { model, store, u: svc.forUser('u1'), v: svc.forUser('u2') }; };
 async function script(u, o = {}) {
-  let s = await u.create({}); await u.patch(s.id, 'basic', { title: '霧城', theme: '懸疑', tags: ['推理'], summary: '簡介' }); await u.patch(s.id, 'world', { background: '永夜的城市', rules: ['不能發出聲音', '沒有魔法'] });
+  let s = await u.create({}); await u.patch(s.id, 'basic', { title: '霧城', theme: '懸疑', look: 'case', tags: ['推理'], summary: '簡介' }); await u.patch(s.id, 'world', { background: '永夜的城市', rules: ['不能發出聲音', '沒有魔法'] });
   await u.patch(s.id, 'story', { opening: '在地鐵站醒來', player_a: '記者', player_b: '警察', goal: '離開城市', stages: ['找到燈', '找到出口'], hidden: '城市是一場夢', endings: [{ type: 'success', name: '黎明', condition: '找到出口' }], ...o.story }); await u.patch(s.id, 'interaction', { mode: 'solo', ...o.interaction }); await u.patch(s.id, 'ai', { ...o.ai });
   for (const c of o.characters || [{ name: '老周', personality: '多疑', goal: '找女兒', secret: '他就是兇手' }]) await u.addCharacter(s.id, c); return (await u.generate(s.id)).id;
 }

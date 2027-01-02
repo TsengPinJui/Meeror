@@ -5,10 +5,11 @@
  *   genres（1 到 3 種類型）→ theme、tags
  *   themes（自由填寫的主題標籤）→ keywords
  * 原本的兩個欄位留在資料表裡不刪，要查舊資料時還在。素材庫的標籤由 scenes.js 與 music.js 各自轉換。
+ * 另外 looks() 幫沒有選過介面風格的劇本補上預設的那一種。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js')); else { const E = root.MeerorEngine; E.upgrade = make(E.themes); }
-})(typeof self !== 'undefined' ? self : this, function (T) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./themes.js'), require('./looks.js')); else { const E = root.MeerorEngine; E.upgrade = make(E.themes, E.looks); }
+})(typeof self !== 'undefined' ? self : this, function (T, LK) {
   const put = (t, row) => ({ put: t, row }), del = (t, id) => ({ del: t, id }), MOVED = { 'basic.genres': ['basic.theme', 'basic.tags'], 'basic.themes': ['basic.keywords'] };
   const paths = l => Array.isArray(l) ? [...new Set(l.flatMap(p => p === 'basic.genres' ? ['basic.theme'] : MOVED[p] || [p]))] : l;
   /* 訪談的設定：{ 'basic.genres': { value, … } } → 主題與標籤各一筆，原話與來源照舊 */
@@ -31,5 +32,7 @@
     }
     return old.length;
   }
-  return { scripts, facts };
+  /* 介面風格（2027-01）：以前的劇本與草稿沒有選過，補上主題對應的那一種，不會被「還沒選」擋住。回傳補了幾部 */
+  async function looks(store) { const old = (await store.find('scripts', {})).filter(r => r.look == null); if (old.length) await store.batch(old.map(r => put('scripts', { ...r, look: r.theme ? LK.forTheme(r.theme) : '' }))); return old.length; }
+  return { scripts, looks, facts };
 });
