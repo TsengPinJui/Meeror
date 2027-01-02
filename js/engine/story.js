@@ -195,7 +195,7 @@ ${SC.guide(ctx.scenes && ctx.scenes.vocab, ctx.scenes && ctx.scenes.now)}${duo &
     (Array.isArray(x.characters) ? x.characters : []).forEach(c => { const o = c && cs[c.name]; if (!o) return; if (['active', 'left', 'dead'].includes(c.status)) o.status = c.status; ['place', 'attitude', 'note'].forEach(k => { if (c[k]) o[k] = t(c[k], 100); }); if (c.betrayed) o.betrayed = true; });
     const clean = l => (Array.isArray(l) ? l : []).filter(b => b && t(b.text, 10)).map(b => ({ who: b.who, text: t(b.text, 1200) })), vocab = ctx.scenes && ctx.scenes.vocab, life = fate(v, ctx), post = { story_state: { players: life } }, lost = !TN.alive(s, post).length, over = lost || !!(v.ending && v.ending.reached); let sides;
     if (story.mode === 'duo') {
-      const need = needOf(s, post, ctx.turn), raw = v.sides || {}, side = (k, seat) => { const o = raw[k] || {}, all = texts(o.choices), cs = over || !need.includes(seat) ? [] : all.slice(0, 3), n = Math.round(+o.safe); return { beats: clean(o.beats), choices: cs, safe: cs.length && n >= 1 && n <= cs.length ? n - 1 : null, facing: over ? '' : t(o.facing, 120), place: t(o.place, 60), scene: k === 'b' && o.scene && typeof o.scene === 'object' ? SC.clean(o.scene, { vocab, theme: s.basic.theme }) : null }; };
+      const need = needOf(s, post, ctx.turn), raw = v.sides || {}, side = (k, seat) => { const o = raw[k] || {}, all = texts(o.choices), cs = over || !need.includes(seat) ? [] : all.slice(0, 3), n = Math.round(+o.safe); return { beats: clean(o.beats), choices: cs, safe: cs.length && n >= 1 && n <= cs.length ? n - 1 : null, facing: over ? '' : t(o.facing, 120), place: t(o.place, 60), scene: k === 'b' && o.scene && typeof o.scene === 'object' ? SC.clean(o.scene, { vocab, theme: s.basic.theme, tags: s.basic.tags }) : null }; };
       sides = { A: side('a', 'A'), B: side('b', 'B') }; ss.players = Object.fromEntries(['A', 'B'].map(k => [k, { place: sides[k].place || ss.place, facing: sides[k].facing, ...life[k] }]));
     } else ss.players = { A: life.A };
     clean(v.beats).concat(sides ? sides.A.beats.concat(sides.B.beats) : []).forEach(b => { if (cs[b.who]) cs[b.who].met = true; });
@@ -213,7 +213,7 @@ ${SC.guide(ctx.scenes && ctx.scenes.vocab, ctx.scenes && ctx.scenes.now)}${duo &
     const said = (r, seat) => sideOf(r, seat).beats.map(b => b.text), told = seat => [s.story.opening, s.story.incident].concat(ctx.rounds.flatMap(r => [...r.beats.map(b => b.text), ...said(r, 'A'), ...said(r, 'B')]), clean(v.beats).map(b => b.text), said({ sides }, seat), ctx.decisions.map(d => d.text)).join(' ');
     const tr = ctx.ledger ? TR.apply(v, ctx, { A: told('A'), B: told('B') }, sides ? { A: said({ sides }, 'B'), B: said({ sides }, 'A') } : null) : null;
     return { state: next, events, moves, auto: absent(ctx) ? { seat: absent(ctx), text: t(v.auto, 80) || '跟著故事走，沒有做重大的決定' } : null, ...(tr ? { ledger: tr.ledger, history: tr.history.concat(TR.coreChanges(state, next, n)) } : {}), round: { round: n, beats: clean(v.beats), choices: over || sides ? [] : texts(v.choices).slice(0, 3), ...(sides ? { sides } : {}),
-      scene: SC.clean(v.scene, { vocab, theme: s.basic.theme }), params: ctx.params.setting, dice: { ...ctx.dice, moves } } };
+      scene: SC.clean(v.scene, { vocab, theme: s.basic.theme, tags: s.basic.tags }), params: ctx.params.setting, dice: { ...ctx.dice, moves } } };
   }
 
   /* 玩家看得到的狀態：不含還沒開始的任務、沒遇過的角色與結局進度。seat：雙人時用那位玩家自己所在的地點 */

@@ -169,7 +169,7 @@ window.MOCK_TALES = (function () {
     w4: { tracks: [meter('回程燃料', 'resource', 45, { icon: 'bolt', low_mark: 20, pinned: true }), bag('共同的回憶', ['一起看見的藍色行星', '為一顆星命名的那天'], { category: 'relation', rule: '還給星海的回憶才移除' }), { name: '變暗的星星', category: 'world', type: 'number', unit: '顆', min: 0, initial: 1, step: 3 }], known: [['world', '回程的代價', '必須把一段回憶還給星海，兩個人都會忘記它。']], locked: ['world', '被忘記之後', '列車長被問起時說出，或玩家重新提起已經忘記的事'] }
   };
   const bookOf = (w, t) => { const x = TRACKS[w.id] || {}, TR = E().tracks; return { tracks: (x.tracks || []).map((d, i) => ({ id: w.id + '-t' + i, ...TR.clean(d) })), infos: (x.infos || (x.known || []).map(([cat, title, body]) => ({ cat, title, body })).concat(x.locked && t.hidden ? [{ cat: x.locked[0], title: x.locked[1], body: t.hidden, unlock_when: x.locked[2] }] : [])).map((d, i) => ({ id: w.id + '-i' + i, ...TR.cleanInfo(d) })) }; };
-  const E = () => window.MeerorEngine, scene = (sc, w) => ({ category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: [w.theme] });
+  const E = () => window.MeerorEngine, scene = (sc, w) => ({ category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: [w.theme], tags: w.tags || [] });
   /* 使用者以前用訪談或編輯器做的作品：用留下來的簡介、答案與開場組成設定，並沿用上游的世界 */
   function fromWork(w, base) {
     const a = w.answers || {}, duo = w.mode !== '單人', old = w.story && w.story.nodes && w.story.nodes[w.story.start], was = old ? old.lines.filter(l => l.who === 'host').map(l => l.t).join('') : '', b = base || {};
