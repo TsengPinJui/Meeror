@@ -70,6 +70,10 @@ js/engine/            劇本創作與 AI 遊玩的引擎，瀏覽器與伺服器
   covers.js           作者上傳的劇本封面：檢查、歸屬、沒在用的清掉，以及還沒有封面時的預設圖
   upgrade.js          舊的劇本類型轉成主題與分類標籤，每部只轉一次
 server/               可以獨立執行的伺服器（Node 內建 SQLite、模型供應商）
+  library.js          素材庫放在哪裡：這台伺服器（預設）或雲端，以及記憶體裡的那一份
+  library-pack.js     素材庫搬家：匯出、匯入、核對（npm run library）
+  cloud/              雲端的連接方式，目前有 Firebase（Firestore 與 Cloud Storage）
+  firebase/           搬到 Firebase 的步驟、安全規則與模擬器設定
 test/                 引擎與伺服器的測試
 js/play.js            劇本房間、劇本匹配與推薦玩家的畫面與流程，由 app.js 啟動
 js/turn-view.js       每一輪的「行動」鍵，以及同伴離開、回來、角色死亡時的提示，房間和 AI 故事共用；樣式在 css/turns.css
@@ -195,7 +199,9 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ALLOW_ORIGIN=https://你的網站 npm start
 ```
 
-其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。素材庫（場景圖與音樂）：`SCENE_ADMIN_CODE`（後台管理代碼。設定後，用瀏覽器開伺服器網址加 `/admin/` 並輸入代碼就能進後台；沒設定就沒有這個頁面）、`SCENE_DIR`（圖檔與音檔的資料夾）、`SCENE_CDN_URL`（選填，圖片與音檔改由 CDN 提供，CDN 要保留 `Access-Control-Allow-Origin`，音樂才讀得到）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
+其他環境變數：`PORT`、`DB_FILE`、`ACCESS_CODE`、`AI_PER_MINUTE`、`AI_MODEL`、`AI_EFFORT`。素材庫（場景圖與音樂）：`SCENE_ADMIN_CODE`（後台管理代碼。設定後，用瀏覽器開伺服器網址加 `/admin/` 並輸入代碼就能進後台；沒設定就沒有這個頁面）、`SCENE_DIR`（圖檔與音檔的資料夾）、`SCENE_CDN_URL`（選填，圖片與音檔改由 CDN 提供，CDN 要保留 `Access-Control-Allow-Origin`，音樂才讀得到）、`SCENE_TRIAL=1`（試用素材也能用在故事裡，只給測試環境）、`LIBRARY_DB` 與 `LIBRARY_FILES`（素材庫的資料與檔案放哪裡，沒設定就是這台伺服器，`firebase` 是雲端）。改用別家模型：`AI_PROVIDER=openai-compatible` 加上 `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL`。預設模型 `claude-opus-5-6` 需要 30 天資料保留；被安全分類拒絕時會改用備援模型。
+
+**素材庫搬到雲端**：還沒有搬，程式已經準備好。圖片、影片、音樂連同分類、標籤、授權與啟用狀態可以整包匯出、匯入與核對，改兩個設定就換成 Firebase，素材編號不變。費用、限制與步驟見 `server/firebase/README.md`。
 
 **API**（都在 `/v1` 之下）
 

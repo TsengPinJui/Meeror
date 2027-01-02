@@ -81,7 +81,7 @@
       if (ops.length) await store.batch(ops);
     }
     const init = () => ready || (ready = seed().catch(e => { ready = null; throw e; }));
-    const link = async uri => String(uri || '').startsWith('file:') ? files.url(uri.slice(5)) : uri || '';
+    const link = async uri => String(uri || '').startsWith('file:') ? files.url(uri.slice(5)) : uri && files.builtin ? files.builtin(uri) : uri || '';   // builtin：跟著 App 的素材搬上雲端後改從素材庫讀，只有伺服器會給
     async function all() { await init(); return (await store.find('music_assets', {})).filter(a => a.status !== 'deleted').map(a => ({ ...a, heard: !!a.heard })).sort((a, b) => a.id < b.id ? -1 : 1); }
     /* 每個主題現在播哪一首。通用音樂不能用時（授權收回、停用），改用同主題的其他音樂 */
     async function themes() {

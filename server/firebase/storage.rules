@@ -1,0 +1,9 @@
+rules_version = '2';
+// 素材庫的檔案從外面一律不能讀也不能改，都經過鏡伴的伺服器：伺服器會先確認素材沒有被收回授權，才把檔案送出去。
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
