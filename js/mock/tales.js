@@ -6,7 +6,8 @@
  * 名稱、類型、簡介、封面在 js/mock/data.js；欄位的意思和 js/engine/schema.js 相同。
  *   roles / players  兩位玩家的稱呼與身分　mate 示範同伴　rounds 示範用的平均體驗輪數
  *   death  'no' 是不允許角色死亡（包含玩家的角色）　revival 復活環節，沒寫就是死亡後不能回來
- *   chars  [名稱, 身分, 性格, 目標, 秘密]　endings  [類型, 名稱, 條件]
+ *   chars  [名稱, 身分, 性格, 目標, 秘密]，要寫外觀、背景等其他欄位時改用物件，鍵和 schema.js 相同　endings  [類型, 名稱, 條件]
+ *   tone / guide  敘事基調與主持方式，只交給 AI，不會出現在劇本介紹
  * ===================================================================== */
 window.MOCK_TALES = (function () {
   const TALES = {
@@ -37,6 +38,65 @@ window.MOCK_TALES = (function () {
     s7: { revival: '森林會記得故事：另一位玩家在老樹前，完整說出那個人做過的一件事，就能把人從霧裡喚回來。', roles: ['記錄者', '守護者'], mate: '雨桐', rounds: 8, players: ['替森林寫下故事的人', '照顧森林的人'], bond: '約好每次見面都回到森林的兩個人', era: '沒有年份的童話年代', geo: '一片會記得故事的森林，中央有一棵空心的老樹', bg: '這座森林靠故事活著。每多一個故事，就會多長出一條小路；太久沒有人來，路就會消失。', rules: ['說出口的約定會在森林裡變成真的', '森林裡的動物聽得懂人話，但不會說謊'], conflict: '森林正在變小，而故事不能用編造的感情換來',
       chars: [['白鹿', '老樹的信使', '安靜、有耐心', '找到願意留下故事的人', '牠曾經是上一位記錄者']], opening: '黃昏時分，兩人回到約定的森林入口，發現有一條小路不見了。', incident: '白鹿從霧裡走出來，嘴裡銜著一片寫著字的葉子。', goal: '為森林增加一個新的故事，讓消失的小路重新出現', stages: ['跟著白鹿找到原因', '找回一段被忘記的約定', '在老樹前說出新的故事'], obstacle: '被忘記的約定只剩片段', events: ['老樹的門打開'], hidden: '消失的小路通往兩人第一次見面的地方。',
       endings: [['success', '新的小路', '兩人一起說出新的故事，小路重新出現'], ['normal', '下次再說', '約好下次見面再補完故事']], ai: { pace: 'slow', freedom: 'high' }, tone: '溫暖、像睡前故事', seeds: ['螢火蟲排成一行字'], questions: ['如果要在森林留下一個約定，你會說什麼？', '你們下次想從哪裡接著說？'] },
+    s8: {
+      death: 'yes', betrayal: 'yes', leave: 'yes', roles: ['水位記錄員', '代班播音員'], mate: '阿哲', rounds: 0, duration: 'long', themes: ['循環', '口供', '生死對質', '智鬥', '反轉', '信任', '共同的錯'], style: '潮濕、壓抑、步步進逼，線索都講得通，到最後才溫柔',
+      players: ['霽川水庫管理處的夜班水位記錄員。抄過的數字都記得，習慣先確認再開口。口袋裡的口供本來有七行，現在只剩六行', '低街廣播站的代班播音員。聽過一次的聲音就認得，擅長讓慌張的人安靜下來。口袋裡的口供本來有七行，現在只剩六行'], bond: '以為是第一次見面，卻都覺得對方的聲音很熟。全鎮只有少數人手背有折痕，他們正好是其中兩個。',
+      era: '民國九十一年十月九日的晚上。這裡的日期從來沒有變過。', geo: '霽川鎮沿著山坡往上蓋。最低的低街尾只有五戶人家，門漆成五種顏色，旁邊是渡口。往上是低街，有廣播站和阿滿麵店。再往上是中街，有診所、報社和學校。最高處是高臺，有水庫管理處和閘門塔。小鎮四周是一片白，走近了什麼也看不見。',
+      bg: '雨一直下。傍晚六點響起第一聲警報，水就從低街尾開始往上漲。漲到閘門塔底的紅線，也就是滿水位時，所有人都會沉下去，然後在第一聲警報裡醒來，回到各自原本站的地方。\n鎮上的人記得自己叫什麼、做什麼工作，也記得同一個晚上：水庫放水，低街尾被淹，有六個人沒能離開。再後面的事沒有人想得起來。大家最後的印象都一樣：一張鐵桌、一盞燈、一個一直發問的人，然後大拇指按上印泥。從那天起，每個人的右手大拇指都有一塊洗不掉的紅印。\n鎮上還有一群穿灰雨衣的人，名牌上只有一個「問」字。他們貼出告示，把說法兜不攏的人叫去「對質」。告示寫著：八份口供，說法一致，即可結案；結案以後，不必再回到六點。\n到現在，八個人的說法一次也沒有一致過。',
+      rules: [
+        '每次循環從傍晚六點的第一聲警報開始，到水位滿 100 格結束。水滿以後，人和東西都回到原位，只有手背有折痕的人記得先前的事。',
+        '水位會隨時間上漲。贏了對質，水會退一段。輸了，水會漲得更快。',
+        '告示上寫的都是真的，但不會提醒你漏看了什麼。會說謊的是人，不是告示。',
+        '穿灰雨衣的問員只用問句說話，不說任何肯定的話，也不會動手傷人。',
+        '每個人有七行口供，一行是一段記得的事。輸掉對質，或在水滿以前就被水帶走的人，會少一行，以後每次循環都不會自己恢復。剩下零行就變成空白人，不再醒來。',
+        '沒有人劃得掉自己的口供，一定要別人動手。',
+        '每個人每次循環可以改口一次：當著問員的面說出新的說法，再按一次指印。改過的口供會留到下一次循環。',
+        '墨水寫的字在循環以後會消失，鉛筆記號和用力壓出來的痕跡會留下。沒有解開的對質，下一次循環會再開，規則不變。',
+        '對質揭曉以前，兩位玩家可以各押一句話，指出誰的哪一句是假的。押中得到一次追問：拿著相關的證物，請問員替你問一個鎮民，他必須照實回答。押錯沒有處罰，但被押的人會知道。同一句話只算一次。'
+      ],
+      limits: ['沒有魔法、超能力和槍械，活下來只能靠觀察、推理和說服。', '年代是民國九十一年，只有市內電話和公用電話，沒有智慧型手機和網路。'], conflict: '說法一致就能結案，可是每個人都瞞了一件事，沒有人願意先說。',
+      chars: [
+        { name: '柯守正', identity: '水庫管理處副主任，手背也有折痕', gender: '男', age: '五十二歲', appearance: '襯衫永遠塞得整齊，雨衣底下還繫著領帶。右手背有五道折痕，比誰都多。', personality: '說話慢，有禮貌，習慣先替別人倒茶。', background: '他從不發火，遇到不想回答的問題就倒茶換話題。他從第 6 次循環開始記得每一次。水庫三十週年晚會訂在那一夜的隔天，他怕提早放水弄濁河道、壞了長官的興致，從傍晚一直拖到 21:40 才決定放水。', abilities: '熟悉每一道閘門和每一種表格的寫法，擅長讓人覺得順著他比較輕鬆。', goal: '讓八份口供都寫成「顧水寬沒有通報就擅自開閘」，在第 45 次以前結案。', secret: '那晚 22:10 是他親手開了三道閘門，通知上卻只寫一道。他要記錄員改水位，也不理會 22:08 的來電。他知道大家都是口供，也知道結案後沒有人真的離開，只是覺得那比再淹一次仁慈。五道閘門對質時，他會說三號早就卡死，再客氣地請玩家先走。其實三號沒有壞。先做出「三號關上、左右兩邊一樣」的人會贏。玩家第一步只關一圈就還贏得了，一次關兩圈以上就會輸給他。玩家怕有詐、要他先走，他就先關三號，一樣會贏。假話是「三號十年前就卡死了」，聽起來可疑的真話是「先走的人不一定吃虧」。', relations: '何映真答應過他一件事，葉清和信任他，羅奕辰怕他。他對兩位玩家特別客氣，像是認識很久。' },
+        { name: '蘇滿', identity: '低街阿滿麵店的老闆娘', gender: '女', age: '五十八歲', appearance: '圍裙口袋裡塞著一疊外送單，總是先把碗推過來，再開口說話。', personality: '嘴硬心軟，看不得別人餓。', background: '她住低街十二號。一講到電話就轉開話題，一直擦已經乾淨的桌子。低街尾五戶的晚餐都是她送的，每一戶吃什麼她都記得。她的口供只剩五行，知道自己有個兒子，卻想不起名字和長相。每天煮麵都會多煮一碗不加香菜的，說不出是要給誰。', abilities: '記得全鎮的口味和作息。', goal: '想起兒子是誰，而且不要再聽見電話響。', secret: '21:50 管理處打來，要她轉告低街尾五戶離開。那個月已經虛驚三次，她以為又是惡作劇，八秒就掛斷，口供卻寫電話沒有響過。外送單的答案：一號餛飩湯、二號麻醬麵、三號米粉湯、四號滷蛋乾麵、五號陽春麵不加蔥。對質時的假話是「五號沒有人在，不用打」，其實她怕聽見那個孩子的聲音。可疑的真話是「那陣子已經三次虛驚了」。解開後拿到通話紀錄。她的兒子就是羅奕辰。', relations: '對羅奕辰特別兇，也特別捨不得，自己說不出原因。把田心當孫女疼。' },
+        { name: '羅奕辰', identity: '高中生，學校樂團的鼓手', gender: '男', age: '十七歲', appearance: '制服外套蓋在頭上擋雨，手指在桌邊敲著節奏。', personality: '嘴快，膽子大，越害怕越愛開玩笑。', background: '手指纏著膠布，膠布上印著樂團的貼紙。住在低街十二號，是蘇滿的兒子。每次醒來他都會發現媽媽不認得自己，於是對別人說只是常去那裡吃麵。', abilities: '跑得快，聽得出聲音裡細小的差別。', goal: '讓媽媽認出他，又不讓任何人知道喇叭的事。', secret: '兩個星期前，他剪了低街尾三號喇叭的線，拿去接樂團的音箱，再用貼紙膠布蓋住。所以那晚低街尾聽不到廣播。六支喇叭對質時，他會搶著去聽三號，再回報每支都有響。假話是「三號那支最清楚，我之前還聽到」，可疑的真話是「三號那支最遠」。兩位玩家都上街、每次把六支全開，三次就能聽完；就算讓他去聽，也能靠「正好一支」發現他在說謊。解開後拿到三號喇叭被剪斷的線。', relations: '躲著柯守正。嘴上嫌蘇滿的麵太鹹，每次都吃完。' },
+        { name: '江渡', identity: '渡口的船夫', gender: '男', age: '四十六歲', appearance: '舊雨衣、長筒膠鞋，站著的時候總是面向水。', personality: '能用一句話說完，就不說第二句。', background: '右手掌心有一道舊繩痕。同一句話重複兩遍，就是在說謊。那一夜他撐船到低街尾，救回三個人，鎮上的人都叫他英雄。他從來沒有答應過這個稱呼。', abilities: '會看水流、打繩結，在黑暗裡也能划船。', goal: '不要再有人問他船上的事。', secret: '那晚水邊其實有四個人。第四個是顧水寬，他先把田心遞上船。江渡怕翻船，就把船撐開了。船上有三十公尺的麻繩，可以拖著他走，江渡事後才想到。第四隻手對質時，假話是「繩子早就爛了」。可疑的真話是葉清和說「救生圈只撐得住一個人」、何映真說「我不會游泳」。有人自願留下也算輸。解法是用繩子把空船放過去，讓四個人都上船再拉回來；或讓第四個人套著救生圈，用繩子拖在船後。解開後看見船舷上有四個人的手印。', relations: '不敢看田心的眼睛。' },
+        { name: '葉清和', identity: '中街診所的護理師', gender: '女', age: '三十九歲', appearance: '白袍口袋別著三支筆，每寫完一張表就把筆蓋蓋好。', personality: '細心，守規矩。', background: '心虛的時候會說「我是照規定寫的」。低街尾的人都是她打的預防針。她相信那一夜自己至少做對了一件好事。', abilities: '懂得急救，也看得懂各種表格上的時間。', goal: '相信自己沒有害到任何人。', secret: '柯守正告訴她，顧水寬要死在崗位上，家屬才領得到撫卹。她就把死亡證明寫成 22:10、閘門塔。正確的是 22:31、低街尾五號門前。停掉的鐘對質：假話是「時間和地點我都核對過」，可疑的真話是「那個鐘從來沒有停過」。牆上的鐘慢 9 分鐘，收音機整點報時就對得出來。顧水寬每天照它對錶，所以停在 10:22 的手錶要加 9 分鐘。手套上最外面那層黃漆是五號的門。解開後拿到死亡證明的底稿。', relations: '感激柯守正，覺得他替家屬著想。' },
+        { name: '何映真', identity: '地方報的記者', gender: '女', age: '三十四歲', appearance: '相機用塑膠袋包著，筆記本寫到最後一頁還捨不得換。', personality: '對別人追根究柢。', background: '輪到自己時會說「再等三天」。她手上有每個人說過的話，唯獨少了自己的。', abilities: '問話、比對說法、從照片裡找出不對勁的地方。', goal: '查出那一夜的真相，但不想寫到自己那一段。', secret: '十月六日她拍到警報塔的馬達壞了。柯守正拜託她等晚會結束再登，她答應壓三天，所以那一夜警報根本沒有響過。明天的報紙對質時，假話是她說「紙一離開自己的手就算壓下」。可疑的真話是柯守正在門口說「只要有別人刊，壓下自己那張就不會少一行」。解法就是交換：手上不是自己的那一張，壓下來只會害到自己，六個人才會全部刊出。解開後拿到那篇被壓下的稿子。', relations: '不信任柯守正，卻欠他一個答應過的承諾。' },
+        { name: '田心', identity: '低街尾五號黃門的小女孩', gender: '女', age: '七歲', appearance: '黃色雨鞋，手指沾著各種蠟筆的顏色。全鎮只有她的大拇指沒有紅印。', personality: '話不多，想不起來的事就用畫的。', background: '問什麼答什麼，不會說謊。和媽媽住在五號。她說媽媽去開門了，還沒有回來。她隨身帶著一盒蠟筆，她畫過的地方，水淹不到。', abilities: '記得每扇門的顏色，還有誰來敲過門。', goal: '等人來告訴她，那天晚上有沒有人來敲門。', secret: '她是卷宗裡唯一沒有說謊的一頁：一張蠟筆畫，畫著一位叔叔、五扇門和一艘船。她把名字「思」寫得太開，變成「田心」。長大以後的她叫周思，就是每晚讀這份卷宗的人。蠟不怕水，所以她站的地方淹不到。她記得那位叔叔說：「妳先上船，我去牽媽媽。」', relations: '喜歡蘇滿的陽春麵，常常盯著江渡看，覺得在哪裡見過他。' },
+        { name: '問員', identity: '穿灰雨衣的人，名牌上只有一個「問」字', gender: '看不出來', age: '看不出來', appearance: '灰雨衣、灰手套。臉看過就忘，只記得雨衣一直在滴水。', personality: '只用問句說話，語氣平穩，不威脅，也不安慰。', background: '他們張貼告示、主持對質，也在有人改口時遞上印泥。沒有人看過他們坐下來。', abilities: '知道每一份口供互相矛盾的地方。', goal: '讓八份口供的說法一致，然後結案。', secret: '他們是筆錄上的「問」，不在乎真假，只在乎一致。他們會用問題回答問題，但不會故意誤導。用尺劃掉口供的是他們，線是直的；人動手劃的線是歪的。對照筆錄時，兩位玩家要寫的是自己忘掉的那一行，只有對方看過證物，所以兩人得先把看到的事一字不改地告訴對方。為了安慰而說得輕一點，就會寫錯。', relations: '對每個人都一樣。只有對田心，他們從來不發問。' },
+        { name: '顧水寬', identity: '水庫的守閘人，全鎮唯一沒有口供的人', gender: '男', age: '四十四歲', appearance: '沒有人說得清他的長相。', personality: '每個人說起他，都是不一樣的人。', background: '他的屋子在高臺最後一間，推開門，裡面是一片白。每有人說出一件關於他的真話，屋裡就會多出一樣東西。', abilities: '能聽出六支喇叭裡少了哪一支。', goal: '讓低街尾的人離開。', secret: '21:56 他聽出低街尾的喇叭沒有響，離開閘門塔往下跑。22:08 在雜貨店打電話回管理處，說「再等十分鐘」。接著他敲了五扇門，22:31 把田心遞上船，之後被水帶走。他來不及留下口供，所以小鎮裡沒有他這個人。只有到了紙背才聽得到他敲門，每次五下。', relations: '田心記得他。其他人不願意多談。' }
+      ],
+      opening: '傍晚六點，第一聲警報。兩個人在低街的騎樓下醒來，雨水正從鞋尖流過。他們不認識彼此，卻都覺得對方的聲音很熟。兩人的右手背都有一道折痕，像紙被折過一角；大拇指上都有一塊洗不掉的紅印。\n對面的麵店亮著燈。老闆娘把兩碗麵推到桌上，說：「先吃，水還沒到。」麵店牆上貼著一張告示，墨跡很新：\n「八份口供，說法一致，即可結案。今晚對質：六支喇叭。應到：水位記錄員、代班播音員、羅奕辰。」\n告示的角落有人用鉛筆畫了一排正字。八個正，再多一筆。',
+      incident: '穿灰雨衣的人走到桌邊，名牌上只有一個「問」字。他看著兩個人，問：「你們上一次，也是坐在這裡嗎？」往低街尾的方向，水已經漫過第一道門檻。', goal: '在水漲到滿水位以前，弄清楚那一夜發生了什麼事，並決定八份口供最後要怎麼寫',
+      stages: ['通過第一場對質，確認水滿以後會重來', '找出每個人那一夜瞞下的事', '查明顧水寬那一夜人在哪裡', '找回自己口供裡被劃掉的那一行', '弄清楚這座小鎮是什麼地方', '和同伴一起決定，八份口供要怎麼結束'], obstacle: '柯守正要大家說同一個謊，那樣最快，也最輕鬆。要說真話，就得有人先承認自己也有錯，包括兩位玩家。水位和剩下的口供，都不夠讓每個人慢慢想。',
+      events: [
+        '每次醒來，每個人開口的第一句都是同一種格式：「我叫某某，幾歲，住哪裡，做什麼工作。」蘇滿和羅奕辰說的地址一樣，都是低街十二號。',
+        '第 41 次：六支喇叭。柯守正客氣地問兩位玩家：「這次，你們打算記多久？」水第一次漲滿，兩人帶著記憶醒來。',
+        '第 42 次：外送單、第四隻手。拿到通話紀錄，其中一通是 22:08 從低街尾雜貨店打到管理處值班室，通話 47 秒。',
+        '第 42 次：走到小鎮邊緣，發現沒有人描述過的地方都是一片白。全鎮門牌從低街尾的 1 號編到閘門塔的 84 號，水照著門牌的順序淹上來。',
+        '第 43 次：停掉的鐘、明天的報紙。證明顧水寬不可能開閘，也發現警報塔早就壞了，那一夜警報沒有響過。',
+        '第 43 次結尾：柯守正說出兩位玩家在第 38 次互相替對方劃掉一行，是他們自己要求忘記的。',
+        '第 44 次：五道閘門。鐵櫃裡有操作紀錄、錄音帶、回報單和卷宗目錄。播音員認出錄音帶裡記錄員的聲音，記錄員看出回報單的數字不對，各自知道了對方忘掉的事。',
+        '第 45 次：小鎮出現破洞。對照筆錄之後，八個人最後一次改口。',
+        '黃門上出現鉛筆寫的問題：「那天晚上，有沒有人來敲門？」玩家可以發現「田心」兩個字合起來是「思」。',
+        '羅奕辰承認喇叭的事，並說出自己也住低街十二號，蘇滿才想起那碗不加香菜的麵是煮給誰的。'
+      ],
+      revival: '被水帶走或走進白處的玩家會掉到「紙背」，也就是小鎮的反面。那裡的字左右相反，聽得到敲門聲。他仍然可以行動，也能敲牆提醒同伴。同伴在水滿以前，說出一件和他有關、而他還沒承認過的真話，他就會回來。來不及的話，他在下一次警報時醒來，少一行口供。第 45 次水滿以後，就不能再回來。',
+      hidden: '這座小鎮是一份放了二十五年的調查卷宗，每個人都是自己當年簽下的口供，記憶停在按指印的那一刻。有人每晚把它從第一頁讀到最後一頁，讀一遍就是一次循環，水位是讀到哪裡。警報其實是檔案櫃拉開的聲音，鉛筆記號和手背的折痕都是讀的人留下的。她叫周思，就是當年七歲的田心，想知道那晚有沒有人來敲門。讀完第 45 遍的隔天，卷宗就要銷毀。顧水寬沒有開閘，他跑去低街尾敲門救人。八個人各瞞了一件小事，加在一起才變成那一夜，沒有單獨一個兇手。結案只看說法一致，不看真假；一結案，卷宗就封起來，不會再有人讀，也不會再有人醒來。兩位玩家在第 38 次查到自己的那一行，受不了，互相替對方劃掉，連先前的記憶也一起忘了。\n推測的對錯：「大家都死了」「顧水寬是幕後的人」「柯守正認罪就會結束」「鉛筆字是玩家以前寫的」「結案就能回家」都不對。「有人在看」「田心讓一切重來」「柯守正知道怎麼出去」只對一半，玩家補上另一半才打勾。',
+      endings: [
+        ['success', '有人讀完了', '八份口供都改成真話，顧水寬那一夜做的事寫進卷宗，田心的畫也放進去。兩位玩家都承認了自己瞞下的事和被劃掉的那一行。'],
+        ['hidden', '寫給周思', '達成「有人讀完了」的條件，而且玩家認出田心就是周思，在第 45 次水滿以前，借田心的蠟筆留下一句直接寫給她的話。'],
+        ['normal', '同聲', '八份口供都說是顧水寬擅自開閘。說法一致，正式結案。'],
+        ['normal', '一個人的錯', '八份口供都只怪柯守正，其他人沒有承認自己的那一份。柯守正也願意認。說法一致，正式結案。'],
+        ['special', '留一個破綻', '玩家決定不結案，故意在口供裡留下一處指得出真相的矛盾，然後讓第 45 次的水漲滿。'],
+        ['special', '讓出來的一頁', '一位玩家在紙背自願把自己的口供讓給顧水寬，由另一位玩家替他把那一夜寫完。'],
+        ['fail', '滿水位', '第 45 次水位漲滿時，至少一位玩家還在鎮上，八份口供仍然兜不攏，也沒有留下指得出真相的矛盾。'],
+        ['fail', '空白', '兩位玩家的口供都剩零行，或第 45 次水滿時兩人都在紙背，而且沒有人讓出口供。']
+      ],
+      ai: { pov: 'third', style: 'novel', length: 'long', pace: 'balanced', detail: 'normal', freedom: 'moderate', autonomy: 'mid', randomness: 'low' }, tone: '潮濕、壓抑、步步進逼，線索都講得通，到最後才溫柔', seeds: ['電話在沒有人的屋子裡響起', '路燈從低處開始，一盞一盞熄掉', '牆上的招牌少了一個字'],
+      guide: '主持方式\n一、故事從第 41 次循環走到第 45 次，每次大約四到七輪。水位每輪大約漲 15 格，贏了對質退 15 格，輸了再漲 15 格。\n二、進入新的循環時，水位歸零，手上的東西清空，手背沒有折痕的角色忘記先前的事。口供、改口、鉛筆記號和已經解開的對質照舊。\n三、對質開始時，把告示的規則完整放在「」裡寫出來，一個字都不能少。規則以故事資訊裡的告示為準，中途不能加規則。\n四、玩家想出告示沒有禁止、情理上做得到的辦法，就算解開，不必只認一種解法。\n五、玩家卡住時，讓現場的東西或角色的反應多露出一點線索，不直接說答案，也不在選項裡寫出答案。\n六、輸了也要讓故事往前走。少一行口供、水漲得更高，沒拿到的線索在下一次循環換個方式出現。\n七、玩家少一行口供時，讓他從自己還有的記憶裡選一段交出去。\n八、押注：對質開始後，讓現場的人各說一兩句話，真假混在一起。揭曉以前的選項把行動和押注寫在一起，每個選項押不同的人或不同的話，不暗示哪個對。兩人的押注在揭曉時才一起公開。追問只能問那個人自己做過的事，不能用來問還沒解開的答案，也不能問玩家。\n九、推測：水位過了 80 格，留一輪讓兩位玩家各在口供背面壓下一句推測。三個選項寫成三種說得通的推測，只用玩家看過的線索，不標示對錯，也可以用自訂行動寫自己的。下一次循環開頭讓兩人拿出來比對。等證物對得上時，那一句旁邊才會出現鉛筆打的勾。\n十、鎮民被水帶走或變成空白時記為「離場」，不記為「死亡」。除了空白人，下一次循環都會回來。\n十一、危險寫到懸疑為止，不描寫血腥、傷口或溺水的過程。羅奕辰和田心未成年，不寫任何戀愛或曖昧，也不讓田心受傷。',
+      questions: ['你第一次壓下的推測是什麼？後來覺得哪裡想錯了？', '哪一句話你明明覺得可疑，最後發現是真的？', '要把對方不想聽的事告訴他，你會怎麼開口？', '如果口供可以少一行，你會想忘掉哪一種事？']
+    },
     w1: { death: 'no', roles: ['店員', '最後一位客人'], mate: '思妤', rounds: 5, players: ['書店的夜班店員', '打烊後還留在店裡的客人'], bond: '見過幾次面，但沒有說過話', era: '現代', geo: '巷子裡的老書店，地下室有一間不開放的書庫', bg: '這間書店只在雨夜營業到很晚。有人說，書架上偶爾會出現一本還沒寫完的書。', rules: ['書裡寫下的事會在店裡發生', '雨停之前，門打不開'], conflict: '該照著書走，還是自己寫下一頁',
       chars: [['店主', '很少露面的書店主人，只留下字條', '幽默、神秘', '等到書被寫完', '書是他替兩人準備的']], opening: '打烊後的書店只剩兩個人，雨聲蓋過了一切，書架上出現一本寫著他們名字的書。', incident: '書自己翻開，第一頁寫的正是此刻發生的事。', goal: '找出這本書的來歷，決定故事怎麼結束', stages: ['讀完第一頁', '找到書庫', '寫下最後一頁'], obstacle: '書只願意透露下一步', events: ['店裡的燈只剩一盞'], hidden: '書的最後幾頁是空白的，等兩人自己寫。',
       endings: [['success', '最後一頁', '兩人一起寫下結局'], ['normal', '雨停之後', '把書放回架上，帶著疑問離開']], ai: { detail: 'rich' }, tone: '潮濕、溫暖、微微不安', seeds: ['電話響了，但線路早就剪斷'], questions: ['如果有一本寫著你名字的書，你敢翻到最後一頁嗎？', '你會替這個故事寫什麼結局？'] },
@@ -49,7 +109,7 @@ window.MOCK_TALES = (function () {
   };
   /* 追蹤項目與故事資訊。作者的正式設定，遊玩時的變化只記在那一次故事。
    *   tracks  欄位和 js/engine/tracks.js 相同，沒寫的用預設值　known 一開始就知道的資訊 [分類, 標題, 內容]
-   *   locked  [分類, 標題, 解鎖條件]，內容是上面設定裡的 hidden */
+   *   locked  [分類, 標題, 解鎖條件]，內容是上面設定裡的 hidden　infos 要寫好幾則、或只給其中一位玩家時，直接列出全部資訊，欄位和 tracks.js 相同 */
   const bag = (name, initial, more) => ({ name, category: 'resource', type: 'list', icon: 'bag', initial: initial || [], ...more }), meter = (name, category, initial, more) => ({ name, category, type: 'number', min: 0, max: 100, initial, step: 20, display: 'bar', ...more }), steps = (name, category, options, more) => ({ name, category, type: 'enum', options, initial: options[0], ...more });
   const trust = (who, initial) => meter('信任', 'relation', initial, { scope: 'bonds', targets: [who], step: 15, show_number: false, visibility: 'self', rule: '只因為玩家對這個角色說的話或做的事改變' });
   const TRACKS = {
@@ -60,12 +120,55 @@ window.MOCK_TALES = (function () {
     s5: { tracks: [{ name: '剩下的題目', category: 'quest', type: 'number', unit: '題', min: 0, max: 10, initial: 10, step: 2, pinned: true, rule: '兩人都回答過才減少' }, meter('默契', 'relation', 20, { display: 'ring', step: 15, rule: '答案互相呼應或猜中對方時上升' }), { name: '說過的答案', category: 'character', type: 'list', scope: 'players', initial: [] }], known: [['item', '題目卡', '十個問題，答完有甜點。不想回答時，說一件別的事來交換。']], locked: ['item', '最後一張卡片', '玩家翻開最後一張卡片'] },
     s6: { tracks: [{ name: '走過的窗', category: 'quest', type: 'number', unit: '扇', min: 0, initial: 0, step: 2, pinned: true }, meter('平靜', 'character', 50, { scope: 'players', display: 'bar', show_number: false }), bag('回聲學會的事', [], { category: 'character' })], known: [['place', '環形迴廊', '每一扇窗都映出走過的人心裡的畫面。'], ['person', '回聲', '觀測站的系統，用你的語氣說話。']], locked: ['clue', '最後一扇窗', '玩家走到最後一扇窗前'] },
     s7: { tracks: [{ name: '森林的小路', category: 'world', type: 'number', unit: '條', min: 0, max: 9, initial: 5, step: 1, low_mark: 2, pinned: true, rule: '說出新的故事會增加，用編造的感情會減少' }, bag('說出口的約定', [], { category: 'event' }), trust('白鹿', 40)], known: [['world', '會記得故事的森林', '每多一個故事就多一條小路，太久沒人來路就會消失。'], ['item', '寫著字的葉子', '白鹿從霧裡銜來的。']], locked: ['place', '消失的小路', '玩家找回被忘記的約定，或重新走上那條小路'] },
+    s8: {
+      tracks: [
+        { name: '水位', category: 'world', type: 'number', scope: 'story', unit: '格', min: 0, max: 100, initial: 0, display: 'bar', high_mark: 80, pinned: true, rule: '每輪約漲 15。贏了對質減 15，輸了多加 15。到 100 就結束這次循環，下一輪從 0 開始。' },
+        { name: '第幾次循環', category: 'world', type: 'number', scope: 'story', unit: '次', min: 41, max: 45, initial: 41, step: 1, display: 'number', pinned: true, rule: '只有水位到 100、重新回到六點時才加 1。' },
+        { name: '剩下的口供', category: 'character', type: 'number', scope: 'players', unit: '行', min: 0, max: 7, initial: 6, step: 1, display: 'icon', icon: 'heart', low_mark: 2, pinned: true, rule: '輸掉對質，或在紙背等到下一次警報，就減 1。對照筆錄答對才會加 1。' },
+        { name: '鎮民剩下的口供', category: 'character', type: 'object', scope: 'story', initial: { '柯守正': '7 行', '蘇滿': '5 行', '羅奕辰': '7 行', '江渡': '6 行', '葉清和': '7 行', '何映真': '7 行' }, rule: '鎮民輸掉對質或被水帶走就少一行。' },
+        { name: '信任', category: 'relation', type: 'number', scope: 'between', min: 0, max: 100, initial: 30, step: 15, display: 'bar', visibility: 'self', rule: '坦白、守約、替對方冒險會上升。隱瞞被發現、把話說輕會下降。' },
+        { name: '對質的結果', category: 'quest', type: 'object', scope: 'story', initial: {}, rule: '對質開始時寫「進行中」，結束時寫「解開」或「沒解開」。' },
+        { name: '證物', category: 'event', type: 'list', scope: 'story', initial: [], pinned: true, rule: '解開對質或自己查到時加入。循環以後東西會回到原位，但看過的證物留在這裡。' },
+        { name: '手上的東西', category: 'resource', type: 'list', scope: 'players', initial: ['自己的口供'], rule: '拿到或用掉時更新。新的循環開始時，只剩下自己的口供。' },
+        { name: '我押的那句話', category: 'event', type: 'object', scope: 'players', initial: {}, visibility: 'self', rule: '玩家押注時記下「哪一場：誰的哪一句」。揭曉後在後面加上「押中」或「押錯」。' },
+        { name: '追問', category: 'resource', type: 'number', scope: 'players', unit: '次', min: 0, max: 5, initial: 0, step: 1, display: 'icon', icon: 'key', rule: '押中一句假話加 1，用掉一次減 1。會留到下一次循環。' },
+        { name: '口供背面的推測', category: 'event', type: 'object', scope: 'players', initial: {}, visibility: 'self', rule: '玩家壓下推測時，照他的原意記成「第幾次：推測」。後來的證物對得上就加「打勾」，被證物推翻就加「不對」，沒有證物時不評論。' },
+        { name: '改口說真話的人', category: 'quest', type: 'list', scope: 'story', initial: [], rule: '當著問員的面說出自己瞞下的事、按了指印才加入。下一次循環仍然有效。' },
+        { name: '跟著柯守正的人', category: 'relation', type: 'list', scope: 'story', initial: ['葉清和', '江渡'], visibility: 'ai', rule: '被柯守正說服、願意說是顧水寬開閘的人。改口說真話後移除。' },
+        { name: '柯守正的戒心', category: 'character', type: 'number', scope: 'story', min: 0, max: 100, initial: 30, step: 20, visibility: 'ai', rule: '玩家查到顧水寬的行蹤、說服別人改口時上升。超過 70，他會先去找還沒改口的人。' },
+        { name: '鉛筆記號', category: 'event', type: 'list', scope: 'story', initial: ['告示角落的正字，41 筆'], rule: '玩家看見新的鉛筆記號時加入，不會消失。' },
+        { name: '小鎮的樣子', category: 'world', type: 'enum', scope: 'story', options: ['還完整', '邊緣發毛', '出現破洞', '快要散開'], initial: '還完整', rule: '第 42 次邊緣發毛，第 44 次出現破洞，第 45 次快要散開。' },
+        { name: '讀的人', category: 'world', type: 'enum', scope: 'story', options: ['只是重讀', '發現字變了', '開始寫鉛筆字', '等最後一頁'], initial: '只是重讀', visibility: 'ai', rule: '有人改口說真話後發現字變了。第 43 次起寫鉛筆字，第 45 次等最後一頁。' }
+      ],
+      infos: [
+        { cat: 'world', title: '每次都從六點開始', audience: 'all', body: '傍晚六點第一聲警報，水從門牌 1 號開始往上淹。淹到閘門塔底的紅線，大家就回到六點。手背有折痕的人會記得，可是你們不記得前面 40 次。' },
+        { cat: 'quest', title: '對質', audience: 'all', body: '說法兜不攏的人會被叫去對質。規則都寫在告示上，寫的都是真的。贏了，水會退一段；輸了，少一行口供。寫了名字卻沒有到的人，算輸。揭曉以前，你們可以各押一句假話，押中得到一次追問。' },
+        { cat: 'item', title: '只剩六行的口供', audience: 'all', body: '每個人醒來時口袋裡都有自己的口供，一共七行。你們兩人的第五行都被劃掉了，那條線歪歪的，不像用尺畫的。紙的背面沒有字，只有一片被抹平的舊壓痕。用指甲壓下的字不會消失，可以寫下你對真相的推測。' },
+        { cat: 'clue', title: '你瞞著的事：水位', audience: 'A', body: '21:40 的水位是 119.6，已經超過警戒的 119.5。副主任要你寫成 119.2，你寫了。21:46 廣播站打來確認，你照著 119.2 唸給對方聽。你的口供沒有提這件事。' },
+        { cat: 'clue', title: '你瞞著的事：廣播', audience: 'B', body: '21:45 你就收到 22:10 放水的通知。你以為又是演習，打去管理處確認，對方說水位才 119.2，你就再等了一下，21:56 才播。你的口供寫「收到後立刻播出」。' },
+        { cat: 'quest', title: '告示：六支喇叭', audience: 'all', unlock_when: '玩家走進低街廣播站，或問員開始主持六支喇叭', body: '六支喇叭，正好有一支不會響。播音室留一個人，另外兩個人上街。一共播三次，每次要開哪幾支，由街上的人決定，播音室照做。站在喇叭正下方，才分得出那一支有沒有響。播完以後寫下不會響的號碼，只能寫一次。寫錯，三個人都輸。應到：水位記錄員、代班播音員、羅奕辰。' },
+        { cat: 'quest', title: '告示：外送單', audience: 'all', unlock_when: '問員在阿滿麵店開始主持外送單', body: '低街尾五戶，每戶一支電話。你們有七枚硬幣，打一通用一枚，有人接就不退，沒人接會退回來。每通只能說一句話，說中那一戶平常點的麵，他們才肯相信，把燈打開。硬幣用完以前，五戶都要亮燈。應到：水位記錄員、代班播音員、蘇滿。' },
+        { cat: 'quest', title: '告示：第四隻手', audience: 'all', unlock_when: '問員在高臺石階開始主持第四隻手', body: '廣播站屋頂上有四個人：代班播音員、羅奕辰、葉清和、何映真。石階邊有一艘木船，船上最多坐四個人，只能來回一趟。屋頂到石階二十五公尺。船、槳、救生圈和棚子裡的東西都可以用。船回到石階時還在屋頂上的人，各少一行。應到：以上四人、水位記錄員、江渡。' },
+        { cat: 'quest', title: '告示：停掉的鐘', audience: 'all', unlock_when: '問員在中街診所開始主持停掉的鐘', body: '診療床上放著一件雨衣、一雙手套和一支手錶，它們屬於同一個人。寫出這個人最後在哪裡、是幾點，兩格都要附上理由。診療室裡的東西都可以用，其中有一張紙寫錯了。只能交一次。應到：水位記錄員、代班播音員、葉清和。' },
+        { cat: 'quest', title: '告示：明天的報紙', audience: 'all', unlock_when: '問員在報社開始主持明天的報紙', body: '六個人、六張紙，每張寫著其中一人那晚瞞下的事。拿著紙的人決定「刊」或「壓」，同時翻開。全部刊出，六個人都過關。有人壓，被刊出的那幾個人各少一行，被壓下的人沒事。全部壓下，六個人都少一行。翻開以前，紙在誰手上，由你們自己決定。應到：水位記錄員、代班播音員、蘇滿、羅奕辰、葉清和、何映真。' },
+        { cat: 'quest', title: '告示：五道閘門', audience: 'all', unlock_when: '問員在閘門塔開始主持五道閘門', body: '五道閘門，由左到右還剩三、五、一、五、三圈沒有關。兩邊輪流，每次選一道，至少關一圈，要關幾圈都可以，但一次只能動一道。關上最後一圈的那一邊贏，可以打開塔裡的鐵櫃。應到：柯守正一邊，水位記錄員和代班播音員一邊。' },
+        { cat: 'quest', title: '告示：對照筆錄', audience: 'all', unlock_when: '第 45 次循環，問員請兩位玩家分開坐下', body: '兩個人分開坐，各自寫出自己口供裡被劃掉的那一行。兩行都對，兩行都恢復。有一行不對，兩行永遠空白。只問這一次。應到：水位記錄員、代班播音員。' },
+        { cat: 'event', title: '那一夜的時間', audience: 'all', unlock_when: '玩家解開停掉的鐘，並對照通話紀錄，確認 22:08 顧水寬人在低街尾', body: '21:56 廣播，低街尾沒有響。22:08 顧水寬從低街尾雜貨店打到管理處。22:10 開閘。22:24 水到低街尾。22:31 他在五號門前。從低街尾跑回閘門塔最快要十二分鐘，所以開閘的人不是他。' },
+        { cat: 'clue', title: '記錄員忘掉的那一行', audience: 'B', unlock_when: '第二位玩家聽了鐵櫃裡的錄音帶，認出第一位玩家的聲音', body: '22:08，顧水寬從低街尾打到值班室：「再等十分鐘，還有人沒走。」接電話的是水位記錄員。記錄員轉告柯守正，柯守正說照時間開。記錄員沒有再打回去，也沒有寫進紀錄。' },
+        { cat: 'clue', title: '播音員忘掉的那一行', audience: 'A', unlock_when: '第一位玩家看了鐵櫃裡的回報單，發現六個勾只有五個回電時間', body: '廣播以後，六區都要回電確認。五區回了，低街尾沒有。代班播音員等了三分鐘，沒有去查，在回報單上寫「六區皆已回報」。' },
+        { cat: 'place', title: '紙背', audience: 'all', unlock_when: '有玩家掉到紙背，或查出牆後的敲門聲從哪裡來', body: '小鎮的反面。所有的字左右相反，正面寫得越用力，這裡凸得越高。最深的痕跡都是同一個名字：顧水寬。每隔一陣子會有人敲門，每次五下。' },
+        { cat: 'event', title: '第 38 次', audience: 'all', unlock_when: '柯守正說出來，或玩家從歪線的筆跡看出是對方動的手', body: '你們早就一起醒過。第 38 次，兩個人都查到自己的那一行，受不了，就互相替對方劃掉。被人親手劃掉一行，會連同先前每一次的記憶一起忘掉。' },
+        { cat: 'world', title: '這座小鎮是什麼', audience: 'all', unlock_when: '玩家看到卷宗目錄並推出鎮民是口供，或柯守正輸掉五道閘門後承認', body: '這座小鎮是一份調查卷宗，鎮上的人是當年簽下的口供。紅印是指印，問員是筆錄上的「問」，白處是沒有人寫到的地方。記憶停在按指印的那一刻，因為後面沒有字了。' },
+        { cat: 'quest', title: '結案的意思', audience: 'all', unlock_when: '玩家追問結案以後會怎樣，並從問員的反問或柯守正的話裡得到答案', body: '說法一致，卷宗就封起來歸檔，不會再有人翻開，也就不會再有人醒來。告示說的「不必再回到六點」，是這個意思。' },
+        { cat: 'person', title: '讀的人', audience: 'all', unlock_when: '玩家發現「田心」合起來是「思」，並把她和鉛筆記號連在一起', body: '周思，當年七歲，是江渡救上船的孩子。她長大後在檔案室工作，每晚把這份卷宗從頭讀一遍，想知道那天晚上有沒有人來敲過門。讀完第 45 遍的隔天，卷宗就要銷毀。' }
+      ]
+    },
     w1: { tracks: [steps('雨勢', 'world', ['大雨', '小雨', '停了']), { name: '還亮著的燈', category: 'resource', type: 'number', unit: '盞', min: 0, max: 4, initial: 3, step: 1, display: 'icon', icon: 'star', low_mark: 1, pinned: true }, { name: '書寫到第幾頁', category: 'quest', type: 'number', unit: '頁', min: 1, initial: 1, step: 3, rule: '只會增加' }], known: [['item', '寫著兩人名字的書', '書裡寫下的事，會在店裡發生。'], ['place', '打烊後的書店', '雨停之前，門打不開。']], locked: ['clue', '書的最後幾頁', '玩家翻到書的最後'] },
     w2: { tracks: [{ name: '箱裡的失物', category: 'resource', type: 'number', unit: '件', min: 0, max: 5, initial: 5, step: 1, display: 'icon', icon: 'bag', pinned: true, rule: '失物交還給主人才減少' }, bag('拼出的片段', [], { category: 'event' }), meter('信任', 'relation', 20, { scope: 'between', step: 15, visibility: 'self' })], known: [['item', '失物箱', '裡面有五件東西，其中一件還是溫的。'], ['quest', '今晚的字條', '今晚至少要還掉一件。']], locked: ['clue', '那件失物的主人', '失物的片段拼完整，或來領東西的人自己承認'] },
     w3: { tracks: [steps('霧', 'world', ['很濃', '漸散', '散了']), steps('鑰匙', 'resource', ['微溫', '發燙', '冷卻', '已經用掉'], { pinned: true }), trust('修鎖匠', 20)], known: [['item', '生鏽的鑰匙', '只能開一扇門，吊牌上的字已經看不清楚。']], locked: ['place', '門後的房間', '玩家打開那扇門'] },
     w4: { tracks: [meter('回程燃料', 'resource', 45, { icon: 'bolt', low_mark: 20, pinned: true }), bag('共同的回憶', ['一起看見的藍色行星', '為一顆星命名的那天'], { category: 'relation', rule: '還給星海的回憶才移除' }), { name: '變暗的星星', category: 'world', type: 'number', unit: '顆', min: 0, initial: 1, step: 3 }], known: [['world', '回程的代價', '必須把一段回憶還給星海，兩個人都會忘記它。']], locked: ['world', '被忘記之後', '列車長被問起時說出，或玩家重新提起已經忘記的事'] }
   };
-  const bookOf = (w, t) => { const x = TRACKS[w.id] || {}, TR = E().tracks; return { tracks: (x.tracks || []).map((d, i) => ({ id: w.id + '-t' + i, ...TR.clean(d) })), infos: (x.known || []).map(([cat, title, body]) => ({ cat, title, body })).concat(x.locked && t.hidden ? [{ cat: x.locked[0], title: x.locked[1], body: t.hidden, unlock_when: x.locked[2] }] : []).map((d, i) => ({ id: w.id + '-i' + i, ...TR.cleanInfo(d) })) }; };
+  const bookOf = (w, t) => { const x = TRACKS[w.id] || {}, TR = E().tracks; return { tracks: (x.tracks || []).map((d, i) => ({ id: w.id + '-t' + i, ...TR.clean(d) })), infos: (x.infos || (x.known || []).map(([cat, title, body]) => ({ cat, title, body })).concat(x.locked && t.hidden ? [{ cat: x.locked[0], title: x.locked[1], body: t.hidden, unlock_when: x.locked[2] }] : [])).map((d, i) => ({ id: w.id + '-i' + i, ...TR.cleanInfo(d) })) }; };
   const E = () => window.MeerorEngine, scene = (sc, w) => ({ category: sc.category, time_of_day: sc.time_of_day, mood: sc.mood, genre_tags: w.genres });
   /* 使用者以前用訪談或編輯器做的作品：用留下來的簡介、答案與開場組成設定，並沿用上游的世界 */
   function fromWork(w, base) {
@@ -73,14 +176,15 @@ window.MOCK_TALES = (function () {
     return { roles: b.roles && (!duo || b.roles[1]) ? b.roles : ['主角', '同伴'], mate: b.mate || '思妤', rounds: 0, players: b.players && (!duo || b.players[1]) ? b.players : ['故事的主角', '和主角一起行動的同伴'], bond: b.bond || '', era: b.era || '', geo: b.geo || '', bg: [b.bg, w.desc].filter(Boolean).join('\n'), rules: b.rules || [], chars: b.chars || [],
       opening: was || w.desc, incident: a.idea ? '注意到了：' + a.idea : '', goal: a.idea ? '弄清楚「' + a.idea + '」背後的故事' : '走完這段故事，找到屬於自己的答案', events: a.change || [], endings: a.ending ? [['normal', a.ending, '劇情走到合適的地方時，以' + a.ending + '收尾']] : [], tone: a.mood || '', questions: ['如果是你，會怎麼處理' + (a.idea || '這件事') + '？', '這次有哪個選擇，和你平常的習慣不一樣？'] };
   }
+  const PERSON = ['name', 'identity', 'personality', 'goal', 'secret'];
   /* 組成引擎用的劇本。w.tale 是作者在編輯頁改過的內容，蓋過原本的設定 */
   function make(w, base, sc) {
     const t = Object.assign({}, TALES[w.id] || fromWork(w, base), w.tale), S = E().schema, duo = w.mode !== '單人', set = (m, d) => Object.assign(S.blank(m), S.cleanModule(m, d));
-    const script = { id: w.id, canon: '', basic: set('basic', { title: w.title, summary: w.desc, genres: w.genres, cover: w.cover }), world: set('world', { era: t.era, geography: t.geo, background: t.bg || w.desc, rules: t.rules, conflict: t.conflict }),
-      characters: (t.chars || []).map(([name, identity, personality, goal, secret], i) => ({ id: w.id + '-c' + i, ...set('characters', { name, identity, personality, goal, secret }) })),
-      story: set('story', { opening: t.opening, incident: t.incident, player_a: t.players[0], player_b: duo ? t.players[1] : '', bond: duo ? t.bond : '', goal: t.goal, stages: t.stages, conflict: t.obstacle, events: t.events, hidden: t.hidden, death: t.death, revival: t.revival, endings: (t.endings || []).map(([type, name, condition], i) => ({ id: 'e' + (i + 1), type, name, condition })) }),
+    const script = { id: w.id, canon: '', basic: set('basic', { title: w.title, summary: w.desc, genres: w.genres, cover: w.cover, themes: t.themes, style: t.style, duration: t.duration }), world: set('world', { era: t.era, geography: t.geo, background: t.bg || w.desc, rules: t.rules, conflict: t.conflict, limits: t.limits }),
+      characters: (t.chars || []).map((c, i) => ({ id: w.id + '-c' + i, ...set('characters', Array.isArray(c) ? Object.fromEntries(PERSON.map((k, j) => [k, c[j]])) : c) })),
+      story: set('story', { opening: t.opening, incident: t.incident, player_a: t.players[0], player_b: duo ? t.players[1] : '', bond: duo ? t.bond : '', goal: t.goal, stages: t.stages, conflict: t.obstacle, events: t.events, hidden: t.hidden, death: t.death, revival: t.revival, betrayal: t.betrayal, leave: t.leave, endings: (t.endings || []).map(([type, name, condition], i) => ({ id: 'e' + (i + 1), type, name, condition })) }),
       interaction: set('interaction', { mode: duo ? 'duo' : 'solo', decision: t.decision || 'both', decider: t.decider || 'A', think_seconds: String(w.think_seconds || 60) }), ai: set('ai', t.ai || {}), ...bookOf(w, t) };
-    return { script, blueprint: { intro: w.desc, tone: t.tone || '', agendas: [], seeds: t.seeds || [] }, roles: { me: t.roles[0], partner: duo ? t.roles[1] : '' }, partner: duo ? t.mate : null, questions: t.questions || [], rounds: t.rounds || 0, scene: scene(sc, w) };
+    return { script, blueprint: { intro: w.desc, tone: [t.tone, t.guide].filter(Boolean).join('\n'), agendas: [], seeds: t.seeds || [] }, roles: { me: t.roles[0], partner: duo ? t.roles[1] : '' }, partner: duo ? t.mate : null, questions: t.questions || [], rounds: t.rounds || 0, scene: scene(sc, w) };
   }
   /* 示範：和思妤玩到第 2 輪的《星海彼端》。前兩輪先寫好，接著玩時由 AI 從玩家的選擇往下寫 */
   const PICKS = ['第一次看見流星的那個夜晚', '和家人一起吃的那頓晚餐', '什麼都不帶，重新開始'], R1 = ['彼端號緩緩離站，車廂裡只有我們兩個人。車票背面寫著一行小字：「只能帶走一段回憶。」', '窗外的城市縮成一個光點。觀測員把車票翻過來，又翻回去，輕聲問：「如果是你，會帶走哪一段？」'], R2 = ['我們把流星的那一夜寫在車票背面，字跡微微發亮。列車駛入星雲，警報聲劃破安靜：前方航道被隕石帶阻斷。', '控制台亮起兩盞燈，能源只夠做一件事。我們看著彼此，誰都沒有先伸手。'];
