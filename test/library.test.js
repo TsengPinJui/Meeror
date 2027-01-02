@@ -53,3 +53,9 @@ test('推薦的劇本跟著卡片的草稿走：公開前別人看不到，超�
 test('示範人物推薦的劇本都在公開劇本庫裡，也有人沒有推薦', async () => {
   const api = boot(), open = ids(await api.scripts.list()), l = (await api.match.list()).results; let none = 0, many = 0; l.forEach(c => { c.profile.recs.forEach(id => assert.ok(open.includes(id), id)); assert.ok(c.profile.recs.length <= 5); if (!c.profile.recs.length) none++; if (c.profile.recs.length > 2) many++; }); assert.ok(none && many);
 });
+
+test('劇本庫標題列放書的圖示，其他地方還是原本的門，圖檔都在', () => {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), keys = app.match(/const LOGO = Object\.fromEntries\(\[([^\]]+)\]/)[1].match(/\w+/g);
+  assert.match(app, /<img class="tlogo" src="\$\{LOGO\.icon_book\}" alt=""><h1>劇本庫<\/h1>/); assert.equal(app.split('LOGO.icon_book').length, 2); assert.equal(app.split('LOGO.icon_dark').length, 3);
+  keys.forEach(k => assert.ok(fs.existsSync(path.join(root, `assets/logo/${k}.webp`)), k));
+});
