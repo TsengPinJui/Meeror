@@ -41,6 +41,13 @@
 
   const STATUS = { draft: '草稿', trial: '試用', active: '啟用', disabled: '停用' }, RIGHTS = { unconfirmed: '未確認', confirmed: '已確認', rejected: '不可使用' };
 
+  /* 來源與授權的共同規則，圖片和音樂都用。改了授權內容就要重新確認。r 直接改，old 是修改前的資料，d 是送來的欄位 */
+  function mergeRights(r, old, d, u, at) {
+    if (d.usage_rights !== undefined) { const o = r.usage_rights || {}, n = Object.fromEntries(Object.entries({ source: 200, source_url: 500, license: 100, scope: 200, holder: 100, note: 300 }).map(([k, m]) => [k, (d.usage_rights || {})[k] === undefined ? o[k] || '' : txt(d.usage_rights[k], m)])); if (n.source_url && !/^https?:\/\//.test(n.source_url)) no('來源網址要以 http:// 或 https:// 開頭'); if (['source', 'source_url', 'license', 'scope', 'holder'].some(k => n[k] !== (o[k] || '')) && r.rights_status === 'confirmed' && !d.rights_status) r.rights_status = 'unconfirmed'; r.usage_rights = n; }
+    if (d.rights_status !== undefined) { if (!Object.hasOwn(RIGHTS, d.rights_status)) no('授權狀態不正確'); if (d.rights_status === 'confirmed') { const g = r.usage_rights || {}; if (!g.source || !g.license || !g.scope) no('確認授權前，要先填來源、授權類型和可使用範圍'); if (old.rights_status !== 'confirmed') { r.rights_confirmed_by = u; r.rights_confirmed_at = at; } } r.rights_status = d.rights_status; }
+    if (r.rights_status !== 'confirmed') { r.rights_confirmed_by = ''; r.rights_confirmed_at = ''; }
+  }
+
   /* lib：scenes.create() 的結果。admin：{ is(u), login(u, code), local } */
   function create({ lib, admin }) {
     const { store, files, trial, now, put, del, rid, serial, init, tagOps, vocab, all, one, usable, out } = lib.core, resolve = lib.api.resolve;
@@ -56,9 +63,7 @@
       one('time_of_day', 'time_of_day', true); one('weather', 'weather', true); one('visual_style', 'style');
       [['mood', 'mood'], ['genre_tags', 'genre']].forEach(([k, kind]) => { if (has(k)) r[k] = uniq(list(d[k]).map(x => findKey(T[kind], x) || no(`沒有這個${KINDS[kind]}：${txt(x, 20)}`))); const w = (w, f) => { const l = d[w] && d[w][k]; if (l) r[k] = f(list(l).map(x => findKey(T[kind], x)).filter(Boolean)); }; w('add', l => uniq(r[k].concat(l))); w('drop', l => r[k].filter(x => !l.includes(x))); });
       if (has('focus_x')) r.focus_x = num(d.focus_x, 50); if (has('focus_y')) r.focus_y = num(d.focus_y, 50); if (has('safety_checked')) r.safety_checked = !!d.safety_checked;
-      if (has('usage_rights')) { const o = r.usage_rights || {}, n = Object.fromEntries(Object.entries({ source: 200, source_url: 500, license: 100, scope: 200, holder: 100, note: 300 }).map(([k, m]) => [k, (d.usage_rights || {})[k] === undefined ? o[k] || '' : txt(d.usage_rights[k], m)])); if (n.source_url && !/^https?:\/\//.test(n.source_url)) no('來源網址要以 http:// 或 https:// 開頭'); if (['source', 'source_url', 'license', 'scope', 'holder'].some(k => n[k] !== (o[k] || '')) && r.rights_status === 'confirmed' && !d.rights_status) r.rights_status = 'unconfirmed'; r.usage_rights = n; }   // 改了授權內容就要重新確認
-      if (has('rights_status')) { if (!(d.rights_status in RIGHTS)) no('授權狀態不正確'); if (d.rights_status === 'confirmed') { const g = r.usage_rights || {}; if (!g.source || !g.license || !g.scope) no('確認授權前，要先填來源、授權類型和可使用範圍'); if (a.rights_status !== 'confirmed') { r.rights_confirmed_by = u; r.rights_confirmed_at = now(); } } r.rights_status = d.rights_status; }
-      if (r.rights_status !== 'confirmed') { r.rights_confirmed_by = ''; r.rights_confirmed_at = ''; }
+      mergeRights(r, a, d, u, now());
       if (has('status')) { if (!(d.status in STATUS)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if ((d.status === 'active' || d.status === 'trial') && !r.safety_checked) no('請先確認圖片內容沒有問題'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這張圖不可使用'); }
       if (r.rights_status === 'rejected' || (r.status === 'active' && (r.rights_status !== 'confirmed' || !r.safety_checked)) || (r.status === 'trial' && !r.safety_checked)) r.status = 'disabled';
       r.updated_at = now(); return r;
@@ -122,5 +127,5 @@
     }
     return { api, upload, forUser: u => ({ ...Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])), upload: (b, kind) => upload(u, b, kind) }) };
   }
-  return { ROUTES, KINDS, STATUS, RIGHTS, RATIOS, FILE, inspect, fileWhy, create };
+  return { ROUTES, KINDS, STATUS, RIGHTS, RATIOS, FILE, inspect, fileWhy, mergeRights, create };
 });

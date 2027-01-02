@@ -219,7 +219,7 @@ time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三
         return { scene_asset_id: bg.scene_asset_id, asset_uri: bg.asset_uri, aspect_ratio: bg.aspect_ratio, match_score: lost ? 0 : bg.match_score, asset: lost ? null : await open(r.asset), fallback: { exact: 'none', loose: 'loose', near: 'near', category: 'category' }[bg.level] || 'neutral', source: bg.source, changed: r.search, reason: r.reason, background: bg, session: { asset_id: r.session.asset_id, level: r.session.level, match_score: r.session.match_score, need: r.session.need } };
       }
     };
-    const core = { store, files, trial, now, put, del, rid, serial, init, tagOps, vocab, all, one, usable, out };   // 給素材後台用（admin/engine.js）
+    const core = { store, files, trial, now, put, del, rid, serial, init, tagOps, vocab, all, one, usable, out, seedName: (kind, key) => ((seedVocab().tags[kind] || []).find(t => t.key === key) || {}).name || '' };   // 給素材後台（admin/engine.js）與音樂（music.js）用
     return { api, system, core, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   }
   return { TABLES, INDEX, LIBRARY, ROUTES, KINDS, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, nowText, decide, score, search, effectsFor, create, UserError, no };

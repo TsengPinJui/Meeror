@@ -1,5 +1,5 @@
 /* =====================================================================
- * 鏡伴 Meeror｜背景素材後台的畫面：總覽、素材、分類與標籤、測試檢索
+ * 鏡伴 Meeror｜素材後台的畫面：總覽、場景圖、分類與標籤、測試檢索。「音樂」分頁在 admin/music-ui.js
  * 只給管理者用的獨立頁面（admin/index.html），不屬於 App，公開的網站不要放 admin/ 這個資料夾。
  * 資料一律經過 admin/client.js；權限由伺服器檢查，這裡只決定要不要顯示登入。
  * 上傳前在瀏覽器裁成 9:16、1:1 或 16:9（只裁切、不拉伸）並重新編碼，照片裡的拍攝地點等資訊不會上傳。
@@ -7,7 +7,7 @@
 (function () {
   const X = window.MeerorSceneAdmin, SC = window.MeerorEngine.scenes, { STATUS, RIGHTS, KINDS, RATIOS, FILE } = window.MeerorEngine.scenesAdmin, RATIO_ORDER = SC.RATIO_ORDER;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const IC = { plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 5l7 7-7 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>' }, ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+  const IC = { plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 5l7 7-7 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', play: '<path d="M8 5l11 7-11 7z"/>', stop: '<path d="M7 7h10v10H7z"/>' }, ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
   let root = null, me = null, V = null, tab = 'home', data = null, err = '', busy = '', sel = new Set(), q = { page: 1, sort: 'new' }, pane = null, seq = 0, typing = 0;
   const $ = s => root.querySelector(s), opt = (l, v, blank) => (blank == null ? '' : `<option value="">${blank}</option>`) + l.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join(''), kn = l => l.map(x => [x.key, x.name]);
   const nameOf = (kind, k) => k === 'any' ? '不限' : ((V.tags[kind] || []).find(t => t.key === k) || {}).name || k || '未設定', catOf = a => { const c = V.categories.find(c => c.key === a.category); return { c: c ? c.name : a.category, s: c && a.subcategory ? (c.subs.find(s => s.key === a.subcategory) || {}).name || a.subcategory : '' }; };
@@ -24,26 +24,27 @@
     paint(); try { me = await X.me(); if (me.admin) await load(); } catch (e) { err = e.message; } paint();
   }
   addEventListener('beforeunload', e => { if (pane && pane.dirty) e.preventDefault(); });
-  async function load() { const n = ++seq; if (!V || tab === 'tags') V = await X.vocab(); const d = tab === 'home' ? await X.summary() : tab === 'assets' ? await X.assets(q) : {}; if (n === seq && root) { data = d; err = ''; if (d.page) q.page = d.page; } }
+  async function load() { const n = ++seq; if (!V || tab === 'tags') V = await X.vocab(); const d = tab === 'home' ? { ...await X.summary(), music: await X.music.all() } : tab === 'assets' ? await X.assets(q) : tab === 'music' ? await X.music.all() : {}; if (n === seq && root) { data = d; err = ''; if (d.page) q.page = d.page; } }
   const reload = async () => { try { await load(); } catch (e) { fail(e); } if (root) paint(); };
-  const show = t => { tab = t; data = null; sel.clear(); paint(); return reload(); };
+  const show = t => { MUS.stop(); tab = t; data = null; sel.clear(); paint(); return reload(); };
 
   /* ---------- 畫面 ---------- */
-  const TABS = [['home', '總覽'], ['assets', '素材'], ['tags', '分類與標籤'], ['try', '測試檢索']];
+  const TABS = [['home', '總覽'], ['assets', '場景圖'], ['music', '音樂'], ['tags', '分類與標籤'], ['try', '測試檢索']];
   function paint() {
     if (!root) return; const w = $('.sawrap'), top = w.scrollTop, opened = [...w.querySelectorAll('.sacat')].map(d => d.open), f = document.activeElement, keep = f && f.dataset && f.dataset.k && w.contains(f) ? [f.dataset.k, f.selectionStart] : null;
-    w.innerHTML = `<header class="sahead"><h1>背景素材庫</h1>${me && me.admin ? `<button class="btn sm" data-do="upload">${ic('plus')}新增素材</button>` : ''}</header>${!me ? `<p class="sanote">${esc(err || '讀取中')}</p>` : !me.admin ? login() : `${me.local ? '<p class="sanote sawarn">還沒連上正式伺服器。這裡的素材和設定只存在這台裝置，不會更新到其他人的 App。</p>' : ''}<nav class="satabs" aria-label="素材庫分頁">${TABS.map(([k, t]) => `<button data-do="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><main>${err ? `<p class="sanote">${esc(err)}</p>` : data || tab === 'try' ? { home, assets, tags, try: tryView }[tab]() : '<p class="sanote" role="status">讀取中</p>'}</main>`}`;
+    w.innerHTML = `<header class="sahead"><h1>素材庫</h1>${me && me.admin ? `<button class="btn sm" data-do="${tab === 'music' ? 'mAdd' : 'upload'}">${ic('plus')}${tab === 'music' ? '新增音樂' : '新增場景圖'}</button>` : ''}</header>${!me ? `<p class="sanote">${esc(err || '讀取中')}</p>` : !me.admin ? login() : `${me.local ? '<p class="sanote sawarn">還沒連上正式伺服器。這裡的素材和設定只存在這台裝置，不會更新到其他人的 App。</p>' : ''}<nav class="satabs" aria-label="素材庫分頁">${TABS.map(([k, t]) => `<button data-do="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><main>${err ? `<p class="sanote">${esc(err)}</p>` : data || tab === 'try' ? { home, assets, tags, music: MUS.view, try: tryView }[tab]() : '<p class="sanote" role="status">讀取中</p>'}</main>`}`;
     w.querySelectorAll('.sacat').forEach((d, i) => { if (opened[i]) d.open = true; }); w.scrollTop = top; if (keep) { const e = w.querySelector(`[data-k="${keep[0]}"]`); if (e) { e.focus(); try { e.setSelectionRange(keep[1], keep[1]); } catch (x) {} } } paintPane();
   }
   const login = () => `<form class="salogin" data-f="login"><h2>管理者登入</h2><label class="f" for="sa-code">管理代碼</label><input class="inp" id="sa-code" name="code" type="password" autocomplete="off" required><button class="btn block">登入</button><p class="sanote">代碼由伺服器的 SCENE_ADMIN_CODE 設定。</p></form>`;
   function home() {
     const s = data, bar = (n, t) => `<i class="sabar"><i style="width:${t ? Math.round(n / t * 100) : 0}%"></i></i>`, go = (k, v) => `data-do="filter" data-v="${k}:${v}"`;
-    return `<div class="sastats"><button ${go('', '')}><b>${s.total}</b>全部素材</button>${Object.entries(STATUS).map(([k, t]) => `<button ${go('status', k)}><b>${s.status[k] || 0}</b>${t}</button>`).join('')}</div>
+    return `<div class="sastats"><button ${go('', '')}><b>${s.total}</b>全部場景圖</button>${Object.entries(STATUS).map(([k, t]) => `<button ${go('status', k)}><b>${s.status[k] || 0}</b>${t}</button>`).join('')}</div>
       ${s.rights.unconfirmed ? `<button class="satodo" ${go('rights_status', 'unconfirmed')}><span><b>${s.rights.unconfirmed} 張還沒確認授權</b>確認後才能改成啟用。${me.trial ? '試用中的素材目前仍可用在這裡的故事。' : '確認前不會出現在故事裡。'}</span>${ic('chev')}</button>` : ''}
+      ${MUS.brief(s.music)}
       <div class="sacols"><section><h2>場景分類</h2>${s.category.map(c => `<button class="sarow" ${go('category', c.key)}><span>${esc(c.name)}</span>${bar(c.count, s.total)}<b>${c.count}</b></button><p class="sasub">${c.empty ? `${c.subs} 個子分類中有 ${c.empty} 個還沒有可用的圖` : '每個子分類都有可用的圖'}</p>`).join('')}</section>
       <section><h2>圖片比例</h2>${[...new Set(RATIO_ORDER.concat(Object.keys(s.ratio)))].map(r => `<button class="sarow" ${go('aspect_ratio', r)}><span>${r}</span>${bar(s.ratio[r] || 0, s.total)}<b>${s.ratio[r] || 0}</b></button>`).join('')}
       <h2>故事最常找不到的場景</h2>${s.gaps.length ? s.gaps.map(g => `<div class="sarow"><span>${esc(g.name)}</span><b>${g.count} 次</b></div>`).join('') : '<p class="sasub">目前沒有紀錄。</p>'}</section></div>
-      <h2>最近新增</h2><div class="sagrid">${s.recent.map(a => card(a)).join('')}</div>`;
+      <h2>最近新增的場景圖</h2><div class="sagrid">${s.recent.map(a => card(a)).join('')}</div>`;
   }
   const card = (a, pick) => { const c = catOf(a); return `<article class="sacard ${sel.has(a.scene_asset_id) ? 'on' : ''}"><button class="saopen" data-do="open" data-v="${a.scene_asset_id}"><span class="saimg">${pic(a)}<em>${esc(a.aspect_ratio)}</em></span><span class="sabody"><b>${esc(a.name)}</b><small>${a.scene_asset_id}・${esc([c.c, c.s].filter(Boolean).join('／'))}</small><small>${esc(nameOf('time_of_day', a.time_of_day))}・${esc(nameOf('weather', a.weather))}</small><small>${esc(names('mood', a.mood))}</small><small>${esc(names('genre', a.genre_tags))}</small>${pill(a)}</span></button>${pick ? `<label class="sapick"><input type="checkbox" data-pick="${a.scene_asset_id}" ${sel.has(a.scene_asset_id) ? 'checked' : ''} aria-label="選取${esc(a.name)}"></label>` : ''}</article>`; };
   function assets() {
@@ -67,19 +68,20 @@
     const s = (k, label, l, blank) => `<label><span>${label}</span><select class="inp" data-d="${k}">${opt(l, d[k], blank)}</select></label>`, none = o.keep ? '不修改' : null, any = o.keep ? none : o.asset ? null : '未指定', m = (k, kind) => `<div class="satags" role="group" aria-label="${KINDS[kind]}"><span>${KINDS[kind]}${o.keep ? '（加上）' : ''}</span>${V.tags[kind].map(t => `<button type="button" class="chip ${d[k].includes(t.key) ? 'on' : ''}" aria-pressed="${d[k].includes(t.key)}" data-do="dtag" data-v="${k}:${t.key}">${esc(t.name)}</button>`).join('')}</div>`, free = o.asset || o.keep ? [['any', '不限（看不出來）']] : [];
     return `<div class="safields">${s('category', '場景分類', kn(V.categories), o.keep ? none : '請選擇')}${s('subcategory', '子分類', kn(subsOf(d.category)), o.keep ? none : '未指定')}${s('time_of_day', '時間', kn(V.tags.time_of_day).concat(free), any)}${s('weather', '天氣', kn(V.tags.weather).concat(free), any)}${s('visual_style', '美術風格', kn(V.tags.style), any)}</div>${m('mood', 'mood')}${m('genre_tags', 'genre')}`;
   }
-  const rights = d => { const g = d.usage_rights, t = (k, label, hint, max) => `<label><span>${label}</span><input class="inp" data-g="${k}" value="${esc(g[k] || '')}" maxlength="${max}" placeholder="${hint}"></label>`; return `<h3>來源與授權</h3><div class="safields">${t('source', '素材來源', '例如：自行拍攝、委託繪製', 200)}${t('source_url', '來源網址（選填）', 'https://', 500)}${t('license', '授權類型', '例如：自有著作、CC0、買斷', 100)}${t('scope', '可使用範圍', '例如：App 內商用', 200)}${t('holder', '權利人（選填）', '', 100)}${t('note', '備註（選填）', '', 300)}</div>
-      <label class="sacheck"><input type="checkbox" data-c="rights" ${d.rights_status === 'confirmed' ? 'checked' : ''}><span>我確認可以依上面的範圍使用這張圖<small>沒有確認就不能標為啟用</small></span></label><label class="sacheck"><input type="checkbox" data-c="safe" ${d.safety_checked ? 'checked' : ''}><span>我看過圖片，內容適合放進故事<small>沒有裸露、血腥、仇恨符號或可辨識的真人</small></span></label>`; };
+  /* o：{ it, check } 換成其他素材的說法，音樂用 */
+  const rights = (d, o = {}) => { const g = d.usage_rights, t = (k, label, hint, max) => `<label><span>${label}</span><input class="inp" data-g="${k}" value="${esc(g[k] || '')}" maxlength="${max}" placeholder="${hint}"></label>`; return `<h3>來源與授權</h3><div class="safields">${t('source', '素材來源', '例如：自行拍攝、委託繪製', 200)}${t('source_url', '來源網址（選填）', 'https://', 500)}${t('license', '授權類型', '例如：自有著作、CC0、買斷', 100)}${t('scope', '可使用範圍', '例如：App 內商用', 200)}${t('holder', '權利人（選填）', '', 100)}${t('note', '備註（選填）', '', 300)}</div>
+      <label class="sacheck"><input type="checkbox" data-c="rights" ${d.rights_status === 'confirmed' ? 'checked' : ''}><span>我確認可以依上面的範圍使用${o.it || '這張圖'}<small>沒有確認就不能標為啟用</small></span></label>${o.check || `<label class="sacheck"><input type="checkbox" data-c="safe" ${d.safety_checked ? 'checked' : ''}><span>我看過圖片，內容適合放進故事<small>沒有裸露、血腥、仇恨符號或可辨識的真人</small></span></label>`}`; };
   const statusOf = d => `<label><span>素材狀態</span><select class="inp" data-d="status">${opt(Object.entries(STATUS), d.status)}</select></label>`;
 
   /* ---------- 右側面板：詳細、編輯、新增、批次 ---------- */
   function paintPane() {
     const p = $('.sapane'); p.hidden = !pane; if (!pane) { p.innerHTML = ''; return; } const top = p.scrollTop, f = document.activeElement, keep = f && p.contains(f) && f.dataset.g;
-    p.innerHTML = `<div class="saphead"><h2>${esc(pane.title)}</h2><button class="ibtn" data-do="closePane" aria-label="關閉">${ic('close')}</button></div><div class="sapbody">${{ view, edit, add: addView, batch: batchView, ask: askView, pickDefault }[pane.k]()}</div>`; p.scrollTop = top; if (keep) { const e = p.querySelector(`[data-g="${keep}"]`); if (e) e.focus(); }
+    p.innerHTML = `<div class="saphead"><h2>${esc(pane.title)}</h2><button class="ibtn" data-do="closePane" aria-label="關閉">${ic('close')}</button></div><div class="sapbody">${{ view, edit, add: addView, batch: batchView, ask: askView, pickDefault, ...MUS.PANES }[pane.k]()}</div>`; p.scrollTop = top; if (keep) { const e = p.querySelector(`[data-g="${keep}"]`); if (e) e.focus(); }
   }
   const openPane = p => { dropItems(); pane = p; paintPane(); const p0 = $('.sapane'); p0.scrollTop = 0; p0.querySelector('button').focus(); }, dropItems = () => { if (pane && pane.items) pane.items.forEach(i => URL.revokeObjectURL(i.url)); };
   /* 還沒儲存時，第一次按關閉先提醒，再按一次才離開 */
   function confirmLeave() { if (pane.warned) return true; pane.warned = true; toast('還沒儲存。再按一次就放棄修改'); return false; }
-  function closePane() { if (pane && pane.dirty && !confirmLeave()) return; dropItems(); pane = null; paintPane(); }
+  function closePane() { if (pane && pane.dirty && !confirmLeave()) return; dropItems(); MUS.stop(); pane = null; paint(); }
   function view() {
     const a = pane.a, c = catOf(a), g = a.usage_rights || {}, row = (k, v) => `<div class="sadl"><dt>${k}</dt><dd>${v}</dd></div>`, url = X.url(a.asset_uri);
     return `<div class="sapre"><figure><img src="${esc(url)}" alt="${esc(a.name)}"><figcaption>完整圖片</figcaption></figure><figure class="saphone"><div><img src="${esc(url)}" alt="" style="object-position:${+a.focus_x}% ${+a.focus_y}%"><p>文字會出現在這裡，<br>確認看得清楚。</p></div><figcaption>手機上的樣子</figcaption></figure></div>
@@ -128,15 +130,16 @@
     async default(v) { const l = []; let p = 1, r; do { r = await X.assets({ category: v, size: 60, page: p }); l.push(...r.items); } while (++p <= r.pages); openPane({ k: 'pickDefault', title: '選擇預設背景', cat: v, now: V.categories.find(c => c.key === v).default_asset_id, l }); },
     async setDefault(v) { await X.patchCategory(pane.cat, { default_asset_id: v }); pane = null; await reload(); toast('已更新預設背景'); }
   };
+  const MUS = window.MeerorMusicDesk({ X, esc, ic, opt, pill, rights, statusOf, toast, run, reload, openPane, paint, STATUS, RIGHTS, get V() { return V; }, get data() { return data; }, get busy() { return busy; }, get pane() { return pane; }, set pane(p) { pane = p; } }); Object.assign(DO, MUS.DO);
   const onClick = e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; const r = DO[b.dataset.do](b.dataset.v, b, e); if (r && r.catch) r.catch(fail); };
   function onInput(e) {
     const t = e.target, s = t.dataset; if (s.q === 'q') { q.q = t.value; q.page = 1; clearTimeout(typing); typing = setTimeout(reload, 250); return; } if (!pane) return;
     if (s.g) pane.d.usage_rights[s.g] = t.value; else if (s.t) pane.d[s.t] = t.value; else if (s.item) pane.items[s.item].name = t.value; else return; pane.dirty = true; pane.warned = false;
   }
   function onChange(e) {
-    const t = e.target, s = t.dataset; if (t.matches('[data-files]')) { const l = [...t.files]; t.value = ''; return take(l); }
+    const t = e.target, s = t.dataset; if (MUS.change(t)) return; if (t.matches('[data-files]')) { const l = [...t.files]; t.value = ''; return take(l); }
     if (s.pick) { t.checked ? sel.add(s.pick) : sel.delete(s.pick); return paint(); } if (s.q && s.q !== 'q') { q[s.q] = t.value; if (s.q === 'category') q.subcategory = ''; q.page = 1; if (s.q !== 'sort') q.open = true; return reload(); }
-    if (s.ratio) { const i = pane.items[s.ratio]; i.ratio = t.value; check(i); return paintPane(); } if (s.c) { if (s.c === 'rights') pane.d.rights_status = t.checked ? 'confirmed' : pane.k === 'batch' ? '' : 'unconfirmed'; else pane.d.safety_checked = t.checked; pane.dirty = true; return; }
+    if (s.ratio) { const i = pane.items[s.ratio]; i.ratio = t.value; check(i); return paintPane(); } if (s.c) { if (s.c === 'rights') pane.d.rights_status = t.checked ? 'confirmed' : pane.k === 'batch' ? '' : 'unconfirmed'; else pane.d[s.c === 'safe' ? 'safety_checked' : s.c] = t.checked; pane.dirty = true; return; }
     if (s.d) { const d = formOf(t); d[s.d] = t.value; if (pane) pane.dirty = true; if (s.d === 'category') { d.subcategory = ''; paint(); } }
   }
   const META = ['category', 'subcategory', 'time_of_day', 'weather', 'visual_style', 'mood', 'genre_tags', 'usage_rights', 'rights_status', 'safety_checked', 'status'];
@@ -145,6 +148,7 @@
     if (k === 'login') return run('登入中', async () => { await X.login({ code: f.code.value }); me = await X.me(); await load(); });
     if (k === 'try') return run('', async () => { tried = await X.tryNeed(need); });
     if (k === 'ask') return pane.go(f.v.value).catch(fail);
+    const own = MUS.submit(k); if (own) return own;
     if (kind === 'cat' || kind === 'tag') return run('', async () => { await (kind === 'cat' ? X.addCategory({ parent_id: id, key: f.key.value, name: f.name.value }) : X.addTag({ kind: id, key: f.key.value, name: f.name.value })); await load(); toast('已新增'); });
     if (k === 'edit') return run('儲存中', async () => { const a = await X.patchAsset(pane.a.scene_asset_id, { ...Object.fromEntries(META.concat('name', 'focus_x', 'focus_y').map(x => [x, d[x]])) }); pane.dirty = false; await saved(a); toast('已儲存'); });
     if (k === 'batch') return run('套用中', async () => { const set = Object.fromEntries(['category', 'subcategory', 'time_of_day', 'weather', 'visual_style', 'status', 'rights_status'].filter(x => d[x]).map(x => [x, d[x]])), r = await X.patchAssets({ ids: [...sel], set, add: { mood: d.mood, genre_tags: d.genre_tags }, drop: { mood: d.drop } }); pane = null; sel.clear(); await load(); toast(`已更新 ${r.updated} 張`); });
