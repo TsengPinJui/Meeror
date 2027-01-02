@@ -91,14 +91,14 @@
     const cat = findKey(V.categories, n.category), old = OLD[txt(n.category, 20)], hit = l => findKey(l, n.subcategory) || findKey(l, n.category) || (old && findKey(l, old)) || '', own = cat ? subs.filter(s => s.parent === cat) : subs, sub = hit(own) || hit(subs), at = subs.find(s => s.key === sub);
     const genre = pick('genre', n.genre_tags), ratio = uniq(list(n.aspect_ratio_preference).filter(r => r in RATIOS));
     return {
-      scene_change: n.scene_change !== false, turning_point: n.turning_point === true, scene_description: txt(n.scene_description, 200),
+      scene_change: n.scene_change !== false, turning_point: n.turning_point === true, moment: (TH.momentOf(txt(n.moment, 20)) || {}).key || '', scene_description: txt(n.scene_description, 200),
       category: at ? at.parent : cat, subcategory: sub, time_of_day: findKey(T.time_of_day, n.time_of_day), weather: findKey(T.weather, n.weather), mood: pick('mood', n.mood).slice(0, 4), genre_tags: (genre.length ? genre : pick('genre', o.theme)).slice(0, 4), tags: TH.cleanTags(o.tags || []),
       people: crew(n.people), roles: T.role ? pick('role', n.roles).slice(0, 6) : [], animals: T.animal ? pick('animal', n.animals).slice(0, 4) : [],
       visual_style: findKey(T.style, n.visual_style), aspect_ratio_preference: ratio.length ? ratio.concat(RATIO_ORDER.filter(r => !ratio.includes(r))) : RATIO_ORDER.slice(), visual_effects: cleanEffects(n.visual_effects)
     };
   }
   /* 給劇本 AI 的說明。只有分類與標籤，不提素材編號；清單來自後台，新增分類後 AI 就會用 */
-  const FORMAT = '{"scene_change":true,"turning_point":false,"scene_description":"一句話描述畫面","category":"","subcategory":"","time_of_day":"","weather":"","mood":[""],"genre_tags":[""],"people":"","roles":[""],"animals":[""],"visual_style":"","visual_effects":{"brightness":"low|normal|high","fog":false,"particles":true,"blur":false}}';
+  const FORMAT = '{"scene_change":true,"turning_point":false,"scene_description":"一句話描述畫面","category":"","subcategory":"","time_of_day":"","weather":"","mood":[""],"moment":"","genre_tags":[""],"people":"","roles":[""],"animals":[""],"visual_style":"","visual_effects":{"brightness":"low|normal|high","fog":false,"particles":true,"blur":false}}';
   const nowText = now => `目前的背景：${[now.category, now.subcategory, now.time_of_day, now.weather].filter(Boolean).join('/') || '未指定'}，氛圍 ${now.mood.join('、') || '未指定'}${now.people ? `，畫面裡${[(PEOPLE.find(p => p.key === now.people) || {}).name].concat(now.roles || [], now.animals || []).join('、')}` : ''}。`;
   function guide(vocab, now) {
     const V = vocab || seedVocab(), l = a => a.map(x => x.key + x.name).join('、'), T = V.tags;
@@ -109,7 +109,8 @@
 - 下面的欄位只填代號（英文部分），沒有適合的填空字串。不要寫圖片或素材編號。
 category 與 subcategory：${V.categories.map(c => `${c.key}${c.name}（${l(c.subs)}）`).join('；')}
 time_of_day：${l(T.time_of_day)}｜weather：${l(T.weather)}｜mood（最多三個）：${l(T.mood)}｜genre_tags：${l(T.genre)}｜visual_style：${l(T.style)}
-people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜roles：${l(T.role)}` : ''}${T.animal && T.animal.length ? `｜animals：${l(T.animal)}` : ''}`;
+people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜roles：${l(T.role)}` : ''}${T.animal && T.animal.length ? `｜animals：${l(T.animal)}` : ''}
+moment 是故事現在的情境，用來配音樂，只填一個；沒有特別的事填 daily：${l(TH.MOMENTS)}`;
   }
 
   /* ---------- 判斷：要不要換背景 ---------- */
@@ -169,6 +170,9 @@ people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜ro
     const e = { ...need.visual_effects }; if (e.tone === 'none' && need.mood[0]) e.tone = MOOD_TONE[need.mood[0]] || 'none'; if (need.weather === 'foggy' && (!asset || asset.weather !== 'foggy')) e.fog = true;
     if (asset && need.time_of_day === 'night' && asset.time_of_day === 'day') { e.brightness = 'low'; e.tone = 'cool'; } return e;
   }
+
+  /* 這部劇本的作者有沒有選背景。b 是劇本的基本資料，round 是要寫或要顯示的那一輪，0 是還沒開始 */
+  const ownOf = (b, round) => b && b.backdrop ? { id: b.backdrop, all: b.backdrop_scope !== 'open', open: !(round > 1) } : null;
 
   class UserError extends Error { constructor(m, s) { super(m); this.status = s || 400; this.user = true; } }
   const no = (m, s) => { throw new UserError(m, s); };
@@ -251,8 +255,15 @@ people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜ro
     /* ---------- 找圖：圖片來源抽象化。library 是共用圖庫；之後的 generated 放在它後面或前面 ---------- */
     const library = { name: 'library', async find(need, cur) { const [l, v] = await Promise.all([all(), vocab()]), ok = l.filter(usable); return search(ok, need, { current: cur, defaults: Object.fromEntries(v.categories.map(c => [c.key, c.default_asset_id])) }); } };
     async function find(need, cur) { for (const s of sources || [library]) { try { const r = await s.find(need, cur); if (r && r.asset) return { ...r, source: s.name }; } catch (e) { console.warn('[背景庫]', s.name, e.message); } } return { asset: null, score: 0, level: 'neutral', source: 'library' }; }
+    /* 作者選的背景。own 是 ownOf 的結果：all 整場都用這張，原樣呈現；open 是開場，之後照劇情換。圖不能用時當成沒有選 */
+    async function chosen(prev, need, own) {
+      if (!own || !own.id || !(own.all || own.open)) return null; const a = await one(own.id), again = !!prev && prev.asset_id === own.id; if (!a || a.status === 'deleted' || !(again ? shown(a) : usable(a))) return null;
+      const any = v => v === 'any' ? '' : v, mine = { ...clean({}), scene_change: false, category: a.category, subcategory: a.subcategory, time_of_day: any(a.time_of_day), weather: any(a.weather), mood: a.mood, genre_tags: a.genre_tags }, n = own.all ? mine : { ...mine, ...Object.fromEntries(Object.entries(need || {}).filter(([, v]) => v && v.length !== 0)) };
+      return { search: !again, reason: 'author', asset: a, session: { asset_id: a.scene_asset_id, source: 'library', need: n, effects: own.all ? cleanEffects() : effectsFor(n, a), level: 'author', match_score: 1 } };
+    }
     /* 上一次的狀態加上這一輪的需求，得到新的狀態。同一份輸入永遠得到同一張圖 */
-    async function step(prev, need) {
+    async function step(prev, need, own) {
+      const set = await chosen(prev, need, own); if (set) return set;
       const was = prev && prev.asset_id ? await one(prev.asset_id) : null, gone = prev && prev.asset_id && !shown(was); let d = decide(prev, need); if (gone) d = { search: true, reason: 'gone' };
       if (!d.search && was && need.people && !castFits(was, { ...need, genre_tags: [] })) d = { search: true, reason: 'cast' };   // 人走了、多了一個人：目前這張圖和劇情對不上，馬上換掉
       if (!d.search) { const n = { ...prev.need, mood: need.mood.length ? need.mood : prev.need.mood, visual_effects: need.visual_effects }; return { ...d, asset: was, session: { ...prev, need: n, effects: effectsFor(n, was) } }; }
@@ -267,19 +278,19 @@ people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜ro
 
     /* ---------- 給劇本引擎用，沒有網址。任何一步失敗都不會讓故事停下來 ---------- */
     const system = {
-      vocab, sweep,
-      async brief(story_id) { try { const s = await store.get('scene_sessions', story_id); return { vocab: await vocab(), now: s ? s.need : null }; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
+      vocab, sweep, own: ownOf,
+      async brief(story_id, own) { try { const s = await store.get('scene_sessions', story_id) || ((await chosen(null, null, own)) || {}).session; return { vocab: await vocab(), now: s ? s.need : null }; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
       /* 一輪結算後呼叫：決定背景，回傳要和這一輪一起寫入的資料。need 是 clean 過的需求。
          雙人分開時第二位玩家的狀態另外存一份：from 是還沒有自己的狀態時接續哪一份，log_id 是使用紀錄要寫的故事編號 */
-      async plan({ story_id, script_id, round, need, from, log_id }) {
+      async plan({ story_id, script_id, round, need, from, log_id, own }) {
         try {
-          const prev = await store.get('scene_sessions', story_id) || (from ? await store.get('scene_sessions', from) : null), r = await step(prev, need), at = now(), s = r.session, ops = [put('scene_sessions', { ...s, id: story_id, script_id, round: r.search || !prev ? round : prev.round, updated_at: at })];
+          const prev = await store.get('scene_sessions', story_id) || (from ? await store.get('scene_sessions', from) : null), r = await step(prev, need, own), at = now(), s = r.session, ops = [put('scene_sessions', { ...s, id: story_id, script_id, round: r.search || !prev ? round : prev.round, updated_at: at })];
           if (r.search) ops.push(put('scene_usage_logs', { id: rid('su'), asset_id: s.asset_id, story_id: log_id || story_id, script_id, round, reason: r.reason, level: s.level, match_score: s.match_score, category: s.need.category, subcategory: s.need.subcategory, created_at: at }));
           return { ops, scene: { ...need, scene_asset_id: s.asset_id, reason: r.reason, level: s.level, match_score: s.match_score } };
         } catch (e) { console.warn('[背景庫]', e.message); return { ops: [], scene: need }; }
       },
-      /* 讀同一份狀態的玩家看到同一張圖 */
-      async view(story_id) { try { await init(); const s = await store.get('scene_sessions', story_id); return s ? await background(s, s.asset_id ? await one(s.asset_id) : null) : null; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
+      /* 讀同一份狀態的玩家看到同一張圖。第一輪寫好之前，先用作者選的 */
+      async view(story_id, own) { try { await init(); const s = await store.get('scene_sessions', story_id) || ((await chosen(null, null, own)) || {}).session; return s ? await background(s, s.asset_id ? await one(s.asset_id) : null) : null; } catch (e) { console.warn('[背景庫]', e.message); return null; } },
       /* 故事不在這個資料庫時（操作版的內建劇本），只記下用了哪張圖。r 是 resolve 的結果 */
       async note({ story_id, script_id, round, result: r }) { if (r && r.changed) await store.batch([put('scene_usage_logs', { id: rid('su'), asset_id: r.scene_asset_id, story_id, script_id, round, reason: r.reason, level: r.background.level, match_score: r.match_score, category: r.session.need.category, subcategory: r.session.need.subcategory, created_at: now() })]); },
       /* 故事刪除時：場景狀態一起刪，使用紀錄只留統計，不再連到那個故事 */
@@ -297,10 +308,10 @@ people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜ro
     const api = {
       async list() { return Promise.all((await all()).filter(usable).map(async a => { const { usage_rights, ...o } = await open(a); return o; })); },
       vocab: async () => vocab(),
-      /* 沒有故事狀態的呼叫端自己帶 prev（上一次回傳的 session），規則和故事裡相同 */
+      /* 沒有故事狀態的呼叫端自己帶 prev（上一次回傳的 session）與 own（作者選的背景），規則和故事裡相同 */
       async resolve(u, d) {
-        const V = await vocab(), need = clean(d, { vocab: V, theme: d && d.genre_tags, tags: d && d.tags }), p = d && d.prev, prev = p && typeof p === 'object' && p.need ? { asset_id: txt(p.asset_id, 20), source: 'library', level: txt(p.level, 20), match_score: Number(p.match_score) || 0, need: clean(p.need, { vocab: V, tags: p.need.tags }) } : null, r = await step(prev, need), bg = await background(r.session, r.asset), lost = !bg.scene_asset_id;
-        return { scene_asset_id: bg.scene_asset_id, asset_uri: bg.asset_uri, aspect_ratio: bg.aspect_ratio, match_score: lost ? 0 : bg.match_score, asset: lost ? null : await open(r.asset), fallback: { exact: 'none', loose: 'loose', near: 'near', category: 'category' }[bg.level] || 'neutral', source: bg.source, changed: r.search, reason: r.reason, background: bg, session: { asset_id: r.session.asset_id, level: r.session.level, match_score: r.session.match_score, need: r.session.need } };
+        const V = await vocab(), need = clean(d, { vocab: V, theme: d && d.genre_tags, tags: d && d.tags }), p = d && d.prev, prev = p && typeof p === 'object' && p.need ? { asset_id: txt(p.asset_id, 20), source: 'library', level: txt(p.level, 20), match_score: Number(p.match_score) || 0, need: clean(p.need, { vocab: V, tags: p.need.tags }) } : null, o = (d && d.own) || {}, r = await step(prev, need, { id: txt(o.id, 20), all: o.all === true, open: o.open === true }), bg = await background(r.session, r.asset), lost = !bg.scene_asset_id;
+        return { scene_asset_id: bg.scene_asset_id, asset_uri: bg.asset_uri, aspect_ratio: bg.aspect_ratio, match_score: lost ? 0 : bg.match_score, asset: lost ? null : await open(r.asset), fallback: { exact: 'none', author: 'none', loose: 'loose', near: 'near', category: 'category' }[bg.level] || 'neutral', source: bg.source, changed: r.search, reason: r.reason, background: bg, session: { asset_id: r.session.asset_id, level: r.session.level, match_score: r.session.match_score, need: r.session.need } };
       }
     };
     const core = { store, files, trial, now, put, del, rid, serial, init, tagOps, vocab, all, one, usable, out: moving, seedName: (kind, key) => ((seedVocab().tags[kind] || []).find(t => t.key === key) || {}).name || '' };   // 給素材後台（admin/engine.js）與音樂（music.js）用
@@ -319,5 +330,5 @@ people：${PEOPLE.map(p => p.key).join('、')}${T.role && T.role.length ? `｜ro
     Object.entries(d.scene_assets || {}).forEach(([id, r]) => { const { seed, ...x } = r; rows[id] = seed ? { ...SEED_ROW.get(id), ...x } : r; });
     Object.entries(t.lines).forEach(([asset_id, l]) => l.split(' ').forEach(tag_id => { const id = `${asset_id}|${tag_id}`; tags[id] = { id, asset_id, tag_id }; })); return { ...d, scene_assets: rows, scene_asset_tags: tags };
   }
-  return { pack, unpack, TABLES, INDEX, LIBRARY, ROUTES, KINDS, PEOPLE, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, inspect, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, nowText, decide, castFits, score, search, effectsFor, create, UserError, no };
+  return { pack, unpack, TABLES, INDEX, LIBRARY, ROUTES, KINDS, PEOPLE, RATIOS, RATIO_ORDER, FORMAT, SEED_ASSETS, seedVocab, inspect, ratioOf, findKey, txt, list, uniq, clean, cleanEffects, guide, nowText, decide, castFits, score, search, effectsFor, ownOf, create, UserError, no };
 });

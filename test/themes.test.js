@@ -85,6 +85,6 @@ for (const kind of ['browser', 'sqlite']) test(`後來加的主題：已經在�
   const old = TH.THEMES.filter(t => !t.later), tag = (key, name, pos) => ({ put: 'scene_tags', row: { id: 'genre:' + key, kind: 'genre', key, name, pos, created_at: 'x' } }), row = await store.get('scene_assets', 'BG016'); await store.batch([...gone, ...old.map((t, i) => tag(t.key, t.key === 'scifi' ? '未來' : t.name, i)), tag('sports', '運動', 8), { put: 'scene_assets', row: { ...row, name: '我的月台', updated_at: '2027-01-05T00:00:00.000Z' } }]);
   let k = open(); assert.deepEqual(await names(k), ['浪漫', '懸疑', '古風', '溫馨', '未來', '驚悚', '冒險', '年代', '災難', '其它', '運動'], '改過的名稱與自己加的主題都留著');
   const on = async key => (await store.find('scene_asset_tags', { tag_id: 'genre:' + key })).map(l => l.asset_id); assert.ok((await on('heartwarming')).includes('SC006')); assert.ok((await on('period')).includes('BG075')); assert.ok(!(await on('period')).includes('BG016'), '管理者改過的圖不動');
-  const l = await k.music.api.list(); assert.deepEqual([MU.pick(l, { theme: '溫馨' }).music_asset_id, MU.pick(l, { theme: '年代' }).music_asset_id], ['MU008', 'MU007']);
+  const l = await k.music.api.list(); assert.deepEqual([MU.pick(l, { theme: '溫馨' }).music_asset_id, MU.pick(l, { theme: '年代' }).music_asset_id], ['MU120', 'MU119']);
   await store.batch([{ del: 'scene_tags', id: 'genre:period' }]); k = open(); await k.music.api.list(); assert.ok(!(await names(k)).includes('年代'), '管理者刪掉後不會再加回來'); assert.ok((await names(open())).includes('溫馨'));
 });

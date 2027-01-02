@@ -257,7 +257,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
     const unsub = API.realtime.subscribe('room:' + room.id, e => held ? held.push(e) : onRoomEvent(e));
     if (show) { let ok = false; try { first = await askScene(first0.scene); await M.ready(API.scenes.url(first.asset)); ok = await show(); } finally { if (!ok) unsub(); } if (!ok) return; }
     V.sheet = null; leaveWaiting();
-    const R = V.room = adoptRoom({ id: room.id, sid: room.story_id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', lead: now ? '' : room.progress ? 'back' : 'new', next: null, back: 0, pick: null, text: '', own: '', err: '', busy: false, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], scene: { url: '', asset: null, fallback: 'neutral', bg: null } }, room);
+    const R = V.room = adoptRoom({ id: room.id, sid: room.story_id, script: sc, story, type: room.type, solo: room.solo, tryout: room.tryout, round: room.round || 1, from: 0, spectators: room.spectators, log: [], picks: [], phase: 'choose', lead: now ? '' : room.progress ? 'back' : 'new', next: null, back: 0, pick: null, text: '', own: '', err: '', busy: false, vote: null, myVote: null, comments: [], chan: 'public', hideComments: false, simFail: false, left: null, asked: false, applicants: [], music: first0.music || '', scene: { url: '', asset: null, fallback: 'neutral', bg: null } }, room);
     if (room.tryout) R.log.push({ cls: 'sys', t: '作者試玩：同伴由程式模擬，不會建立房間。' }); else if (!room.solo && R.as === 'player') R.log.push({ cls: 'sys', t: `${room.type === 'private' ? '私人房間' : '公開房間'}：你和${R.partner.name}都到齊了，故事開始。` });
     R.unsub = unsub; freshRoute(); V.route = 'room';
     const p = room.progress; if (p) { R.log = p.log; R.picks = p.picks; }
@@ -279,7 +279,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   /* 進入一輪。r0 是 AI 還在寫第一輪時的開場；resumed：接續進度時，這一輪的台詞已經在紀錄裡 */
   async function enterNode(nid, resumed, scene) {
     const R = V.room; if (!R) return; const node = R.story.nodes[nid], wait = !node.round; if (!await setScene(R, node.scene, scene)) return;
-    R.node = nid; if (!wait) R.lead = ''; R.round = node.round || 1; R.pick = null; R.sel = null; R.own = ''; R.text = ''; R.reveal = null; takeTurn(R, node); if (node.state) { R.state = node.state; R.book = node.book; }
+    R.node = nid; R.music = node.music || ''; if (!wait) R.lead = ''; R.round = node.round || 1; R.pick = null; R.sel = null; R.own = ''; R.text = ''; R.reveal = null; takeTurn(R, node); if (node.state) { R.state = node.state; R.book = node.book; }
     if (R.vote && R.vote.closed) R.vote = null;
     if (!resumed) { const n = R.log.length; R.from = n && R.log[n - 1].cls === 'sys' ? n - 1 : n; }   // 上一輪的決定留一行，接得上前後
     if (!resumed) node.lines.forEach(l => { if (l.who === 'role') return R.log.push({ cls: 'sys', k: 'role', t: l.t }); const [cls, who] = speaker(R, l.who); R.log.push({ cls, who, t: l.t }); });
@@ -439,5 +439,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
   $('#view').addEventListener('scroll', () => { if (V.route === 'room') FEEL.depth($('#view'), $('#stage')); }, { passive: true });
   const sceneNow = () => V.room && window.MEEROR_SCENE.air(V.room.scene.need, V.room.scene.bg), still = () => { $('#stage').style.translate = ''; };
   const scape = () => SCAPE.sync(scriptNow());
-  return { leaveRoom, leaveWaiting, stopSeek, scape, refreshMates, sceneNow, still };
+  /* 背景音樂用：這一局的劇本，加上這一輪播哪一首 */
+  const playing = () => V.room ? { ...V.room.script, key: V.room.id, now: V.room.music || '' } : null;
+  return { leaveRoom, leaveWaiting, stopSeek, scape, refreshMates, sceneNow, still, playing };
 };

@@ -58,7 +58,7 @@
 - facing 用一句話寫那位玩家此刻面對什麼。choices 是那位玩家自己的角色可以做的事，不要替另一位玩家行動。${need.length < 2 ? `只有${who(need[0])}做選擇，另一位的 choices 填空陣列。` : ''}
 - safe 填那三個行動之中最保守的那一個的編號（1 到 3），也就是風險最低、最不會改變局面的。每一組選項都要有一個這樣的行動。玩家沒有回應時才會用到，不要在文字裡提到。
 - state.facts 兩位玩家都看得到，只寫兩人都已經知道的事。只有一方知道的事寫進 events，註明是誰知道，不要放進 facts。
-- sides.b.scene：兩人在同一個地方時填 null；第二位玩家在別的地方時，用和外層 scene 相同的格式寫他那邊的背景，這時外層的 scene 寫第一位玩家那邊。
+- sides.b.scene：兩人在同一個地方時填 null；第二位玩家在別的地方時，用和外層 scene 相同的格式寫他那邊的背景，這時外層的 scene 寫第一位玩家那邊，但外層的 moment 仍然寫整個故事現在最主要的情境。
 ${TN.SEATS.filter(x => TN.out(ctx.script, ctx.state, x)).map(x => `- ${who(x)}的角色已經死亡，不能再行動、說話或恢復。sides.${x.toLowerCase()} 的 beats 和 choices 填空陣列，facing 填空字串。\n`).join('')}`;
   /* 玩家扮演的角色也會死亡。作者寫明不允許死亡時不提 */
   function mortal(ctx) {
