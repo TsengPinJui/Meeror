@@ -3,11 +3,11 @@
  * 架在 js/engine/scenes.js 上面。只有後台頁面（admin/index.html）與伺服器載入，App 不載入。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('../js/engine/scenes.js'));
-  else { const E = root.MeerorEngine; E.scenesAdmin = make(E.scenes); }
-})(typeof self !== 'undefined' ? self : this, function (SC) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('../js/engine/scenes.js'), require('../js/engine/labels.js'), require('../js/engine/themes.js'));
+  else { const E = root.MeerorEngine; E.scenesAdmin = make(E.scenes, E.labels, E.themes); }
+})(typeof self !== 'undefined' ? self : this, function (SC, LB, TH) {
   'use strict';
-  const { KINDS, RATIOS, inspect, ratioOf, findKey, txt, list, uniq, clean, score, no } = SC;
+  const { KINDS, PEOPLE, RATIOS, inspect, ratioOf, findKey, txt, list, uniq, clean, score, no } = SC;
   const ROUTES = [
     ['GET', '/admin/scenes/me', 'me'], ['POST', '/admin/scenes/login', 'login'], ['GET', '/admin/scenes/summary', 'summary'], ['POST', '/admin/scenes/try', 'tryNeed'],
     ['GET', '/admin/scenes/assets', 'assets'], ['POST', '/admin/scenes/assets', 'addAssets'], ['PATCH', '/admin/scenes/assets', 'patchAssets'],
@@ -47,17 +47,24 @@
       if (has('category')) { r.category = findKey(V.categories, d.category); if (!has('subcategory')) r.subcategory = subs.some(s => s.key === r.subcategory && s.parent === r.category) ? r.subcategory : ''; } if (!r.category) no('請選擇場景分類');
       if (has('subcategory')) { r.subcategory = findKey(subs, d.subcategory); if (d.subcategory && (!r.subcategory || subs.find(s => s.key === r.subcategory).parent !== r.category)) no('子分類和場景分類不一致'); }
       one('time_of_day', 'time_of_day', true); one('weather', 'weather', true); one('visual_style', 'style');
-      [['mood', 'mood'], ['genre_tags', 'genre']].forEach(([k, kind]) => { if (has(k)) r[k] = uniq(list(d[k]).map(x => findKey(T[kind], x) || no(`沒有這個${KINDS[kind]}：${txt(x, 20)}`))); const w = (w, f) => { const l = d[w] && d[w][k]; if (l) r[k] = f(list(l).map(x => findKey(T[kind], x)).filter(Boolean)); }; w('add', l => uniq(r[k].concat(l))); w('drop', l => r[k].filter(x => !l.includes(x))); });
+      if (has('people')) { r.people = findKey(PEOPLE, d.people); if (!r.people) no('畫面裡的人數不正確'); } if (has('also')) r.also = list(d.also).map(x => findKey(subs, x)).filter(Boolean); r.also = uniq(r.also || []).filter(k => k !== r.subcategory);
+      [['mood', 'mood'], ['genre_tags', 'genre'], ['roles', 'role'], ['animals', 'animal']].forEach(([k, kind]) => { if (has(k)) r[k] = uniq(list(d[k]).map(x => findKey(T[kind], x) || no(`沒有這個${KINDS[kind]}：${txt(x, 20)}`))); const w = (w, f) => { const l = d[w] && d[w][k]; if (l) r[k] = f(list(l).map(x => findKey(T[kind], x)).filter(Boolean)); }; w('add', l => uniq(r[k].concat(l))); w('drop', l => r[k].filter(x => !l.includes(x))); });
+      if (!r.people || r.people === 'none') { if (r.roles.length && (has('roles') || has('people'))) no('畫面裡沒有人時不能選角色'); }
+      /* 固定用字：分類標籤在 themes.js，色調和鏡頭在 labels.js */
+      for (const [k, name, ok] of [['tags', '分類標籤', x => TH.TAGS.includes(x) && x], ['tone', '色調', x => findKey(LB.LISTS.tone, x)]]) { const keys = l => list(l).map(x => ok(x) || no(`沒有這個${name}：${txt(x, 20)}`)); if (has(k)) r[k] = uniq(keys(d[k])); if (d.add && d.add[k]) r[k] = uniq((r[k] || []).concat(keys(d.add[k]))); if (d.drop && d.drop[k]) r[k] = (r[k] || []).filter(x => !list(d.drop[k]).includes(x)); r[k] = r[k] || []; }
+      if (has('shot')) { r.shot = findKey(LB.LISTS.shot, d.shot); if (d.shot && !r.shot) no(`沒有這個鏡頭：${txt(d.shot, 20)}`); } r.shot = r.shot || '';
       if (has('focus_x')) r.focus_x = num(d.focus_x, 50); if (has('focus_y')) r.focus_y = num(d.focus_y, 50); if (has('safety_checked')) r.safety_checked = !!d.safety_checked;
       mergeRights(r, a, d, u, now());
-      if (has('status')) { if (!(d.status in STATUS)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if ((d.status === 'active' || d.status === 'trial') && !r.safety_checked) no('請先確認圖片內容沒有問題'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這張圖不可使用'); }
+      if (has('status')) { if (!(d.status in STATUS)) no('素材狀態不正確'); r.status = d.status; if (d.status === 'active' && r.rights_status !== 'confirmed') no('授權還沒確認，不能標為啟用'); if ((d.status === 'active' || d.status === 'trial') && !r.safety_checked) no('請先確認圖片內容沒有問題'); if (d.status === 'trial' && r.rights_status === 'rejected') no('這張圖不可使用'); const miss = d.status === 'active' || d.status === 'trial' ? lacks(r, T) : []; if (miss.length) no(`還沒填：${miss.join('、')}。標籤齊了才能放進故事`); }
       if (r.rights_status === 'rejected' || (r.status === 'active' && (r.rights_status !== 'confirmed' || !r.safety_checked)) || (r.status === 'trial' && !r.safety_checked)) r.status = 'disabled';
       r.updated_at = now(); return r;
     }
-    async function save(a) { const { scene_asset_id: id, mood, genre_tags, ...row } = a, old = await store.find('scene_asset_tags', { asset_id: id }), ops = tagOps(id, { mood, genre: genre_tags }), keep = new Set(ops.map(o => o.row.id)); return [put('scene_assets', { ...row, id, safety_checked: a.safety_checked ? 1 : 0 }), ...old.filter(t => !keep.has(t.id)).map(t => del('scene_asset_tags', t.id)), ...ops]; }
+    /* 還沒填的必填標籤。後台自己加的主題、氛圍、時間、天氣、風格也算數 */
+    const lacks = (a, T) => LB.lacks(a, { genre_tags: T.genre.map(t => t.key), mood: T.mood.map(t => t.key), time_of_day: T.time_of_day.map(t => t.key), weather: T.weather.map(t => t.key), visual_style: T.style.map(t => t.key) });
+    async function save(a) { const { scene_asset_id: id, mood, genre_tags, roles, animals, ...row } = a, old = await store.find('scene_asset_tags', { asset_id: id }), ops = tagOps(id, { mood, genre: genre_tags, role: roles, animal: animals }), keep = new Set(ops.map(o => o.row.id)); return [put('scene_assets', { ...row, id, safety_checked: a.safety_checked ? 1 : 0 }), ...old.filter(t => !keep.has(t.id)).map(t => del('scene_asset_tags', t.id)), ...ops]; }
     const have = async id => { const a = await one(id); if (!a || a.status === 'deleted') no('找不到這張素材', 404); return a; };
     async function fileOf(k, kind) { const f = k && await store.get('scene_files', String(k)); if (!f || f.kind !== kind) no(kind === 'thumb' ? '找不到縮圖，請重新上傳' : '找不到圖檔，請重新上傳'); return f; }
-    const full = async a => { const logs = await store.find('scene_usage_logs', { asset_id: a.scene_asset_id }); return { ...(await out(a)), used: logs.length, stories: new Set(logs.map(l => l.story_id).filter(Boolean)).size, scripts: new Set(logs.map(l => l.script_id)).size, last_used_at: logs.reduce((m, l) => l.created_at > m ? l.created_at : m, '') }; };
+    const full = async a => { const miss = lacks(a, (await vocab()).tags), logs = await store.find('scene_usage_logs', { asset_id: a.scene_asset_id }); return { ...(await out(a)), lacks: miss, used: logs.length, stories: new Set(logs.map(l => l.story_id).filter(Boolean)).size, scripts: new Set(logs.map(l => l.script_id)).size, last_used_at: logs.reduce((m, l) => l.created_at > m ? l.created_at : m, '') }; };
     const count = (l, f) => l.reduce((o, a) => { const k = f(a); o[k] = (o[k] || 0) + 1; return o; }, {});
 
     const api = {
@@ -66,13 +73,13 @@
       async summary(u) {
         await must(u); const l = await all(), gaps = {}, V = await vocab(), name = Object.fromEntries(V.categories.flatMap(c => [[c.key, c.name]].concat(c.subs.map(s => [s.key, s.name]))));
         for (const level of ['near', 'category', 'neutral']) (await store.find('scene_usage_logs', { level })).forEach(g => { const k = g.subcategory || g.category; if (k) gaps[k] = (gaps[k] || 0) + 1; });
-        return { total: l.length, status: { draft: 0, trial: 0, active: 0, disabled: 0, ...count(l, a => a.status) }, rights: { unconfirmed: 0, confirmed: 0, rejected: 0, ...count(l, a => a.rights_status) }, ratio: count(l, a => a.aspect_ratio), category: V.categories.map(c => ({ key: c.key, name: c.name, count: l.filter(a => a.category === c.key).length, empty: c.subs.filter(s => !l.some(a => a.subcategory === s.key && usable(a))).length, subs: c.subs.length })),
+        return { total: l.length, status: { draft: 0, trial: 0, active: 0, disabled: 0, ...count(l, a => a.status) }, rights: { unconfirmed: 0, confirmed: 0, rejected: 0, ...count(l, a => a.rights_status) }, ratio: count(l, a => a.aspect_ratio), lacking: l.filter(a => lacks(a, V.tags).length).length, category: V.categories.map(c => ({ key: c.key, name: c.name, count: l.filter(a => a.category === c.key).length, empty: c.subs.filter(s => !l.some(a => (a.subcategory === s.key || a.also.includes(s.key)) && usable(a))).length, subs: c.subs.length })),
           recent: await Promise.all(l.sort((a, b) => a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : a.scene_asset_id < b.scene_asset_id ? 1 : -1).slice(0, 6).map(out)), gaps: Object.entries(gaps).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => ({ key: k, name: name[k] || k, count: n })) };
       },
-      /* q：{ q, category, subcategory, time_of_day, weather, mood, genre_tags, visual_style, aspect_ratio, status, rights_status, sort, page, size }。mood 與 genre_tags 可以多個（逗號分隔），要全部符合 */
+      /* q：{ q, category, subcategory, time_of_day, weather, mood, genre_tags, tags, tone, shot, people, roles, animals, visual_style, aspect_ratio, status, rights_status, lacking, sort, page, size }。mood、genre_tags、tags、tone、roles、animals 可以多個（逗號分隔），要全部符合。子分類也會找到標了「也適合」的圖；lacking 是標籤還沒填齊的；q 可以打編號、名稱或任何標籤，用空白分開 */
       async assets(u, q = {}) {
-        await must(u); const V = await vocab(), nm = {}; V.categories.forEach(c => { nm[c.key] = c.name; c.subs.forEach(s => { nm[s.key] = s.name; }); }); Object.values(V.tags).flat().forEach(t => { nm[t.key] = nm[t.key] || t.name; }); const many = v => list(typeof v === 'string' ? v.split(',') : v).filter(Boolean), words = txt(q.q, 60).toLowerCase().split(/\s+/).filter(Boolean);
-        let l = (await all()).filter(a => ['category', 'subcategory', 'time_of_day', 'weather', 'visual_style', 'aspect_ratio', 'status', 'rights_status'].every(k => !q[k] || a[k] === q[k]) && ['mood', 'genre_tags'].every(k => many(q[k]).every(x => a[k].includes(x))) && words.every(w => [a.scene_asset_id, a.name, a.usage_rights && a.usage_rights.source, a.category, a.subcategory, a.time_of_day, a.weather, ...a.mood, ...a.genre_tags].concat([a.category, a.subcategory, a.time_of_day, a.weather, ...a.mood, ...a.genre_tags].map(k => nm[k])).join(' ').toLowerCase().includes(w)));
+        await must(u); const V = await vocab(), nm = {}; V.categories.forEach(c => { nm[c.key] = c.name; c.subs.forEach(s => { nm[s.key] = s.name; }); }); Object.values(V.tags).flat().concat(PEOPLE).forEach(t => { nm[t.key] = nm[t.key] || t.name; }); const many = v => list(typeof v === 'string' ? v.split(',') : v).filter(Boolean), words = txt(q.q, 60).toLowerCase().split(/\s+/).filter(Boolean);
+        let l = (await all()).filter(a => ['category', 'time_of_day', 'weather', 'visual_style', 'aspect_ratio', 'people', 'shot', 'status', 'rights_status'].every(k => !q[k] || a[k] === q[k]) && (!q.subcategory || a.subcategory === q.subcategory || a.also.includes(q.subcategory)) && (!q.lacking || lacks(a, V.tags).length) && ['mood', 'genre_tags', 'tags', 'tone', 'roles', 'animals'].every(k => many(q[k]).every(x => a[k].includes(x))) && words.every(w => [a.scene_asset_id, ...a.tags, LB.describe(a), ...(a.people ? [] : ['人數未填']), ...(a.roles.length ? [] : ['無角色']), ...(a.animals.length ? [] : ['無動物']), a.name, a.usage_rights && a.usage_rights.source, a.category, a.subcategory, a.time_of_day, a.weather, ...a.mood, ...a.genre_tags, ...a.roles, ...a.animals].concat([a.category, a.subcategory, a.time_of_day, a.weather, ...a.mood, ...a.genre_tags, ...a.also, ...(a.people ? [a.people] : []), ...a.roles, ...a.animals].map(k => nm[k])).join(' ').toLowerCase().includes(w)));
         const by = { old: ['created_at', 1], new: ['created_at', -1], name: ['name', 1], updated: ['updated_at', -1] }[q.sort] || ['created_at', -1]; l.sort((a, b) => ((by[0] === 'name' ? a.name.localeCompare(b.name, 'zh-Hant') : a[by[0]] < b[by[0]] ? -1 : a[by[0]] > b[by[0]] ? 1 : 0) || (a.scene_asset_id < b.scene_asset_id ? -1 : 1)) * by[1]);
         const size = Math.max(1, Math.min(60, Math.round(+q.size) || 24)), pages = Math.max(1, Math.ceil(l.length / size)), page = Math.max(1, Math.min(pages, Math.round(+q.page) || 1)); return { total: l.length, page, pages, size, items: await Promise.all(l.slice((page - 1) * size, page * size).map(out)) };
       },
@@ -83,12 +90,12 @@
         return serial(async () => {
           const V = await vocab(), rows = await store.find('scene_assets', {}), used = new Set(rows.map(r => r.asset_uri)); let n = rows.reduce((m, r) => Math.max(m, +(/^SC(\d+)$/.exec(r.id) || [0, 0])[1]), 0); const ops = [], ids = [];
           for (const it of items) { const f = await fileOf(it.file, 'image'), t = it.thumb ? await fileOf(it.thumb, 'thumb') : null; if (used.has('file:' + f.id)) no('這個圖檔已經存成素材了', 409); used.add('file:' + f.id); const id = 'SC' + String(++n).padStart(3, '0'), at = now(), m = { time_of_day: 'any', weather: 'any', visual_style: 'realistic_illustration', status: 'draft', ...(d.common || {}), ...it };
-            const a = merge({ scene_asset_id: id, mood: [], genre_tags: [], usage_rights: {}, rights_status: 'unconfirmed', safety_checked: false, status: 'draft', subcategory: '', focus_x: 50, focus_y: 50, source: 'library', created_by: u, created_at: at, aspect_ratio: ratioOf(f.width, f.height), resolution: f.width + 'x' + f.height, bytes: f.bytes, mime: f.mime, asset_uri: 'file:' + f.id, thumbnail_uri: t ? 'file:' + t.id : '' }, m, V, u); ops.push(...await save(a)); ids.push(id); }
+            const a = merge({ scene_asset_id: id, mood: [], genre_tags: [], tags: [], tone: [], shot: '', people: '', roles: [], animals: [], also: [], usage_rights: {}, rights_status: 'unconfirmed', safety_checked: false, status: 'draft', subcategory: '', focus_x: 50, focus_y: 50, source: 'library', created_by: u, created_at: at, aspect_ratio: ratioOf(f.width, f.height), resolution: f.width + 'x' + f.height, bytes: f.bytes, mime: f.mime, asset_uri: 'file:' + f.id, thumbnail_uri: t ? 'file:' + t.id : '' }, m, V, u); ops.push(...await save(a)); ids.push(id); }
           await store.batch(ops); return { items: await Promise.all(ids.map(async id => out(await one(id)))) };
         });
       },
       async patchAsset(u, id, d) { await must(u); return serial(async () => { const a = await have(id); await store.batch(await save(merge(a, d || {}, await vocab(), u))); return full(await one(id)); }); },
-      /* 批次修改：d = { ids, set: {…}, add: { mood, genre_tags }, drop: {…} }。有一張不合格就全部不改 */
+      /* 批次修改：d = { ids, set: {…}, add: { mood, genre_tags, tags, tone, roles, animals }, drop: {…} }。有一張不合格就全部不改 */
       async patchAssets(u, d) { await must(u); const ids = uniq(list(d && d.ids)).slice(0, 200); if (!ids.length) no('請先選擇素材'); return serial(async () => { const V = await vocab(), ops = []; for (const id of ids) { const a = await have(id); try { ops.push(...await save(merge(a, { ...(d.set || {}), name: undefined, add: d.add, drop: d.drop }, V, u))); } catch (e) { if (e.user) no(`${a.scene_asset_id} ${a.name}：${e.message}`); throw e; } } await store.batch(ops); return { updated: ids.length }; }); },
       /* 刪除：不再出現在後台與檢索。用過的圖留著檔案，已完成的故事才看得到；沒用過的連檔案一起刪 */
       async removeAsset(u, id) {
@@ -113,5 +120,5 @@
     }
     return { api, upload, forUser: u => ({ ...Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])), upload: (b, kind) => upload(u, b, kind) }) };
   }
-  return { ROUTES, KINDS, STATUS, RIGHTS, RATIOS, FILE, inspect, fileWhy, mergeRights, create };
+  return { ROUTES, KINDS, PEOPLE, STATUS, RIGHTS, RATIOS, FILE, inspect, fileWhy, mergeRights, create };
 });
