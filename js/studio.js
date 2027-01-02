@@ -30,7 +30,7 @@ window.MEEROR_STUDIO = function (C) {
   A.createStart = async from => {
     try {
       ai = await X.status(); let parent = null;
-      if (from) { const l = await API.scripts.lineage(from), w = l.script, root = l.ancestors[l.ancestors.length - 1] || w; S.other[w.id] = w; if (!w.rights.derive) return toast('這部作品的授權不允許衍生'); parent = { id: w.id, title: w.title, canon: `《${root.title}》${root.desc}`, theme: w.theme, tags: w.tags, mode: w.mode === '雙人' ? 'duo' : 'solo', cover: w.cover }; }
+      if (from) { const l = await API.scripts.lineage(from), w = l.script, root = l.ancestors[l.ancestors.length - 1] || w; S.other[w.id] = w; if (!w.rights.derive) return toast('這部作品的授權不允許衍生'); parent = { id: w.id, title: w.title, canon: `《${root.title}》${root.desc}`, theme: w.theme, tags: w.tags, look: C.LOOKS.of(w), mode: w.mode === '雙人' ? 'duo' : 'solo', cover: w.cover }; }
       start('mode', null, { parent });
     } catch (e) { failToast(e); }
   };
@@ -89,11 +89,11 @@ window.MEEROR_STUDIO = function (C) {
   const TAG = { interview: '來自訪談', ai_accepted: 'AI 提議，你已採用' };
   function fieldUI(m, k, c) {
     const d = D.field(m, k), v = val(m, k, c), f = `${m}|${k}|${c || ''}`, id = `st-${m}-${k}-${c || ''}`, conf = c ? null : ST.s.confirmed[m + '.' + k], base = c ? 'characters.' + c : m;
-    const sug = ST.s.suggestions.find(x => x.module === base && x.field === k), wait = ST.busy === f || ST.busy === base, helps = !['cover', 'music'].includes(k) && m !== 'license' && m !== 'interaction' && !(c && k === 'name');
+    const sug = ST.s.suggestions.find(x => x.module === base && x.field === k), wait = ST.busy === f || ST.busy === base, helps = !['cover', 'music', 'look'].includes(k) && m !== 'license' && m !== 'interaction' && !(c && k === 'name');
     const tag = conf && TAG[conf.source] || (!conf && d.fallback && m !== 'license' ? '預設值' : '');
     const chips = (l, by = id + '-l') => `<div class="chips" role="${d.type === 'pick' ? 'radiogroup' : 'group'}" aria-labelledby="${by}">${l.map(([x, t]) => { const on = d.type === 'picks' ? v.includes(x) : v === x; return `<button type="button" class="chip ${on ? 'on' : ''}" ${d.type === 'pick' ? `role="radio" aria-checked="${on}"` : `aria-pressed="${on}"`} data-a="stPick" data-f="${f}" data-v="${x}">${t}</button>`; }).join('')}</div>`;
     let body;
-    if (k === 'cover') body = DRESS.cover(dress.get()); else if (k === 'music') body = DRESS.music(dress.get());
+    if (k === 'cover') body = DRESS.cover(dress.get()); else if (k === 'music') body = DRESS.music(dress.get()); else if (k === 'look') body = C.LOOKS.field(dress.get());
     else if (k === 'tags') body = `<p class="note" role="status">已選 ${v.length}／${d.limit}</p>` + TH.TAG_GROUPS.map((g, i) => `<h4 class="qh" id="${id}-g${i}">${g.name}</h4>${chips(g.tags.map(([t]) => [t, t]), `${id}-g${i}`)}`).join('');
     else if (k === 'theme') body = chips(d.options) + (TH.themeOf(v) ? `<p class="note" role="status">${TH.themeOf(v).name}：${TH.themeOf(v).line}。</p>` : '');
     else if (d.type === 'pick' || d.type === 'picks') body = chips(d.options);
@@ -111,7 +111,7 @@ window.MEEROR_STUDIO = function (C) {
   A.stDecide = async v => { const [id, ok] = v.split('|'), x = ST.s.suggestions.find(x => x.id === id); try { if (!(await flush())) return; ST.s = await X.decide(ST.s.id, id, { accept: !!ok }); if (ok && x && x.module === 'characters') ST.open = (ST.s.characters[ST.s.characters.length - 1] || {}).id; render(); } catch (e) { failToast(e); } };
 
   /* 封面與音樂（js/dress.js）讀寫的地方：目前這份草稿 */
-  const dress = { server: true, get: () => Object.fromEntries(['cover', 'theme', 'tags', 'music'].map(k => [k, val('basic', k)])), async set(k, v) { ST.dirty[key('basic', k)] = v; mark('還沒儲存'); await flush(); dress.paint(); }, paint: () => { if (V.route === 'create' && ST && ST.s) render(); } };
+  const dress = { server: true, get: () => Object.fromEntries(['cover', 'theme', 'tags', 'music', 'look', 'title', 'summary'].map(k => [k, val('basic', k)])), async set(k, v) { ST.dirty[key('basic', k)] = v; mark('還沒儲存'); await flush(); dress.paint(); }, paint: () => { if (V.route === 'create' && ST && ST.s) render(); } };
 
   /* 最後一步「狀態與資訊」不是欄位模組，畫面在 js/tracks-form.js */
   const TF = window.MEEROR_TRACKS_FORM(C, { X, st: () => ST, flush: () => flush(), set: s => { ST.s = s; mark('已儲存'); }, ai: () => ai.ai.ready });
@@ -204,8 +204,9 @@ window.MEEROR_STUDIO = function (C) {
     const s = ST.s, w = now(), lic = MOD.license.fields, edit = m => `<button class="sthelp" data-a="stGo" data-v="${STEPS.indexOf(m)}" aria-label="修改${STEP[m].label}">修改</button>`;
     const sec = (t, m, body) => `<section class="strev"><div class="row between"><h2>${t}</h2>${edit(m)}</div>${body}</section>`, dl = (m, keys, quiet) => { const l = keys.filter(k => D.applies(D.field(m, k), w) && !D.isEmpty(s[m][k])); return l.length ? `<dl class="dinfo">${l.map(k => `<div><dt>${D.field(m, k).label}</dt><dd>${D.field(m, k).type === 'list' ? s[m][k].map(x => esc(x)).join('<br>') : nl(D.show(D.field(m, k), s[m][k]))}</dd></div>`).join('')}</dl>` : quiet ? '' : '<p class="note">還沒有填寫</p>'; };
     return `<div class="lib cask">${subTop('劇本預覽', `data-a="stGo" data-v="${STEPS.length - 1}"`, `<span class="small mute stsave" id="st-save" role="status">${ST.saved}</span>`)}<div class="stcover">${img(coverSrc(s.basic), '')}<div><h1>${esc(s.basic.title || '還沒命名')}</h1><p>${esc([...new Set(TH.all(s.basic)), D.isDuo(s) ? '雙人' : '單人'].join('・'))}</p></div></div>
-      <div class="pad grow stform">${s.missing.length ? `<div class="stnote"><p>生成前還需要：</p><div class="chips">${s.missing.map(x => `<button class="chip" data-a="stGo" data-v="${STEPS.indexOf(x.module)}">${x.label}</button>`).join('')}</div></div>` : ''}
+      <div class="pad grow stform">${s.missing.length ? `<div class="stnote"><p>生成前還需要：</p><div class="chips">${s.missing.map(x => `<button class="chip" ${x.field === 'look' ? 'data-a="lkJump"' : `data-a="stGo" data-v="${STEPS.indexOf(x.module)}"`}>${x.label}</button>`).join('')}</div></div>` : ''}
       ${sec('劇本摘要', 'basic', `${para(s.basic.summary) || '<p class="note">沒有填寫，AI 會依設定寫一段。</p>'}${dl('basic', ['style', 'keywords', 'players', 'duration'], 1)}<dl class="dinfo"><div><dt>背景音樂</dt><dd>${DRESS.musicText(s.basic)}</dd></div></dl>`)}
+      <section class="strev" id="st-look">${fieldUI('basic', 'look')}</section>
       ${sec('世界觀', 'world', `${s.canon ? `<div class="stcanon"><b>原作的核心世界觀</b>${para(s.canon)}</div>` : ''}${dl('world', Object.keys(MOD.world.fields))}`)}
       ${sec('角色', 'characters', s.characters.map(c => `<div class="stfact"><p><b>${esc(c.name || '還沒命名')}</b>${c.identity ? '・' + esc(c.identity) : ''}</p><p class="small mute">${esc([c.personality, c.goal && '目標：' + c.goal].filter(Boolean).join('　'))}</p></div>`).join('') || '<p class="note">沒有設定角色，AI 會在故事需要時安排路人。</p>')}
       ${sec('開場', 'story', dl('story', ['opening', 'incident']))}
@@ -221,7 +222,7 @@ window.MEEROR_STUDIO = function (C) {
   SHEETS.stGen = () => `<h3>正式生成這部劇本？</h3><p class="small">生成後，內容會固定下來，不能直接修改；要改就得重新生成。發布與授權之後仍然可以調整。</p><p class="note">生成收費還沒定案，目前不會扣點。</p><div class="stack" style="margin-top:14px"><button class="btn block" data-a="stGen">確認生成</button><button class="btn line block" data-a="closeSheet">再看看</button></div>`;
   /* 生成成功後才放進我的創作，草稿、試玩、發布、授權、分享、衍生都沿用既有流程 */
   async function adopt(s) {
-    const w = await API.scripts.adopt({ id: s.id, title: s.basic.title, desc: s.basic.summary || (s.blueprint ? s.blueprint.intro : ''), theme: s.basic.theme, tags: s.basic.tags, keywords: s.basic.keywords, music: s.basic.music, mode: D.isDuo(s) ? '雙人' : '單人', cover: s.basic.cover, think_seconds: +s.interaction.think_seconds, parent_id: s.parent_id, license_policy: s.license.license_policy, share: s.license.share === 'yes' });
+    const w = await API.scripts.adopt({ id: s.id, title: s.basic.title, desc: s.basic.summary || (s.blueprint ? s.blueprint.intro : ''), theme: s.basic.theme, tags: s.basic.tags, keywords: s.basic.keywords, music: s.basic.music, look: s.basic.look, mode: D.isDuo(s) ? '雙人' : '單人', cover: s.basic.cover, think_seconds: +s.interaction.think_seconds, parent_id: s.parent_id, license_policy: s.license.license_policy, share: s.license.share === 'yes' });
     let note = ''; if (s.license.publication === 'public') try { await API.scripts.publish(w.id); } catch (e) { note = e.message; }
     await refreshScripts(); await syncLicense(w.id); return note;
   }
@@ -235,8 +236,8 @@ window.MEEROR_STUDIO = function (C) {
   const vDone = () => { const s = ST.s, b = s.blueprint || {}; return `<div class="lib">${subTop('生成完成', 'data-a="stExit"')}<div class="stcover">${img(coverSrc(s.basic), '')}<div><h1>${esc(s.basic.title)}</h1></div></div><div class="pad stform">${para(b.intro)}
     ${(b.issues || []).length ? `<div class="stnote"><p>AI 讀設定時發現幾處可能互相矛盾：</p><ul>${b.issues.map(x => `<li>${esc(typeof x === 'string' ? x : x.text || '')}</li>`).join('')}</ul><p class="note">不影響遊玩。想修正可以用「調整並重新生成」。</p></div>` : ''}${ST.note ? `<p class="stnote">作品已保存，但沒有公開：${esc(ST.note)}</p>` : ''}
     <div class="stack" style="margin-top:18px">${ST.stuck ? '<button class="btn block" data-a="stAdopt">放進我的創作</button>' : `<button class="btn block" data-a="stPlayAsk" data-v="${s.id}">${ic('play')}自己試玩</button>`}<button class="btn line block" data-a="stExit">回到我的創作</button></div></div></div>`; };
-  /* 劇本庫的授權、封面與音樂是遊玩與衍生的依據；引擎那份跟著更新 */
-  async function syncLicense(id) { const w = await API.scripts.get(id); if (w.engine !== 'ai' || !w.mine) return; await X.patch(id, 'license', { publication: w.publication_status === 'public' ? 'public' : 'private', license_policy: w.license_policy, share: w.share_permission ? 'yes' : 'no' }); await X.patch(id, 'basic', { cover: w.cover || '', music: w.music || '' }); }
+  /* 劇本庫的授權、封面、音樂與介面風格是遊玩與衍生的依據；引擎那份跟著更新 */
+  async function syncLicense(id) { const w = await API.scripts.get(id); if (w.engine !== 'ai' || !w.mine) return; await X.patch(id, 'license', { publication: w.publication_status === 'public' ? 'public' : 'private', license_policy: w.license_policy, share: w.share_permission ? 'yes' : 'no' }); await X.patch(id, 'basic', { cover: w.cover || '', music: w.music || '', ...(w.look ? { look: w.look } : {}) }); }
 
   /* =====================================================================
    * 劇本頁
@@ -390,5 +391,6 @@ window.MEEROR_STUDIO = function (C) {
   /* 刪除還沒公開的作品時，引擎裡的設定和試玩紀錄一起刪除 */
   const removeWork = id => X.remove(id);
   const playing = () => AS && AS.st.status === 'playing' ? scriptById(AS.st.script_id) : null;   // 背景音樂用
-  return { dress, ready: () => !known || ai.ai.ready, refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, title: () => AS ? AS.st.title : '', sceneNow, move };
+  const looking = () => AS ? AS.st.look ? AS.st : scriptById(AS.st.script_id) : null;   // 介面風格用
+  return { looking, dress, ready: () => !known || ai.ai.ready, refresh, removeWork, drafts, actions, read: readAI, syncLicense, playing, title: () => AS ? AS.st.title : '', sceneNow, move };
 };

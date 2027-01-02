@@ -6,8 +6,8 @@
  * ROUTES 同時產生伺服器的路由與前端的 HTTP 呼叫，介面只定義一次。
  * ===================================================================== */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js'), require('./themes.js'), require('./covers.js'), require('./upgrade.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates, E.themes, E.covers, E.upgrade); }
-})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT, TH, CV, UP) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./schema.js'), require('./llm.js'), require('./interview.js'), require('./story.js'), require('./tracks.js'), require('./turns.js'), require('./mates.js'), require('./themes.js'), require('./covers.js'), require('./upgrade.js'), require('./looks.js')); else { const E = root.MeerorEngine; E.service = make(E.schema, E.llm, E.interview, E.story, E.tracks, E.turns, E.mates, E.themes, E.covers, E.upgrade, E.looks); }
+})(typeof self !== 'undefined' ? self : this, function (S, L, I, T, TR, TN, MT, TH, CV, UP, LK) {
   const ROUTES = [
     ['GET', '/status', 'status'],
     ['GET', '/scripts', 'list'], ['POST', '/scripts', 'create'], ['GET', '/scripts/:id', 'get'], ['DELETE', '/scripts/:id', 'remove'],
@@ -97,7 +97,7 @@
       const open = (r, x) => watching || mine.includes(x) || r.round < st.round || st.status !== 'playing' || st.phase === 'settling', sides = r => r.sides ? Object.fromEntries(['A', 'B'].filter(x => open(r, x)).map(x => { const { beats, choices, facing, place } = r.sides[x]; return [x, { beats, choices, facing, place }]; })) : null;
       const last = rounds[rounds.length - 1], solo = mine.length === 1 ? mine[0] : '', apart = solo === 'B' && T.sideOf(last, 'B').scene;
       const background = opt.scenes ? (apart && await opt.scenes.view(stid + ':B')) || await opt.scenes.view(stid) : null;   // 背景跟著故事走，兩人在一起時讀到同一張，分開時第二位玩家讀自己那邊的
-      return { background, id: st.id, script_id: st.script_id, title: st.title, mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
+      return { background, id: st.id, script_id: st.script_id, title: st.title, look: LK.of(s.basic), mode: st.mode, decision: st.decision, room_id: st.room_id || null, link: st.link, join_code: st.link === 'online' && st.owner_id === u ? st.join_code : '', status: st.status, phase: st.phase, round: st.round, ended_by: st.ended_by || '', mine, need, updated_at: st.updated_at, think_seconds: st.mode === 'duo' ? +s.interaction.think_seconds : 0,
         players: players.map(p => ({ seat: p.seat, name: p.name, me: p.user_id === u, identity: p.seat === 'A' ? s.story.player_a : s.story.player_b, wants_end: !!p.wants_end })), chosen, fallen,
         /* 雙人的輪次：倒數、要不要問同伴、誰自己繼續。now 給畫面校正時鐘用。missed 是上次親自選擇之後，AI 替自己選了什麼 */
         now: now(), turn: st.mode === 'duo' ? { clock: turn.clock, ask: st.status === 'playing' && st.phase === 'choosing' ? TN.ask(turn, need, chosen) : null, answer: turn.answer, solo: turn.solo, back: turn.back, paused: timed(st) && st.phase === 'choosing' && TN.paused(turn, need) } : null,
@@ -131,13 +131,13 @@
         for (const r of rows) { const iv = await store.get('interview_sessions', r.id); out.push({ id: r.id, title: r.title || '', parent_title: r.parent_title || '', cover: r.cover || '', theme: r.theme || '', interview: iv && iv.status !== 'applied' ? iv.status : '', facts: iv ? Object.keys(iv.facts).length : 0, updated_at: r.updated_at }); }
         return out;
       },
-      /* parent：衍生的來源，{ id, title, canon, theme, tags, mode, cover }。引擎裡有原作時，核心世界觀與授權以原作為準 */
+      /* parent：衍生的來源，{ id, title, canon, theme, tags, look, mode, cover }。引擎裡有原作時，核心世界觀與授權以原作為準 */
       async create(u, d) {
         const p = d && d.parent, sid = id('sc'), at = now(), row = { id: sid, owner_id: u, status: 'editing', parent_id: null, parent_title: '', canon: '', source_id: null, created_at: at, updated_at: at, ...S.blank('basic') }, inter = S.blank('interaction');
         if (p) {
           const o = await store.get('scripts', String(p.id || '')); row.parent_id = S.text(p.id, 60); row.parent_title = S.text(p.title, 40); row.canon = S.text(p.canon, 1200); row.title = S.text(row.parent_title + '：', 40);
           if (o) { const os = await load(o.id); if (os.owner_id !== u && (os.license.publication !== 'public' || os.license.license_policy === 'no_derive')) no('原作的授權不允許衍生', 403); row.parent_title = os.basic.title; row.canon = canonOf(os); }
-          row.theme = S.clean(S.field('basic', 'theme'), p.theme); row.tags = S.clean(S.field('basic', 'tags'), p.tags); row.cover = CV.keyOf(p.cover) ? '' : S.text(p.cover, 40);   // 原作者上傳的封面不帶過來，由衍生的作者自己上傳
+          row.theme = S.clean(S.field('basic', 'theme'), p.theme); row.tags = S.clean(S.field('basic', 'tags'), p.tags); row.look = S.clean(S.field('basic', 'look'), p.look) || (row.theme ? LK.forTheme(row.theme) : ''); row.cover = CV.keyOf(p.cover) ? '' : S.text(p.cover, 40);   // 原作者上傳的封面不帶過來，由衍生的作者自己上傳
           if (S.clean(S.field('interaction', 'mode'), p.mode)) inter.mode = S.clean(S.field('interaction', 'mode'), p.mode);
         }
         await store.batch([put('scripts', row), ...MULTI.filter(m => m !== 'basic').map(m => put(S.MODULES[m].table, { id: sid, script_id: sid, ...(m === 'interaction' ? inter : S.blank(m)) }))]); return full(sid);
@@ -151,7 +151,7 @@
       },
       /* 只更新一個模組裡有送來的欄位。授權在生成後仍然可以修改 */
       async patch(u, sid, module, data) {
-        const M = S.module(module); if (!M || M.many) no('沒有這個設定模組', 404); if (M.locked) no('收費設定還沒有開放'); const s = module === 'license' || (module === 'basic' && Object.keys(data || {}).every(k => ['cover', 'music'].includes(k))) ? await own(u, sid) : await editing(u, sid);   // 封面與音樂不影響劇情，生成後還能換
+        const M = S.module(module); if (!M || M.many) no('沒有這個設定模組', 404); if (M.locked) no('收費設定還沒有開放'); const s = module === 'license' || (module === 'basic' && Object.keys(data || {}).every(k => ['cover', 'music', 'look'].includes(k))) ? await own(u, sid) : await editing(u, sid);   // 封面、音樂與介面風格不影響劇情，生成後還能換
         const d = S.cleanModule(module, data), row = module === 'basic' ? await store.get('scripts', sid) : (await store.get(M.table, sid)) || { id: sid, script_id: sid, ...S.blank(module) }, ops = [], keys = Object.keys(d).filter(k => JSON.stringify(d[k]) !== JSON.stringify(s[module][k]) || !S.isEmpty(d[k])); if (!keys.length) return full(sid);
         if (module === 'basic' && d.cover && d.cover !== s.basic.cover && !(opt.covers && await opt.covers.owns(u, d.cover))) no('找不到這張封面，請重新上傳'); if (d.music && !/^MU\d+$/.test(d.music)) no('找不到這首音樂');
         Object.entries(d).forEach(([k, v]) => { row[k] = S.isEmpty(v) && M.fields[k].fallback ? M.fields[k].fallback : v; ops.push(S.isEmpty(v) ? del('script_confirmations', `${sid}:${module}:${k}`) : mark(sid, module, k, 'user')); });
@@ -189,7 +189,7 @@
           if (M.many && !d.character_id) { const c = await I.newCharacter(model, s); got = { '+': c }; }
           else {
             const c = M.many ? s.characters.find(c => c.id === d.character_id) : null; if (M.many && !c) no('找不到這位角色', 404); if (M.many && !c.name) no('先填角色名稱，AI 才知道是誰'); base = M.many ? 'characters.' + c.id : module; const cur = c || s[module], pre = c ? `characters.${c.name}.` : module + '.';
-            const conf = await store.find('script_confirmations', { script_id: sid, module }), asked = d.field && S.field(module, d.field) && !['cover', 'music'].includes(d.field) ? [d.field] : Object.keys(M.fields).filter(k => !['cover', 'music'].includes(k) && S.applies(M.fields[k], s) && (M.fields[k].fallback ? !conf.some(x => x.field === k) : S.isEmpty(cur[k]))); if (!asked.length) no('這一步都填好了');
+            const conf = await store.find('script_confirmations', { script_id: sid, module }), asked = d.field && S.field(module, d.field) && !['cover', 'music', 'look'].includes(d.field) ? [d.field] : Object.keys(M.fields).filter(k => !['cover', 'music', 'look'].includes(k) && S.applies(M.fields[k], s) && (M.fields[k].fallback ? !conf.some(x => x.field === k) : S.isEmpty(cur[k]))); if (!asked.length) no('這一步都填好了');
             const r = await I.suggest(model, s, asked.map(k => pre + k), d.field && !S.isEmpty(cur[d.field]) ? '這個欄位已經有內容，請提出另一個不同但一致的版本。' : ''); Object.entries(r).forEach(([p, v]) => { got[p.slice(pre.length)] = v; });
           }
           const old = await store.find('script_suggestions', { script_id: sid, module: base, status: 'pending' });
@@ -370,7 +370,7 @@
     /* 訪談中的設定暫時組成劇本，給 AI 整理時參考；不寫入資料庫 */
     function build(s, facts) { const o = JSON.parse(JSON.stringify(s)); Object.entries(facts).forEach(([p, f]) => { const { m, name, k } = I.split(p); if (m !== 'characters') o[m][k] = f.value; else { let c = o.characters.find(c => c.name === name); if (!c) { c = { ...S.blank('characters'), name }; o.characters.push(c); } c[k] = f.value; } }); return o; }
     /* 舊的劇本類型只在第一次使用時轉換，轉完才開始服務 */
-    let ready = null; const init = () => ready || (ready = UP.scripts(store).catch(e => { ready = null; throw e; })), after = o => Object.keys(o).forEach(k => { const f = o[k]; o[k] = async (...a) => { await init(); return f(...a); }; }); after(api); after(system);
+    let ready = null; const init = () => ready || (ready = UP.scripts(store).then(() => UP.looks(store)).catch(e => { ready = null; throw e; })), after = o => Object.keys(o).forEach(k => { const f = o[k]; o[k] = async (...a) => { await init(); return f(...a); }; }); after(api); after(system);
     return { api, system, forUser: u => Object.fromEntries(Object.keys(api).map(k => [k, (...a) => api[k](u, ...a)])) };
   } };
 });
