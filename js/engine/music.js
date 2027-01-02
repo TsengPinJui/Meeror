@@ -27,8 +27,8 @@
     track('MU004', 'other', '療癒 清新 自然', 'healing', 'Kalimba Relaxation Music', 'Kevin MacLeod', 97.5725, NAMED),
     track('MU005', '', '魔幻 玄幻 虛幻 架空', 'fantasy', 'Painting Room', 'Kevin MacLeod', 90.7236),
     track('MU006', 'adventure', '異國 自然 生存', 'montagne', 'La montagne', 'Komiku', 88.6154, FMA('It’s time for adventure !', 'https://freemusicarchive.org/music/Komiku/Its_time_for_adventure_/Komiku_-_Its_time_for_adventure_-_07_La_montagne/')),
-    track('MU007', '', '青春 戀愛 清新 家族', 'youth', 'Lovely Piano Song', 'Rafael Krux', 57.5999),
-    track('MU008', '', '日常 溫馨 職業 鄉村', 'daily', 'Study and Relax', 'Kevin MacLeod', 106.6667, NAMED),
+    track('MU007', 'period', '青春 戀愛 清新 家族 時代', 'youth', 'Lovely Piano Song', 'Rafael Krux', 57.5999),
+    track('MU008', 'heartwarming', '日常 溫馨 職業 鄉村', 'daily', 'Study and Relax', 'Kevin MacLeod', 106.6667, NAMED),
     track('MU009', 'romance', '戀愛 溫馨 兩人', 'romance', 'Romantic Inspiration', 'Rafael Krux', 91.1759),
     track('MU010', 'ancient', '穿越 宮鬥 帝王 武俠 修仙', 'ancient', 'Modern Asia', 'John Bartmann', 96.9759, DRONE),
     track('MU011', 'thriller', '靈異 怪物 生化', 'thriller', 'Breathing Down My Neck', 'John Bartmann', 99.5656, DRONE),
@@ -69,7 +69,7 @@
     /* 補上還沒有的內建音樂與主題。內建的換曲時跟著換；管理者改過的資料不動，除非音檔已經換掉，舊檔不在了 */
     async function seed() {
       await scenes.core.init(); const at = now(), own = { created_by: 'seed', updated_by: 'seed', created_at: at, updated_at: at }, [rows, themes, tags] = await Promise.all([store.find('music_assets', {}), store.find('music_themes', {}), store.find('scene_tags', { kind: 'genre' })]), ops = [], fresh = r => r.updated_by === 'seed';
-      /* 換成 8 個主題之前的資料：舊題材改成主題，原本的題材名稱留在標籤裡 */
+      /* 換成主題之前的資料：舊題材改成主題，原本的題材名稱留在標籤裡 */
       const gone = k => TH.OLD_KEYS[k] && !tags.some(t => t.key === k), old = rows.filter(r => r.status !== 'deleted' && (r.themes.some(gone) || !r.tags)).map(r => { const was = r.themes.filter(gone).map(k => TH.OLD[TH.OLD_KEYS[k]]); return Object.assign(r, { themes: [...new Set(r.themes.filter(k => !gone(k)).concat(was.map(o => TH.themeOf(o.theme).key)))], tags: [...new Set((r.tags || []).concat(was.map(o => o.tag).filter(Boolean)))] }); });
       old.forEach(r => ops.push(put('music_assets', r))); themes.filter(t => gone(t.id)).forEach(t => ops.push(del('music_themes', t.id)));
       SEED.forEach(s => { const r = rows.find(x => x.id === s.id); if (!r || (r.status !== 'deleted' && r.created_by === 'seed' && (fresh(r) ? !same(r, s) : r.asset_uri !== s.asset_uri))) ops.push(put('music_assets', { ...s, ...own })); });

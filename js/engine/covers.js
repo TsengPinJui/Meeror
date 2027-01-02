@@ -13,7 +13,7 @@
   const FILE = { maxBytes: 3 * 1048576, minSide: 480, maxSide: 4096, sendSide: 1440 }, DAY = 864e5;
   const TABLES = { cover_files: { cols: ['owner_id', 'mime', 'width', 'height', 'bytes', 'created_at'], json: [] } }, INDEX = { cover_files: ['owner_id'] };
   /* 還沒有封面時，每個主題先用哪一張場景圖 */
-  const PLAIN = { romance: 'SC004', suspense: 'SC002', ancient: 'SC005', scifi: 'SC001', thriller: 'SC005', adventure: 'SC003', disaster: 'SC002', other: 'SC006' };
+  const PLAIN = { romance: 'SC004', suspense: 'SC002', ancient: 'SC005', scifi: 'SC001', heartwarming: 'SC006', thriller: 'SC005', adventure: 'SC003', period: 'BG016', disaster: 'SC002', other: 'SC006' };
   const keyOf = v => { const k = String(v || '').startsWith('file:') ? String(v).slice(5) : ''; return /^cv[a-z0-9]{12,40}\.(webp|jpg|png)$/.test(k) ? k : ''; };
   /* 這部劇本對應的場景圖編號。s：{ cover, theme } */
   const sceneOf = s => /^SC\d+$/.test(s.cover || '') ? s.cover : PLAIN[(TH.themeOf(s.theme) || {}).key] || PLAIN.other;

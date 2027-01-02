@@ -6,14 +6,14 @@ const ls = (m = {}) => ({ m, getItem: k => m[k] || null, setItem: (k, v) => { m[
 const png = (w, h, size = 4000, seed = 1) => { const b = Buffer.alloc(size, seed); Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]).copy(b); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return new Uint8Array(b); };
 
 /* ---------- 清單與 AI 寫法 ---------- */
-test('8 個主題、46 個分類標籤，名稱不重複，每個標籤都有給 AI 的說明', () => {
-  assert.deepEqual(TH.NAMES, ['浪漫', '懸疑', '古風', '科幻', '驚悚', '冒險', '災難', '其它']); assert.equal(TH.TAGS.length, 46); assert.equal(new Set(TH.TAGS).size, 46); assert.ok(TH.TAGS.every(t => TH.hintOf(t)));
+test('10 個主題、46 個分類標籤，名稱不重複，每個標籤都有給 AI 的說明', () => {
+  assert.deepEqual(TH.NAMES, ['浪漫', '懸疑', '古風', '溫馨', '科幻', '驚悚', '冒險', '年代', '災難', '其它']); assert.equal(TH.TAGS.length, 46); assert.equal(new Set(TH.TAGS).size, 46); assert.ok(TH.TAGS.every(t => TH.hintOf(t)));
   const asked = '推理、療癒、青春、戀愛、穿越、生存、玄幻、修仙、武俠、時代、日常、賽博、科技、宇宙、重生、鄉村、異國、宮鬥、遊戲、災難、戰爭、政治、自然、清新、家族、成長、逆襲、職業、溫馨、魔幻、怪物、靈異、財富、白手起家、富二代、宗教、可愛、動物、養成、主角、兩人、群像、生化、架空、虛幻、帝王'.split('、'); assert.deepEqual(TH.TAGS.slice().sort(), asked.sort());
-  for (const k of ['push', 'choose', 'prose', 'avoid', 'start', 'line']) assert.equal(new Set(TH.THEMES.map(t => t[k])).size, 8, k + ' 每個主題都不同');
+  for (const k of ['push', 'choose', 'prose', 'avoid', 'start', 'line']) assert.equal(new Set(TH.THEMES.map(t => t[k])).size, 10, k + ' 每個主題都不同'); for (const t of TH.THEMES) for (const p of [...t.first, ...t.more]) assert.ok(p === 'characters' || E.schema.field(...p.split('.')), t.name + ' ' + p);
 });
 test('AI 依主題寫：每一輪的提示詞帶著這個主題的推進、選項、文字與避免事項，換主題就換寫法；訪談與建議也照主題', async () => {
-  const seen = {}; for (const theme of ['浪漫', '災難']) { const { u, model } = mk(), id = await script(u, { basic: { theme, tags: ['成長', '家族'] } }), st = await u.startStory(id, {}); await u.advance(st.id); seen[theme] = model.calls.at(-1); const t = TH.themeOf(theme); for (const k of ['push', 'choose', 'prose', 'avoid']) assert.ok(seen[theme].includes(t[k]), theme + k); assert.ok(seen[theme].includes('家族（' + TH.hintOf('家族') + '）')); }
-  assert.ok(!seen['浪漫'].includes(TH.themeOf('災難').push)); assert.ok(!seen['災難'].includes(TH.themeOf('浪漫').push));
+  const seen = {}; for (const theme of ['浪漫', '災難', '溫馨', '年代']) { const { u, model } = mk(), id = await script(u, { basic: { theme, tags: ['成長', '家族'] } }), st = await u.startStory(id, {}); await u.advance(st.id); seen[theme] = model.calls.at(-1); const t = TH.themeOf(theme); for (const k of ['push', 'choose', 'prose', 'avoid']) assert.ok(seen[theme].includes(t[k]), theme + k); assert.ok(seen[theme].includes('家族（' + TH.hintOf('家族') + '）')); }
+  assert.ok(!seen['浪漫'].includes(TH.themeOf('災難').push)); assert.match(seen['溫馨'], /不要自動寫成愛情/); assert.match(seen['年代'], /不要寫成古代或宮廷/); assert.ok(!seen['災難'].includes(TH.themeOf('浪漫').push));
 });
 test('主題只能一個、標籤一到五個，少了就不能生成', async () => {
   const { u } = mk(), s = await u.create({}); let r = await u.patch(s.id, 'basic', { theme: '古風', tags: ['宮鬥', '帝王', '政治', '家族', '重生', '武俠'] }); assert.equal(r.basic.theme, '古風'); assert.deepEqual(plain(r.basic.tags), ['宮鬥', '帝王', '政治', '家族', '重生']);
@@ -77,4 +77,14 @@ test('操作版：已經在用的資料——作品、喜好、個人卡片都�
   const A = boot(); await A.scripts.mine(); await A.interests.save({ picks: ['科幻'] }); const k = Object.keys(A.store).find(x => A.store[x].includes('"works"')), db = JSON.parse(A.store[k]); db.works.forEach(w => { delete w.theme; delete w.tags; delete w.keywords; delete w.legacy; w.genres = ['奇幻', '療癒']; w.themes = ['遺憾']; }); db.works.push({ ...db.works[0], id: 'mine9', title: '自己寫的' }); db.interests = { picks: ['懸疑推理', '遊戲'] }; if (db.profile) db.profile.genres = ['奇幻', '推理'];
   const B = boot({ ...A.store, [k]: JSON.stringify(db) }), l = await B.scripts.mine(), own = l.find(w => w.id === 'mine9'), demo = l.find(w => w.id === 'w1'); assert.deepEqual([own.theme, plain(own.tags), plain(own.keywords)], ['冒險', ['魔幻', '療癒'], ['遺憾']]); assert.deepEqual([demo.theme, plain(demo.tags)], ['懸疑', ['療癒', '魔幻']], '示範作品照新的分類');
   assert.deepEqual(plain((await B.interests.get()).picks), ['懸疑', '推理', '電玩']); await B.interests.save({ picks: ['懸疑', '遊戲'] }); const again = boot({ ...B.store }); assert.deepEqual(plain((await again.interests.get()).picks), ['懸疑', '遊戲'], '新的「遊戲」標籤不會再被當成舊選項'); assert.deepEqual(plain(JSON.parse(B.store[k]).works.find(w => w.id === 'mine9').legacy.genres), ['奇幻', '療癒']);
+});
+for (const kind of ['browser', 'sqlite']) test(`後來加的主題：已經在用的素材庫補上溫馨和年代，排在該在的位置；改過的圖不動，刪掉後不再加回來（${kind}）`, async () => {
+  const SC = E.scenes, MU = E.music, store = stores[kind](), files = { url: k => k }, open = () => { const scenes = SC.create({ store, files }); return { scenes, music: MU.create({ scenes }) }; }, later = ['heartwarming', 'period'], names = async k => (await k.scenes.api.vocab()).tags.genre.map(t => t.name);
+  /* 做出加這兩個主題之前的素材庫：沒有主題、沒有標記、圖上也沒有，通用音樂也還沒指定 */
+  await open().music.api.list(); const gone = []; for (const k of later) { gone.push({ del: 'scene_tags', id: 'genre:' + k }, { del: 'scene_tags', id: 'seen:' + k }, { del: 'music_themes', id: k }); for (const l of await store.find('scene_asset_tags', { tag_id: 'genre:' + k })) gone.push({ del: 'scene_asset_tags', id: l.id }); }
+  const old = TH.THEMES.filter(t => !t.later), tag = (key, name, pos) => ({ put: 'scene_tags', row: { id: 'genre:' + key, kind: 'genre', key, name, pos, created_at: 'x' } }), row = await store.get('scene_assets', 'BG016'); await store.batch([...gone, ...old.map((t, i) => tag(t.key, t.key === 'scifi' ? '未來' : t.name, i)), tag('sports', '運動', 8), { put: 'scene_assets', row: { ...row, name: '我的月台', updated_at: '2027-01-05T00:00:00.000Z' } }]);
+  let k = open(); assert.deepEqual(await names(k), ['浪漫', '懸疑', '古風', '溫馨', '未來', '驚悚', '冒險', '年代', '災難', '其它', '運動'], '改過的名稱與自己加的主題都留著');
+  const on = async key => (await store.find('scene_asset_tags', { tag_id: 'genre:' + key })).map(l => l.asset_id); assert.ok((await on('heartwarming')).includes('SC006')); assert.ok((await on('period')).includes('BG075')); assert.ok(!(await on('period')).includes('BG016'), '管理者改過的圖不動');
+  const l = await k.music.api.list(); assert.deepEqual([MU.pick(l, { theme: '溫馨' }).music_asset_id, MU.pick(l, { theme: '年代' }).music_asset_id], ['MU008', 'MU007']);
+  await store.batch([{ del: 'scene_tags', id: 'genre:period' }]); k = open(); await k.music.api.list(); assert.ok(!(await names(k)).includes('年代'), '管理者刪掉後不會再加回來'); assert.ok((await names(open())).includes('溫馨'));
 });

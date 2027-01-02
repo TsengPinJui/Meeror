@@ -1,6 +1,6 @@
 # 背景音樂來源與授權
 
-素材庫一開始有 16 首：8 個主題各有一首通用音樂，另外 8 首照分類標籤增加。作者可以替劇本選其中一首，沒有選就播主題的通用音樂。曲目、循環範圍與授權記錄在 `js/engine/music.js` 的 `SEED`，這張表要和它一致，`test/music.test.js` 會檢查。
+素材庫一開始有 16 首：10 個主題各有一首通用音樂，另外 6 首照分類標籤增加。作者可以替劇本選其中一首，沒有選就播主題的通用音樂。曲目、循環範圍與授權記錄在 `js/engine/music.js` 的 `SEED`，這張表要和它一致，`test/music.test.js` 會檢查。
 
 | 檔案 | 主題的通用音樂 | 適合的標籤 | 曲名 | 作者 | 來源 | 授權 |
 |---|---|---|---|---|---|---|
@@ -10,8 +10,8 @@
 | healing.mp3 | 其它 | 療癒、清新、自然 | Kalimba Relaxation Music | Kevin MacLeod | FreePD | CC0 1.0 |
 | fantasy.mp3 |  | 魔幻、玄幻、虛幻、架空 | Painting Room | Kevin MacLeod | FreePD | CC0 1.0 |
 | montagne.mp3 | 冒險 | 異國、自然、生存 | La montagne | Komiku | [Free Music Archive](https://freemusicarchive.org/music/Komiku/Its_time_for_adventure_/Komiku_-_Its_time_for_adventure_-_07_La_montagne/) | CC0 1.0 |
-| youth.mp3 |  | 青春、戀愛、清新、家族 | Lovely Piano Song | Rafael Krux | FreePD | CC0 1.0 |
-| daily.mp3 |  | 日常、溫馨、職業、鄉村 | Study and Relax | Kevin MacLeod | FreePD | CC0 1.0 |
+| youth.mp3 | 年代 | 青春、戀愛、清新、家族、時代 | Lovely Piano Song | Rafael Krux | FreePD | CC0 1.0 |
+| daily.mp3 | 溫馨 | 日常、溫馨、職業、鄉村 | Study and Relax | Kevin MacLeod | FreePD | CC0 1.0 |
 | romance.mp3 | 浪漫 | 戀愛、溫馨、兩人 | Romantic Inspiration | Rafael Krux | FreePD | CC0 1.0 |
 | ancient.mp3 | 古風 | 穿越、宮鬥、帝王、武俠、修仙 | Modern Asia | John Bartmann | [Free Music Archive](https://freemusicarchive.org/music/John_Bartmann/100-ambient-atmospheric-soundtracks-straylight-drones-collection) | CC0 1.0 |
 | thriller.mp3 | 驚悚 | 靈異、怪物、生化 | Breathing Down My Neck | John Bartmann | [Free Music Archive](https://freemusicarchive.org/music/John_Bartmann/100-ambient-atmospheric-soundtracks-straylight-drones-collection) | CC0 1.0 |

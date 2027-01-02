@@ -16,7 +16,7 @@
 })(typeof self !== 'undefined' ? self : this, function (R, TH) {
   const AIS = 'GPT、Gemini、Claude、Muse 等 AI';
   /* 和「選故事喜好」那一頁的主題與標籤相同，測試會核對。OTHERWISE 是 AI 常用的別種說法 */
-  const STORY = TH.LIKE_THEMES.concat(TH.HOT), OTHERWISE = { 浪漫: /愛情/, 古風: /歷史|古裝/, 驚悚: /恐怖/, 魔幻: /奇幻|魔法/, 青春: /校園/, 災難: /末日/, 推理: /偵探/ };
+  const STORY = TH.LIKE_THEMES.concat(TH.HOT), OTHERWISE = { 浪漫: /愛情/, 古風: /歷史|古裝/, 驚悚: /恐怖/, 魔幻: /奇幻|魔法/, 青春: /校園/, 溫馨: /親情|家庭/, 年代: /懷舊|復古|民國/, 災難: /末日/, 推理: /偵探/ };
   const STYLE = R.PERSONA_FIELDS.filter(f => f.group === '相處風格').map(f => f.id);
   const LIMIT = { text: 20000, items: 40, line: 120, interests: 20, extra: 500 };
   const fieldOf = id => R.PERSONA_FIELDS.find(f => f.id === id), optsOf = id => (fieldOf(id).options || []).filter(o => o && o !== '不透露');
