@@ -9,27 +9,47 @@
 window.MEEROR_LOOKS = function (C) {
   const { V, A, SHEETS, H, $, esc, ic, calm, renderSheet } = C, LK = window.MeerorEngine.looks;
 
-  /* ---------- 字型 ---------- */
-  const DIR = 'assets/fonts/', CUT = ['kai', 'round', 'tech', 'heavy'], FONT = { kai: ['Meeror Kai', '400'], round: ['Meeror Round', '400'], tech: ['Meeror Tech', '400'], heavy: ['Meeror Heavy', '900'], hud: ['Meeror Hud', '100 900'], type: ['Meeror Type', '400'] };
-  const USE = { scroll: ['kai'], letter: ['kai'], trail: ['round'], quilt: ['round'], hud: ['tech', 'hud'], alert: ['heavy'], case: ['type'] }, ASCII = 'U+20-FF,U+2014,U+2026,U+2192,U+3000-303F,U+30FB,U+FF00-FF5E', got = {}; let parts = null;
+  /* ---------- 字型 ----------
+     內文的字型有完整的七份；標題的字型比較有個性，只做前幾份常用字（assets/fonts/titles.txt 一行一種：代號、份數、這幾份裡缺的字）。
+     EAST 這幾種的標點位置和台灣的習慣不同，標點用別的字型 */
+  const DIR = 'assets/fonts/', BODY = ['kai', 'round', 'tech', 'heavy'], LATIN = ['hud', 'type'];
+  const FONT = { kai: 'Kai', round: 'Round', tech: 'Tech', heavy: 'Heavy', hud: 'Hud', type: 'Type', hand: 'Hand', brush: 'Brush', press: 'Press', mega: 'Mega', puff: 'Puff', sign: 'Sign', jag: 'Jag', noir: 'Noir' };
+  const USE = { scroll: ['kai', 'brush'], letter: ['hand'], trail: ['round', 'sign'], quilt: ['round', 'puff'], hud: ['tech', 'hud'], alert: ['heavy', 'mega'], case: ['type', 'noir'], ticket: ['press'], rift: ['jag'] }, HEAD = { scroll: 'brush', letter: 'hand', trail: 'sign', quilt: 'puff', hud: 'tech', alert: 'mega', case: 'noir', ticket: 'press', rift: 'jag' };
+  const ASCII = 'U+20-FF,U+2014,U+2026,U+2192,U+3000-303F,U+30FB,U+FF00-FF5E', EAST = ['brush', 'mega', 'jag', 'noir', 'sign'], got = {}; let parts = null, lines = null, heads = {};
+  const text = f => fetch(DIR + f).then(r => { if (!r.ok) throw new Error('字型清單載入失敗 ' + r.status); return r.text(); }).then(t => t.trim().split('\n'));
   /* looks.txt 一行是一份，第一份是程式裡的字和最常用的字。讀不到就用手機內建的字型 */
-  const split = () => parts || (parts = fetch(DIR + 'looks.txt').then(r => { if (!r.ok) throw new Error('字型清單載入失敗 ' + r.status); return r.text(); }).then(t => t.trim().split('\n').map(l => [...l].map(c => 'U+' + c.codePointAt(0).toString(16)).join())).catch(e => { parts = null; throw e; }));
-  const face = (k, file, range) => document.fonts.add(new FontFace(FONT[k][0], `url(${DIR}${file}.woff2) format("woff2")`, { weight: FONT[k][1], display: 'swap', unicodeRange: range }));
-  function fonts(look) { (USE[look] || []).filter(k => !got[k]).forEach(k => { got[k] = true; if (!CUT.includes(k)) return face(k, k, 'U+20-7E,U+B7'); split().then(l => l.forEach((r, i) => face(k, `${k}-${i}`, i ? r : r + ',' + ASCII))).catch(e => { got[k] = false; console.warn(e.message); }); }); }
+  const split = () => parts || (parts = Promise.all([text('looks.txt'), text('titles.txt')]).then(([a, b]) => { lines = a; b.forEach(l => { const [k, n, miss] = l.split(' '); heads[k] = { n: +n, miss: miss || '' }; }); return a.map(l => [...l].map(c => 'U+' + c.codePointAt(0).toString(16)).join()); }).catch(e => { parts = null; throw e; }));
+  const face = (k, file, range) => document.fonts.add(new FontFace('Meeror ' + FONT[k], `url(${DIR}${file}.woff2) format("woff2")`, { weight: '100 900', display: 'swap', unicodeRange: range }));
+  function fonts(look) { (USE[look] || []).filter(k => !got[k]).forEach(k => { got[k] = true; if (LATIN.includes(k)) return face(k, k, 'U+20-7E,U+B7'); split().then(l => { l.slice(0, BODY.includes(k) ? l.length : heads[k].n).forEach((r, i) => face(k, `${k}-${i}`, i ? r : r + ',' + (EAST.includes(k) ? 'U+20-FF' : ASCII))); fit(); }).catch(e => { got[k] = false; console.warn(e.message); }); }); }
+  /* 標題有這個字型沒有的字時，整個標題改用內文的字型，不會一個標題混兩種字 */
+  const short = (look, t) => { const h = heads[HEAD[look]]; return !!h && !!lines && [...t].some(c => c > '\u3400' && (h.miss.includes(c) || !lines.slice(0, h.n).some(l => l.includes(c)))); };
+  const fit = () => document.querySelectorAll('.lkp .pt').forEach(e => { const l = e.closest('[data-look]'); e.classList.toggle('off', !!l && short(l.dataset.look, e.dataset.t)); });
 
   /* 先把最常用的那一份字載好，進故事時不會先看到別的字型 */
-  function warm(look) { fonts(look); if (!navigator.connection || !navigator.connection.saveData) setTimeout(() => (USE[look] || []).forEach(k => document.fonts.load(`${k === 'heavy' ? 900 : 400} 17px "${FONT[k][0]}"`, '的一A').catch(() => {})), 400); }
+  function warm(look) { fonts(look); if (!navigator.connection || !navigator.connection.saveData) setTimeout(() => (USE[look] || []).forEach(k => document.fonts.load(`17px "Meeror ${FONT[k]}"`, '的一A').catch(() => {})), 400); }
+
+  /* ---------- 標題牌 ----------
+     畫面最上面那一塊：這一幕的圖、劇本名稱、第幾輪、地點和時間。怎麼排由每種風格決定（css/looks.css）。
+     只給眼睛看：同樣的文字在上方列和 .asplace 裡都有，朗讀時不會念兩次。標題一個字一個標籤，有的風格會一字一塊 */
+  const wide = t => [...t].reduce((n, c) => n + (c < '\u2e80' ? .55 : 1), 0), size = n => n <= 5 ? 1 : n <= 8 ? 2 : n <= 14 ? 3 : 4;
+  function plate(o) {
+    const t = String(o.title || '').trim(), i = (k, v) => v ? `<i class="${k}">${esc(v)}</i>` : '', note = (o.note || []).filter(Boolean); setTimeout(fit);
+    return `<div class="lkp" aria-hidden="true"><i class="d1"></i><i class="d2"></i><i class="d3"></i><b class="pt" data-t="${esc(t)}" data-z="${size(wide(t))}" style="--n:${Math.max(2, Math.ceil(wide(t) * 10) / 10)}"><span>${(t.match(/[\w'’.,&-]+|\s+|[^]/gu) || []).map(c => /\s/.test(c) ? ' ' : `<s>${esc(c)}</s>`).join('')}</span></b><span class="pf">${i('pn', note[0])}${i('pr', note[1])}${i('pl', o.place)}${i('pd', o.time)}</span></div>`;
+  }
 
   /* ---------- 遊玩時 ---------- */
   let was = '', timer = 0, heard = false;
-  /* 進場：紙張依風格進來一次（css/looks.css）。入口動畫還蓋著時樣式會先停住；播完就收掉，沒有播到的話三秒後也收掉 */
-  const stay = () => { clearTimeout(timer); delete $('#app').dataset.in; };
-  function enter(a) { a.dataset.in = ''; clearTimeout(timer); const late = () => { if (document.querySelector('.gate')) timer = setTimeout(late, 500); else timer = setTimeout(stay, 3000); }; late(); if (!heard) { heard = true; a.addEventListener('animationend', e => { if (/^lk/.test(e.animationName)) stay(); }); } }
+  /* 進場：紙張和標題牌依風格進來一次（css/looks.css 的 lk 和 lp 開頭）。入口動畫還蓋著時樣式會先停住；都播完就收掉，沒有播到的話三秒後也收掉 */
+  const ours = /^(lk|lp|inkIn)/, stay = () => { clearTimeout(timer); delete $('#app').dataset.in; }, going = a => a.getAnimations ? a.getAnimations({ subtree: true }).some(x => ours.test(x.animationName || '') && x.playState !== 'finished') : false;
+  function enter(a) { a.dataset.in = ''; clearTimeout(timer); const late = () => { if (document.querySelector('.gate')) timer = setTimeout(late, 500); else timer = setTimeout(stay, 3000); }; late(); if (!heard) { heard = true; a.addEventListener('animationend', e => { if ('in' in a.dataset && ours.test(e.animationName) && !going(a)) stay(); }); } }
+  /* 選了一個選項：蓋章、打孔、晃一下，只在剛點的那一刻播 */
+  let tap = 0; document.addEventListener('click', e => { const a = $('#app'); if (!a || !a.dataset.look || calm() || !e.target.closest || !e.target.closest('[data-a=goPick]')) return; a.dataset.tap = ''; clearTimeout(tap); tap = setTimeout(() => { delete a.dataset.tap; }, 480); }, true);
   /* 每次重畫時呼叫。s 是正在玩的劇本，不在故事裡時是 null；next 是等一下要玩的那一部，先載好字型 */
   function sync(s, next) {
     const a = $('#app'), k = s ? LK.of(s) : '', on = k === LK.PLAIN ? '' : k; if (next) { const n = LK.of(next); if (n !== ready) warm(ready = n); }
     if ((a.dataset.look || '') !== on) { if (on) a.dataset.look = on; else delete a.dataset.look; } if (!on && timer) stay();
     if (on) fonts(on); if (on && !was && !calm()) enter(a); was = k;
+    const p = $('#plate'), R = V.route === 'room' && on ? V.room : null, h = R ? plate({ title: s.title, note: [R.phase === 'end' ? '結局' : `第 ${R.round} 輪`, R.as === 'spectator' ? '觀戰中' : R.role], place: (R.state || {}).place, time: (R.state || {}).time }) : ''; if (p && p.dataset.h !== h) { p.dataset.h = h; p.innerHTML = h; }
   }
   let ready = '';
 
@@ -39,7 +59,7 @@ window.MEEROR_LOOKS = function (C) {
   const attr = k => k === LK.PLAIN ? '' : ` data-look="${k}"`, title = s => String(s.title || '').trim() || '你的劇本';
   const page = (k, s, pick, big) => {
     fonts(k); const src = C.DRESS.src({ ...s, cover: s.cover || s.plain }), t = String(s.summary || s.desc || '').trim(), tell = big && t ? t.slice(0, 120) : SAY[0], el = big ? 'button' : 'div';
-    return `<div class="lkd${big ? ' big' : ''}"${attr(k)}><div class="lkpic">${C.img(src, '')}</div><div class="room"><div class="fg"><div class="lkt"><b>${esc(title(s))}</b><span>第 1 輪</span></div><div class="story"><div class="line host">${esc(tell)}</div>${big ? `<div class="line"><span class="who">${SAY[1]}</span>${SAY[2]}</div>` : ''}</div>${big ? `<p class="facing">${SAY[3]}</p>` : ''}
+    return `<div class="lkd${big ? ' big' : ''}"${attr(k)}><div class="lkpic"><div class="aslay">${C.img(src, '')}</div>${plate({ title: title(s), note: ['第 1 輪'], place: '門口', time: '傍晚' })}</div><div class="room"><div class="fg"><div class="lkt"><b>${esc(title(s))}</b><span>第 1 輪</span></div><div class="story"><div class="line host">${esc(tell)}</div>${big ? `<div class="line"><span class="who">${SAY[1]}</span>${SAY[2]}</div>` : ''}</div>${big ? `<p class="facing">${SAY[3]}</p>` : ''}
       <div class="choices">${SAY[4].slice(0, big ? 3 : 2).map((x, i) => `<${el} class="choice${i === pick ? ' on' : ''}"${big ? ` type="button" data-a="lkTry" data-v="${i}" aria-pressed="${i === pick}"` : ''}><span><em class="key">${'ABC'[i]}</em>${x}</span></${el}>`).join('')}</div>${big ? `<div class="rown"><div class="stcomp gocomp"><span class="inp">或者，寫下你自己的行動</span><span class="btn">行動</span></div></div>` : ''}<div class="clock"><i class="cl"><i style="width:68%"></i></i><span class="ct">0:41</span><span class="ch">思考時間</span></div></div></div></div>`;
   };
   const row = (n, v, p) => `<div class="ldrow number bar"><span class="ldname">${n}</span><b class="ldnum">${v}<small> / 100</small></b><span class="ldbar" style="--p:${p}%;--f:${p}%"><i></i></span></div>`;
@@ -67,5 +87,5 @@ window.MEEROR_LOOKS = function (C) {
   A.lkTurn = n => turn(v => { const l = list(v.s), i = l.findIndex(y => y.key === v.at); v.at = l[(i + +n + l.length) % l.length].key; });
   A.lkTab = t => turn(v => { v.tab = t; }); A.lkTry = i => turn(v => { v.pick = +i; });
   A.lkUse = async () => { const k = V.sheet.at; V.sheet = null; renderSheet(); await host().set('look', k); };
-  return { sync, fonts, field, of: LK.of };
+  return { sync, fonts, field, plate, of: LK.of };
 };
