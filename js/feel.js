@@ -9,9 +9,15 @@ window.MEEROR_FEEL = (function () {
 
   /* ---------- 微粒：依天氣、地點、氣氛的順序決定 ---------- */
   const WEATHER = { snow: 'snow', rain: 'rain', storm: 'rain', foggy: 'mist' }, MOOD = { romantic: 'petal', tense: 'dust', mysterious: 'mist', warm: 'firefly', dangerous: 'ember', eerie: 'mist' };
-  const PLACE = { starry_sky: 'star', space_station: 'star', floating_island: 'star', snow_mountain: 'snow', forest: 'firefly', magic_forest: 'firefly', garden: 'petal', park: 'petal', beach: 'petal', temple: 'ember', altar: 'ember', volcano: 'ember', magic_circle: 'ember' };
-  /* s 是場景需求（格式見 js/engine/scenes.js）。AI 說這一幕不要微粒時就不播 */
-  const moods = s => [].concat((s && s.mood) || []), kindOf = s => !s ? '' : s.visual_effects && s.visual_effects.particles === false ? '' : WEATHER[s.weather] || PLACE[s.subcategory] || MOOD[moods(s)[0]] || 'dust';
+  const PLACE = { starry_sky: 'star', space_station: 'star', floating_island: 'star', snow_mountain: 'snow', forest: 'firefly', magic_forest: 'firefly', garden: 'petal', park: 'petal', beach: 'petal', temple: 'ember', altar: 'ember', volcano: 'ember', magic_circle: 'ember', outer_space: 'star', cherry_blossom: 'petal', snow_forest: 'snow', undersea: 'bubble', aquarium: 'bubble', desert: 'sand', ruined_city: 'ash', wasteland: 'ash', burning_city: 'ember', wildfire: 'ember', campsite: 'ember' };
+  /* s 是場景需求（格式見 js/engine/scenes.js），加上這張圖的 fx、moving、shows（js/scene-view.js 的 air）。AI 說這一幕不要微粒時就不播 */
+  const moods = s => [].concat((s && s.mood) || []);
+  /* 室內不下雨雪；影片本身已經在動，就只補圖裡沒有的天氣，和素材指定的微粒 */
+  function kindOf(s) {
+    if (!s || (s.visual_effects && s.visual_effects.particles === false)) return ''; const sky = s.category === 'indoor' ? '' : WEATHER[s.weather] || '', fx = s.fx || '';
+    if (s.moving || fx === 'none') return sky && s.shows !== s.weather ? sky : K[fx] ? fx : '';
+    return sky || (K[fx] ? fx : '') || PLACE[s.subcategory] || MOOD[moods(s)[0]] || 'dust';
+  }
   /* 氣氛改變的光影與震動只有五種，其他氛圍對應到最接近的一種，平靜的不播 */
   const FEELING = { romantic: '浪漫', joyful: '溫馨', warm: '溫馨', tense: '緊張', epic: '緊張', mysterious: '神秘', eerie: '神秘', dangerous: '危險' };
   /* n 數量、r 大小、vx vy 每秒移動的像素、c 顏色、a 最亮的程度、tw 閃爍 */
@@ -19,7 +25,9 @@ window.MEEROR_FEEL = (function () {
     star: { n: 34, r: [.6, 2], vx: [-5, -1], vy: [-1, 1], c: '226,234,255', a: .95, tw: 1 }, dust: { n: 24, r: [.7, 1.8], vx: [-5, 5], vy: [-8, -2], c: '255,236,204', a: .6, tw: 1 },
     firefly: { n: 18, r: [1.3, 2.6], vx: [-11, 11], vy: [-13, -2], c: '255,214,130', a: .95, tw: 1, glow: 1 }, ember: { n: 26, r: [.8, 2.1], vx: [-9, 13], vy: [-44, -16], c: '255,158,102', a: .95, tw: 1, glow: 1 },
     petal: { n: 16, r: [2.2, 4], vx: [-24, -8], vy: [12, 28], c: '255,214,214', a: .75, leaf: 1 }, snow: { n: 44, r: [1, 2.6], vx: [-11, 5], vy: [16, 42], c: '255,255,255', a: .85 },
-    rain: { n: 46, r: [.6, .9], vx: [-30, -22], vy: [420, 560], c: '196,214,240', a: .42, line: 1 }, mist: { n: 5, r: [110, 190], vx: [5, 15], vy: [-1, 1], c: '208,218,226', a: .25, fog: 1 }
+    rain: { n: 46, r: [.6, .9], vx: [-30, -22], vy: [420, 560], c: '196,214,240', a: .42, line: 1 }, mist: { n: 5, r: [110, 190], vx: [5, 15], vy: [-1, 1], c: '208,218,226', a: .25, fog: 1 },
+    ash: { n: 30, r: [.8, 2.2], vx: [-16, -2], vy: [8, 24], c: '206,202,196', a: .6, leaf: 1 }, sand: { n: 34, r: [.5, .9], vx: [-210, -130], vy: [-6, 10], c: '236,212,170', a: .34, line: 1 },
+    bubble: { n: 20, r: [1, 3], vx: [-3, 3], vy: [-34, -12], c: '206,236,255', a: .5, tw: 1 }, spore: { n: 24, r: [1, 2.2], vx: [-7, 7], vy: [-12, -3], c: '132,240,222', a: .9, tw: 1, glow: 1 }
   };
   let cv = null, g = null, kind = '', ps = [], raf = 0, last = 0, W = 0, Ht = 0, boost = 0, fogs = null, meteor = { at: 0, t0: -1e4, x: 0, y: 0 };
   const make = (k, fresh) => { const o = K[k], p = { x: rnd(0, W), y: rnd(0, Ht), r: rnd(...o.r), vx: rnd(...o.vx), vy: rnd(...o.vy), ph: rnd(0, 6.3), sp: rnd(.6, 1.7), age: fresh ? 0 : 9 }; return p; };

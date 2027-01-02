@@ -1,3 +1,14 @@
 /* 故事背景的霧。亮度、色調與模糊用 filter，寫在 js/scene-view.js */
 .scfog{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 34% at 20% 62%,rgba(214,222,230,.34),transparent 70%),radial-gradient(110% 30% at 84% 44%,rgba(206,216,226,.26),transparent 70%)}
 @media (prefers-reduced-motion:no-preference){.scfog{animation:scfog 18s ease-in-out infinite alternate}}@keyframes scfog{from{transform:translateX(-4%) scale(1.1)}to{transform:translateX(4%) scale(1.1)}}
+/* 實景影片蓋在圖上，開始播了才淡入。外層和圖用一樣的填滿方式 */
+.scvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s linear;pointer-events:none}.scvid.on{opacity:1}
+/* 燈火：只改透明度，不重畫。cqw、cqh 是外框的大小，不支援的舊瀏覽器就不放 */
+.sclit{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}.sclit>div{--w:max(100cqw,56.25cqh);position:absolute;width:var(--w);height:calc(var(--w)*1.77778);left:calc((100cqw - var(--w))*var(--x));top:calc((100cqh - var(--w)*1.77778)*var(--y))}
+.sclit i{position:absolute;aspect-ratio:1;translate:-50% -50%;border-radius:50%;opacity:0;background:radial-gradient(circle,var(--c),transparent 66%)}
+.sclit .flame{animation:lflame 3.4s linear infinite}.sclit .breathe{animation:lbreathe 6s ease-in-out infinite}.sclit .blink{animation:lblink 2.8s ease-in-out infinite}.sclit .faulty{animation:lfaulty 7s linear infinite}.sclit .neon{animation:lbreathe 3.6s ease-in-out infinite}
+@keyframes lflame{0%,100%{opacity:calc(var(--a)*.22)}18%{opacity:calc(var(--a)*.5)}34%{opacity:calc(var(--a)*.28)}52%{opacity:calc(var(--a)*.6)}70%{opacity:calc(var(--a)*.34)}86%{opacity:calc(var(--a)*.48)}}
+@keyframes lbreathe{0%,100%{opacity:calc(var(--a)*.08)}50%{opacity:calc(var(--a)*.6)}}@keyframes lblink{0%,55%,100%{opacity:0}72%{opacity:calc(var(--a)*.9)}}
+/* 壞掉的燈：七秒裡閃兩下，遠低於每秒三次 */
+@keyframes lfaulty{0%,58%,62%,90%,100%{opacity:calc(var(--a)*.45)}60%,92%{opacity:0}}
+html.still .sclit,html.still .scvid{display:none}@media (prefers-reduced-motion:reduce){.sclit,.scvid{display:none}}@supports not (width:1cqw){.sclit{display:none}}

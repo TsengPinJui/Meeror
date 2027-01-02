@@ -1,4 +1,6 @@
 node_modules/
+assets/scenes/source/out/
+__pycache__/
 .DS_Store
 server/*.db*
 .env

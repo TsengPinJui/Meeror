@@ -73,7 +73,7 @@ async function unpack(p, dir, { replace = false, log = () => {} } = {}) {
 
 /* 劇本和故事記著的素材編號。這些資料不搬，所以從伺服器的資料庫讀 */
 async function references(store) {
-  const out = new Map(), add = (id, what) => { if (/^(SC|MU)\d+$/.test(id || '')) out.set(id, (out.get(id) || new Set()).add(what)); };
+  const out = new Map(), add = (id, what) => { if (/^(SC|BG|MU)\d+$/.test(id || '')) out.set(id, (out.get(id) || new Set()).add(what)); };
   (await store.find('scripts', {})).forEach(s => { add(s.cover, '劇本封面'); add(s.music, '劇本音樂'); }); (await store.find('story_records', {})).forEach(s => add(s.cover, '保存的故事')); (await store.find('scene_sessions', {})).forEach(s => add(s.asset_id, '進行中的故事')); (await store.find('scene_usage_logs', {})).forEach(s => add(s.asset_id, '玩過的故事')); return out;
 }
 /* 逐筆、逐檔核對。回傳問題清單，空的就是完全一致 */

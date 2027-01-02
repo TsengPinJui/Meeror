@@ -437,7 +437,7 @@ const tagsOf = l => l.length ? `<i class="ctags">${l.map(w => `<i class="${w.me 
 
   async function refreshMates() { const r = await API.playmatch.candidates({ scope: 'any' }).catch(e => { console.warn(e); return { list: [] }; }); S.mates = r.list.filter(p => p.eligible && p.script); S.matesOff = r.hidden === 'me'; }
   $('#view').addEventListener('scroll', () => { if (V.route === 'room') FEEL.depth($('#view'), $('#stage')); }, { passive: true });
-  const sceneNow = () => V.room && V.room.scene.need, still = () => { $('#stage').style.translate = ''; };
+  const sceneNow = () => V.room && window.MEEROR_SCENE.air(V.room.scene.need, V.room.scene.bg), still = () => { $('#stage').style.translate = ''; };
   const scape = () => SCAPE.sync(scriptNow());
   return { leaveRoom, leaveWaiting, stopSeek, scape, refreshMates, sceneNow, still };
 };
